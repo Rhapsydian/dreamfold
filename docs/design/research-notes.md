@@ -1,0 +1,156 @@
+# Research notes, 2026-12-07
+
+Four research passes made during the design session. They checked the core-loop decisions against prior art and WoW: Forever facts. Claims are as the sources stated them. Anything marked *unverified* came from search summaries or fan wikis only.
+
+## 1. WoW: Forever
+
+- **What it is:**
+  - A separate Blizzard branch ("Classic+") that launched on **4 November 2026**. It is set in WoW's first year in its own continuity, with a level cap of 60.
+  - It adds 1,000+ quests, 4 zones, the **Skyborne** race, reagent bags, and Dual Spec at level 40. All classes were rebalanced.
+  - Source: https://warcraft.wiki.gg/wiki/WoW_Forever
+- **Camping:**
+  - **How a camp works:**
+    - Cooking teaches **Basic Campfire** (3 camp features); **Journeyman** (Cooking 140) holds 5 and **Expert** (220) holds 10. All need Flint and Tinder, and a fire lasts about 10 minutes.
+    - The site is shared with other players.
+    - Each player can place one feature, with a 1-hour cooldown.
+  - **Features:** First Aid Kit, Fishing Bowl, Mana Well, Sharpening Wheel, Enchanted Lute, Reagent Bot, Incense Candle, Camp Tent (rested XP), Camp Chair and Faction Banner. Higher-tier features come from blueprints.
+  - **The ritual:**
+    - You sit for 1 minute ("Welcoming Campfire"), inside the "Campfire Nearby" aura, and then receive **"Camp Benefits"** and "Boosted Rest."
+    - Food stacks with camp buffs.
+  - **No source says camping heals HP.**
+  - Sources:
+    - https://worldofwarcraft.blizzard.com/en-us/news/24301516/gather-around-the-campfire-in-world-of-warcraft-forever
+    - https://www.warcrafttavern.com/forever/guides/camping/
+- **Talents:**
+  - Classic-style 3 trees, with "gold medal" talents at 11/21/31 points plus a new 16-point milestone.
+  - There are also Legacy talents. The **Legacy System** turns account challenges into Legacy Points that unlock per-character trees.
+  - Source: https://worldofwarcraft.blizzard.com/news/24301514
+- **The v1 specs in Forever** (from beta-era deep dives; subject to change):
+  - **Arms:**
+    - Rage scales with weapon speed.
+    - **Bloodthrill** (Rend can trigger Overpower).
+    - **Spearing Strike** (the 16-point talent).
+    - **Weaponmaster**.
+    - **Victory Rush** is baseline.
+  - **Frost:**
+    - **Frostfire Bolt** is baseline at 40.
+    - **Ice Lance** does +300% to Frozen targets.
+    - **Fingers of Frost** (Chill grants Frozen charges).
+    - Ice Block is the 16-point talent, Cold Snap the 21-point.
+    - The Mage minor tradeskill **Comprehension** (scrolls).
+    - Source: https://www.warcrafttavern.com/forever/news/scrolls-totems-mage-shaman-deep-dive-for-wow-forever/
+  - **Subtlety:**
+    - Sap no longer breaks Stealth.
+    - New talents: **Dirty Tricks**, **Quietus**, **Cutthroat**.
+    - 31-point **Thousand Cuts** (Rupture discounts Backstab and Hemorrhage).
+    - Source: https://www.warcrafttavern.com/forever/news/poison-pets-rogue-warlock-deep-dive-for-wow-forever/
+  - **Beast Mastery:**
+    - Pets scale with gear, and each pet family has a unique ability.
+    - New **Fox** family, **Focused Fire**, and the 16-point **Summon Hawk**.
+    - **Hunters use Mana.**
+    - Source: https://worldofwarcraft.blizzard.com/news/24301515
+  - **Affliction:**
+    - Curses become **Banes** (one per target).
+    - Drain Soul can generate shards.
+    - 31-point **Wrack** (boosts DoTs).
+    - New talents: Pandemic, Malediction, Soul Siphon.
+
+## 2. Tactical roguelikes
+
+- **Into the Breach:**
+  - Telegraphed attacks are the core of the design, chosen so deaths feel like the player's fault.
+  - "Sacrifice cool ideas for the sake of clarity every time." Animated previews beat text.
+  - **Two failure modes:** turns with no options, and turns with one obvious answer.
+  - Uncertainty comes from new spawns, bonus objectives, and a visible roll that only helps the player.
+  - Sources:
+    - https://www.gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-
+    - https://www.gamedeveloper.com/design/reimagining-failure-in-strategy-game-design-in-i-into-the-breach-i-
+- **Slay the Spire** (wiki numbers, partly unverified):
+  - **Each act has fixed points:** an easy first fight, treasure in the middle, rest before the boss.
+  - **Room odds:** Monster 53%, ? 22%, Rest 12%, Elite 8%, Shop 5%. A pity timer applies to ? rooms.
+  - Elites always drop a relic. Resting gives 30% heal *or* an upgrade.
+  - The first 2–3 fights of an act use an easy pool.
+  - Relics split 50/33/17, plus a boss pool (pick 1 of 3). 20 ascension levels.
+  - Sources: https://slaythespire.wiki.gg/wiki/Map_Generation , https://slaythespire.wiki.gg/wiki/Relic , https://slaythespire.wiki.gg/wiki/Ascension
+- **Single-unit tactics games:**
+  - **Desktop Dungeons:** no-brainer choices were cut; aimed at 10-minute sessions.
+  - **Hoplite:** few verbs, positioning over trading damage, a board readable at a glance.
+  - **Tactical Breach Wizards:** previews outcomes before you commit, and ships free rewind.
+  - Sources:
+    - https://gamedeveloper.com/game-platforms/road-to-the-igf-the-quick-burst-roguelike-fun-of-i-desktop-dungeons-i-
+    - https://www.pcgamer.com/tactical-breach-wizards-interview
+- **Short sessions:** resume the exact state; seed each fight so reloading can't reroll outcomes. Source: https://mobilefreetoplay.com/?p=135
+
+## 3. Talents and progression
+
+- **HotS talents:**
+  - Tiers at 1/4/7/10/13/16/20 with 2–5 options; the heroic pick at 10 and the storm pick at 20; quest talents.
+  - **How Blizzard balanced them:**
+    - talents whose pick rate dominated the tier were nerfed even at normal win rates;
+    - talents that were only on or off were removed;
+    - picks the whole player base made were cut.
+  - Players still copy cookie-cutter builds.
+  - Sources:
+    - https://news.blizzard.com/en-us/article/14665104/from-the-bullpen-designing-the-talent-system
+    - https://heroesofthestorm-archive.fandom.com/wiki/Talent
+- **Fixed vs random build options:**
+  - **Pattern:** fixed menus get solved unless the best pick depends on random context.
+  - **Hades:** fixed weapon aspects plus random boons; "the randomness is going to fight against you" is the fun.
+  - **Slay the Spire:** balanced on how often a card is picked when offered and how often it appears in winning decks.
+  - Sources:
+    - https://gamespot.com/articles/hades-changes-what-it-means-to-be-a-roguelike/1100-6483420/
+    - https://gamedeveloper.com/design/how-i-slay-the-spire-i-s-devs-use-data-to-balance-their-roguelike-deck-builder
+- **Meta-progression:**
+  - **Unlock pace:** Slay the Spire gives roughly one unlock per character every 1–3 runs.
+  - **Rule-changing difficulty tiers:** Hades' Pact of Punishment and Dead Cells' Boss Cells change rules rather than stats.
+  - **The trend is about 10 tiers:** Slay the Spire 2 and Monster Train 2 consolidated theirs.
+  - **The documented pitfall is Rogue Legacy-style permanent power.**
+  - Sources: https://www.gamedeveloper.com/design/the-pitfalls-of-meta-game-design , https://www.pcgamesn.com/slay-the-spire-2/ascension-levels
+- **Bag friction:**
+  - Limited space is fun when keeping or dropping something is a real choice.
+  - Tedium comes from round trips, sorting and UI.
+  - Diablo 3 and 4 moved toward selling anywhere.
+  - Our vendors sit along the route, so the round-trip problem doesn't arise.
+  - Source: https://www.shacknews.com/article/132048/backpack-hero-lead-on-game-influences-challenges
+
+## 4. Add-on landscape and practicalities
+
+- **Precedent:**
+  - **The PopCap classics:** Bejeweled (2008) and Peggle (2009) as free add-ons.
+  - **AzerothSurvivor:** a Vampire Survivors-like that lists Forever. About 5.8K downloads; it has an "Animate creatures" off toggle for performance.
+  - **Stone & Spire:** a Slay the Spire-like on retail.
+    - It auto-saves, even mid-fight.
+    - It hides on combat, queue pop, ready check and summon.
+  - **Forever MiniGames:** captures keys only while you're playing.
+  - **No turn-based grid roguelike add-on was found.**
+  - **Audience size:** game add-ons get hundreds to low thousands of downloads.
+  - Sources:
+    - https://www.curseforge.com/wow/addons/azerothsurvivor
+    - https://www.curseforge.com/wow/addons/stone-spire
+    - https://www.curseforge.com/wow/addons/forever-minigames
+- **Policy (Blizzard UI Add-On Development Policy):**
+  - free;
+  - no obfuscated code;
+  - no performance harm or chat spam;
+  - no ads;
+  - no in-game donation requests;
+  - within ESRB T.
+  - CurseForge bans clones. Source: https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534
+- **Minimap button:**
+  - **LibDBIcon-1.0** is maintained (updated October 2026) and lists Forever. Its compartment support (`showInCompartment`) is *unverified*.
+  - **AddonCompartment TOC fields** exist in retail 10.1+, but Forever support is *unverified* (harmless if absent).
+  - **MinimapButtonButton** lists Forever and scans minimap frames broadly. Give our button a stable global name.
+  - **"OneForAll":**
+    - The button collector "One For All (Midnight Updated)" lists retail only.
+    - **"OneForAll - Forever"** is listed as a dungeon and quest companion. The user's in-game screenshot (2026-12-07) shows it also has a **button-collector panel**, gathering other add-ons' minimap buttons into a grid behind its "1" badge. This is the one D11 means. The research pass's "not a collector" was wrong.
+  - Sources:
+    - https://www.curseforge.com/wow/addons/libdbicon-1-0
+    - https://www.curseforge.com/wow/addons/minimapbuttonbutton
+    - https://www.curseforge.com/wow/addons/one-for-all-midnight-updated
+    - https://www.curseforge.com/wow/addons/oneforall-forever
+- **Performance and input:**
+  - Avoid per-frame OnUpdate.
+  - Pool frames and textures.
+  - Redraw only when state changes.
+  - `SetPropagateKeyboardInput` and override bindings are protected in combat, so set them outside combat.
+  - Source: https://warcraft.wiki.gg/wiki/API_Frame_SetPropagateKeyboardInput

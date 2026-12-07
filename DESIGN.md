@@ -106,19 +106,23 @@ A small circle of (fictional) arcanists found the sealed experiment after Medivh
 
 ## 4. Core loop
 
+> **Detailed design lives in `docs/design/`** (Decision 26): [core-loop.md](docs/design/core-loop.md), [combat.md](docs/design/combat.md), [progression.md](docs/design/progression.md), and [research-notes.md](docs/design/research-notes.md) for the prior art and Forever facts behind them. This document keeps the overview and the decision log (§13).
+
+The core loop was reworked in the design session on 2026-12-07 (D13–D25):
+
 ```
-Hub (the Sealed Vault)
-  → choose any unlocked class/spec (your character's own spec is preselected
-    if unlocked), pick an unlocked Fold Seed or today's daily seed
-  → Run: 8 floors + Fold Heart boss
-       each floor: explore → fight → loot → choose a path → instability rises
-  → death or victory
-  → earn Dream Residue (meta currency) + logs + unlocks
-  → back to Hub
+Hub (the Sealed Vault) → pick an unlocked spec (+ starting gear option) → Run
+  Run   = 3 acts × ~3 floors, act boss each                (30–45 min)
+  Floor = compact rooms: 2–4 fights + 1–2 optional rooms    (3–5 min)
+          → exit: choose 1 of 2 route doors with visible modifiers
+  Fight = BG3-style turns (Move + Action + Instant), full enemy intent
+  Between fights: rations (the only healing), Camp once per floor
+  Build: fixed HotS-style talent tiers + weapon / armor / trinket + relics + belt
+Death or victory → meta currency + logs + unlocks → Hub
 ```
 
-- **Run length:** 30–45 minutes total, broken into 3–6 minute floors.
-- **Saving:** the run state is updated every turn. After `/reload` or a relog, the run resumes at the exact turn you left it. A client crash or force-quit reverts to your last reload or logout. Reloading doesn't reset a floor, so it can't be used to escape a losing fight.
+- **Who it's for:** fun on a long flight path, and deep enough that someone logs in just to play it. It's not a full, deep roguelike.
+- **Saving:** the run state is updated every turn. After `/reload` or a relog, the run resumes at the exact turn you left it. A client crash or force-quit reverts to your last reload or logout. Reloading doesn't reset a floor, so it can't be used to escape a losing fight. Each fight's rolls come from its own seed.
 
 ---
 
@@ -126,8 +130,8 @@ Hub (the Sealed Vault)
 
 ### 5.1 Grid & floor shape
 
-- Tile grid, about **24×16 visible**; a floor is up to roughly 48×32, with the camera scrolling.
-- Generation: rooms and corridors (BSP or room placement) as the base, then a **biome pass** that adds features, and a **dream pass** that applies instability modifiers.
+- Tile grid, about **24×16 visible**, with the camera scrolling. Floors are **compact**: 3–5 rooms joined by short corridors (Decision 15, [core-loop.md](docs/design/core-loop.md#floors)).
+- Generation: room placement as the base, then a **biome pass** that adds features. The original **dream pass** (instability modifiers) is parked with instability (§6). The fight generator rejects fights the player has no answer to ([combat.md](docs/design/combat.md)).
 - **Seeded RNG.** Every run has a seed, shown to the player, so runs can be shared and bugs reproduced. Use a custom PRNG (xorshift or similar), not `math.random`, so results are identical across clients.
 - **Ground rendering (Decision 1, prototyped in M0 with `/probe ground`):**
   - **Continuous ground.** Each 25 px tile shows its own piece of a ground texture laid over the whole floor: wrap mode `REPEAT`, with texture coordinates from the tile's grid position. The texture **repeats every 4 tiles**. Squeezing a whole texture into each tile repeated the pattern every tile and looked wrong.
@@ -149,18 +153,19 @@ Each floor rolls a biome weighted by the run's **Arcane–Dream balance** (secti
 
 ### 5.3 Monsters
 
-- Monsters are defined by **behavior archetypes**, with art assigned per biome:
-  - *Brute* (closes distance, hits hard), *Skirmisher* (hit and retreat), *Caster* (ranged, telegraphed spells), *Swarmer* (weak, in packs), *Warden* (guards a room), *Echo* (copies one of the player's abilities).
+- Monsters are defined by **behavior archetypes**, with art assigned per biome. The archetypes, intent and encounter sizes are in [combat.md](docs/design/combat.md).
 - Display:
   - **Panels** (player, targeted monster, NPC and dream-echo dialogue) use real portraits: the player's own portrait, plus live model frames for creatures.
   - **On the grid**, creatures are **static portraits** from `SetPortraitTextureFromCreatureDisplayID` (Decision 1). The client renders them at runtime, so nothing of Blizzard's is shipped. They come out as round, head-and-shoulders tokens and cost almost nothing to draw. Live models aren't used on the grid; 8 of them cost 16% of the frame rate in M0.
   - **Fallback:** a custom archetype token tinted by biome, only for a display that fails to render. Spell and item icons aren't used for creatures.
 - Dream logic justifies mixing creatures from anywhere in the original world.
-- **Fold Heart bosses** end a run: one per biome, with a multi-phase telegraphed attack pattern.
+- **Act bosses** end each of the 3 acts, with phases and a telegraphed attack pattern. Boss designs are still to come.
 
 ---
 
 ## 6. Signature systems
+
+> **Parked (Decision 14).** Instability and Dreamshifts (§6.1) came from the original draft. They're set aside until the core loop is proven. Carried-over HP, scarce rations and route risk may give enough pressure on their own. The Arcane–Dream balance (§6.2) hasn't been revisited either. The text below is kept for reference.
 
 ### 6.1 Instability
 
@@ -209,8 +214,9 @@ WoW: Forever has **9 classes and 27 specs**, using the Classic talent-tree names
 
 - The pet acts on its own, right after the player and before enemies. Its default behavior reuses the *Brute* archetype from `AI.lua`.
 - **Stances** on the ability bar: **Attack** (focus the hunter's target), **Guard** (stay next to the hunter and intercept anything that gets adjacent), **Hold** (stay on this tile, for body-blocking a corridor). Changing stance is a free action, once per turn.
-- **Pet abilities** cost the hunter's turn or focus and depend on where the pet is: **Kill Command** (an immediate extra pet attack, with a bonus if the target is adjacent to both the hunter and the pet) and **Intimidate** (a stun, only if the pet is already in reach).
-- **Revive Pet** takes 2 turns and costs focus.
+- **Pet abilities** use the hunter's Action or Instant, cost **Mana** (Forever Hunters use Mana, not Focus), and depend on where the pet is: **Kill Command** (an immediate extra pet attack, with a bonus if the target is adjacent to both the hunter and the pet) and **Intimidate** (a stun, only if the pet is already in reach).
+- **Revive Pet** takes 2 turns and costs Mana.
+- Forever hooks to build on: each pet family has a unique ability, the new Fox family, and Summon Hawk ([research-notes.md](docs/design/research-notes.md#1-wow-forever)).
 
 **Later waves:** the other 22 specs, in rough priority order: Fire Mage, Feral Combat Druid, Retribution Paladin, Shadow Priest, Elemental Shaman, Combat Rogue, then the rest.
 
@@ -236,7 +242,8 @@ Dreamfold.Specs["MAGE_FROST"] = {
 
 - **Abilities** are data, with targeting shape, range, cost, cooldown in turns, effects and an icon registry key.
 - **Icons** use Classic-era spell icons where available (Frostbolt, Fireball, Sinister Strike and so on), through the asset registry.
-- **In-run talents:** after each floor, pick 1 of 3 from the spec's talent pool. These are deliberately simple and run-only.
+- **In-run talents:** a fixed, HotS-style tree per spec: about 6 tiers per run and 3 choices per tier once unlocked, including a capstone tier and a mid-run tier that teaches a new ability (Decision 16, [progression.md](docs/design/progression.md#talents-heroes-of-the-storm-style)).
+- Every spec has at least one positioning Instant (Blink, Charge, Shadowstep).
 
 ### 7.3 Spec identity checklist
 
@@ -251,29 +258,35 @@ Every spec has to pass this before it ships:
 
 ## 8. Combat
 
-- **Turn structure:** the player acts, then every enemy acts in initiative order. Each action takes one turn; some abilities take two (a channel) or are instant.
-- **Telegraphs:** enemy abilities that take time to land mark their target tiles a turn ahead. That's central to keeping combat readable without reflexes.
-- **Visibility:** shadowcasting field of view; explored tiles stay dimmed.
+Full detail is in [combat.md](docs/design/combat.md).
+
+- **Turn model (Decision 13):** a BG3-style hybrid. You explore freely, and initiative starts when enemies spot you. Each turn is **Move + Action + Instant** (Decision 18).
+- **Full intent (Decision 19):** every enemy shows what it will do, who it targets and where, and hovering previews outcomes before you commit.
+- **Attrition (Decision 20):** HP carries over, resources reset every fight, and rations are the only healing.
 - **Damage model:** small integers, kept readable (5–60 range in the early game). Armor is flat reduction. Crits are mechanic-driven (shatter, stealth) rather than mostly random.
-- **Status effects:** slow, root, freeze, stun, bleed, damage over time, corruption, dream-sleep.
 - **Death:** permadeath for the run; meta-progression carries over.
 
 ---
 
 ## 9. Items & progression
 
+Full detail is in [progression.md](docs/design/progression.md) and [core-loop.md](docs/design/core-loop.md).
+
 ### 9.1 In run
 
-- **Gear:** 4 slots (weapon, armor, trinket, relic). Rolled affixes; Classic-style quality colors.
-- **Consumables:** potions, scrolls and dream-fragments (one-shot instability effects).
-- **Relics:** run-defining passives that can be strange ("Your Frost Nova also plants flowers. Flowers heal you.").
+- **Gear (Decision 17):** 3 slots. The **weapon** is one item for the whole setup; **armor** has one stat and at most one effect; the **trinket** is an on-use **Instant** with a cooldown or a once-per-battle or once-per-floor limit. Classic-style quality colors.
+- **Relics:** run-defining passives that can be strange ("Your Frost Nova also plants flowers. Flowers heal you."). Rarity split 50/33/17, plus a boss-relic pool. The name is due for a naming pass.
+- **Consumables (Decision 23):** utility only, never healing. Only the 2 belt slots can be used in combat, and using one takes your Instant.
+- **Bag (Decision 24):** 6 shared slots for spare gear and consumables. You sell at vendors only.
+- **Economy (Decision 22):** gold and vendor rooms. Gold is separate from the meta currency.
+- **Rations and Camping (Decisions 20, 25):** rations (start 2, cap 3) are the only healing. You can Camp once per floor to get Camp Benefits from your camp features.
 
-### 9.2 Meta
+### 9.2 Meta (Decision 21)
 
-- **Dream Residue,** spent in the Hub on:
-  - new Fold Seeds (biome sets and modifiers)
-  - new specs (some unlock through achievements instead)
-  - small starting bonuses, capped so skill still matters
+- **Variety first:** unlock specs, a 3rd talent choice per tier, new items in the drop pools, route modifiers, biomes, camp-feature blueprints and campfire tiers.
+- **Small, capped power:** starting gear options, 1–2 extra belt slots, bigger bags.
+- **Ascension:** about 10 stacking rule-change tiers after your first win.
+- **Currency:** "Dream Residue" (from the original draft; due for a naming pass).
 - **Experiment Logs** and a **Bestiary** fill in as you play.
 - **Run history** stores the last 20 runs (seed, spec, depth, cause of death).
 
@@ -306,19 +319,27 @@ Every spec has to pass this before it ships:
 └───────────────────────────────────────────────┴──────────────────┘
 ```
 
+- **Needs a rework after the core-loop session.** The layout has to add:
+  - a turn tracker (`Move ▸ Action ▸ Instant` pips);
+  - enemy intent icons on the grid;
+  - a 6-slot bag pane and a 2-slot belt next to the ability bar;
+  - the rations stack;
+  - the trinket button.
+  
+  The instability bar and Arcane–Dream bar are parked (§6).
 - Classic-style frame art (dialog borders, parchment and stone backgrounds) through the asset registry.
 - Tooltips use `GameTooltip` so the add-on feels native.
 
 ### 10.2 Input
 
 - **Mouse:** click to move or attack (with pathfinding), right-click to inspect, click abilities and then a target tile.
-- **Keyboard (only while the window has focus):** arrows or numpad to move, 1–6 for abilities, `.` to wait, `g` to pick up, `Esc` to pause or close.
+- **Keyboard (only while the window has focus):** arrows or numpad to move, 1–6 for abilities, `.` to end the turn, `g` to pick up, `Esc` to pause or close.
 - Override bindings are set when the window opens and **always released** when it hides, when combat starts, or when the add-on encounters an error.
 
 ### 10.3 Downtime behavior
 
 - `/dreamfold` opens the game (from M1). A **minimap icon** comes in M7 (Decision 11). It uses LibDataBroker and LibDBIcon so that button collectors such as MinimapButtonButton and OneForAll can group it.
-- **Auto-pause and hide** when combat starts. Optional auto-hide when a dungeon or battleground queue pops, when entering an instance, or on a ready check.
+- **Auto-pause and hide** when combat starts. Optional auto-hide when a dungeon or battleground queue pops, when entering an instance, on a ready check, or on a summon (the same triggers Stone & Spire uses).
 - A small "paused" button stays up so the player can return with one click.
 
 ---
@@ -428,9 +449,9 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
 | M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and `DreamfoldRunDB` with `schemaVersion` and a migration chain; auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & movement** | Generated floor, FOV, click and keyboard movement, camera |
-| M3 | **Combat core** | One spec (Frost Mage), 3 monster archetypes, telegraphs, death |
-| M4 | **Run loop** | 8 floors + boss, save and resume, Hub, run history |
-| M5 | **Dream systems** | Instability, Dreamshifts, Arcane–Dream balance, 2 biomes |
+| M3 | **Combat core** | One spec (Frost Mage), Move + Action + Instant turns, full intent with outcome preview, 3 monster archetypes, death |
+| M4 | **Run loop** | 3 acts with routes and act bosses, rations and Camping, gold, vendors and bag, save and resume, Hub, run history |
+| M5 | **Dream systems** | 2 biomes; *instability, Dreamshifts and the Arcane–Dream balance are parked (§6); this milestone needs re-planning* |
 | M6 | **Launch roster** | All 5 v1 specs pass the identity checklist; 4 biomes; relics |
 | M7 | **Polish & release** | Logs and Guardian's Notes, bestiary, sound (with a listening pass, since sounds can't be verified automatically), settings (including the optional auto-hides of §10.3), daily seed and share line, LibDBIcon minimap icon checked with button collectors, final name-conflict check, CurseForge/Wago listing |
 
@@ -444,7 +465,7 @@ D1–D8 were settled live in a decision session on 2026-12-06, one at a time (D1
 |---|---|---|---|
 | D1 | **Grid art** (was Q3) | **Creatures:** static portraits on the grid (`SetPortraitTextureFromCreatureDisplayID`); live models only in panels (the one or two on screen at a time); custom archetype tokens only as a fallback (§5.3). **Terrain:** continuous Classic ground textures repeating every 4 tiles, with a soft dark rounded-rim grid overlay at 60% (§5.1). Tile picks per biome are made when each biome is built. | Spell and item icons don't read as creatures. In M0, live models failed the cost bar (−16% at 8 in the open zone) while static portraits cost about 0% at 24, drew as distinct images and clipped correctly. One texture per tile repeated the pattern every tile; continuous ground with a soft grid looked right. Cost numbers come from one PC. |
 | D2 | **Save and resume** (not in the original list) | The live run state is updated every turn; `/reload` resumes at the exact turn; a crash reverts to the last reload or logout. The floor-entry snapshot is dropped. | Restarting the floor on resume let players `/reload` out of a losing fight, which undoes permadeath. |
-| D3 | **Pet AI depth** (was Q2) | The pet acts on its own, with Attack, Guard and Hold stances (free, once per turn) and pet abilities that cost the hunter's turn or focus (§7.1). | Gives a positioning decision every fight without doubling the inputs per turn. |
+| D3 | **Pet AI depth** (was Q2) | The pet acts on its own, with Attack, Guard and Hold stances (free, once per turn) and pet abilities that cost the hunter's turn or focus (§7.1). *Updated 2026-12-07: pet abilities use the hunter's Action or Instant and cost Mana, because Forever Hunters use Mana.* | Gives a positioning decision every fight without doubling the inputs per turn. |
 | D4 | **Daily and shared seeds** (was Q5) | A daily seed from the server date and data version, any spec, first attempt counts, and a share line to paste into chat. Ships in M7. The guild leaderboard is deferred until after v1. | Needs no network code. The data version keeps "the same daily" actually the same. |
 | D5 | **Race, faction and class** (was Q4) | Any character can play any unlocked spec, with its own spec preselected. Race shows through the portrait, faction gets text touches, and there are no racials (§3.4). | Feels personal at no balance cost. Limiting specs by class would hurt alts and single-character players. |
 | D6 | **Name** (was Q6) | **Dreamfold of Karazhan** on the listing and title screen. Code identifiers stay `Dreamfold`. A quick web search on 2026-12-06 found no conflict; a final check is part of M7. | Saved-data and namespace names are fixed from day one, so the name had to be settled now. Karazhan is the most recognizable part of the pitch. |
@@ -457,8 +478,27 @@ M1 scoping decisions, settled live on 2026-12-07:
 |---|---|---|---|
 | D9 | **Where the add-on lives** | The `Dreamfold/` subfolder is the add-on and gets the junction. Docs, `Tools/` and `tests/` stay in the repository root. `AssetInventory.lua` moves to `Tools/` (§11.1). | The folder is exactly what ships, so packaging means zipping one folder, and the client never sees dev files. |
 | D10 | **Building `Assets.lua`** | Hand-curated keys with a meaning, added when the feature that uses them is built, each with candidates and a bundled fallback. `Tools/check_assets.lua` checks candidates against the inventory offline (§2.2). | A generated alias table has no meaning and no fallback chains, and those are what the registry is for. The inventory is still the existence check. |
-| D11 | **How the game is opened** | `/dreamfold` only during development. In M7, a minimap icon through LibDataBroker and LibDBIcon, checked with MinimapButtonButton and OneForAll on Forever (§10.3). | The user wants a best-practice icon that button collectors can group. That's what the LDB and LDBIcon pair provides, and it isn't needed while developing. |
+| D11 | **How the game is opened** | `/dreamfold` only during development. In M7, a minimap icon through LibDataBroker and LibDBIcon, checked with MinimapButtonButton and OneForAll on Forever (§10.3). "OneForAll" here means **OneForAll - Forever**, which includes its own minimap-button collector panel (confirmed in game by the user, 2026-12-07). | The user wants a best-practice icon that button collectors can group. That's what the LDB and LDBIcon pair provides, and it isn't needed while developing. |
 | D12 | **When tests start** | M1, with a hand-written runner of about 60 lines (`tests/run.lua`) under the bundled Lua 5.1; first tests cover save migrations and the registry resolver (§11.5). | Migrations protect players' saves from day one. No installs, unlike busted with LuaRocks on Windows, and M2 inherits a working runner. |
+
+Core-loop decisions, settled live in the design and research session on 2026-12-07 (M1 is on hold until the design pass is done):
+
+| # | Question | Outcome | Why |
+|---|---|---|---|
+| D13 | **Turn model** | A BG3-style hybrid: you explore freely; initiative starts when enemies spot you; each turn is Move + Action + Instant. Replaces the lockstep turns of the original draft. | Matches the rhythm the user wants. One hero with three turn slots makes each turn a meatier decision, and there are fewer inputs per floor, which suits flight paths. |
+| D14 | **Instability and friction systems** | **Parked** until the core loop is proven (§6). | They came from the original draft. The loop comes first, and carried-over HP plus scarce rations may give enough pressure. |
+| D15 | **Floor and run structure** | Compact floors: 3–5 rooms, 2–4 fights, 1–2 optional rooms. The exit offers two doors with visible modifiers. A run is 3 acts of about 3 floors, with an act boss each. | Short exploring that still leaves room for stealth openers, plus route planning like Slay the Spire's. Acts give stopping points that fit a flight. |
+| D16 | **Build engine** | Ability-driven, with HotS-style branching talents: a **fixed** tree per spec, about 6 tiers, a capstone, and a mid-run tier that teaches a new ability. Run variety comes from random gear, trinkets, relics and route modifiers. | Leveling through the kit is the WoW fantasy. A fixed tree is plannable; the research says it stays unsolved if the best pick depends on random context. |
+| D17 | **Gear** | 3 slots: the weapon (one item for the whole setup), armor (one stat and at most one effect), and an on-use trinket that takes the Instant, with a turn cooldown or a once-per-battle or once-per-floor limit. | Readable at 25 px, with no affix spreadsheet. The trinket is a fun button, like WoW's on-use trinkets. |
+| D18 | **Name of the bonus slot** | **Instant**: WoW's off-GCD concept. Slots are Move, Action and Instant. | WoW players already understand it, and it enables talents like Presence of Mind. |
+| D19 | **Enemy intent** | Full intent on every enemy (who and where), outcome preview on hover, and a rare "?" intent as a twist. Variety comes from telegraphed reinforcements and bonus objectives, never hidden dice. | With one hero, information is fairness, and the board can be read at a glance after a break. This is the lesson of Into the Breach and Slay the Spire. |
+| D20 | **Attrition** | HP carries over; resources reset every fight; no free recovery. Rations are the only healing: out of combat, about 30–35% each, start 2, cap 3. | Gives route choices and optional rooms real stakes, the WoW "drink between pulls" feel, and a decision about when to eat. The cap stops hoarding. |
+| D21 | **Meta-progression** | Variety first (specs, a 3rd talent choice per tier, item pools, routes, biomes, camp features), small capped power (starting gear options, belt slots, bigger bags), and about 10 ascension tiers. | Unlocks mean new ways to play. Permanent power wears down difficulty and turns skill into grinding (Rogue Legacy). |
+| D22 | **In-run economy** | Gold and vendor rooms that also sell weapons and armor. Gold is separate from the meta currency. | Lets players steer a build and adds the WoW merchant, without trading a run's survival against unlocks. |
+| D23 | **Combat consumables** | Utility only, never healing. A 2-slot belt; using one takes the Instant. 1–2 extra belt slots as meta unlocks. | Ways out of a bad turn that fit full intent, while healing stays with rations. |
+| D24 | **Inventory** | A 6-slot shared bag for spare gear and consumables. Sell at vendors only. Rations have their own stack. | Bag friction is core WoW (the user's call). Vendors along the route avoid the round-trip tedium the research warns about. |
+| D25 | **Camping** | A light ritual: once per floor, light a fire and get Camp Benefits from the camp features you own. Features are blueprint unlocks; campfire tiers add slots (1, 2, 3). | A real nod to Forever's camping system (campfire tiers, features, "Camp Benefits"). Forever's camps don't heal; healing from food is our addition. |
+| D26 | **Where detailed design lives** | DESIGN.md is the overview and decision log; detailed designs go in `docs/design/`. | Spec and content deep dives would push one file past 1,000 lines. |
 
 ---
 

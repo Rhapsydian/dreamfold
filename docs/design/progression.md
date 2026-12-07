@@ -1,0 +1,77 @@
+# Progression: talents, gear, relics and meta
+
+Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). Research behind it is in [research-notes.md](research-notes.md).
+
+**The build engine is ability-driven: a run is like leveling.** You start with a small spec kit and grow it through talents. Gear, trinkets, relics, consumables and route modifiers are the *random* layer that changes which talent path is best this run.
+
+## Talents (Heroes of the Storm style)
+
+- **Each spec has one fixed tree.** Every run offers the same tiers and the same choices. Players can plan and discuss builds ("Chain Frostbolt into Blizzard").
+- **About 6 tiers per run** (about 2 per act). Each has **3 choices** when fully unlocked, and you pick one.
+- **Most talents modify an ability,** for example "Frostbolt chains to a second target" or "Frost Nova leaves ice terrain."
+- **Some tiers teach a new ability.** One of those comes **mid-run**, so act 2 gets its own power spike (like HotS's level-10 heroic).
+- **One capstone tier,** a nod to Classic's 31-point talents. For Frost, a choice between Icy Veins, Cold Snap and Blizzard, say.
+- **Meta unlocks:** each tier opens with **2 choices**, and the 3rd unlocks through playing that spec, about **one unlock every 1–3 runs**, so a spec is fully open after **about 10–15 runs**. A 4th option per tier could come later.
+- **Rules for writing talents** (from HotS's balance history):
+  - **At least one option per tier depends on what you found this run,** such as your weapon type, a relic, or your trinket's cooldown. Fixed menus get solved when the best pick doesn't depend on the run.
+  - **Every talent has a number to tune.** No talents that are simply on or off.
+  - **No talent requires one specific talent in another tier.** Hard pairings lock in build paths.
+  - **At most one quest talent per spec,** early in the tree, so it pays off within the run (for example "kill 20 enemies with Frostbolt, then the upgrade activates").
+- **Balance tracking:** locally, record how often each talent is picked in its tier alongside the clear rate. A talent picked far more often than its siblings is a problem even if its win rate looks normal.
+- **Forever flavor:** the talent screen can use Forever's "gold medal" milestones (11/16/21/31 points) as visual markers.
+- **Content cost:** 6 tiers × 3 is **18 talents per spec, 90 for the v1 roster.** A 4th option per tier would make 24 per spec.
+
+## Gear: three slots
+
+- **Weapon:** one item covers the whole setup, whether sword and board, dual-wield, a two-hander or a staff.
+- **Armor:** one main stat and **at most one effect.** No comparing affixes.
+- **Trinket:** a fun **on-use** effect that takes your **Instant**. Each trinket has one limit:
+  - a cooldown of a set number of turns,
+  - once per battle,
+  - or once per floor.
+- **Starting gear options** are a small, capped meta unlock, mostly sidegrades. For example, Arms could start with a two-handed axe or sword and board.
+
+## Relics
+
+- **Run-defining passives,** found rarely: from elites, bosses, chests and vendors. They can be strange ("Your Frost Nova also plants flowers. Flowers heal you.").
+- **Rarity:** 50% common, 33% uncommon, 17% rare (Slay the Spire's proven split).
+- **Boss relics** are a separate pool, offered as a **pick 1 of 3**, often strong with a drawback.
+- **Name:** to be decided in the naming pass ("Reveries" and "Dreamshards" are on the list).
+
+## Consumables
+
+- **Utility only, never direct healing.** Healing stays with rations and Camping.
+- **Examples:**
+  - **Iron Grenade:** stun a small area.
+  - **Free Action Potion:** break a root or slow.
+  - **Swiftness Potion:** extra movement this turn.
+  - **Scroll of Protection:** a large shield for one turn.
+  - **Elixir of Fortitude:** temporary extra max HP for this fight.
+- **Using one takes your Instant,** so each turn you choose between your trinket and a consumable.
+- **Only the 2 belt slots can be used in combat.** Spares sit in the bag (see [core-loop.md](core-loop.md#bag-and-belt)).
+- **Sources:** vendors, chests, and some spec talents (engineering flavor for Warrior, poisons for Rogue).
+
+## Meta-progression
+
+The rule is **variety first, with only a little capped power.** A hero on run 50 is not meaningfully stronger than on run 1; there's simply much more possible.
+
+- **Variety unlocks:**
+  - **Specs,** the biggest reward.
+  - **Extra talent choices per tier** (see above).
+  - **New items** added to the drop pools: relics, trinkets, weapons, armor and consumables.
+  - **Route modifiers and biomes.**
+  - **Camp features (blueprints)** and **campfire tiers.**
+  - **Experiment Logs and Guardian's Notes** (story).
+- **Small, capped power:**
+  - starting gear options;
+  - 1–2 extra belt slots;
+  - bigger bags.
+- **Currency:** currently "Dream Residue," from the original draft and never discussed. It's due for a naming pass. Forever's own **Legacy** system (account challenges that earn points for unlocks) might inspire the name, though we shouldn't copy it.
+- **Ascension:** about **10 stacking tiers,** unlocked after your first win. Each adds **one rule change,** such as more elites, weaker rations, pricier vendors, a smaller belt, tougher enemy movesets, or a harder final boss. Both Slay the Spire 2 and Monster Train 2 cut back to about 10 tiers.
+
+## Still open
+
+- Exactly where talent tiers fall in a run.
+- Relic and currency names.
+- Drop rates and pricing.
+- How long unlocks take, measured in actual playtests.
