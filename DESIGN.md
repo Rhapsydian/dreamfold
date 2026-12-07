@@ -27,7 +27,7 @@ The player dives into these dreamfolds as a hero built on a WoW: Forever class a
 ### 2.1 Target client: WoW: Forever
 
 - Forever uses the **modern mainline UI architecture** (about the 12.1.5-era API), not the legacy Classic Era API. Use modern add-on references and code patterns.
-- **Interface number:** read it in the Forever client with `/dump select(4, GetBuildInfo())` and put it in the TOC. Don't copy retail's number.
+- **Interface number: `16001`** (confirmed by the M0 probe on client 1.60.1, build 71309). Recheck it with `/dump select(4, GetBuildInfo())` after each Forever patch. Don't copy retail's number.
 - **Midnight-era combat restrictions** almost certainly apply. They don't matter here: Dreamfold never reads live combat data. All game logic is self-contained.
 
 ### 2.2 Asset availability (the main risk)
@@ -39,8 +39,14 @@ Rules:
 - **Classic-era art first.** Original-era spell and item icons, original zone textures (Deadwind Pass, Duskwood, Moonglade, Ashenvale, Felwood), original creature models and Classic UI art.
 - **All asset references go in one registry** (`Data/Assets.lua`). No raw file IDs or paths anywhere else in the code.
 - **Every entry has a fallback**, ending with a bundled custom texture that is guaranteed to exist.
-- **Check at load time.** `Texture:SetTexture()` reports whether the file loaded. On failure, the registry moves down the fallback chain and logs the miss.
-- **Model display IDs need manual checking.** A missing display ID doesn't fail cleanly. Each monster also has an icon-based portrait as a fallback.
+- **Check at load time, with signals that actually work in Forever** (measured in M0):
+  - `Texture:SetTexture()` returns true, and `IsObjectLoaded()` reports loaded, **even for files that don't exist**. Neither can be trusted.
+  - Setting a texture **by path** and reading `GetTextureFileID()` works: a real path resolves to its file ID, a missing one to nothing. Icons and Classic UI art can be checked this way.
+  - Ground tilesets don't resolve by path, so tiles are referenced by file ID and were verified by eye in M0.
+  - For creatures, `GetModelFileID()` after `SetDisplayInfo()` returns nothing for a missing display.
+  - Sounds can't be checked: `PlaySoundFile` reports success for nonsense file IDs, and paths don't play at all.
+  On failure, the registry moves down the fallback chain and logs the miss.
+- **The verified inventory** from M0 is `Data/AssetInventory.lua` (generated, reference only), with the summary in `Tools/probe_report.md`.
 - **Signature visuals are custom art.** Dream and arcane biome tilesets and the instability effects ship with the add-on, so the game's identity can't be broken by a client update.
 
 ### 2.3 Add-on platform limits
@@ -122,6 +128,11 @@ Hub (the Sealed Vault)
 - Tile grid, about **24×16 visible**; a floor is up to roughly 48×32, with the camera scrolling.
 - Generation: rooms and corridors (BSP or room placement) as the base, then a **biome pass** that adds features, and a **dream pass** that applies instability modifiers.
 - **Seeded RNG.** Every run has a seed, shown to the player, so runs can be shared and bugs reproduced. Use a custom PRNG (xorshift or similar), not `math.random`, so results are identical across clients.
+- **Ground rendering (Decision 1, prototyped in M0 with `/probe ground`):**
+  - **Continuous ground.** Each 25 px tile shows its own piece of a ground texture laid over the whole floor: wrap mode `REPEAT`, with texture coordinates from the tile's grid position. The texture **repeats every 4 tiles**. Squeezing a whole texture into each tile repeated the pattern every tile and looked wrong.
+  - **Grid overlay:** one repeating texture over the whole floor, **soft dark at 60%**: a rounded rim that darkens toward each tile's edge, clear in the middle. It's our own art (`GridSoftDark.tga`, 64 px), so it ships with the add-on.
+  - Walls use the biome's rock texture, darkened with a vertex color.
+  - **Which tiles each biome uses is decided per biome when it's built** (M5–M6), with the same in-client picker.
 
 ### 5.2 Biomes
 
@@ -141,7 +152,8 @@ Each floor rolls a biome weighted by the run's **Arcane–Dream balance** (secti
   - *Brute* (closes distance, hits hard), *Skirmisher* (hit and retreat), *Caster* (ranged, telegraphed spells), *Swarmer* (weak, in packs), *Warden* (guards a room), *Echo* (copies one of the player's abilities).
 - Display:
   - **Panels** (player, targeted monster, NPC and dream-echo dialogue) use real portraits: the player's own portrait, plus live model frames for creatures.
-  - **On the grid**, either small live model frames or custom archetype tokens tinted by biome. **Pending the M0 model-frame cost test** (§11.4, Decision 1). Spell and item icons aren't used for creatures.
+  - **On the grid**, creatures are **static portraits** from `SetPortraitTextureFromCreatureDisplayID` (Decision 1). The client renders them at runtime, so nothing of Blizzard's is shipped. They come out as round, head-and-shoulders tokens and cost almost nothing to draw. Live models aren't used on the grid; 8 of them cost 16% of the frame rate in M0.
+  - **Fallback:** a custom archetype token tinted by biome, only for a display that fails to render. Spell and item icons aren't used for creatures.
 - Dream logic justifies mixing creatures from anywhere in the original world.
 - **Fold Heart bosses** end a run: one per biome, with a multi-phase telegraphed attack pattern.
 
@@ -347,10 +359,13 @@ Dreamfold/
     Input.lua         -- override bindings, mouse handling
     Hub.lua
   Media/
-    Textures/         -- custom tiles (TGA/BLP), fallback art
+    Textures/         -- custom tiles (TGA/BLP), grid overlay, fallback art
     Sounds/           -- optional custom OGG
-  Tools/
+  Tools/              -- dev only, not shipped
     AssetProbe/       -- separate dev-only add-on (section 11.4)
+    build_candidates.lua, candidate_rules.lua, display_candidates.lua
+    convert_probe.lua -- AssetProbe results → Data/AssetInventory.lua + probe_report.md
+    lua/, listfile/   -- Lua 5.1 interpreter and downloaded data (not committed)
 ```
 
 ### 11.2 Key principles
@@ -372,17 +387,19 @@ Dreamfold/
 - The live run state is kept in `DreamfoldRunDB` and updated every turn (Decision 2): seed, floor index, the list of tile changes since generation, entities, player and pet state, instability, and the **RNG state**. Saving the RNG state keeps a resumed run deterministic, which the seed-replay test depends on.
 - Store the floor as the seed plus its changes where practical. If that turns out to be awkward, storing the full 48×32 floor is acceptable (a few tens of KB).
 
-### 11.4 AssetProbe (build this first)
+### 11.4 AssetProbe (M0, done 2026-12-07)
 
-A separate dev-only add-on that runs in the Forever client:
+A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns folder with a directory junction) that runs in the Forever client:
 
-1. Loads a list of candidate textures, icons, display IDs and sound kits from `AssetProbe/Candidates.lua`.
-2. Tests each one: texture load result; model frames shown one by one for a manual pass/fail; sounds played on demand.
-3. **Model-frame cost test** (decides Decision 1). Spawn N small model frames at 25 px and then 40 px, for N = 1, 4, 8, 16, 24, using mixed display IDs, with idle animation both on and frozen. Log average and minimum FPS for each setup, in a city and in an open zone, compared with the add-on closed. Then put the models in a scrolling, clipped parent, pan it, and check the edges by eye for clipping. **Pass:** at N = 8, frozen animation and 25 px, the FPS drop is under 10% and nothing clips. If it passes, creatures on the grid are model frames; if it fails, they're custom tokens.
-4. Writes the results to `AssetProbeDB` (SavedVariables).
-5. A small script outside the game converts that output into a verified `Data/Assets.lua`.
+1. **Candidates** (`Candidates.lua`) are generated by `Tools/build_candidates.lua`:
+   - files (icons, frame art, ground tiles, sounds) come from the verified community listfile (`wowdev/wow-listfile`);
+   - creature display IDs come from Forever's own `CreatureDisplayInfo` and `CreatureModelData` tables (wago.tools, branch `wowf`), resolved from a curated list of creature types per biome and archetype.
+2. **`/probe auto`** self-checks each signal against a known-good and a nonsense asset, then tries every candidate by file ID and by path. Displays are checked as live models and as static portraits.
+3. **Review screens:** `/probe models` (gallery), `portraits` (are 8 portraits distinct?), `tiles` (do ground textures draw?), `clip` (do models stay inside a scrolling, clipped parent?), `ground` (continuous ground and grid overlay prototype).
+4. **`/probe cost <label>`** measures FPS for N = 1, 4, 8, 16, 24 creatures at 25 and 40 px, as live models (animation on and frozen) and as static portraits, against a baseline. It was run in a city and in an open zone. **Pass bar:** at N = 8, 25 px, the FPS drop is under 10%.
+5. Results go to `AssetProbeDB`. `Tools/convert_probe.lua` turns them into `Data/AssetInventory.lua` and `Tools/probe_report.md`. The semantic registry `Data/Assets.lua` (keys and fallback chains) is built from the inventory in M1.
 
-**Probe scope (Decision 1):** ground textures for the four biomes that use Classic art; icons for abilities, items and UI; Classic frame art; sound kits; and creature display IDs. Spell and item icons aren't candidates for terrain or creatures, so they don't need testing for that.
+**Results:** 4,154 icons, 399 frame art and 87 ground tiles verified; 134 of 136 creature displays usable. Live models failed the cost bar (−16% at 8 in the open zone); static portraits cost about 0% even at 24. Both clipping setups held. Full numbers are in `Tools/probe_report.md`. They come from one PC and only apply to it.
 
 ### 11.5 Testing
 
@@ -396,24 +413,24 @@ A separate dev-only add-on that runs in the Forever client:
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | **Asset probe** | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
+| M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
 | M1 | **Skeleton** | TOC, main frame, slash command, SavedVariables, auto-pause on combat |
 | M2 | **Grid & movement** | Generated floor, FOV, click and keyboard movement, camera |
 | M3 | **Combat core** | One spec (Frost Mage), 3 monster archetypes, telegraphs, death |
 | M4 | **Run loop** | 8 floors + boss, save and resume, Hub, run history |
 | M5 | **Dream systems** | Instability, Dreamshifts, Arcane–Dream balance, 2 biomes |
 | M6 | **Launch roster** | All 5 v1 specs pass the identity checklist; 4 biomes; relics |
-| M7 | **Polish & release** | Logs and Guardian's Notes, bestiary, sound, settings, daily seed and share line, final name-conflict check, CurseForge/Wago listing |
+| M7 | **Polish & release** | Logs and Guardian's Notes, bestiary, sound (with a listening pass, since sounds can't be verified automatically), settings, daily seed and share line, final name-conflict check, CurseForge/Wago listing |
 
 ---
 
 ## 13. Decisions
 
-Settled live in a decision session on 2026-12-06, one at a time. Each entry gives the outcome and the main reason for it.
+Settled live in a decision session on 2026-12-06, one at a time (D1 finished with the M0 results on 2026-12-07). Each entry gives the outcome and the main reason for it.
 
 | # | Question | Outcome | Why |
 |---|---|---|---|
-| D1 | **Grid art** (was Q3) | **Open, pending the M0 model-frame cost test** (§11.4). Creatures use real portraits in panels either way. On the grid they're live model frames if the test passes, or custom archetype tokens if it fails. The proposal for terrain is cropped Classic zone ground textures with custom fallbacks, also checked in M0. | Spell and item icons don't read as creatures. Live model frames look the most authentic but have unknown cost and clipping risk inside a scrolling grid. |
+| D1 | **Grid art** (was Q3) | **Creatures:** static portraits on the grid (`SetPortraitTextureFromCreatureDisplayID`); live models only in panels (the one or two on screen at a time); custom archetype tokens only as a fallback (§5.3). **Terrain:** continuous Classic ground textures repeating every 4 tiles, with a soft dark rounded-rim grid overlay at 60% (§5.1). Tile picks per biome are made when each biome is built. | Spell and item icons don't read as creatures. In M0, live models failed the cost bar (−16% at 8 in the open zone) while static portraits cost about 0% at 24, drew as distinct images and clipped correctly. One texture per tile repeated the pattern every tile; continuous ground with a soft grid looked right. Cost numbers come from one PC. |
 | D2 | **Save and resume** (not in the original list) | The live run state is updated every turn; `/reload` resumes at the exact turn; a crash reverts to the last reload or logout. The floor-entry snapshot is dropped. | Restarting the floor on resume let players `/reload` out of a losing fight, which undoes permadeath. |
 | D3 | **Pet AI depth** (was Q2) | The pet acts on its own, with Attack, Guard and Hold stances (free, once per turn) and pet abilities that cost the hunter's turn or focus (§7.1). | Gives a positioning decision every fight without doubling the inputs per turn. |
 | D4 | **Daily and shared seeds** (was Q5) | A daily seed from the server date and data version, any spec, first attempt counts, and a share line to paste into chat. Ships in M7. The guild leaderboard is deferred until after v1. | Needs no network code. The data version keeps "the same daily" actually the same. |
@@ -426,10 +443,16 @@ Settled live in a decision session on 2026-12-06, one at a time. Each entry give
 
 ## 14. References to verify in the client
 
-- The exact Forever interface number (`GetBuildInfo`)
-- Which Classic-era spell icons exist for each v1 spec's ability list
-- Display IDs for candidate monsters in each biome
-- Model-frame render cost and clipping inside a scrolling grid (§11.4)
-- Classic zone ground textures for terrain, and how they look cropped to about 25 px
-- Classic UI frame textures (dialog borders, backgrounds)
-- Sound kits for hits, spells, level up, UI clicks
+Checked in M0 (see `Tools/probe_report.md`):
+
+- [x] The exact Forever interface number: `16001`
+- [x] Classic-era spell and item icons: 4,154 verified, which covers every v1 spec's ability icons
+- [x] Display IDs for candidate monsters in each biome: 134 usable
+- [x] Model-frame render cost and clipping inside a scrolling grid
+- [x] Classic zone ground textures for terrain at 25 px: all 87 draw; continuous ground with a soft grid looks right
+- [x] Classic UI frame textures (dialog borders, backgrounds): 399 verified
+
+Still open:
+
+- [ ] Sounds for hits, spells, level up and UI clicks: can't be verified automatically; listening pass in M7
+- [ ] Recheck the interface number and a sample of assets after each Forever patch
