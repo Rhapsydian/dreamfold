@@ -141,7 +141,7 @@ Death or victory → meta currency + logs + unlocks → Hub
 
 ### 5.2 Biomes
 
-Each floor rolls a biome weighted by the run's **Arcane–Dream balance** (section 6.2).
+**Each act draws from its own biome pool** (Decision 31): act 1 from **Memories**, act 2 from **Dream or Arcane**, act 3 from **Corruption**. The three biomes are rolled at the start of a run, shown, and fixed. Every biome has the shared six types, 2 signature enemies, a mechanic, elites and a boss (Decision 32). Rosters, the pools and the biomes still waiting on the second probe round (Frozen Reverie, Ashen Memory, Drowned Memory, Primordial Dream, Blighted Echo) are in [enemies.md](docs/design/enemies.md). The table below is the original four, and its mechanics have since been reworked there.
 
 | Biome | Feel | Main art sources (Classic-era first) | Signature mechanic |
 |---|---|---|---|
@@ -449,6 +449,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
+| M0b | **Asset probe, round 2** (planned) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)) |
 | M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and `DreamfoldRunDB` with `schemaVersion` and a migration chain; auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & movement** | Generated floor, FOV, click and keyboard movement, camera |
 | M3 | **Combat core** | One spec (Frost Mage), Move + Action + Instant turns, full intent with outcome preview, 3 monster archetypes, death |
@@ -505,6 +506,12 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D28 | **Frost's mana** | A fight budget (100) with slow regen (+5 per turn); Evocation is a learn option. Base Move is 4 for every spec. | Keeps WoW's mana-bar feel without leaving you with nothing to cast. Rage builds, Energy refills each turn, and Mana is a slowly refilling budget. |
 | D29 | **Starting kit** | Frost starts with Frostbolt, Ice Lance, Frost Nova and Blink. **The norm for every spec is 4 starting abilities: 3 core and 1 movement** (the user's call). | A spec must be recognizable within 3 turns, which needs both the damage loop and the control and escape tools from the first fight. |
 | D30 | **Talent tier template** | T1 modify, T2 learn, T3 modify, T4 capstone (after the act 2 boss), T5 modify, T6 mastery (capstone upgrades). 22 talents per spec. The Frost tree was drafted and accepted as written. | Every act ends with a power spike. The capstone comes late enough to respond to what the run has given you. |
+| D31 | **Biomes and acts** | More than the original 4 biomes. Each act draws from its own pool (Memories, then Dream or Arcane, then Corruption); the run rolls them at the start and fixes them. The Mana Rift uses desaturated, tinted textures. | Keeps the story's arc (real memories, then the Dream or Arcane layer, then the corruption underneath) while variety grows with every biome added. Biome count depends on which textures the client supports. |
+| D32 | **What a biome contains** | The shared six types with biome portraits, plus 2 signature enemies, 1 biome mechanic, 1–2 elites and 1 boss. | Players learn the types once, biomes still play differently, and adding a biome is a fixed, bounded amount of work. |
+| D33 | **Enemy scaling** | Moveset ranks I–III (one new trick per act that can be telegraphed), about +25% stats per act, and fights mix more types over time. Elites are handcrafted per biome, one rank above the act, and always drop a relic. | New verbs rather than bigger numbers keep the board readable and put act 3 talents to work. |
+| D34 | **Boss template** | 2×2 tiles, 3 phases (100/66/33% HP) each adding one move, 8–12 rounds, full intent, phase changes telegraphed, uses the biome's mechanic. | The climax of each act should look and fight differently, while each phase stays easy to read. |
+| D35 | **Who the bosses are** | Each boss is its fold's **Heart** (the circle's anchor), taking the form of that memory's echo: a canon figure where natural (Moroes, Emeriss), an original form otherwise. Medivh is kept out of the boss pool. "Fold Heart" came from the original draft and goes in the naming pass. | Recognition moments where they're strongest, a consistent story hook for the Experiment Logs, and canon figures only ever as echoes. |
+| D36 | **First roster** | Vault of Echoes, Verdant Hush, Mana Rift and Nightmare Bloom drafted and accepted as written. A second probe round (M0b) comes before more biomes. | These four use textures already verified in M0; the rest need the client checked first. |
 
 ---
 

@@ -1,0 +1,160 @@
+# Enemies, biomes and bosses
+
+The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). The roster below is a **first draft** for review. Every number is a placeholder. The portraits come from the creature displays verified in M0 (`Tools/AssetInventory.lua`); anything marked *probe* still needs the second probe round.
+
+## Structure
+
+- **Acts draw from biome pools** (D31). At the start of a run, one biome is rolled from each act's pool. It's shown to the player and fixed for the run.
+
+  | Act | Pool | Biomes (✓ means its textures are verified) |
+  |---|---|---|
+  | 1 | **Memories** of real places | Vault of Echoes ✓ · Frozen Reverie *(probe)* · Ashen Memory *(probe)* · Drowned Memory *(probe)* |
+  | 2 | **Dream or Arcane** | Verdant Hush ✓ · Mana Rift ✓ (tinted) · Primordial Dream *(probe)* |
+  | 3 | **Corruption** | Nightmare Bloom ✓ · Blighted Echo *(probe)* |
+
+  **Stitched Fold** shows up as a rare floor variant in any act.
+- **What each biome contains** (D32):
+  - the **six shared types**, shown with that biome's portraits;
+  - **2 signature enemies**;
+  - **1 biome mechanic**;
+  - **1–2 elites**;
+  - **1 boss**.
+- **Scaling** (D33): each type has **ranks I, II and III**, one per act, and each rank adds one new trick that can be telegraphed. Stats grow about 25% per act. Fights mix more types as the run goes on.
+- **Elites:**
+  - handcrafted per biome, fighting one rank above the current act;
+  - they bring 1–2 helpers and always drop a relic;
+  - random elite affixes are a possible future ascension tier.
+- **Bosses** (D34, D35):
+  - **2×2 tiles** (a 50 px portrait).
+  - **Three phases**, at 100%, 66% and 33% HP, each adding one move. A phase change is telegraphed a turn ahead.
+  - **Fights run 8–12 rounds**, and each boss uses its biome's mechanic.
+  - **Every boss is its fold's Heart:** the circle's anchor for that fold. It takes the form of that memory's echo: a canon figure where one fits naturally, an original form where none does. The name follows the pattern *"Echo of X, Heart of the Y."* Medivh is kept out of the boss pool and saved for the story reveal.
+  - Destroying the Heart collapses the fold and ends the act.
+
+## The six shared types, ranks I–III
+
+| Type | Rank I (act 1) | Rank II adds (act 2) | Rank III adds (act 3) |
+|---|---|---|---|
+| **Brute** | A heavy melee hit | **Charge:** rushes 3 tiles in a telegraphed line and hits whatever it reaches | **Cleave:** its hit also strikes the tiles beside its target (your pet, too) |
+| **Skirmisher** | Hits, then steps back 2 tiles | **Pounce:** leaps up to 3 tiles to a marked tile, then hits | **Hamstring:** its hit roots you for your next turn |
+| **Caster** | A bolt at a marked tile | **Marks two tiles;** only one gets hit, and you have to guess which to leave | **Ward:** shields an ally below 50% HP instead of attacking |
+| **Swarmer** | A weak hit; comes in packs of 2–3 | **Pack Tactics:** +1 damage for each other Swarmer next to you | **Rally:** when one dies, the rest gain +1 Move next turn |
+| **Warden** | Guards a room or objective and won't chase past it | **Bulwark:** allies next to it take 3 less damage | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
+| **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your movement ability | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |
+
+## Vault of Echoes (act 1 · Memories)
+
+- **Feel:** Karazhan's ruined halls and libraries. Textures from Deadwind Pass and Duskwood ✓.
+- **Shared types:**
+  - Brute: flesh golem / gargoyle
+  - Skirmisher: worgen / darkhound
+  - Caster: skeleton mage / necromancer
+  - Swarmer: rat / skeleton
+  - Warden: wight / shade
+  - Echo: ghost / banshee
+- **Mechanic, Restless Furnishings:** marked props (bookcases, chairs, candelabras) **slide 2 tiles in a telegraphed line**, hitting whatever they reach and stopping as walls. Clever players line enemies up in front of them.
+- **Signature enemies:**
+  - **Spectral Servant** (ghost): a Skirmisher that **moves through props and walls.** Its intent shows the path it will take.
+  - **Fallen Delver** (ghost): **the echo of a hero from your own run history** who died in a Vault. It uses that spec's starting kit, at low stats. (This is the original draft's "echoes of past runs" idea.)
+- **Elites:**
+  - **Stone Gargoyle:** a Warden that **turns to stone** (immune) every other turn, shown in its intent.
+  - **Bone Choir Necromancer:** a Caster that raises a skeleton each turn from a marked corpse tile.
+- **Boss: *Echo of Moroes, Heart of the Vault*** (portrait *probe*).
+  - **Fallback:** the original *Steward's Echo*, a wight portrait, if Forever lacks Karazhan's models.
+  - **Phase 1:** cane strikes, and **Vanish** (it reappears on a marked tile).
+  - **Phase 2:** summons **dinner guests**, 2 echo adds with their own simple patterns.
+  - **Phase 3:** the furniture storm. Every prop slides each round, on telegraphed lines.
+
+## Verdant Hush (act 2 · Dream)
+
+- **Feel:** a peaceful Emerald Dream glade. Moonglade and Dream textures ✓.
+- **Shared types:**
+  - Brute: ent / dire furbolg
+  - Skirmisher: cat / stag
+  - Caster: dryad / keeper of the grove
+  - Swarmer: wisp / firefly / lasher
+  - Warden: ancient protector / ancient of war
+  - Echo: faerie dragon / ghost owl
+- **Mechanic, Sleepers:**
+  - **Many enemies start asleep** (a "Zzz" intent).
+  - **Abilities make noise** in a radius shown on hover: Frost Nova is loud, Frostbolt is quiet. Noise wakes the sleepers it reaches.
+  - Stealth and careful targeting shine here.
+- **Signature enemies:**
+  - **Lullaby Dryad:** a Caster whose song marks tiles. **Ending your turn on one puts you to dream-sleep** (no Move next turn).
+  - **Thornheart Lasher:** rooted in place, it **grows vines that block a marked corridor** every 2 turns (regrowing tiles).
+- **Elites:**
+  - **Ancient of War:** wakes every sleeper in the room when its HP crosses 50%.
+  - **Keeper of the Grove:** heals sleeping allies.
+- **Boss: *The Unwaking Ancient, Heart of the Hush*** (an original form; ancient protector ✓, at 2×2).
+  - **Phase 1:** root slams on marked tiles.
+  - **Phase 2:** the grove wakes, and sleepers rise each round.
+  - **Phase 3:** **the dream deepens.** Half the arena becomes dream-sleep tiles, with the safe paths telegraphed.
+
+## Mana Rift (act 2 · Arcane)
+
+- **Feel:** fractured arcane space. Dream and Moonglade textures, **desaturated and tinted violet**, plus additive glow cracks. *The probe round measures the cost.*
+- **Shared types:**
+  - Brute: mana fiend / arcane golem
+  - Skirmisher: mana wyrm
+  - Caster: flying book / mana fiend
+  - Swarmer: lesser mana fiend / arcane anomaly
+  - Warden: stone golem
+  - Echo: arcane void wraith
+- **Mechanic, Leylines:**
+  - **Paired teleport pads:** any unit that steps on one comes out at the other.
+  - **Mana surges** mark tiles a turn ahead. Whoever **ends a turn on a surge tile deals +50% damage** next turn, and that includes enemies.
+- **Signature enemies:**
+  - **Mana Wyrm:** its hits **drain 10 of your resource.** That's scary for casters, and a reason to kill it first.
+  - **Phase Anomaly:** **teleports to a marked tile** every turn. You have to predict where it will be.
+- **Elites:**
+  - **Arcane Golem:** every 3rd spell that hits it charges a **discharge** around it, telegraphed.
+  - **Greater Mana Fiend:** feeds on surges.
+- **Boss: *The Unbound Formula, Heart of the Rift*** (an original form, the circle's own failed construct; arcane golem ✓, at 2×2).
+  - **Phase 1:** arcane barrages along marked lines.
+  - **Phase 2:** **splits** into 3 anomalies that rejoin if left alive for 3 turns.
+  - **Phase 3:** **rift collapse.** The pads reshuffle every round, and their new links are shown a turn ahead.
+
+## Nightmare Bloom (act 3 · Corruption)
+
+- **Feel:** dream corruption. Felwood and Duskwood blight ✓.
+- **Shared types:**
+  - Brute: felbeast / nightmare steed
+  - Skirmisher: satyr / felhound
+  - Caster: dreadlord / imp
+  - Swarmer: larva / fel bat
+  - Warden: infernal / doomguard
+  - Echo: fog creature
+  - *Note: much of this pool is fel-demonic rather than Emerald Nightmare. The probe round should look for nightmare-themed creatures (corrupted dragonkin, whelps) to rebalance it.*
+- **Mechanic, Spreading Corruption:**
+  - Corruption tiles **spread every round**, and next round's tiles are shown ahead.
+  - **Enemies standing on corruption deal +2 damage.**
+  - **Some enemies show "?" intent,** the act's twist.
+- **Signature enemies:**
+  - **Dreamrender** (satyr): shows a **"?" intent** that reveals itself at the start of its turn. You plan for the worst case.
+  - **Bloom Larva:** when it dies, it **leaves corruption** on its tile and the tiles around it.
+- **Elites:**
+  - **Nightmare Steed:** a Brute-rank charger that **leaves a corruption trail** behind it.
+  - **Dread Whisperer** (dreadlord): turns one of your belt consumables into "?" until the fight ends.
+- **Boss: *Echo of Emeriss, Heart of the Bloom*** (green dragon portrait *probe*; fallback: an original *Bloom-Wyrm*).
+  - **Phase 1:** breath cone, plus a tail sweep behind it.
+  - **Phase 2:** **putrid mushrooms** sprout on marked tiles (a nod to Classic's Emeriss). They burst into corruption.
+  - **Phase 3:** **the Nightmare floods.** Most of the arena corrupts, leaving only the telegraphed safe tiles.
+
+## For the second probe round
+
+- **Biome ground tiles:**
+  - Winterspring and Dun Morogh (Frozen Reverie);
+  - Searing Gorge and Burning Steppes (Ashen Memory);
+  - Swamp of Sorrows and Dustwallow (Drowned Memory);
+  - Un'Goro (Primordial Dream);
+  - the Plaguelands (Blighted Echo).
+- **Creature displays for those biomes**, plus nightmare-themed creatures for the Bloom.
+- **Boss portraits:** Moroes, Attumen, and the four Dragons of Nightmare (Emeriss, Lethon, Taerar, Ysondre), each with a fallback.
+- **Cost of the tinting trick:** measure desaturate plus tint, and additive glow layers, for the Mana Rift.
+
+## Still open
+
+- Numbers (HP, damage, rounds), and how many enemies of each type appear per fight in each act.
+- How Echo-type enemies (and the Fallen Delver) are shown when they copy an ability.
+- Stitched Fold rules.
+- How many biomes v1 ships, which depends on the probe round.
