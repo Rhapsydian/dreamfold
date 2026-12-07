@@ -89,8 +89,5 @@ Death or victory → meta currency → Hub unlocks
 
 ## Still open
 
-- Catalog of rooms, events and route modifiers.
-- What a Rest door and a shrine actually do.
-- Vendor services.
-- Exact floor counts per act.
+- Exact floor counts per act. Rooms, events, route doors, shrines, rest sites and vendors are now in [rooms.md](rooms.md).
 - The Hub: what's in it and how it's presented.

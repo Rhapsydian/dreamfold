@@ -1,0 +1,144 @@
+# Rooms, events and route modifiers
+
+The structure was settled live on 2026-12-07 (Decisions D37–D41 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). The catalogs below are a **first draft** for review, and every number is a placeholder. This builds on [core-loop.md](core-loop.md).
+
+## Floor anatomy (D37)
+
+```
+entry ─▶ [path fight] ─▶ [path fight] ─▶ exit (2 doors)
+              │                │
+         [side room]      [side room] [side room]
+```
+
+- **The required path:** entry, then **2 path fights**, then the exit. The exit unlocks once both path fights are cleared.
+- **Side rooms (1–3)** branch off the path. **Each side door shows an icon** for what's behind it, so you choose with full information.
+- **Each floor has 2–4 fights:** the 2 required ones plus any optional fights or elites you take.
+- **No stealth-skipping.** Stealth decides *how* a fight starts (the Rogue's ambush opener), not whether it happens.
+- **Camping** works anywhere on the floor once the room you're in is clear (once per floor; see [core-loop.md](core-loop.md#between-fights)).
+
+## Side rooms
+
+| Icon | Room | What it gives |
+|---|---|---|
+| ⚔ | **Optional fight** | A normal fight with better loot or gold than a path fight |
+| ☠ | **Elite** | A biome elite plus 1–2 helpers ([enemies.md](enemies.md)); always drops a relic |
+| ▣ | **Chest** | Gold or an item. Variants: **locked** (the key drops from this floor's path fight) or **cursed** (a better item with a drawback written on the chest) |
+| ✦ | **Shrine** | Choose 1 of 2 blessings for the rest of the act (see below) |
+| ⚖ | **Vendor** | A shop (see below) |
+| ? | **Event** | A dream-echo encounter (see below) |
+| ⚑ | **Trial** *(later)* | A small challenge on the grid with a reward; uses the combat engine |
+
+### Shrines
+
+Each shrine offers **2 blessings, and you take 1.** A blessing lasts the rest of the act. Some examples:
+
+- **Shrine of Elune:** +1 Move.
+- **Shrine of the Arcane:** start every fight with +20 of your resource.
+- **Shrine of the Earthmother:** rations heal an extra 10% of max HP.
+- **Shrine of the Watcher:** your Camp Benefits also apply to the fight after next.
+- **Nightmare shrine** (Corruption biomes only): a strong blessing with a written drawback, e.g. "+25% damage; corruption tiles also harm you."
+
+### Vendors
+
+- **Stock:** 2 gear pieces, 1 trinket, 1 relic, 2 consumables, and rations.
+- **Services:**
+  - **Sell:** the only place to sell (D24).
+  - **Restock:** reroll the stock for gold. The price rises with each reroll.
+  - **Cleanse:** remove a drawback from a cursed item or a boss relic.
+- **Each vendor is a dream-echo merchant:**
+  - a **goblin trader** sells cheap goods and buys back at the best prices;
+  - a **Darkmoon peddler** stocks odd trinkets;
+  - the **circle's quartermaster** carries an arcane-leaning stock and the occasional Experiment Log.
+
+## Rest sites (D40)
+
+There's a rest site **before every act boss**, and one can also appear as a door reward. **Choose one:**
+
+- **Rest:** restore about 40% of max HP.
+- **Temper:** raise one equipped item by one quality step (see Gear quality below). **This stops at Epic.**
+- **Forage:** refill rations to the cap and add 1 consumable to your bag.
+
+## Gear quality and legendaries (D41)
+
+| Quality | Weapon and armor | Trinket |
+|---|---|---|
+| Common (white) | Main stat | Base effect |
+| Uncommon (green) | Main stat ↑ | Shorter cooldown |
+| Rare (blue) | Main stat ↑↑ | Stronger effect |
+| **Epic** (purple) | Main stat ↑↑, and **the item's dormant effect wakes up** | **A second line** added to its effect |
+| **Legendary** (orange) | **A unique effect that changes how you play** | The same |
+
+- **Every weapon and armor piece has a dormant effect,** shown greyed out in its tooltip from the start ("Epic: every 3rd hit applies a Chill"). You always know what you're tempering toward.
+- **Effects are deterministic:** "every 3rd hit" or "the first spell each fight," never a percent chance.
+- **Normal Tempering stops at Epic.**
+- **Legendaries are found** (act bosses, rare events, Trials), **or tempered under a special condition:**
+  - **Heart Ember:** an act boss's relic pick *sometimes* (rarely) offers a **Heart Ember**, a shard of the destroyed fold Heart, in place of one of the boss relics. Taking it means giving up that relic.
+  - **A Heart Ember plus Temper at a rest site turns one Epic into its Legendary form.**
+  - **Event chains** (see Events) can also end in a Legendary or a Heart Ember.
+  - You can wear at most one Legendary.
+- **Legendaries are tied to a slot** (a legendary weapon changes your attacks), while relics are broad passives, so the two don't overlap.
+
+## Route doors (D38)
+
+The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may carry **one twist**: a rule for that floor that adds risk. **A door with a twist pays more:** it gives a second reward, or a better version of the same one.
+
+**Rewards:**
+- a relic;
+- a gold cache;
+- rations (refill to cap);
+- a vendor on the path;
+- a rest site;
+- a consumable cache;
+- an item (a gear piece of the next quality up).
+
+**Shared twists:**
+
+| Twist | Rule for that floor |
+|---|---|
+| **Elite on the Path** | One path fight becomes an elite |
+| **Darkness** | Sight range is halved, and enemies are revealed only within 3 tiles |
+| **Bounty** | Double gold, but enemies fight one rank higher |
+| **Echoing** | A Fallen Delver hunts you and joins one fight |
+| **Lean Times** | Rations heal half as much |
+
+**Biome twists:**
+
+| Biome | Twist | Rule for that floor |
+|---|---|---|
+| Vault of Echoes | **Haunted** | Furniture slides every round, not just when telegraphed |
+| Verdant Hush | **Deep Slumber** | Every enemy starts asleep, but they all wake together at the first noise |
+| Mana Rift | **Surging** | New surge tiles every round |
+| Nightmare Bloom | **Rot** | Each fight starts with 30% of its tiles corrupted |
+
+**Pity timer:** a Rest or Vendor door appears at least once every 3 floors, and a rest site always comes before the act boss. Twists can stack into ascension tiers later.
+
+## Events: dream-echo encounters (D39)
+
+- **Every event is a character:** an echo out of a memory, with a portrait (or a fitting icon). The event offers **2–3 choices, and every outcome is stated.** Any gamble shows its odds plainly.
+- **This is the main way the story reaches you during a run,** since the circle's echoes hand out Experiment Logs.
+- **First drafts:**
+  - **Darkmoon Fortune Teller:** pay gold for a reading. Each reading names its reward and its price ("a rare relic; your next floor has a twist").
+  - **Lost Adventurer:** trade one of your bag items for one of theirs, both shown. Or give a ration, and they join your next fight as an ally for 2 turns.
+  - **Circle Arcanist:** an echo of one of the circle, stuck in their own fold. Help them (lose 10 HP and stabilize the anchor) for an **Experiment Log** plus an arcane relic, or question them for lore only.
+  - **Goblin Merchant's Echo:** sells one strange item at a steep price, or buys anything at double value.
+  - **Wounded Sentinel:** a night elf echo. Give a ration and she leaves a **gift for the next act** (this starts a chain; see below). Or take her glaive (a weapon) and leave her be.
+  - **Fountain of the Dream:** drink for +5 max HP and −1 ration, or fill a flask (a consumable), or leave.
+  - **The Mirror** (rare): an echo of yourself offers to wake one item's dormant effect now, if you give up your trinket.
+  - **Nightmare Whisper** (Corruption only): accept a corrupted gift (an Epic item whose dormant effect is replaced by a stronger effect with a drawback), or refuse.
+- **Event chains:**
+  - **How a chain works:**
+    - Some events **start a chain** that continues on later floors or in later acts, like a Thunderfury quest line.
+    - Once you accept, a follow-up event is **guaranteed to appear as a side room** further on, marked on its door.
+  - **What a chain pays:** the end can be a **Legendary** or a **Heart Ember**, which makes chains the main way to work toward a Legendary on purpose.
+  - **Limit:** only one chain can be active in a run.
+  - **Example:**
+    - **Act 1:** the Wounded Sentinel's gift starts *The Sentinel's Vigil*.
+    - **Act 2:** her echo appears again, asking you to clear a corrupted grove (an optional elite).
+    - **Act 3:** she offers *Shadowbinder's Glaive*, a Legendary weapon.
+- **Trials** (later): small challenges on the grid with stated rules, such as "push 3 crates onto the runes in 4 turns" or "survive 3 rounds of falling stone," for a reward.
+
+## Still open
+
+- Exact rewards and numbers, how often each room appears, and gold pricing.
+- How many events each biome needs, and the Experiment Log text (part of the story pass).
+- Trial designs (after M3, when the combat engine exists).

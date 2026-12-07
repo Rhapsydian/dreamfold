@@ -43,6 +43,11 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
   - a cooldown of a set number of turns,
   - once per battle,
   - or once per floor.
+- **Quality and Temper** (Decision 41, detail in [rooms.md](rooms.md#gear-quality-and-legendaries-d41)):
+  - From white to blue, each quality step adds stats.
+  - At **Epic, the item's dormant effect wakes up.** It's shown greyed out in the tooltip from the start, and it's deterministic.
+  - Tempering at rest sites stops at Epic.
+  - **Legendaries are found** (act bosses, rare events, event chains), **or tempered from an Epic with a rare Heart Ember.** You can wear at most one.
 - **Starting gear options** are a small, capped meta unlock, mostly sidegrades. For example, Arms could start with a two-handed axe or sword and board.
 
 ## Relics
