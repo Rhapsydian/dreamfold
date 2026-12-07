@@ -80,7 +80,7 @@ Death or victory → meta currency → Hub unlocks
 
 ## End of a run
 
-- **Death is permanent for that run.** Death or victory pays out meta currency (currently "Dream Residue"; the name is due for a naming pass), plus logs and unlocks.
+- **Death is permanent for that run.** Death or victory pays out meta currency, **Lucidity**, plus logs and unlocks.
 - **Saving:** the run state is saved every turn (D2), and each fight's random rolls come from its own seed, so a `/reload` can't reroll an outcome.
 
 ## Parked

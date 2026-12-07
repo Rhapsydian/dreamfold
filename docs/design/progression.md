@@ -55,7 +55,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 - **Run-defining passives,** found rarely: from elites, bosses, chests and vendors. They can be strange ("Your Frost Nova also plants flowers. Flowers heal you.").
 - **Rarity:** 50% common, 33% uncommon, 17% rare (Slay the Spire's proven split).
 - **Boss relics** are a separate pool, offered as a **pick 1 of 3**, often strong with a drawback.
-- **Name:** to be decided in the naming pass ("Reveries" and "Dreamshards" are on the list).
+- **Name:** **Reveries**: dream-memories made solid ([hub-and-story.md](hub-and-story.md#names-d46)).
 
 ## Consumables
 
@@ -85,11 +85,10 @@ The rule is **variety first, with only a little capped power.** A hero on run 50
   - starting gear options;
   - 1–2 extra belt slots;
   - bigger bags.
-- **Currency:** currently "Dream Residue," from the original draft and never discussed. It's due for a naming pass. Forever's own **Legacy** system (account challenges that earn points for unlocks) might inspire the name, though we shouldn't copy it.
+- **Currency:** **Lucidity** (Decision 46): each run makes you more lucid, more in control of the dream. It was "Dream Residue" in the original draft.
 - **Ascension:** about **10 stacking tiers,** unlocked after your first win. Each adds **one rule change,** such as more elites, weaker rations, pricier vendors, a smaller belt, tougher enemy movesets, or a harder final boss. Both Slay the Spire 2 and Monster Train 2 cut back to about 10 tiers.
 
 ## Still open
 
-- Relic and currency names.
 - Drop rates and pricing.
 - How long unlocks take, measured in actual playtests.

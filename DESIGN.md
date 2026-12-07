@@ -94,6 +94,7 @@ A small circle of (fictional) arcanists found the sealed experiment after Medivh
 - **Two-layer reveal:**
   1. Why the circle failed: the folds aren't only collapsing; the Nightmare is leaking into them.
   2. The deeper secret: what Medivh was really reaching for, and what reached back through him.
+- **The host, Arcanist Merrow Vale,** is the circle's last survivor. She is secretly **Somnaris, a green dragon** who joined the circle in mortal form. Her secret is hinted at in the logs and revealed through her own event chain. That is layer 1. **Layer 2 is the true ending:** collect every Guardian's Note to open a fourth act, where Medivh's echo is the final Heart. Full detail, including the Hub (the Slumbering Gate) and the names, is in [hub-and-story.md](docs/design/hub-and-story.md) (Decisions 42–46).
 
 ### 3.4 Race, faction and class
 
@@ -111,14 +112,14 @@ A small circle of (fictional) arcanists found the sealed experiment after Medivh
 The core loop was reworked in the design session on 2026-12-07 (D13–D25):
 
 ```
-Hub (the Sealed Vault) → pick an unlocked spec (+ starting gear option) → Run
+Hub (the Slumbering Gate) → pick an unlocked spec (+ starting gear option) → Run
   Run   = 3 acts × ~3 floors, act boss each                (30–45 min)
   Floor = compact rooms: 2–4 fights + 1–2 optional rooms    (3–5 min)
           → exit: choose 1 of 2 route doors with visible modifiers
   Fight = BG3-style turns (Move + Action + Instant), full enemy intent
   Between fights: rations (the only healing), Camp once per floor
   Build: fixed HotS-style talent tiers + weapon / armor / trinket + relics + belt
-Death or victory → meta currency + logs + unlocks → Hub
+Death or victory → Lucidity + logs + unlocks → Hub
 ```
 
 - **Who it's for:** fun on a long flight path, and deep enough that someone logs in just to play it. It's not a full, deep roguelike.
@@ -277,7 +278,7 @@ Full detail is in [progression.md](docs/design/progression.md) and [core-loop.md
 ### 9.1 In run
 
 - **Gear (Decision 17):** 3 slots. The **weapon** is one item for the whole setup; **armor** has one stat and at most one effect; the **trinket** is an on-use **Instant** with a cooldown or a once-per-battle or once-per-floor limit. Classic-style quality colors. **At Epic an item's dormant effect wakes up.** Tempering at rest sites stops at Epic. Legendaries are found, or tempered with a rare Heart Ember (Decision 41).
-- **Relics:** run-defining passives that can be strange ("Your Frost Nova also plants flowers. Flowers heal you."). Rarity split 50/33/17, plus a boss-relic pool. The name is due for a naming pass.
+- **Relics:** run-defining passives that can be strange ("Your Frost Nova also plants flowers. Flowers heal you."). Rarity split 50/33/17, plus a boss-relic pool. Called **Reveries** (Decision 46).
 - **Consumables (Decision 23):** utility only, never healing. Only the 2 belt slots can be used in combat, and using one takes your Instant.
 - **Bag (Decision 24):** 6 shared slots for spare gear and consumables. You sell at vendors only.
 - **Economy (Decision 22):** gold and vendor rooms. Gold is separate from the meta currency.
@@ -288,7 +289,7 @@ Full detail is in [progression.md](docs/design/progression.md) and [core-loop.md
 - **Variety first:** unlock specs, a 3rd talent choice per tier, new items in the drop pools, route modifiers, biomes, camp-feature blueprints and campfire tiers.
 - **Small, capped power:** starting gear options, 1–2 extra belt slots, bigger bags.
 - **Ascension:** about 10 stacking rule-change tiers after your first win.
-- **Currency:** "Dream Residue" (from the original draft; due for a naming pass).
+- **Currency:** **Lucidity** (Decision 46; was "Dream Residue" in the original draft).
 - **Experiment Logs** and a **Bestiary** fill in as you play.
 - **Run history** stores the last 20 runs (seed, spec, depth, cause of death).
 
@@ -449,7 +450,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
-| M0b | **Asset probe, round 2** (planned) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)) |
+| M0b | **Asset probe, round 2** (planned) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on) and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
 | M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and `DreamfoldRunDB` with `schemaVersion` and a migration chain; auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & movement** | Generated floor, FOV, click and keyboard movement, camera |
 | M3 | **Combat core** | One spec (Frost Mage), Move + Action + Instant turns, full intent with outcome preview, 3 monster archetypes, death |
@@ -517,6 +518,11 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D39 | **Events** | Dream-echo encounters: a character with a portrait and 2–3 choices, every outcome stated, gambles show odds. Event chains across acts, one active per run. Grid Trials later. | Cheap, readable and quick to put down. The main way the story reaches you during a run, while keeping the full-information rule. |
 | D40 | **Rest sites** | Choose one: Rest (about 40% HP), Temper (+1 quality step on an equipped item, up to Epic) or Forage (rations to the cap plus a consumable). | The stop before every boss becomes a real decision based on your HP, rations and gear. |
 | D41 | **Gear quality and legendaries** | White, green and blue add stats; Epic wakes the item's dormant effect (deterministic, visible from the start). Standard Tempering stops at Epic. Legendaries are found (bosses, rare events, event chains) or tempered from an Epic with a **Heart Ember**, which act bosses only rarely offer in place of a relic. At most one Legendary worn. | Epics feel like WoW epics (an effect line you want), and Temper gets a payoff moment. Legendaries stay rare finds and story moments (the user's call) rather than a guaranteed outcome of a rest site. |
+| D42 | **The Hub** | One illustrated screen, **the Slumbering Gate**, with clickable stations (the Waking Stone, Spec Altar, Quartermaster, Workshop, Archive) and a host. **The player's own character stands at the Gate** (the user's idea), dressed in the chosen class's iconic set if the probe allows. | Feels like a place, but starting a run is one click. Showing your own character gives "any spec on any character" a story reason: the Dreamfold lets you take on roles you couldn't otherwise. |
+| D43 | **The host** | **Arcanist Merrow Vale,** the circle's last survivor, who is secretly **Somnaris, a female green dragon** who joined the circle in mortal form (the user's idea). | Insider and outsider in one person. She ties straight into the Bloom (Emeriss is her lost kin) and fits WoW's dragons-in-disguise tradition, while staying fictional. |
+| D44 | **The reveal** | Hidden, then hinted in Experiment Logs, then **fully revealed through her own event chain** (the user's call), which unlocks after enough hint-logs or the first win. | The player pursues the reveal rather than just receiving it, and it reuses the event-chain system. |
+| D45 | **Endings** | Three tiers: the first win, then layer 1 through the host's chain, then layer 2, a true ending in a fourth act against Medivh's echo, unlocked by collecting every Guardian's Note. More story arcs can come in later releases. | Each layer gets its own payoff, the saved-up Medivh echo finally lands, and dedicated players get a goal past the first win. |
+| D46 | **Names** | Currency **Lucidity**; relics **Reveries**; fold bosses keep **Heart** (and the Heart Ember); the Hub is **the Slumbering Gate**; the host is Merrow Vale, whose true name is Somnaris; the circle stays unnamed for now. | Each name points at the dream. "Dream Dust" was ruled out because it clashes with a real Classic item. |
 
 ---
 
