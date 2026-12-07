@@ -38,6 +38,7 @@ Rules:
 
 - **Classic-era art first.** Original-era spell and item icons, original zone textures (Deadwind Pass, Duskwood, Moonglade, Ashenvale, Felwood), original creature models and Classic UI art.
 - **All asset references go in one registry** (`Data/Assets.lua`). No raw file IDs or paths anywhere else in the code.
+- **The registry is hand-curated (Decision 10).** Keys carry meaning (`spec.mage.frost`, `frame.dialog.border`) and are added when the feature that uses them is built. `Tools/check_assets.lua` checks every candidate against the inventory offline, so typos are caught without restarting the client.
 - **Every entry has a fallback**, ending with a bundled custom texture that is guaranteed to exist.
 - **Check at load time, with signals that actually work in Forever** (measured in M0):
   - `Texture:SetTexture()` returns true, and `IsObjectLoaded()` reports loaded, **even for files that don't exist**. Neither can be trusted.
@@ -46,7 +47,7 @@ Rules:
   - For creatures, `GetModelFileID()` after `SetDisplayInfo()` returns nothing for a missing display.
   - Sounds can't be checked: `PlaySoundFile` reports success for nonsense file IDs, and paths don't play at all.
   On failure, the registry moves down the fallback chain and logs the miss.
-- **The verified inventory** from M0 is `Data/AssetInventory.lua` (generated, reference only), with the summary in `Tools/probe_report.md`.
+- **The verified inventory** from M0 is `Tools/AssetInventory.lua` (generated, reference only, never loaded by the add-on; moves there from `Data/` in M1), with the summary in `Tools/probe_report.md`.
 - **Signature visuals are custom art.** Dream and arcane biome tilesets and the instability effects ship with the add-on, so the game's identity can't be broken by a client update.
 
 ### 2.3 Add-on platform limits
@@ -316,7 +317,7 @@ Every spec has to pass this before it ships:
 
 ### 10.3 Downtime behavior
 
-- `/dreamfold` or a minimap button opens the game.
+- `/dreamfold` opens the game (from M1). A **minimap icon** comes in M7 (Decision 11). It uses LibDataBroker and LibDBIcon so that button collectors such as MinimapButtonButton and OneForAll can group it.
 - **Auto-pause and hide** when combat starts. Optional auto-hide when a dungeon or battleground queue pops, when entering an instance, or on a ready check.
 - A small "paused" button stays up so the player can return with one click.
 
@@ -326,8 +327,14 @@ Every spec has to pass this before it ships:
 
 ### 11.1 Folder layout
 
+The repository holds the add-on in a `Dreamfold/` subfolder, which is linked into the Forever AddOns folder with a directory junction (Decision 9). Only that folder ships; docs, tools and tests stay outside it.
+
 ```
-Dreamfold/
+dreamfold/            -- repository root (not shipped)
+  DESIGN.md, README.md, docs/
+  tests/              -- offline tests, run with Tools\lua\lua5.1.exe tests\run.lua (§11.5)
+  Tools/              -- dev only (see below)
+Dreamfold/            -- the add-on: exactly what ships
   Dreamfold.toc
   Core/
     Init.lua          -- namespace, events, slash command, SavedVariables setup
@@ -361,11 +368,15 @@ Dreamfold/
   Media/
     Textures/         -- custom tiles (TGA/BLP), grid overlay, fallback art
     Sounds/           -- optional custom OGG
-  Tools/              -- dev only, not shipped
-    AssetProbe/       -- separate dev-only add-on (section 11.4)
-    build_candidates.lua, candidate_rules.lua, display_candidates.lua
-    convert_probe.lua -- AssetProbe results → Data/AssetInventory.lua + probe_report.md
-    lua/, listfile/   -- Lua 5.1 interpreter and downloaded data (not committed)
+    Libs/             -- embedded LibStub, CallbackHandler, LibDataBroker, LibDBIcon (M7)
+
+Tools/                -- in the repository root, dev only, not shipped
+  AssetProbe/         -- separate dev-only add-on (section 11.4)
+  AssetInventory.lua  -- verified M0 inventory (reference only)
+  build_candidates.lua, candidate_rules.lua, display_candidates.lua
+  convert_probe.lua   -- AssetProbe results → AssetInventory.lua + probe_report.md
+  check_assets.lua    -- checks every Assets.lua candidate against the inventory
+  lua/, listfile/     -- Lua 5.1 interpreter and downloaded data (not committed)
 ```
 
 ### 11.2 Key principles
@@ -397,13 +408,14 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 2. **`/probe auto`** self-checks each signal against a known-good and a nonsense asset, then tries every candidate by file ID and by path. Displays are checked as live models and as static portraits.
 3. **Review screens:** `/probe models` (gallery), `portraits` (are 8 portraits distinct?), `tiles` (do ground textures draw?), `clip` (do models stay inside a scrolling, clipped parent?), `ground` (continuous ground and grid overlay prototype).
 4. **`/probe cost <label>`** measures FPS for N = 1, 4, 8, 16, 24 creatures at 25 and 40 px, as live models (animation on and frozen) and as static portraits, against a baseline. It was run in a city and in an open zone. **Pass bar:** at N = 8, 25 px, the FPS drop is under 10%.
-5. Results go to `AssetProbeDB`. `Tools/convert_probe.lua` turns them into `Data/AssetInventory.lua` and `Tools/probe_report.md`. The semantic registry `Data/Assets.lua` (keys and fallback chains) is built from the inventory in M1.
+5. Results go to `AssetProbeDB`. `Tools/convert_probe.lua` turns them into `Tools/AssetInventory.lua` and `Tools/probe_report.md`. The semantic registry `Data/Assets.lua` (keys and fallback chains) is written by hand starting in M1 and checked against the inventory by `Tools/check_assets.lua`.
 
 **Results:** 4,154 icons, 399 frame art and 87 ground tiles verified; 134 of 136 creature displays usable. Live models failed the cost bar (−16% at 8 in the open zone); static portraits cost about 0% even at 24. Both clipping setups held. Full numbers are in `Tools/probe_report.md`. They come from one PC and only apply to it.
 
 ### 11.5 Testing
 
-- Unit tests for `Game/` (map generation, FOV, pathfinding, combat math) run under a standalone Lua 5.1 interpreter.
+- **Tests start in M1 (Decision 12)** with a small hand-written runner (`tests/run.lua`, no installs), run with `Tools\lua\lua5.1.exe tests\run.lua`. M1 covers the save migration chain and the registry's fallback resolver, with the WoW API stubbed out.
+- Unit tests for `Game/` (map generation, FOV, pathfinding, combat math) join from M2, under the same runner.
 - A seed-replay test: the same seed plus the same inputs must give the same end state.
 - In-client smoke checklist each patch: load, open, start a run, enter combat (auto-pause), `/reload` mid-run, resume.
 
@@ -414,19 +426,19 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
-| M1 | **Skeleton** | TOC, main frame, slash command, SavedVariables, auto-pause on combat |
+| M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and `DreamfoldRunDB` with `schemaVersion` and a migration chain; auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & movement** | Generated floor, FOV, click and keyboard movement, camera |
 | M3 | **Combat core** | One spec (Frost Mage), 3 monster archetypes, telegraphs, death |
 | M4 | **Run loop** | 8 floors + boss, save and resume, Hub, run history |
 | M5 | **Dream systems** | Instability, Dreamshifts, Arcane–Dream balance, 2 biomes |
 | M6 | **Launch roster** | All 5 v1 specs pass the identity checklist; 4 biomes; relics |
-| M7 | **Polish & release** | Logs and Guardian's Notes, bestiary, sound (with a listening pass, since sounds can't be verified automatically), settings, daily seed and share line, final name-conflict check, CurseForge/Wago listing |
+| M7 | **Polish & release** | Logs and Guardian's Notes, bestiary, sound (with a listening pass, since sounds can't be verified automatically), settings (including the optional auto-hides of §10.3), daily seed and share line, LibDBIcon minimap icon checked with button collectors, final name-conflict check, CurseForge/Wago listing |
 
 ---
 
 ## 13. Decisions
 
-Settled live in a decision session on 2026-12-06, one at a time (D1 finished with the M0 results on 2026-12-07). Each entry gives the outcome and the main reason for it.
+D1–D8 were settled live in a decision session on 2026-12-06, one at a time (D1 finished with the M0 results on 2026-12-07); D9–D12 were settled while scoping M1. Each entry gives the outcome and the main reason for it.
 
 | # | Question | Outcome | Why |
 |---|---|---|---|
@@ -438,6 +450,15 @@ Settled live in a decision session on 2026-12-06, one at a time (D1 finished wit
 | D6 | **Name** (was Q6) | **Dreamfold of Karazhan** on the listing and title screen. Code identifiers stay `Dreamfold`. A quick web search on 2026-12-06 found no conflict; a final check is part of M7. | Saved-data and namespace names are fixed from day one, so the name had to be settled now. Karazhan is the most recognizable part of the pitch. |
 | D7 | **Medivh tie-in** (not in the original list) | Medium: Medivh's abandoned dream-communication experiment is the origin. He appears only as echoes and in Guardian's Notes. The fictional circle caused the folds and write the logs. Two-layer reveal (§3). | Ties the game to Karazhan's best-known figure without making a canon character the story driver. |
 | D8 | **Tanks and healers** (was Q1) | **Still deferred:** prototype Protection Warrior and Holy Priest after M6. The healer companion builds on the D3 pet system. `State.lua` supports multiple player-side units from M3 on (§11.2). | The system it needs ships in M6 anyway, and multi-unit support is cheap to build in now but costly to add later. |
+
+M1 scoping decisions, settled live on 2026-12-07:
+
+| # | Question | Outcome | Why |
+|---|---|---|---|
+| D9 | **Where the add-on lives** | The `Dreamfold/` subfolder is the add-on and gets the junction. Docs, `Tools/` and `tests/` stay in the repository root. `AssetInventory.lua` moves to `Tools/` (§11.1). | The folder is exactly what ships, so packaging means zipping one folder, and the client never sees dev files. |
+| D10 | **Building `Assets.lua`** | Hand-curated keys with a meaning, added when the feature that uses them is built, each with candidates and a bundled fallback. `Tools/check_assets.lua` checks candidates against the inventory offline (§2.2). | A generated alias table has no meaning and no fallback chains, and those are what the registry is for. The inventory is still the existence check. |
+| D11 | **How the game is opened** | `/dreamfold` only during development. In M7, a minimap icon through LibDataBroker and LibDBIcon, checked with MinimapButtonButton and OneForAll on Forever (§10.3). | The user wants a best-practice icon that button collectors can group. That's what the LDB and LDBIcon pair provides, and it isn't needed while developing. |
+| D12 | **When tests start** | M1, with a hand-written runner of about 60 lines (`tests/run.lua`) under the bundled Lua 5.1; first tests cover save migrations and the registry resolver (§11.5). | Migrations protect players' saves from day one. No installs, unlike busted with LuaRocks on Windows, and M2 inherits a working runner. |
 
 ---
 
