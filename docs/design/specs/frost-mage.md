@@ -1,0 +1,138 @@
+# Frost Mage
+
+The first spec, built in M3, and the template for the other v1 specs. Settled live on 2026-12-07 (Decisions D27–D30 in [DESIGN.md §13](../../../DESIGN.md#13-decisions)). Every number here is a **placeholder** for playtesting.
+
+## Fantasy
+
+You're squishy and you control the board: slow them, lock them in place, step out of reach, shatter what you froze. Full enemy intent makes Frost a counter-play spec. You see the Brute is about to hit you, so you root it and Blink away, and its attack whiffs.
+
+Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gives us the spine: **Fingers of Frost**, and **Ice Lance doing +300% to Frozen targets**.
+
+## Core mechanic: Chill stacks (D27)
+
+- **Every frost hit adds a Chill stack** to the enemy, shown on its token.
+- **Each Chill stack is −1 Move** for that enemy.
+- **At 3 stacks the enemy becomes Frozen** and its stacks clear.
+- **Frozen means rooted, not stunned,** as in WoW. A Frozen enemy can't move, but it still attacks or casts if you're in range. It lasts until the end of the enemy's next turn.
+- **Frost Nova freezes instantly,** whatever the stack count.
+- **Ice Lance against a Frozen target Shatters:** it deals ×4 damage and consumes Frozen.
+- **Fingers of Frost** is a talent (T3) that speeds this up.
+
+## Resource: Mana (D28)
+
+- A **fight budget with slow regen:** 100 Mana, +5 per turn, refilled at the start of each fight (D20).
+- **Frostbolt is cheap,** so there's always something worth doing.
+- **Evocation** (a T2 learn option) refills a lot of mana over a 2-turn channel.
+- The resources tell the specs apart:
+  - **Rage** builds up during the fight.
+  - **Energy** refills every turn.
+  - **Mana** is a slowly refilling budget.
+
+## Stats (placeholders)
+
+| HP | Mana | Regen | Move |
+|---|---|---|---|
+| 60 | 100 | +5 per turn | 4 (the same for every spec) |
+
+## Starting kit (D29)
+
+Every spec starts with **4 abilities: 3 core and 1 movement.**
+
+| Ability | Slot | Mana | Effect |
+|---|---|---|---|
+| **Frostbolt** | Action | 10 | Range 6, 8 damage, +1 Chill |
+| **Ice Lance** | Action | 8 | Range 6, 4 damage. Against Frozen: **Shatter** for ×4 (16 damage), consumes Frozen |
+| **Frost Nova** | Action | 20 | Freezes all adjacent enemies, 3 damage, cooldown 4 turns |
+| **Blink** | Instant | 15 | Teleport up to 4 tiles, cooldown 3 turns |
+
+## Talent tree (D30)
+
+This uses the shared tier template from [progression.md](../progression.md#tier-template). ★ marks an option unlocked from the start; the unmarked option in each tier is unlocked through meta progression.
+
+### T1: Modify (after act 1, floor 1)
+
+- ★ **Ice Shards:** Frostbolt also hits one enemy adjacent to the target for 50% damage and +1 Chill.
+- ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff or wand. *(Run context: weapon.)*
+- **Winter's Chill** *(quest)*: Shatter 5 enemies. Reward: Frostbolt applies +2 Chill.
+
+### T2: Learn (after the act 1 boss)
+
+- ★ **Cone of Cold** (Action, 20 Mana): a 3-tile cone, 5 damage, +1 Chill to everything in it.
+- ★ **Ice Barrier** (Instant, 20 Mana): absorbs 15 damage, cooldown 5.
+- **Evocation** (Action, channeled): refills 60 Mana over 2 turns, once per fight.
+- *Future 4th option:* **Frostfire Bolt**, Forever's hybrid bolt (damage over time plus Chill).
+
+### T3: Modify (after act 2, floor 1)
+
+- ★ **Fingers of Frost:** every 3rd Chill you apply makes your next Ice Lance treat its target as Frozen. A visible counter, not a dice roll.
+- ★ **Cold Calculation:** your trinket's cooldown is 1 turn shorter, and using it adds +1 Chill to enemies within 2 tiles. *(Run context: trinket.)*
+- **Shatter Splash:** a Shatter deals 50% of its damage to enemies adjacent to the target, plus +1 Chill.
+
+### T4: Capstone, a learned ability (after the act 2 boss)
+
+- ★ **Icy Veins** (Instant): for 3 turns, Frost spells cost half and Frostbolt applies +2 Chill. Once per fight.
+- ★ **Blizzard** (Action, channeled): a 3×3 area for 2 turns, damage and +1 Chill each turn.
+- **Cold Snap** (Instant): resets all your Frost cooldowns. Once per fight.
+
+### T5: Modify (after act 3, floor 1)
+
+- ★ **Brain Freeze:** after a Shatter, your next Frostbolt is an Instant.
+- ★ **Dream-Rime:** each relic you hold adds +2 Shatter damage, up to +8. *(Run context: relics.)*
+- **Frostbite:** Frost Nova leaves icy ground for 2 turns, and enemies that start a turn on it gain +1 Chill.
+
+### T6: Mastery (after act 3, floor 2)
+
+T6 shows **2 upgrades for the capstone you took, plus 1 shared option.**
+
+| Capstone | Upgrade A | Upgrade B |
+|---|---|---|
+| Icy Veins | **Veins of Ice:** while it's active, Ice Lance Shatters any Chilled target | **Lasting Veins:** lasts 5 turns |
+| Blizzard | **Deep Freeze:** enemies ending a turn inside it become Frozen | **Moving Storm:** shift the area 2 tiles at the start of each of your turns |
+| Cold Snap | **Second Snap:** usable twice per fight | **Snap Freeze:** also freezes enemies within 2 tiles |
+| *Shared* | **Arctic Mastery:** Shatter damage +25% | |
+
+The mastery tier is the one designed exception to the "no talent requires a talent from another tier" rule. Frost has **22 talents**: 5 tiers × 3, plus 7 in the mastery tier.
+
+## Example fight (act 1, floor 2)
+
+The hero enters at 48/60 HP. There are four enemies:
+- a **Brute** with 30 HP, melee 9, 5 tiles away;
+- a **Caster** with 20 HP that telegraphs an 8-damage bolt;
+- two **Swarmer** rats, 8 HP each, melee 3.
+
+**Round 1**
+- **Intent:** the Brute will close in and hit you for 9. The Caster marks *your tile* for a bolt. The rats advance.
+- **You:**
+  - **Action:** Frostbolt the Brute (22 HP left, Chill 1, so it now has Move 3). Its intent updates live: it can't reach you this turn, so the attack becomes a move.
+  - **Move:** sidestep out of the Caster's marked tile, keeping your distance from the Brute.
+  - Mana is 90.
+- **Enemies:** the bolt hits an empty tile. The Brute closes to 2 tiles. The fast rats reach you.
+
+**Round 2**
+- **Intent:** both rats are adjacent and about to hit you for 3 + 3. The Brute will step in and hit you for 9. The Caster marks your tile again.
+- **You:**
+  - **Action:** Frost Nova. Both rats are Frozen and take 3 damage each (5 HP left).
+  - **Instant:** Blink 4 tiles, away from everything and off the Caster's mark.
+  - Mana is 60.
+- **Enemies:** the rats are rooted, so their attacks whiff. The Brute's 3 Move can't close the gap, so its attack whiffs too. The bolt misses.
+  *This turn is the "recognizable within 3 turns" moment: freeze, then step away.*
+
+**Rounds 3–4**
+- **You:** two more Frostbolts on the Brute as it lumbers in. At 2 Chill it has Move 2; at the third stack it's **Frozen** (6 HP left).
+- Mana is 50.
+- **Enemies:** the Caster lands one bolt for 8 while you're busy (40 HP).
+
+**Round 5**
+- **You:** Ice Lance the Frozen Brute and **Shatter it for 16.** It's dead.
+
+**Rounds 6–8**
+- One Frostbolt finishes each 5-HP rat.
+- Build Chill on the Caster, then Ice Lance it once it's Frozen.
+
+The fight takes about 8 rounds, the top of the 4–8 target. You end at about 40 HP and about 35 Mana, which is about the intended cost of a normal fight. One thing to watch in playtesting: a single Brute takes 3 Frostbolts to freeze, which may make fights run long. Ice Shards (T1) and Fingers of Frost (T3) are the in-run fixes.
+
+## Rules this walkthrough settled (calls)
+
+- **Chill slows:** each stack is −1 Move. *(Frost-specific, above.)*
+- **A telegraphed cast locks onto a tile when it's announced.** Moving off that tile dodges it. *(General rule; recorded in [combat.md](../combat.md).)*
+- **Intent updates live** when your action changes what an enemy can do, such as a slowed Brute that can no longer reach you. *(General rule; recorded in combat.md.)*

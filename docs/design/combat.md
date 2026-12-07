@@ -14,7 +14,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 
 - **Initiative** puts the hero, the pet and every enemy in order.
 - **Each turn has three slots:**
-  - **Move:** up to the unit's movement in tiles. The exact number per spec is still open.
+  - **Move:** up to 4 tiles. That's the base for **every spec**; specs differ through abilities and talents.
   - **Action:** the main ability or attack.
   - **Instant:** a second, smaller ability. Instants are what WoW players know as **off-GCD** abilities. Trinkets, belt consumables and spec abilities like Blink or Presence of Mind use this slot.
 - The turn tracker shows three pips: `Move ▸ Action ▸ Instant`. Every tooltip says which slot an ability uses.
@@ -25,6 +25,8 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 
 - **Every enemy shows an intent icon** above it: attack (with damage), cast (with the target tiles marked), defend, buff or move.
 - **Intent shows who and where,** not just a number.
+- **A telegraphed cast locks onto its tiles when it's announced.** Moving off a marked tile dodges it.
+- **Intent updates live:** when your action changes what an enemy can do, such as a slowed Brute that can no longer reach you, its intent icon changes right away.
 - **Hovering previews the outcome:** hovering an ability before you commit shows hits, kills, the knockback landing tile, and an animated preview where it helps (the Into the Breach and Tactical Breach Wizards lessons).
 - **Unclear means cut.** An enemy ability that can't be telegraphed clearly is cut ("clarity over cool ideas").
 - **Some enemies show a "?" intent** as their twist, especially Nightmare ones. These are rare and readable in their own way.
@@ -69,7 +71,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 
 ## Still open
 
-- Movement points per spec, and whether Move can be split around the Action.
+- Whether Move can be split around the Action.
 - Reactions (opportunity attacks, counters), if any.
 - A one-turn undo. Tactical Breach Wizards ships free rewind, and it would help interrupted players.
 - Fleeing.

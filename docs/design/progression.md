@@ -6,6 +6,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 ## Talents (Heroes of the Storm style)
 
+- **Every spec starts a run with 4 abilities: 3 core and 1 movement** (Decision 29). For example, Frost starts with Frostbolt, Ice Lance, Frost Nova and Blink. The two learn tiers bring the bar to 6.
 - **Each spec has one fixed tree.** Every run offers the same tiers and the same choices. Players can plan and discuss builds ("Chain Frostbolt into Blizzard").
 - **About 6 tiers per run** (about 2 per act). Each has **3 choices** when fully unlocked, and you pick one.
 - **Most talents modify an ability,** for example "Frostbolt chains to a second target" or "Frost Nova leaves ice terrain."
@@ -17,9 +18,22 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
   - **Every talent has a number to tune.** No talents that are simply on or off.
   - **No talent requires one specific talent in another tier.** Hard pairings lock in build paths.
   - **At most one quest talent per spec,** early in the tree, so it pays off within the run (for example "kill 20 enemies with Frostbolt, then the upgrade activates").
+- **The tier template** (Decision 30), shared by every spec:<a id="tier-template"></a>
+
+  | Tier | When | Type |
+  |---|---|---|
+  | T1 | After act 1, floor 1 | Modify a core ability |
+  | T2 | After the act 1 boss | **Learn** a utility ability |
+  | T3 | After act 2, floor 1 | Modify |
+  | T4 | After the act 2 boss | **Capstone:** learn a big ability. It comes late enough to respond to what you found this run |
+  | T5 | After act 3, floor 1 | Modify |
+  | T6 | After act 3, floor 2 | **Mastery:** 2 upgrades for the capstone you took, plus 1 shared option (like HotS's level-20 picks) |
+
+  Every act ends with a power spike. The mastery tier is the one designed exception to the no-pairings rule below. That makes **22 talents per spec** (5 tiers × 3, plus 7 in the mastery tier), or **110 for the v1 roster**.
 - **Balance tracking:** locally, record how often each talent is picked in its tier alongside the clear rate. A talent picked far more often than its siblings is a problem even if its win rate looks normal.
 - **Forever flavor:** the talent screen can use Forever's "gold medal" milestones (11/16/21/31 points) as visual markers.
-- **Content cost:** 6 tiers × 3 is **18 talents per spec, 90 for the v1 roster.** A 4th option per tier would make 24 per spec.
+- **Content cost:** see the tier template above (22 per spec). A 4th option in the modify and learn tiers would add 5 more per spec.
+- **Worked example:** [specs/frost-mage.md](specs/frost-mage.md).
 
 ## Gear: three slots
 
@@ -71,7 +85,6 @@ The rule is **variety first, with only a little capped power.** A hero on run 50
 
 ## Still open
 
-- Exactly where talent tiers fall in a run.
 - Relic and currency names.
 - Drop rates and pricing.
 - How long unlocks take, measured in actual playtests.

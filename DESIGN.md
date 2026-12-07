@@ -210,6 +210,8 @@ WoW: Forever has **9 classes and 27 specs**, using the Classic talent-tree names
 | **Beast Mastery Hunter** | Two-unit tactics | A pet acting as a second, semi-autonomous unit; focus fire |
 | **Affliction Warlock** | Attrition | Stacking damage over time; drain to sustain; life-for-mana trade |
 
+**Spec designs** live in `docs/design/specs/`. [Frost Mage](docs/design/specs/frost-mage.md) is done and is the template: 4 starting abilities (3 core and 1 movement), the shared six-tier talent template, and a worked example fight.
+
 **Beast Mastery pet (Decision 3):**
 
 - The pet acts on its own, right after the player and before enemies. Its default behavior reuses the *Brute* archetype from `AI.lua`.
@@ -499,6 +501,10 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D24 | **Inventory** | A 6-slot shared bag for spare gear and consumables. Sell at vendors only. Rations have their own stack. | Bag friction is core WoW (the user's call). Vendors along the route avoid the round-trip tedium the research warns about. |
 | D25 | **Camping** | A light ritual: once per floor, light a fire and get Camp Benefits from the camp features you own. Features are blueprint unlocks; campfire tiers add slots (1, 2, 3). | A real nod to Forever's camping system (campfire tiers, features, "Camp Benefits"). Forever's camps don't heal; healing from food is our addition. |
 | D26 | **Where detailed design lives** | DESIGN.md is the overview and decision log; detailed designs go in `docs/design/`. | Spec and content deep dives would push one file past 1,000 lines. |
+| D27 | **Frost's core mechanic** | Chill stacks on enemies (each is −1 Move); 3 stacks means Frozen (rooted, not stunned); Ice Lance Shatters Frozen targets for ×4; Frost Nova freezes instantly; Fingers of Frost is a talent ([frost-mage.md](docs/design/specs/frost-mage.md)). | The state lives on the grid, where full intent already has you looking. It gives a build, build, shatter rhythm that comes from your play rather than a cooldown, and freezing becomes the answer to telegraphed attacks. |
+| D28 | **Frost's mana** | A fight budget (100) with slow regen (+5 per turn); Evocation is a learn option. Base Move is 4 for every spec. | Keeps WoW's mana-bar feel without leaving you with nothing to cast. Rage builds, Energy refills each turn, and Mana is a slowly refilling budget. |
+| D29 | **Starting kit** | Frost starts with Frostbolt, Ice Lance, Frost Nova and Blink. **The norm for every spec is 4 starting abilities: 3 core and 1 movement** (the user's call). | A spec must be recognizable within 3 turns, which needs both the damage loop and the control and escape tools from the first fight. |
+| D30 | **Talent tier template** | T1 modify, T2 learn, T3 modify, T4 capstone (after the act 2 boss), T5 modify, T6 mastery (capstone upgrades). 22 talents per spec. The Frost tree was drafted and accepted as written. | Every act ends with a power spike. The capstone comes late enough to respond to what the run has given you. |
 
 ---
 
