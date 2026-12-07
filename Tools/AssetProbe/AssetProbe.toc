@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: AssetProbe (Dreamfold dev tool)
+## Notes: Dev-only. Tests which candidate assets exist in this client and saves the results. Not part of Dreamfold's release.
+## Author: Dreamfold
+## Version: 0.1.0
+## SavedVariables: AssetProbeDB
+
+Candidates.lua
+Core.lua
+Textures.lua
+Sounds.lua
+Models.lua
