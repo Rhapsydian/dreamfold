@@ -36,6 +36,23 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
   - any random roll is **visible and only ever favors the player.**
 - **The fight generator rejects unanswerable fights,** for example an enemy you can't reach, displace or survive. A turn with no real options is the worst failure of full information.
 
+## The Unraveling
+
+The Unraveling is instability inside a fight (Decision 47). It replaces the original draft's run-wide meter.
+
+- **The story reason:** combat and strife weaken the fabric of a fold (the user's framing). The circle's logs can mention it: "every skirmish left the anchor weaker…"
+- **How it plays:**
+  - Each fight has **about 6 calm rounds.** After that, the fold **starts to unravel.**
+  - **Each round, one telegraphed dream effect fires,** and they escalate:
+    - a tile collapses into the void;
+    - a reinforcement echo appears;
+    - the biome's mechanic speeds up (furniture slides, corruption spreads, surges come faster).
+  - Every effect is announced a round ahead, so it follows the full-intent rule.
+- **Display and reset:** a small bar on the turn tracker shows the calm rounds running out, and **it resets every fight.**
+- **Why it exists:** to stop stalling. Mana regen, slows and Blink would otherwise let a careful player kite one slow enemy forever.
+- **Bosses pace their own Unraveling.** Their fights run 8–12 rounds, so their calm stretch is longer or tied to phases.
+- Twists and ascension tiers can shorten the calm stretch.
+
 ## Encounters
 
 - **Normal fights:** 2–5 enemies against the hero (plus the pet).

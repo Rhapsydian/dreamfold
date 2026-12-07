@@ -138,7 +138,7 @@ Death or victory → Lucidity + logs + unlocks → Hub
   - **Continuous ground.** Each 25 px tile shows its own piece of a ground texture laid over the whole floor: wrap mode `REPEAT`, with texture coordinates from the tile's grid position. The texture **repeats every 4 tiles**. Squeezing a whole texture into each tile repeated the pattern every tile and looked wrong.
   - **Grid overlay:** one repeating texture over the whole floor, **soft dark at 60%**: a rounded rim that darkens toward each tile's edge, clear in the middle. It's our own art (`GridSoftDark.tga`, 64 px), so it ships with the add-on.
   - Walls use the biome's rock texture, darkened with a vertex color.
-  - **Which tiles each biome uses is decided per biome when it's built** (M5–M6), with the same in-client picker.
+  - **Which tiles each biome uses is decided per biome when it's built** (the Vault in M2–M4, the others in M7), with the same in-client picker.
 
 ### 5.2 Biomes
 
@@ -166,7 +166,7 @@ Death or victory → Lucidity + logs + unlocks → Hub
 
 ## 6. Signature systems
 
-> **Parked (Decision 14).** Instability and Dreamshifts (§6.1) came from the original draft. They're set aside until the core loop is proven. Carried-over HP, scarce rations and route risk may give enough pressure on their own. The Arcane–Dream balance (§6.2) hasn't been revisited either. The text below is kept for reference.
+> **Resolved (Decisions 14 and 47).** The run-wide instability meter, Dreamshifts and the Arcane–Dream balance from the original draft are **dropped**. Instability returns as **the Unraveling**, which applies inside each fight: after about 6 calm rounds, a fight starts to unravel with escalating, telegraphed dream effects, and it resets every fight. In the story, combat and strife weaken the fabric of a fold. Run-level pressure comes from HP carry-over, rations and the route doors. Door twists took over the Dreamshifts' job, and the act pools took over the Arcane–Dream balance's job of weighting biomes. Detail is in [combat.md](docs/design/combat.md#the-unraveling). The original text below is kept for reference only.
 
 ### 6.1 Instability
 
@@ -223,7 +223,7 @@ WoW: Forever has **9 classes and 27 specs**, using the Classic talent-tree names
 
 **Later waves:** the other 22 specs, in rough priority order: Fire Mage, Feral Combat Druid, Retribution Paladin, Shadow Priest, Elemental Shaman, Combat Rogue, then the rest.
 
-**Tank and healer specs in a solo game** need a reinterpretation (deferred until after M6; see Decision 8 in section 13):
+**Tank and healer specs in a solo game** need a reinterpretation (deferred until after the launch roster, M8; see Decision 8 in section 13):
 
 - *Tanks:* durability, damage reflection, controlling where enemies stand (taunt pulls them in; shields block corridors).
 - *Healers:* sustain plus a **summoned ally or dream-echo companion** they keep alive and empower.
@@ -293,7 +293,7 @@ Full detail is in [progression.md](docs/design/progression.md) and [core-loop.md
 - **Experiment Logs** and a **Bestiary** fill in as you play.
 - **Run history** stores the last 20 runs (seed, spec, depth, cause of death).
 
-### 9.3 Daily seed (M7)
+### 9.3 Daily seed (M9)
 
 - The daily seed is a hash of the **server date** (`C_DateAndTime` / `GetServerTime`) and the **content data version**. The seed string carries the version (for example `DF1-8F3A`), so players on different add-on versions can see that they aren't playing the same run.
 - Any unlocked spec can play it.
@@ -341,7 +341,7 @@ Full detail is in [progression.md](docs/design/progression.md) and [core-loop.md
 
 ### 10.3 Downtime behavior
 
-- `/dreamfold` opens the game (from M1). A **minimap icon** comes in M7 (Decision 11). It uses LibDataBroker and LibDBIcon so that button collectors such as MinimapButtonButton and OneForAll can group it.
+- `/dreamfold` opens the game (from M1). A **minimap icon** comes in M9 (Decision 11). It uses LibDataBroker and LibDBIcon so that button collectors such as MinimapButtonButton and OneForAll can group it.
 - **Auto-pause and hide** when combat starts. Optional auto-hide when a dungeon or battleground queue pops, when entering an instance, on a ready check, or on a summon (the same triggers Stone & Spire uses).
 - A small "paused" button stays up so the player can return with one click.
 
@@ -392,7 +392,7 @@ Dreamfold/            -- the add-on: exactly what ships
   Media/
     Textures/         -- custom tiles (TGA/BLP), grid overlay, fallback art
     Sounds/           -- optional custom OGG
-    Libs/             -- embedded LibStub, CallbackHandler, LibDataBroker, LibDBIcon (M7)
+    Libs/             -- embedded LibStub, CallbackHandler, LibDataBroker, LibDBIcon (M9)
 
 Tools/                -- in the repository root, dev only, not shipped
   AssetProbe/         -- separate dev-only add-on (section 11.4)
@@ -409,7 +409,7 @@ Tools/                -- in the repository root, dev only, not shipped
 - **The UI reads state and sends commands.** It never changes game state directly.
 - **Data-driven content.** Specs, abilities, monsters, biomes and Dreamshifts are tables, so adding content is mostly editing data.
 - **Object pooling** for tile textures and log lines; no creating frames per turn.
-- **Multiple player-side units from the start.** From M3 on, `Game/State.lua` and the turn loop support more than one friendly unit, even though Frost Mage only uses one. The Beast Mastery pet (M6) and the later healer companions depend on it.
+- **Multiple player-side units from the start.** From M3 on, `Game/State.lua` and the turn loop support more than one friendly unit, even though Frost Mage only uses one. The Beast Mastery pet (M8) and the later healer companions depend on it.
 
 ### 11.3 Saved data
 
@@ -452,12 +452,14 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
 | M0b | **Asset probe, round 2** (planned) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on) and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
 | M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and `DreamfoldRunDB` with `schemaVersion` and a migration chain; auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
-| M2 | **Grid & movement** | Generated floor, FOV, click and keyboard movement, camera |
-| M3 | **Combat core** | One spec (Frost Mage), Move + Action + Instant turns, full intent with outcome preview, 3 monster archetypes, death |
-| M4 | **Run loop** | 3 acts with routes and act bosses, rations and Camping, gold, vendors and bag, save and resume, Hub, run history |
-| M5 | **Dream systems** | 2 biomes; *instability, Dreamshifts and the Arcane–Dream balance are parked (§6); this milestone needs re-planning* |
-| M6 | **Launch roster** | All 5 v1 specs pass the identity checklist; 4 biomes; relics |
-| M7 | **Polish & release** | Logs and Guardian's Notes, bestiary, sound (with a listening pass, since sounds can't be verified automatically), settings (including the optional auto-hides of §10.3), daily seed and share line, LibDBIcon minimap icon checked with button collectors, final name-conflict check, CurseForge/Wago listing |
+| M2 | **Grid & exploring** | A compact generated floor (a required path plus side rooms with door icons), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
+| M3 | **Combat core** | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over. First `Game/` tests and the seed-replay test |
+| M4 | **The one-act slice** (D48) | 3 Vault floors with route doors (a few rewards and twists), a rest site (Rest, Temper, Forage) and the Vault boss; talent tiers T1–T2; rations and Camping; basic gear and gold; a few Reveries; save and resume; a bare-bones Slumbering Gate. **Then a playtest, on real flight paths, before widening** |
+| M5 | **Items & economy** | Full gear quality with dormant Epic effects, Temper, Legendaries and the Heart Ember; trinkets; utility consumables, belt and 6-slot bag; vendors and their services; Reveries pools and boss relic picks; shrines and chests ([rooms.md](docs/design/rooms.md), [progression.md](docs/design/progression.md)) |
+| M6 | **Hub, meta & events** | The full Slumbering Gate (stations, the player model, Merrow's lines); Lucidity unlocks, talent-option unlocks, camp-feature blueprints and campfire tiers; run history; the dream-echo event framework and first events; a full 3-act run with T1–T6 ([hub-and-story.md](docs/design/hub-and-story.md)) |
+| M7 | **Biomes & bosses** | Verdant Hush, Mana Rift and Nightmare Bloom alongside the Vault: signature enemies, mechanics, elites, ranks II–III, the 4 Hearts, biome twists, act pools ([enemies.md](docs/design/enemies.md)). Needs M0b |
+| M8 | **Launch roster** | Arms Warrior, Subtlety Rogue, Beast Mastery Hunter (pet, D3) and Affliction Warlock pass the identity checklist (§7.3); event chains, including legendary chains |
+| M9 | **Story, polish & release** | Experiment Logs and Guardian's Notes text; Somnaris's chain; the three ending tiers and the fourth act; Bestiary; about 10 ascension tiers; daily seed and share line; LibDBIcon minimap icon checked with MinimapButtonButton and OneForAll; settings and the optional auto-hides; a sound listening pass; final name-conflict check; CurseForge/Wago listing |
 
 ---
 
@@ -470,11 +472,11 @@ D1–D8 were settled live in a decision session on 2026-12-06, one at a time (D1
 | D1 | **Grid art** (was Q3) | **Creatures:** static portraits on the grid (`SetPortraitTextureFromCreatureDisplayID`); live models only in panels (the one or two on screen at a time); custom archetype tokens only as a fallback (§5.3). **Terrain:** continuous Classic ground textures repeating every 4 tiles, with a soft dark rounded-rim grid overlay at 60% (§5.1). Tile picks per biome are made when each biome is built. | Spell and item icons don't read as creatures. In M0, live models failed the cost bar (−16% at 8 in the open zone) while static portraits cost about 0% at 24, drew as distinct images and clipped correctly. One texture per tile repeated the pattern every tile; continuous ground with a soft grid looked right. Cost numbers come from one PC. |
 | D2 | **Save and resume** (not in the original list) | The live run state is updated every turn; `/reload` resumes at the exact turn; a crash reverts to the last reload or logout. The floor-entry snapshot is dropped. | Restarting the floor on resume let players `/reload` out of a losing fight, which undoes permadeath. |
 | D3 | **Pet AI depth** (was Q2) | The pet acts on its own, with Attack, Guard and Hold stances (free, once per turn) and pet abilities that cost the hunter's turn or focus (§7.1). *Updated 2026-12-07: pet abilities use the hunter's Action or Instant and cost Mana, because Forever Hunters use Mana.* | Gives a positioning decision every fight without doubling the inputs per turn. |
-| D4 | **Daily and shared seeds** (was Q5) | A daily seed from the server date and data version, any spec, first attempt counts, and a share line to paste into chat. Ships in M7. The guild leaderboard is deferred until after v1. | Needs no network code. The data version keeps "the same daily" actually the same. |
+| D4 | **Daily and shared seeds** (was Q5) | A daily seed from the server date and data version, any spec, first attempt counts, and a share line to paste into chat. Ships in M7 (M9 since the 2026-12-07 re-plan). The guild leaderboard is deferred until after v1. | Needs no network code. The data version keeps "the same daily" actually the same. |
 | D5 | **Race, faction and class** (was Q4) | Any character can play any unlocked spec, with its own spec preselected. Race shows through the portrait, faction gets text touches, and there are no racials (§3.4). | Feels personal at no balance cost. Limiting specs by class would hurt alts and single-character players. |
 | D6 | **Name** (was Q6) | **Dreamfold of Karazhan** on the listing and title screen. Code identifiers stay `Dreamfold`. A quick web search on 2026-12-06 found no conflict; a final check is part of M7. | Saved-data and namespace names are fixed from day one, so the name had to be settled now. Karazhan is the most recognizable part of the pitch. |
 | D7 | **Medivh tie-in** (not in the original list) | Medium: Medivh's abandoned dream-communication experiment is the origin. He appears only as echoes and in Guardian's Notes. The fictional circle caused the folds and write the logs. Two-layer reveal (§3). | Ties the game to Karazhan's best-known figure without making a canon character the story driver. |
-| D8 | **Tanks and healers** (was Q1) | **Still deferred:** prototype Protection Warrior and Holy Priest after M6. The healer companion builds on the D3 pet system. `State.lua` supports multiple player-side units from M3 on (§11.2). | The system it needs ships in M6 anyway, and multi-unit support is cheap to build in now but costly to add later. |
+| D8 | **Tanks and healers** (was Q1) | **Still deferred:** prototype Protection Warrior and Holy Priest after M6 (now M8, the launch roster, since the re-plan). The healer companion builds on the D3 pet system. `State.lua` supports multiple player-side units from M3 on (§11.2). | The system it needs ships in M6 anyway, and multi-unit support is cheap to build in now but costly to add later. |
 
 M1 scoping decisions, settled live on 2026-12-07:
 
@@ -482,7 +484,7 @@ M1 scoping decisions, settled live on 2026-12-07:
 |---|---|---|---|
 | D9 | **Where the add-on lives** | The `Dreamfold/` subfolder is the add-on and gets the junction. Docs, `Tools/` and `tests/` stay in the repository root. `AssetInventory.lua` moves to `Tools/` (§11.1). | The folder is exactly what ships, so packaging means zipping one folder, and the client never sees dev files. |
 | D10 | **Building `Assets.lua`** | Hand-curated keys with a meaning, added when the feature that uses them is built, each with candidates and a bundled fallback. `Tools/check_assets.lua` checks candidates against the inventory offline (§2.2). | A generated alias table has no meaning and no fallback chains, and those are what the registry is for. The inventory is still the existence check. |
-| D11 | **How the game is opened** | `/dreamfold` only during development. In M7, a minimap icon through LibDataBroker and LibDBIcon, checked with MinimapButtonButton and OneForAll on Forever (§10.3). "OneForAll" here means **OneForAll - Forever**, which includes its own minimap-button collector panel (confirmed in game by the user, 2026-12-07). | The user wants a best-practice icon that button collectors can group. That's what the LDB and LDBIcon pair provides, and it isn't needed while developing. |
+| D11 | **How the game is opened** | `/dreamfold` only during development. In M7 (now M9), a minimap icon through LibDataBroker and LibDBIcon, checked with MinimapButtonButton and OneForAll on Forever (§10.3). "OneForAll" here means **OneForAll - Forever**, which includes its own minimap-button collector panel (confirmed in game by the user, 2026-12-07). | The user wants a best-practice icon that button collectors can group. That's what the LDB and LDBIcon pair provides, and it isn't needed while developing. |
 | D12 | **When tests start** | M1, with a hand-written runner of about 60 lines (`tests/run.lua`) under the bundled Lua 5.1; first tests cover save migrations and the registry resolver (§11.5). | Migrations protect players' saves from day one. No installs, unlike busted with LuaRocks on Windows, and M2 inherits a working runner. |
 
 Core-loop decisions, settled live in the design and research session on 2026-12-07 (M1 is on hold until the design pass is done):
@@ -523,6 +525,8 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D44 | **The reveal** | Hidden, then hinted in Experiment Logs, then **fully revealed through her own event chain** (the user's call), which unlocks after enough hint-logs or the first win. | The player pursues the reveal rather than just receiving it, and it reuses the event-chain system. |
 | D45 | **Endings** | Three tiers: the first win, then layer 1 through the host's chain, then layer 2, a true ending in a fourth act against Medivh's echo, unlocked by collecting every Guardian's Note. More story arcs can come in later releases. | Each layer gets its own payoff, the saved-up Medivh echo finally lands, and dedicated players get a goal past the first win. |
 | D46 | **Names** | Currency **Lucidity**; relics **Reveries**; fold bosses keep **Heart** (and the Heart Ember); the Hub is **the Slumbering Gate**; the host is Merrow Vale, whose true name is Somnaris; the circle stays unnamed for now. | Each name points at the dream. "Dream Dust" was ruled out because it clashes with a real Classic item. |
+| D47 | **Friction** | **The Unraveling:** instability inside each fight. After about 6 calm rounds, one escalating, telegraphed dream effect fires each round, and the meter resets every fight. In the story, combat and strife weaken a fold's fabric (the user's framing). The run-wide meter, Dreamshifts and the Arcane–Dream balance are dropped. | The only pressure gap left was stalling inside a fight (kiting with regen). This fixes it in a way that fits the setting, follows full intent, and adds almost nothing to manage. |
+| D48 | **Build order** | **A vertical slice first:** M1 skeleton, M2 grid and exploring, M3 combat core, **M4 a one-act slice** (Frost, the Vault, the Vault boss), **then a playtest on real flight paths**, then widen: M5 items, M6 Hub and meta, M7 biomes and bosses, M8 launch roster, M9 story, polish and release. M0b comes before M7. | The biggest risk is whether a run *feels* good at 25 px on a flight path, not the tech. The slice answers that with about a fifth of the content built, and it shapes everything after. |
 
 ---
 
@@ -539,5 +543,5 @@ Checked in M0 (see `Tools/probe_report.md`):
 
 Still open:
 
-- [ ] Sounds for hits, spells, level up and UI clicks: can't be verified automatically; listening pass in M7
+- [ ] Sounds for hits, spells, level up and UI clicks: can't be verified automatically; listening pass in M9
 - [ ] Recheck the interface number and a sample of assets after each Forever patch

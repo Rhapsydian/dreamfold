@@ -83,9 +83,11 @@ Death or victory → meta currency → Hub unlocks
 - **Death is permanent for that run.** Death or victory pays out meta currency, **Lucidity**, plus logs and unlocks.
 - **Saving:** the run state is saved every turn (D2), and each fight's random rolls come from its own seed, so a `/reload` can't reroll an outcome.
 
-## Parked
+## Pressure
 
-- **Instability and Dreamshifts** (the friction systems from the original draft) are set aside until the loop is proven. Carried-over HP, scarce rations and route risk may give enough pressure on their own. Revisit after the loop has been prototyped.
+- **Within a run,** pressure comes from carried-over HP, scarce rations and Camping, and the risk on the route doors.
+- **Within a fight,** it comes from **the Unraveling** ([combat.md](combat.md#the-unraveling)): after about 6 calm rounds, the fold starts to come apart.
+- The original draft's run-wide instability meter, Dreamshifts and the Arcane–Dream balance are dropped (Decision 47).
 
 ## Still open
 
