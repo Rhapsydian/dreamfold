@@ -5,6 +5,7 @@
 local ADDON, ns = ...
 
 ns.steps = {}        -- name -> function(done) registered by the probe files
+ns.commands = {}     -- name -> function(args) for the review screens (CP3)
 ns.running = false
 
 function ns.Print(msg)
@@ -105,6 +106,10 @@ SlashCmdList.ASSETPROBE = function(msg)
     ns.running = true
     AssetProbeDB.meta.autoStartedAt = time()
     runSteps(AUTO_STEPS)
+  elseif ns.commands[cmd:match("^(%S+)") or ""] then
+    if InCombatLockdown() then return ns.Print("leave combat first.") end
+    local name, rest = cmd:match("^(%S+)%s*(.*)$")
+    ns.commands[name](rest)
   elseif cmd == "hide" then
     window:Hide()
   elseif cmd == "reset" then
@@ -114,6 +119,6 @@ SlashCmdList.ASSETPROBE = function(msg)
     AssetProbeDB.schemaVersion, AssetProbeDB.meta = 1, meta
     ns.Print("results cleared.")
   else
-    ns.Print("commands: /probe auto (run the automatic checks), /probe hide, /probe reset")
+    ns.Print("commands: /probe auto | models | portraits | tiles | cost <city|zone> | clip | hide | reset")
   end
 end

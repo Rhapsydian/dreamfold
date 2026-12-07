@@ -7,6 +7,12 @@
 
 Candidates.lua
 Core.lua
+UI.lua
 Textures.lua
 Sounds.lua
 Models.lua
+Gallery.lua
+Portraits.lua
+Tiles.lua
+CostTest.lua
+Clip.lua
