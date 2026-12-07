@@ -3,26 +3,50 @@
 -- the pattern every tile), each tile shows its own piece of a texture laid over
 -- the whole floor: wrap mode REPEAT plus texture coordinates taken from the
 -- tile's grid position. One texture repeat spans `scale` tiles.
--- On top sits one repeating, semi-transparent grid texture (our own art,
--- Media/GridOverlay.tga), so the grid stays readable without cutting up the ground.
--- Results: AssetProbeDB.review.ground = { biome, scale, gridAlpha, tokens, verdict }
+-- On top sits one repeating grid texture (our own art, in Media/):
+--   soft dark  - rounded inset rim that darkens toward each tile's edge
+--   soft light - the same rim in white, for a glowing, dreamier look
+--   lines      - a 1 px line per tile edge
+-- Floor, Patch, Path and Wall each cycle through every tile of the current biome,
+-- so the combination is picked by eye.
+-- Results: AssetProbeDB.review.ground = { biome, scale, gridStyle, gridAlpha, tokens,
+--   picks = { [biome] = { floor = id, floor2 = id, path = id, wall = id } }, verdict }
 
 local ADDON, ns = ...
 
 local COLS, ROWS, TILE = 24, 16, 25
 local SCALES = { 4, 8, 16 }
-local ALPHAS = { 0, 0.15, 0.25, 0.4 }
-local GRID = "Interface\\AddOns\\AssetProbe\\Media\\GridOverlay"
+local ALPHAS = { 0, 0.25, 0.4, 0.6, 0.85 }
+local MEDIA = "Interface\\AddOns\\AssetProbe\\Media\\"
+local STYLES = {
+  { name = "soft dark",  file = MEDIA .. "GridSoftDark" },
+  { name = "soft light", file = MEDIA .. "GridSoftLight" },
+  { name = "lines",      file = MEDIA .. "GridOverlay" },
+}
+local SLOTS = { "floor", "floor2", "path", "wall" }
+local SLOT_LABEL = { floor = "Floor", floor2 = "Patch", path = "Path", wall = "Wall" }
 
--- Per biome: floor, second floor (patches), path, wall. File IDs from Candidates.lua.
+-- Starting picks per biome (file IDs from Candidates.lua); every slot can be changed in-game.
 local SETS = {
-  { name = "Verdant Hush",    floor = 188639, floor2 = 187146, path = 187147, wall = 188643 }, -- Moonglade grass, Dream moss/path, Moonglade rock
-  { name = "Vault of Echoes", floor = 187071, floor2 = 187091, path = 187072, wall = 187095 }, -- Duskwood cobblestone, mulch, rock
-  { name = "Nightmare Bloom", floor = 188474, floor2 = 188463, path = 188477, wall = 188479 }, -- Felwood moss, corruption, road, rock
+  { name = "Verdant Hush",    biome = "verdant",   floor = 188639, floor2 = 186836, path = 188636, wall = 188643 }, -- Moonglade grass, Ashenvale moss, Moonglade dirt, Moonglade rock
+  { name = "Vault of Echoes", biome = "vault",     floor = 187071, floor2 = 187091, path = 187072, wall = 187095 }, -- Duskwood cobblestone, mulch, cobblestone 2, rock
+  { name = "Nightmare Bloom", biome = "nightmare", floor = 188474, floor2 = 188463, path = 188477, wall = 188479 }, -- Felwood moss, corruption, road, rock
 }
 
-local panel, tiles, grid, tokens
-local state = { set = 1, scale = 2, alpha = 3, tokens = true }
+local panel, tiles, grid, tokens, pools, names
+local state = { set = 1, scale = 2, alpha = 4, style = 1, tokens = true }
+
+-- Every tile of a biome, and a short display name per file ID.
+local function buildPools()
+  pools, names = {}, {}
+  for _, c in ipairs(AssetProbe_Candidates.textures) do
+    if c[3] == "tile" then
+      pools[c[4]] = pools[c[4]] or {}
+      table.insert(pools[c[4]], c[1])
+      names[c[1]] = c[2]:match("([^\\]+)$")
+    end
+  end
+end
 
 -- Fixed sample floor: walls around the edge and a few pillars, a winding path,
 -- and patches of the second floor texture from a cheap deterministic hash.
@@ -38,7 +62,7 @@ local function kindAt(x, y)
 end
 
 local function apply()
-  local set, scale = SETS[state.set], SCALES[state.scale]
+  local set, scale, style = SETS[state.set], SCALES[state.scale], STYLES[state.style]
   for y = 0, ROWS - 1 do
     for x = 0, COLS - 1 do
       local t = tiles[y * COLS + x + 1]
@@ -48,16 +72,35 @@ local function apply()
       if kind == "wall" then t:SetVertexColor(0.55, 0.55, 0.6) else t:SetVertexColor(1, 1, 1) end
     end
   end
+  grid:SetTexture(style.file, "REPEAT", "REPEAT")
+  grid:SetTexCoord(0, COLS, 0, ROWS)
   grid:SetAlpha(ALPHAS[state.alpha])
   for _, tok in ipairs(tokens) do tok:SetShown(state.tokens) end
+
   local review = ns.Review("ground")
-  review.biome, review.scale, review.gridAlpha, review.tokens = set.name, scale, ALPHAS[state.alpha], state.tokens
-  panel.info:SetText(("%s | texture repeats every %d tiles | grid %d%% | tokens %s")
-    :format(set.name, scale, ALPHAS[state.alpha] * 100, state.tokens and "on" or "off"))
+  review.biome, review.scale, review.gridStyle = set.name, scale, style.name
+  review.gridAlpha, review.tokens = ALPHAS[state.alpha], state.tokens
+  review.picks = review.picks or {}
+  review.picks[set.biome] = { floor = set.floor, floor2 = set.floor2, path = set.path, wall = set.wall }
+
+  panel.info:SetText(("%s | repeats every %d tiles | grid: %s %d%%\nFloor %s | Patch %s | Path %s | Wall %s")
+    :format(set.name, scale, style.name, ALPHAS[state.alpha] * 100,
+      names[set.floor] or "?", names[set.floor2] or "?", names[set.path] or "?", names[set.wall] or "?"))
+end
+
+-- Moves one slot of the current biome to the next tile in that biome's pool.
+local function nextPick(slot)
+  local set = SETS[state.set]
+  local pool = pools[set.biome] or {}
+  local index = 0
+  for i, id in ipairs(pool) do if id == set[slot] then index = i end end
+  set[slot] = pool[index % #pool + 1] or set[slot]
+  apply()
 end
 
 local function build()
-  panel = ns.MakePanel("AssetProbeGround", COLS * TILE + 24, ROWS * TILE + 120, "Ground prototype")
+  buildPools()
+  panel = ns.MakePanel("AssetProbeGround", COLS * TILE + 24, ROWS * TILE + 150, "Ground prototype")
   local floor = CreateFrame("Frame", nil, panel)
   floor:SetSize(COLS * TILE, ROWS * TILE)
   floor:SetPoint("TOPLEFT", 12, -40)
@@ -73,11 +116,9 @@ local function build()
     end
   end
 
-  -- One texture for the whole grid: the 32 px overlay repeated once per tile.
+  -- One texture for the whole grid, repeated once per tile.
   grid = floor:CreateTexture(nil, "ARTWORK")
   grid:SetAllPoints()
-  grid:SetTexture(GRID, "REPEAT", "REPEAT")
-  grid:SetTexCoord(0, COLS, 0, ROWS)
 
   -- A few creatures as static portrait tokens, to judge them against the ground.
   tokens = {}
@@ -93,22 +134,36 @@ local function build()
   end
 
   local function cycle(key, n) state[key] = state[key] % n + 1; apply() end
-  local b1 = ns.Button(panel, "Biome", 80, function() cycle("set", #SETS) end)
-  b1:SetPoint("BOTTOMLEFT", 12, 34)
-  local b2 = ns.Button(panel, "Scale", 80, function() cycle("scale", #SCALES) end)
-  b2:SetPoint("LEFT", b1, "RIGHT", 6, 0)
-  local b3 = ns.Button(panel, "Grid", 80, function() cycle("alpha", #ALPHAS) end)
-  b3:SetPoint("LEFT", b2, "RIGHT", 6, 0)
-  local b4 = ns.Button(panel, "Tokens", 80, function() state.tokens = not state.tokens; apply() end)
-  b4:SetPoint("LEFT", b3, "RIGHT", 6, 0)
-  local good = ns.Button(panel, "Looks right", 110, function()
+  -- Row 1: view settings
+  local row1 = {
+    { "Biome", function() cycle("set", #SETS) end },
+    { "Scale", function() cycle("scale", #SCALES) end },
+    { "Style", function() cycle("style", #STYLES) end },
+    { "Strength", function() cycle("alpha", #ALPHAS) end },
+    { "Tokens", function() state.tokens = not state.tokens; apply() end },
+  }
+  local prev
+  for _, b in ipairs(row1) do
+    local btn = ns.Button(panel, b[1], 84, b[2])
+    if prev then btn:SetPoint("LEFT", prev, "RIGHT", 6, 0) else btn:SetPoint("BOTTOMLEFT", 12, 64) end
+    prev = btn
+  end
+  -- Row 2: tile picks for the current biome, then the verdict
+  prev = nil
+  for _, slot in ipairs(SLOTS) do
+    local btn = ns.Button(panel, SLOT_LABEL[slot], 70, function() nextPick(slot) end)
+    if prev then btn:SetPoint("LEFT", prev, "RIGHT", 6, 0) else btn:SetPoint("BOTTOMLEFT", 12, 38) end
+    prev = btn
+  end
+  local good = ns.Button(panel, "Looks right", 100, function()
     ns.Review("ground").verdict = "good"; ns.Print("ground: saved 'looks right' with the current settings.")
   end)
-  good:SetPoint("LEFT", b4, "RIGHT", 24, 0)
-  local bad = ns.Button(panel, "Still wrong", 110, function()
+  good:SetPoint("LEFT", prev, "RIGHT", 24, 0)
+  local bad = ns.Button(panel, "Still wrong", 100, function()
     ns.Review("ground").verdict = "wrong"; ns.Print("ground: saved 'still wrong'. Tell Claude what looks off.")
   end)
   bad:SetPoint("LEFT", good, "RIGHT", 6, 0)
+  panel.info:SetPoint("BOTTOMLEFT", 12, 6)
 end
 
 ns.commands.ground = function()
