@@ -1,6 +1,6 @@
 # Enemies, biomes and bosses
 
-The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). The roster below is a **first draft** for review. Every number is a placeholder. The portraits come from the creature displays verified in M0 (`Tools/AssetInventory.lua`); anything marked *probe* still needs the second probe round.
+The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). The roster below is a **first draft** for review. Every number is a placeholder. The portraits come from the creature displays verified in M0 (`Tools/AssetInventory.lua`); the second probe round (M0b, D87–D92) verified the rest.
 
 ## Structure
 
@@ -8,9 +8,9 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
 
   | Act | Pool | Biomes (✓ means its textures are verified) |
   |---|---|---|
-  | 1 | **Memories** of real places | Vault of Echoes ✓ · Frozen Reverie *(probe)* · Ashen Memory *(probe)* · Drowned Memory *(probe)* |
-  | 2 | **Dream or Arcane** | Verdant Hush ✓ · Mana Rift ✓ (tinted) · Primordial Dream *(probe)* |
-  | 3 | **Corruption** | Nightmare Bloom ✓ · Blighted Echo *(probe)* |
+  | 1 | **Memories** of real places | Vault of Echoes ✓ · Frozen Reverie ✓ · Ashen Memory ✓ · Drowned Memory ✓ |
+  | 2 | **Dream or Arcane** | Verdant Hush ✓ · Mana Rift ✓ (tinted) · Primordial Dream ✓ |
+  | 3 | **Corruption** | Nightmare Bloom ✓ · Blighted Echo ✓ |
 
   **Stitched Fold** shows up as a rare floor variant in any act. **Rules (D66):** each room rolls one biome from those the run has already seen, and that biome's enemies and mechanic apply inside the room. Each door shows its room's biome icon.
 - **What each biome contains** (D32):
@@ -83,8 +83,8 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 - **Elites:**
   - **Stone Gargoyle:** a Warden that **turns to stone** (immune) every other turn, shown in its intent.
   - **Bone Choir Necromancer:** a Caster that raises a skeleton each turn from a marked corpse tile.
-- **Boss: *Echo of Moroes, Heart of the Vault*** (portrait *probe*).
-  - **Fallback:** the original *Steward's Echo*, a wight portrait, if Forever lacks Karazhan's models.
+- **Boss: *Echo of Moroes, Heart of the Vault*** (portrait: a human noble stand-in, D89; Forever lacks Karazhan's NPC models).
+  - **Fallback:** the original *Steward's Echo*, a wight portrait.
   - **Phase 1:** cane strikes, and **Vanish** (it reappears on a marked tile).
   - **Phase 2:** summons **dinner guests**, 2 echo adds with their own simple patterns.
   - **Phase 3:** the furniture storm. Every prop slides each round, on telegraphed lines.
@@ -116,7 +116,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 
 ## Mana Rift (act 2 · Arcane)
 
-- **Feel:** fractured arcane space. Dream and Moonglade textures, **desaturated and tinted violet**, plus additive glow cracks. *The probe round measures the cost.*
+- **Feel:** fractured arcane space. Dream and Moonglade textures, **desaturated and tinted violet**, plus additive glow cracks. *Verified in M0b: violet (0.6, 0.4, 0.9) reads right and costs about 1% (D90).*
 - **Shared types:**
   - Brute: mana fiend / arcane golem
   - Skirmisher: mana wyrm
@@ -148,7 +148,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
   - Swarmer: larva / fel bat
   - Warden: infernal / doomguard
   - Echo: fog creature
-  - *Note: much of this pool is fel-demonic rather than Emerald Nightmare. The probe round should look for nightmare-themed creatures (corrupted dragonkin, whelps) to rebalance it.*
+  - *Note: much of this pool is fel-demonic rather than Emerald Nightmare. M0b verified dragonspawn (Brute), dragonwhelp and lasher (Swarmer) to rebalance it (D88).*
 - **Mechanic, Spreading Corruption:**
   - Corruption tiles **spread every round**, and next round's tiles are shown ahead.
   - **Enemies standing on corruption deal +2 damage.**
@@ -159,12 +159,14 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 - **Elites:**
   - **Nightmare Steed:** a Brute-rank charger that **leaves a corruption trail** behind it.
   - **Dread Whisperer** (dreadlord): turns one of your belt consumables into "?" until the fight ends.
-- **Boss: *Echo of Emeriss, Heart of the Bloom*** (green dragon portrait *probe*; fallback: an original *Bloom-Wyrm*).
+- **Boss: *Echo of Emeriss, Heart of the Bloom*** (Emeriss's own display, 15366, D89; fallback: an original *Bloom-Wyrm*).
   - **Phase 1:** breath cone, plus a tail sweep behind it.
   - **Phase 2:** **putrid mushrooms** sprout on marked tiles (a nod to Classic's Emeriss). They burst into corruption.
   - **Phase 3:** **the Nightmare floods.** Most of the arena corrupts, leaving only the telegraphed safe tiles.
 
 ## For the second probe round
+
+*Done in M0b (2026-12-08): see D87–D92 and `Tools/probe_report.md`. Dun Morogh and Searing Gorge have no tileset folders, so Ironforge and the Badlands stood in. The list below is kept as the record.*
 
 - **Biome ground tiles:**
   - Winterspring and Dun Morogh (Frozen Reverie);
@@ -179,4 +181,4 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 ## Still open
 
 - Real numbers, from the base stats above, set in M3/M4 with the balance sim.
-- Which biomes fill the v1 count of 4 plus the Stitched Fold (D69) depends on the probe round.
+- Which biomes fill the v1 count of 4 plus the Stitched Fold (D69). All five probe biomes passed (D88), so it's a content choice.

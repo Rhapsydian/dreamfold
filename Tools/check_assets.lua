@@ -26,7 +26,7 @@ local function normPath(p) return (p:gsub("/", "\\"):lower()) end
 local function check(data, inventory, exists)
   exists = exists or fileExists
   local paths, ids = {}, {}
-  for _, section in ipairs({ "icons", "frames", "tiles" }) do
+  for _, section in ipairs({ "icons", "frames", "tiles", "indoorTiles" }) do
     for _, e in ipairs(inventory[section] or {}) do
       ids[e.id] = true
       if e.path then paths[normPath(e.path)] = true end
