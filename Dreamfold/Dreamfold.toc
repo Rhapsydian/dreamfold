@@ -19,6 +19,7 @@ Game\Pathfinding.lua
 Game\FOV.lua
 Game\State.lua
 Game\Combat.lua
+Game\AI.lua
 Game\Turn.lua
 UI\Input.lua
 UI\Panels.lua

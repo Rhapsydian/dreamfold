@@ -1,0 +1,218 @@
+-- Enemy behavior and intent (combat.md, D50, D51). Pure Lua, no WoW API.
+--
+-- One judgement (D63): an enemy's intent is not guessed separately from what it does.
+-- AI.Refresh runs the real enemy phase (AI.Act, in order) on a clone of the fight and
+-- records what each enemy did there. So the intent shown is exactly what will happen if
+-- nothing changes, and it updates live after every command you give (combat.md).
+--
+-- What intents lock onto (D50):
+--   melee ("attack" / "move")  locks onto a unit: it moves toward you on its turn and hits
+--                              if you're within its Move plus reach
+--   caster ("bolt")            locks a TILE when announced; moving off it dodges the bolt.
+--                              Whoever stands there when it fires is hit, friend or foe
+--                              ("if a tile is marked, it gets hit").
+--
+-- unit.intent = { kind = "attack"|"move"|"bolt"|"idle", order, target (unit id),
+--                 damage, dest = {x,y} (where it ends up), tile = {x,y} (bolt), path }
+
+local ADDON, ns = ...
+
+local AI = {}
+ns.AI = AI
+
+local Combat = ns.Combat
+local DIRS = ns.Pathfinding.DIRS
+local key = Combat.Key
+
+local function stats(e) return ns.Balance.monsters[e.kind] end
+local function archetype(e) return ns.Monsters[e.kind].archetype end
+
+-- The nearest living friendly unit (the hero; later also the pet). Ties go to the lower id.
+local function nearestFriend(fight, e)
+  local best, bestD
+  for _, u in ipairs(Combat.Living(fight, "friend")) do
+    local d = Combat.Dist(e.x, e.y, u.x, u.y)
+    if not bestD or d < bestD then best, bestD = u, d end
+  end
+  return best
+end
+
+-- Walking distance from (tx, ty) to every open tile, ignoring units (BFS, D49 steps).
+local function distanceField(fight, tx, ty)
+  local field = { [key(tx, ty)] = 0 }
+  local queue, head = { { tx, ty } }, 1
+  local open = function(x, y) return Combat.Open(fight, x, y) end
+  while head <= #queue do
+    local x, y = queue[head][1], queue[head][2]
+    head = head + 1
+    local d = field[key(x, y)]
+    for _, dir in ipairs(DIRS) do
+      local nx, ny = x + dir[1], y + dir[2]
+      if field[key(nx, ny)] == nil and ns.Pathfinding.CanStep(open, x, y, dir[1], dir[2]) then
+        field[key(nx, ny)] = d + 1
+        queue[#queue + 1] = { nx, ny }
+      end
+    end
+  end
+  return field
+end
+AI.DistanceField = distanceField
+
+-- Every tile unit u can reach this turn over free tiles: list of { x, y, steps, path }.
+-- Deterministic order (BFS over DIRS), so ties always break the same way.
+function AI.Reachable(fight, u, maxSteps)
+  local start = { x = u.x, y = u.y, steps = 0, path = {} }
+  local list, seen = { start }, { [key(u.x, u.y)] = true }
+  local free = function(x, y) return Combat.Free(fight, x, y) end
+  local head = 1
+  while head <= #list do
+    local t = list[head]
+    head = head + 1
+    if t.steps < maxSteps then
+      for _, dir in ipairs(DIRS) do
+        local nx, ny = t.x + dir[1], t.y + dir[2]
+        if not seen[key(nx, ny)] and ns.Pathfinding.CanStep(free, t.x, t.y, dir[1], dir[2]) then
+          seen[key(nx, ny)] = true
+          local path = {}
+          for i, s in ipairs(t.path) do path[i] = s end
+          path[#path + 1] = { x = nx, y = ny }
+          list[#list + 1] = { x = nx, y = ny, steps = t.steps + 1, path = path }
+        end
+      end
+    end
+  end
+  return list
+end
+
+---------------------------------------------------------------------------
+-- Plans: what an enemy will do right now. Pure; AI.Act carries one out.
+---------------------------------------------------------------------------
+
+-- Melee (Brute, Swarmer): stay if already in reach; otherwise walk to the reachable tile
+-- that's closest to the target on foot, and hit if that puts the target in reach.
+local function planMelee(fight, e)
+  local target = nearestFriend(fight, e)
+  if not target then return { kind = "idle" } end
+  local s = stats(e)
+  if Combat.Dist(e.x, e.y, target.x, target.y) <= s.reach then
+    return { kind = "attack", target = target.id, damage = s.damage, dest = { x = e.x, y = e.y }, path = {} }
+  end
+  local field = distanceField(fight, target.x, target.y)
+  local best, bestScore
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    local walk = field[key(t.x, t.y)] or 999
+    local score = walk * 10000 + Combat.Dist(t.x, t.y, target.x, target.y) * 100 + t.steps
+    if not bestScore or score < bestScore then best, bestScore = t, score end
+  end
+  local inReach = Combat.Dist(best.x, best.y, target.x, target.y) <= s.reach
+  if best.steps == 0 and not inReach then -- rooted or boxed in, nothing in reach
+    return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {} }
+  end
+  return { kind = inReach and "attack" or "move", target = target.id, damage = inReach and s.damage or nil,
+           dest = { x = best.x, y = best.y }, path = best.path }
+end
+
+-- Can a caster at (x, y) mark the target's tile: within range and in sight?
+local function canMark(fight, e, x, y, target)
+  return Combat.Dist(x, y, target.x, target.y) <= stats(e).range and Combat.LOS(fight, x, y, target.x, target.y)
+end
+
+-- Caster: a locked bolt fires at its tile. Without a lock it moves to a reachable tile from
+-- which it can mark you next round, preferring to keep its distance.
+local function planCaster(fight, e)
+  if e.lock then
+    return { kind = "bolt", tile = { x = e.lock.x, y = e.lock.y }, damage = stats(e).damage,
+             dest = { x = e.x, y = e.y }, path = {} }
+  end
+  local target = nearestFriend(fight, e)
+  if not target then return { kind = "idle" } end
+  local best, bestScore
+  local field
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    local score
+    if canMark(fight, e, t.x, t.y, target) then
+      -- In position: farther from the target is better, then fewer steps.
+      score = -Combat.Dist(t.x, t.y, target.x, target.y) * 100 + t.steps
+    else
+      field = field or distanceField(fight, target.x, target.y)
+      score = 100000 + (field[key(t.x, t.y)] or 999) * 100 + t.steps
+    end
+    if not bestScore or score < bestScore then best, bestScore = t, score end
+  end
+  if best.steps == 0 then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
+  return { kind = "move", dest = { x = best.x, y = best.y }, path = best.path }
+end
+
+function AI.Plan(fight, e)
+  if archetype(e) == "caster" then return planCaster(fight, e) end
+  return planMelee(fight, e)
+end
+
+-- Carries out enemy e's turn. Returns the plan it followed.
+function AI.Act(fight, e, events)
+  local plan = AI.Plan(fight, e)
+  if plan.path and #plan.path > 0 then
+    e.x, e.y = plan.dest.x, plan.dest.y
+    events[#events + 1] = { type = "move", unit = e.id, path = plan.path }
+  end
+  if plan.kind == "attack" then
+    local t = fight.units[plan.target]
+    events[#events + 1] = { type = "attack", unit = e.id, target = t.id }
+    Combat.Damage(fight, t, plan.damage, events, { source = e.id })
+  elseif plan.kind == "bolt" then
+    e.lock = nil
+    events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile }
+    local victim = Combat.UnitAt(fight, plan.tile.x, plan.tile.y)
+    if victim then Combat.Damage(fight, victim, plan.damage, events, { source = e.id }) end
+  end
+  return plan
+end
+
+---------------------------------------------------------------------------
+-- Announcing and refreshing intents
+---------------------------------------------------------------------------
+
+-- Start of your phase: casters lock their bolt tiles (D50), then every intent is computed.
+function AI.Announce(fight, events)
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do
+    e.lock = nil
+    if archetype(e) == "caster" then
+      local target = nearestFriend(fight, e)
+      if target and canMark(fight, e, e.x, e.y, target) then e.lock = { x = target.x, y = target.y } end
+    end
+  end
+  AI.Refresh(fight, events)
+end
+
+local function sameIntent(a, b)
+  if a == nil or b == nil then return a == b end
+  if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order then return false end
+  local ad, bd = a.dest or {}, b.dest or {}
+  local at, bt = a.tile or {}, b.tile or {}
+  return ad.x == bd.x and ad.y == bd.y and at.x == bt.x and at.y == bt.y
+end
+
+-- Recomputes every intent by playing the enemy phase on a clone (friends can't die there,
+-- so every enemy's turn is shown). Adds an "intent" event for each one that changed.
+function AI.Refresh(fight, events)
+  local sim = Combat.Clone(fight)
+  for _, u in ipairs(sim.units) do
+    if u.side == "friend" and not u.dead then u.hp = 1e9 end
+  end
+  sim.phase = "enemy"
+  local order = 0
+  for _, se in ipairs(ns.Turn.EnemyOrder(sim)) do
+    if not se.dead then
+      order = order + 1
+      local plan = AI.Act(sim, se, {})
+      local intent = { kind = plan.kind, order = order, target = plan.target, damage = plan.damage,
+                       dest = plan.dest, tile = plan.tile, path = plan.path }
+      if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
+      local e = fight.units[se.id]
+      if not sameIntent(e.intent, intent) then
+        events[#events + 1] = { type = "intent", unit = e.id }
+      end
+      e.intent = intent
+    end
+  end
+end

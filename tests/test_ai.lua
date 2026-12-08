@@ -1,0 +1,166 @@
+-- Enemy intent and behavior (Game/AI.lua) and outcome previews: M3 CP2.
+
+local wow = require("wow_stub")
+local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/FrostMage.lua", "Data/Monsters.lua",
+  "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/Combat.lua", "Game/AI.lua", "Game/Turn.lua")
+local C, Turn = ns.Combat, ns.Turn
+
+-- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
+local function fight(enemies, opts)
+  opts = opts or {}
+  local list = {}
+  for _, e in ipairs(enemies or {}) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3], tier = e[4] } end
+  return C.New({
+    arena = { x = 2, y = 2, w = 10, h = 8 }, blocked = opts.blocked, seed = 7,
+    heroes = { { spec = "frost", x = opts.hx or 3, y = opts.hy or 5 } },
+    enemies = list,
+  })
+end
+local function hero(f) return C.Hero(f) end
+local function count(events, typ)
+  local n = 0
+  for _, e in ipairs(events) do if e.type == typ then n = n + 1 end end
+  return n
+end
+
+-- Melee ---------------------------------------------------------------------
+
+test("a Brute within Move plus reach intends to hit you; it does", function()
+  local f = fight({ { "brute", 7, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); eq(i.target, 1); eq(i.damage, 9); eq(i.order, 1)
+  eq(C.Dist(i.dest.x, i.dest.y, 3, 5), 1)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 51)
+end)
+
+test("a Brute out of reach intends to move, and shows where it ends", function()
+  local f = fight({ { "brute", 8, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "move"); eq(i.dest.x, 5); eq(i.dest.y, 5)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60); eq(f.units[2].x, 5)
+end)
+
+test("live intent: a Chilled Brute that can no longer reach you switches to a move", function()
+  local f = fight({ { "brute", 7, 5 } })
+  local _, ev = C.Use(f, nil, "frostbolt", 2)
+  eq(f.units[2].intent.kind, "move")
+  ok(count(ev, "intent") == 1, "an intent event")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60)
+end)
+
+test("live intent: stepping away from a Brute changes its intent too", function()
+  local f = fight({ { "brute", 7, 5 } })
+  local _, ev = C.MoveTo(f, nil, 2, 2)
+  eq(f.units[2].intent.kind, "move"); eq(count(ev, "intent"), 1)
+  C.UndoMove(f)
+  eq(f.units[2].intent.kind, "attack")
+end)
+
+test("a Frozen enemy is rooted but still hits within reach (D27)", function()
+  local f = fight({ { "swarmer", 4, 5 }, { "swarmer", 6, 5 } })
+  C.Use(f, nil, "frostnova") -- freezes only the adjacent one
+  eq(f.units[2].intent.kind, "attack")
+  C.Freeze(f, f.units[3], {}); ns.AI.Refresh(f, {})
+  eq(f.units[3].intent.kind, "idle", "rooted and out of reach")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 57); eq(f.units[3].x, 6)
+end)
+
+test("melee enemies path around each other and around props", function()
+  local f = fight({ { "swarmer", 6, 5 }, { "swarmer", 7, 5 } }, { blocked = { { 4, 4 }, { 4, 5 }, { 4, 6 } } })
+  eq(f.units[2].intent.kind, "attack"); eq(f.units[3].intent.kind, "attack")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 54)
+end)
+
+-- Casters (D50) -----------------------------------------------------------------
+
+test("a Caster locks your tile when it can see you; stepping off dodges the bolt", function()
+  local f = fight({ { "caster", 8, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "bolt"); eq(i.tile.x, 3); eq(i.tile.y, 5); eq(i.damage, 7)
+  C.MoveTo(f, nil, 3, 6)
+  eq(f.units[2].intent.tile.y, 5, "the tile stays locked")
+  local _, ev = Turn.EndTurn(f)
+  eq(hero(f).hp, 60); eq(count(ev, "bolt"), 1)
+end)
+
+test("standing on the marked tile takes the bolt", function()
+  local f = fight({ { "caster", 8, 5 } })
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 53)
+end)
+
+test("the marked tile is hit whoever stands there, even an ally", function()
+  local f = fight({ { "caster", 9, 8 }, { "brute", 9, 3 } })
+  f.units[3].intent = nil
+  f.units[2].lock = { x = 9, y = 3 }
+  ns.AI.Refresh(f, {})
+  eq(f.units[2].intent.order, 1, "the caster fires before the Brute moves off")
+  Turn.EndTurn(f)
+  eq(f.units[3].hp, 24 - 7)
+end)
+
+test("a Caster that can't see you moves to where it can, then locks next round", function()
+  local f = fight({ { "caster", 9, 5 } }, { blocked = { { 5, 4 }, { 5, 5 }, { 5, 6 } } })
+  local i = f.units[2].intent
+  eq(i.kind, "move")
+  Turn.EndTurn(f)
+  local c = f.units[2]
+  ok(C.LOS(f, c.x, c.y, 3, 5), "in sight now")
+  eq(c.intent.kind, "bolt")
+end)
+
+-- Order, previews, the one judgement --------------------------------------------
+
+test("intents are numbered in acting order, skipping the dead", function()
+  local f = fight({ { "swarmer", 8, 5 }, { "brute", 9, 7 }, { "caster", 10, 3 } })
+  eq(f.units[2].intent.order, 1); eq(f.units[3].intent.order, 2); eq(f.units[4].intent.order, 3)
+  C.Use(f, nil, "frostbolt", 2)
+  ok(f.units[2].dead)
+  eq(f.units[3].intent.order, 1); eq(f.units[4].intent.order, 2)
+end)
+
+test("Preview shows hits, kills and intent changes without touching the fight", function()
+  local f = fight({ { "swarmer", 8, 5 }, { "brute", 7, 5 } })
+  local okP, p = C.Preview(f, { op = "use", ability = "frostbolt", target = 2 })
+  ok(okP); ok(p.kills[2]); eq(p.damage[2], 8)
+  ok(not f.units[2].dead); eq(hero(f).mana, 100)
+  okP, p = C.Preview(f, { op = "use", ability = "frostbolt", target = 3 })
+  ok(p.intents[3], "the Brute's intent changes"); eq(p.fight.units[3].intent.kind, "move")
+  local okBad, why = C.Preview(f, { op = "use", ability = "icelance", target = 99 })
+  ok(not okBad); eq(why, "target")
+end)
+
+test("Preview of End Turn shows the damage you'd take", function()
+  local f = fight({ { "brute", 7, 5 }, { "caster", 9, 5 } })
+  local _, p = C.Preview(f, { op = "end" })
+  eq(p.damage[1], 16)
+  eq(hero(f).hp, 60)
+end)
+
+test("one judgement: the intents always predict the enemy phase exactly", function()
+  local rng = ns.RNG.new(99)
+  local kinds = { "brute", "caster", "swarmer" }
+  for trial = 1, 40 do
+    local enemies, used = {}, { [C.Key(3, 5)] = true }
+    for _ = 1, rng:int(2, 3) do
+      local x, y
+      repeat x, y = rng:int(2, 11), rng:int(2, 9) until not used[C.Key(x, y)]
+      used[C.Key(x, y)] = true
+      enemies[#enemies + 1] = { rng:pick(kinds), x, y }
+    end
+    local f = fight(enemies)
+    local expected = 0
+    for _, e in ipairs(C.Living(f, "enemy")) do
+      local i = e.intent
+      if i.kind == "attack" then expected = expected + i.damage end
+      if i.kind == "bolt" and i.tile.x == 3 and i.tile.y == 5 then expected = expected + i.damage end
+    end
+    Turn.EndTurn(f)
+    eq(60 - hero(f).hp, expected, "trial " .. trial)
+  end
+end)

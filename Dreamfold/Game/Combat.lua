@@ -352,3 +352,46 @@ function Combat.Use(fight, uid, id, target)
   if ns.AI and fight.phase == "player" then ns.AI.Refresh(fight, events) end
   return true, events
 end
+
+---------------------------------------------------------------------------
+-- Commands as data, previews and seeds
+---------------------------------------------------------------------------
+
+-- One entry point for every command, so a fight replays from its seed plus a command log.
+--   { op = "move", x, y } | { op = "step", dx, dy } | { op = "undo" }
+--   { op = "use", ability, target } | { op = "end" }       (unit = id, optional: the hero)
+function Combat.Do(fight, cmd)
+  local op = cmd.op
+  if op == "move" then return Combat.MoveTo(fight, cmd.unit, cmd.x, cmd.y) end
+  if op == "step" then return Combat.Step(fight, cmd.unit, cmd.dx, cmd.dy) end
+  if op == "undo" then return Combat.UndoMove(fight, cmd.unit) end
+  if op == "use" then return Combat.Use(fight, cmd.unit, cmd.ability, cmd.target) end
+  if op == "end" then return ns.Turn.EndTurn(fight) end
+  return false, "op"
+end
+
+-- The outcome of a command, without changing the fight (D70): it runs on a clone.
+-- Returns false, reason, or true, preview:
+--   preview = { fight = the clone afterwards, events,
+--               damage = { [unitId] = total }, kills = { [unitId] = true },
+--               frozen = { [unitId] = true }, intents = { [unitId] = true } (changed) }
+-- The UI's hover, the enemy intents (AI.Refresh) and the sim's bots all use this one judgement.
+function Combat.Preview(fight, cmd)
+  local clone = Combat.Clone(fight)
+  local okDo, events = Combat.Do(clone, cmd)
+  if not okDo then return false, events end
+  local p = { fight = clone, events = events, damage = {}, kills = {}, frozen = {}, intents = {} }
+  for _, e in ipairs(events) do
+    if e.type == "damage" then p.damage[e.unit] = (p.damage[e.unit] or 0) + e.amount
+    elseif e.type == "death" then p.kills[e.unit] = true
+    elseif e.type == "frozen" then p.frozen[e.unit] = true
+    elseif e.type == "intent" then p.intents[e.unit] = true
+    end
+  end
+  return true, p
+end
+
+-- Each fight has its own seed, from the run seed, floor and room (§11.3).
+function Combat.FightSeed(runSeed, floorIndex, roomId)
+  return tostring(runSeed) .. "/" .. tostring(floorIndex) .. "/fight" .. tostring(roomId)
+end
