@@ -8,7 +8,7 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 ## Status
 
 - **Done:** M0 and M0b (asset probes), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights against three rank I enemy types, with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over. Bolts track their target and cast-time spells cost Move (D85, D86). The Vault now uses Karazhan's indoor textures (D87).
-- **M4 (the one-act slice) is under way:** act 1's required path (3 floors, rations, Camp, the rest site) and the full-run sim, with run-level targets settled as D93–D96.
+- **M4 (the one-act slice) is under way:** act 1's required path is playable (3 floors; rations, Conjure and Camp; the rest site; the boss door), and the full-run sim checks the run-level targets (D93–D96).
 - **Next:** the remaining shared types and Restless Furnishings, judged by the run sim (D96).
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
