@@ -37,6 +37,49 @@ test("the camera starts on the player and stays inside the floor", function()
   ok(GR.camY >= 1 and GR.camY <= f.h - GR.viewRows + 1, "y clamped")
 end)
 
+test("leaving the middle third glides the camera instead of jumping (D79)", function()
+  local ns, GR, game = boot()
+  local startX = GR.posX
+  -- Put the player just past the right edge of the middle third.
+  game.run.player.x = GR.posX + math.ceil(GR.viewCols * 2 / 3)
+  GR.Follow()
+  ok(GR.IsGliding(), "a glide started")
+  eq(GR.posX, startX, "nothing moves until time passes")
+  GR.Advance(GR.GLIDE / 4)
+  ok(GR.posX > startX, "part way after a quarter of the time")
+  ok(GR.IsGliding())
+  GR.Advance(GR.GLIDE)
+  eq(GR.IsGliding(), false, "done")
+  eq(GR.posX, GR.camX, "lands on a whole tile")
+  local relX = game.run.player.x - GR.posX
+  ok(relX >= GR.viewCols / 3 and relX < GR.viewCols * 2 / 3, "player back in the middle third")
+end)
+
+test("steps during a glide don't restart it", function()
+  local ns, GR, game = boot()
+  game.run.player.x = GR.posX + math.ceil(GR.viewCols * 2 / 3)
+  GR.Follow()
+  ok(GR.IsGliding(), "a glide started")
+  GR.Advance(GR.GLIDE / 2)
+  local mid = GR.posX
+  game.run.player.x = game.run.player.x + 1
+  GR.Follow()
+  GR.Advance(GR.GLIDE / 4)
+  ok(GR.posX >= mid, "still heading the same way")
+end)
+
+test("a click mid-glide maps to the tile actually under the cursor", function()
+  local ns, GR = boot()
+  GR.posX, GR.posY = 10.5, 4 -- half a tile into a glide
+  rawset(GR.viewport, "_GetLeft", 0)
+  rawset(GR.viewport, "_GetTop", 500)
+  wow.cursor = { 10, 500 - 10 } -- 10 px into the first visible column: still tile 10
+  local x = GR.TileAtCursor()
+  eq(x, 10)
+  wow.cursor = { 25, 490 } -- 25 px in: past the tile edge at 20 px
+  eq((GR.TileAtCursor()), 11)
+end)
+
 test("a floor smaller than the pane is centered", function()
   local ns, GR, game = boot("77", 4000, 3000)
   ok(GR.camX < 1 and GR.camY < 1, "camera starts left of and above the floor")

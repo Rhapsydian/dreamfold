@@ -7,6 +7,7 @@
 --   BORDER      grid     the soft dark grid at 60%
 --   ARTWORK     icon     a side-room door icon (D37) or the exit
 --   OVERLAY     fog      explored but out of sight: dimmed (D77); never-seen tiles aren't drawn
+-- Cells and units sit on one canvas frame; the camera glides by moving that frame (D79).
 -- Units (portrait + ring) are pooled frames above the cells.
 --
 -- The renderer only reads the game (Game/State.lua). Clicks are reported to GR.onClick.
@@ -29,10 +30,12 @@ local RING = {
 }
 GR.RING = RING
 
-local viewport, cells, units = nil, {}, {}
+local viewport, canvas, cells, units = nil, nil, {}, {}
 GR.cells, GR.units = cells, units -- exposed for tests
 local game
-GR.camX, GR.camY = 1, 1  -- floor tile shown in the top-left cell
+GR.camX, GR.camY = 1, 1  -- floor tile shown in the top-left cell (whole tiles)
+GR.posX, GR.posY = 1, 1  -- the camera's true position; fractional while gliding
+GR.GLIDE = 0.25          -- seconds for the camera to ease to a new spot
 GR.cols, GR.rows = 0, 0  -- cells in the pool (the viewport plus a partial row/column)
 GR.viewCols, GR.viewRows = 0, 0 -- whole tiles that fit, used by the camera
 
@@ -44,12 +47,12 @@ local function tileSize() return ns.db.settings.tileSize end
 
 local function makeCell()
   local c = {}
-  c.ground = viewport:CreateTexture(nil, "BACKGROUND")
-  c.grid = viewport:CreateTexture(nil, "BORDER")
+  c.ground = canvas:CreateTexture(nil, "BACKGROUND")
+  c.grid = canvas:CreateTexture(nil, "BORDER")
   c.grid:SetTexture(ns.Assets.Get("grid.soft"))
   c.grid:SetAlpha(GRID_ALPHA)
-  c.icon = viewport:CreateTexture(nil, "ARTWORK")
-  c.fog = viewport:CreateTexture(nil, "OVERLAY")
+  c.icon = canvas:CreateTexture(nil, "ARTWORK")
+  c.fog = canvas:CreateTexture(nil, "OVERLAY")
   c.fog:SetColorTexture(0, 0, 0, FOG_ALPHA)
   return c
 end
@@ -58,12 +61,12 @@ local function placeCell(c, col, row, size)
   local x, y = (col - 1) * size, -(row - 1) * size
   for _, t in ipairs({ c.ground, c.grid, c.fog }) do
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", viewport, "TOPLEFT", x, y)
+    t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y)
     t:SetSize(size, size)
   end
   local inset = math.floor(size * 0.2)
   c.icon:ClearAllPoints()
-  c.icon:SetPoint("TOPLEFT", viewport, "TOPLEFT", x + inset, y - inset)
+  c.icon:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + inset, y - inset)
   c.icon:SetSize(size - 2 * inset, size - 2 * inset)
 end
 
@@ -74,8 +77,8 @@ end
 local function getUnit(n)
   local u = units[n]
   if not u then
-    u = CreateFrame("Frame", nil, viewport)
-    u:SetFrameLevel(viewport:GetFrameLevel() + 5)
+    u = CreateFrame("Frame", nil, canvas)
+    u:SetFrameLevel(canvas:GetFrameLevel() + 5)
     u.portrait = u:CreateTexture(nil, "ARTWORK")
     u.ring = u:CreateTexture(nil, "OVERLAY")
     u.ring:SetTexture(ns.Assets.Get("unit.ring"))
@@ -115,6 +118,11 @@ function GR.Attach(block)
   local bg = viewport:CreateTexture(nil, "BACKGROUND", nil, -8)
   bg:SetAllPoints()
   bg:SetColorTexture(0, 0, 0, 1)
+  -- Every cell and unit sits on the canvas, so a camera glide moves one frame per frame
+  -- and only re-points the cells when it crosses a whole tile.
+  canvas = CreateFrame("Frame", nil, viewport)
+  canvas:SetPoint("TOPLEFT")
+  canvas:SetSize(1, 1)
   viewport:SetScript("OnSizeChanged", function() GR.Rebuild() end)
   viewport:SetScript("OnMouseUp", function(self, button)
     if not game or not GR.onClick then return end
@@ -134,7 +142,7 @@ function GR.TileAtCursor()
   local px, py = cx / scale - left, top - cy / scale
   if px < 0 or py < 0 then return nil end
   local size = tileSize()
-  return GR.camX + math.floor(px / size), GR.camY + math.floor(py / size)
+  return math.floor(GR.posX + px / size), math.floor(GR.posY + py / size)
 end
 
 ---------------------------------------------------------------------------
@@ -148,18 +156,62 @@ local function clampAxis(cam, view, length)
   return math.max(1, math.min(cam, length - view + 1))
 end
 
--- Keeps the player inside the middle third of the view; recenters when they leave it.
+-- Puts the canvas at the camera's true position. Cells are re-pointed (Refresh) only
+-- when the whole-tile part changes; the fraction is just the canvas offset.
+local function applyPosition(forceRefresh)
+  local baseX, baseY = math.floor(GR.posX), math.floor(GR.posY)
+  local size = tileSize()
+  canvas:ClearAllPoints()
+  canvas:SetPoint("TOPLEFT", viewport, "TOPLEFT", -(GR.posX - baseX) * size, (GR.posY - baseY) * size)
+  if forceRefresh or baseX ~= GR.camX or baseY ~= GR.camY then
+    GR.camX, GR.camY = baseX, baseY
+    GR.Refresh()
+  end
+end
+
+local glide -- { fromX, fromY, toX, toY, t }
+
+-- Advances a camera glide by dt seconds (OnUpdate calls this; tests call it directly).
+function GR.Advance(dt)
+  if not glide then return end
+  glide.t = math.min(1, glide.t + dt / GR.GLIDE)
+  local e = 1 - (1 - glide.t) ^ 3 -- ease out: quick start, soft landing
+  GR.posX = glide.fromX + (glide.toX - glide.fromX) * e
+  GR.posY = glide.fromY + (glide.toY - glide.fromY) * e
+  if glide.t >= 1 then
+    GR.posX, GR.posY = glide.toX, glide.toY
+    glide = nil
+    viewport:SetScript("OnUpdate", nil)
+  end
+  applyPosition(false)
+end
+
+function GR.IsGliding() return glide ~= nil end
+
+-- Keeps the player inside the middle third of the view. Leaving it starts a glide that
+-- re-centers on them (D79); force snaps there at once (new floor, resize, first show).
 function GR.Follow(force)
   if not game then GR.Refresh() return end
   local p, f = game.run.player, game.floor
-  local relX, relY = p.x - GR.camX, p.y - GR.camY
-  local loX, hiX = GR.viewCols / 3, GR.viewCols * 2 / 3
-  local loY, hiY = GR.viewRows / 3, GR.viewRows * 2 / 3
-  if force or relX < loX or relX >= hiX then GR.camX = p.x - math.floor(GR.viewCols / 2) end
-  if force or relY < loY or relY >= hiY then GR.camY = p.y - math.floor(GR.viewRows / 2) end
-  GR.camX = clampAxis(GR.camX, GR.viewCols, f.w)
-  GR.camY = clampAxis(GR.camY, GR.viewRows, f.h)
-  GR.Refresh()
+  -- Measure against where the camera is heading, so steps during a glide don't restart it.
+  local curX = glide and glide.toX or GR.posX
+  local curY = glide and glide.toY or GR.posY
+  local toX, toY = curX, curY
+  local relX, relY = p.x - curX, p.y - curY
+  if force or relX < GR.viewCols / 3 or relX >= GR.viewCols * 2 / 3 then toX = p.x - math.floor(GR.viewCols / 2) end
+  if force or relY < GR.viewRows / 3 or relY >= GR.viewRows * 2 / 3 then toY = p.y - math.floor(GR.viewRows / 2) end
+  toX = clampAxis(toX, GR.viewCols, f.w)
+  toY = clampAxis(toY, GR.viewRows, f.h)
+
+  if force then
+    glide = nil
+    viewport:SetScript("OnUpdate", nil)
+    GR.posX, GR.posY = toX, toY
+  elseif toX ~= curX or toY ~= curY then
+    glide = { fromX = GR.posX, fromY = GR.posY, toX = toX, toY = toY, t = 0 }
+    viewport:SetScript("OnUpdate", function(_, elapsed) GR.Advance(elapsed) end)
+  end
+  applyPosition(true)
 end
 
 ---------------------------------------------------------------------------
@@ -221,7 +273,7 @@ local function drawUnit(n, x, y, ring, setPortrait)
   local size = tileSize()
   local u = getUnit(n)
   u:ClearAllPoints()
-  u:SetPoint("TOPLEFT", viewport, "TOPLEFT", (x - GR.camX) * size, -(y - GR.camY) * size)
+  u:SetPoint("TOPLEFT", canvas, "TOPLEFT", (x - GR.camX) * size, -(y - GR.camY) * size)
   u:SetSize(size, size)
   local inset = math.max(2, math.floor(size * 0.08))
   u.portrait:ClearAllPoints()
