@@ -14,7 +14,7 @@ local UI, GR = ns.UI, ns.GridRenderer
 local Explore = {}
 ns.Explore = Explore
 
-Explore.WALK_STEP = 0.08 -- seconds per tile (animation speeds come in M4, D72)
+Explore.WALK_STEP = 0.14 -- seconds per tile (animation speeds come in M4, D72)
 
 local game
 local walkTicker, walkPath

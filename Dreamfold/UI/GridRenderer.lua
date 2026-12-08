@@ -35,7 +35,7 @@ GR.cells, GR.units = cells, units -- exposed for tests
 local game
 GR.camX, GR.camY = 1, 1  -- floor tile shown in the top-left cell (whole tiles)
 GR.posX, GR.posY = 1, 1  -- the camera's true position; fractional while gliding
-GR.GLIDE = 0.25          -- seconds for the camera to ease to a new spot
+GR.GLIDE = 0.4           -- seconds for the camera to ease to a new spot
 GR.cols, GR.rows = 0, 0  -- cells in the pool (the viewport plus a partial row/column)
 GR.viewCols, GR.viewRows = 0, 0 -- whole tiles that fit, used by the camera
 
