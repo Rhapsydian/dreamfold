@@ -74,7 +74,7 @@ Baseline 85 fps.
 - Reads as the Mana Rift: **yes** (tint 0.6, 0.4, 0.9 on ground 188639)
 - Vault indoor ground: floor 127725, patch 127730, path 127733, wall 127818
 - Hub: Merrow display 109, Somnaris display 15366, backdrop Interface\Glues\LoadingScreens\LoadScreenKarazhan
-- Dress-up model: API present (setAnimation=true, setUnit=true, tryOn=true, undress=true); set verdicts saved: 0. See DESIGN.md §13 for the outcome.
+- Dress-up model: API present (setAnimation=true, setUnit=true, tryOn=true, undress=true); set verdicts saved: 10. See DESIGN.md §13 for the outcome.
 
 ## Notes
 

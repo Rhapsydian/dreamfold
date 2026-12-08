@@ -16,7 +16,7 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 
 - **Your own character stands at the Gate** (the user's idea), as a live player model. It's one model, off the grid, so it costs almost nothing to draw.
   - **The story reason:** the Dreamfold lets you take on roles your character could never hold. A Warrior can wake as a Frost Mage. This is the in-world reason for "any spec on any character" (D5).
-  - **When you choose a spec,** the model is dressed in that class's iconic Classic set, using the dressing-room "try on" function. *M0b: `Undress()` works but `TryOn()` adds nothing, so the model keeps your own gear and shows the class-colored aura fallback (D91).*
+  - **When you choose a spec,** the model is dressed in that class's Dungeon Set 2 (T0.5), using the dressing-room "try on" function. *M0b: Forever loads Dungeon Set 2 (T0.5) for all five launch classes; T1 and T2 aren't in the client yet. So the model wears the spec's T0.5 set, with the class-colored aura as the fallback (D91).*
   - **Waking up (D66):** the death and victory screens open on this model waking at the Gate. On a death you jolt awake; on a win you wake calmly. Then the run summary slides in.
 - **The host** stands beside the Gate and speaks a line after every run.
 - **She's also the tutorial (D71).** On the account's first run, the first floor is a **teaching floor**: the required path's 2 fights (a Brute, then a Brute with 2 Swarmers), no twists, and one chest room. Merrow gives a **one-line hint the first time each mechanic appears**: the first intent, Chill stack, ration prompt, Camp, pair of doors and Unraveling tick. Each hint is a small speech bubble from her portrait. It never blocks a click and appears once per account. A "hints off" setting silences them, and **Replay tutorial** in the Hub's settings resets them. Her lines change with your progress and with the logs you've found.
@@ -81,7 +81,7 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 
 ## For the M0b probe
 
-*Answered 2026-12-08 (D91, D92): try-on fails, so a class-colored aura; Somnaris uses display 15366 (Emeriss's); Merrow uses display 109; the backdrop is the Karazhan loading screen, cropped to hide the branding; animations 99 / 100 / 101, with 8 then 0 for a death's jolt.*
+*Answered 2026-12-08 (D91, D92): try-on loads Dungeon Set 2 (T0.5), not T1/T2; Somnaris uses display 15366 (Emeriss's); Merrow uses display 109; the backdrop is the Karazhan loading screen, cropped to hide the branding; animations 99 / 100 / 101, with 8 then 0 for a death's jolt.*
 
 - Does a dressed player model (try on) load Classic set appearances in Forever?
 - A green dragon portrait for Somnaris's true form (shared with the Emeriss check).
