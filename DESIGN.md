@@ -47,7 +47,7 @@ Rules:
   - For creatures, `GetModelFileID()` after `SetDisplayInfo()` returns nothing for a missing display.
   - Sounds can't be checked: `PlaySoundFile` reports success for nonsense file IDs, and paths don't play at all.
   On failure, the registry moves down the fallback chain and logs the miss.
-- **The verified inventory** from M0 is `Tools/AssetInventory.lua` (generated, reference only, never loaded by the add-on; moves there from `Data/` in M1), with the summary in `Tools/probe_report.md`.
+- **The verified inventory** from M0 is `Tools/AssetInventory.lua` (generated, reference only, never loaded by the add-on; moved there from `Data/` in M1), with the summary in `Tools/probe_report.md`.
 - **Signature visuals are custom art.** Dream and arcane biome tilesets and the instability effects ship with the add-on, so the game's identity can't be broken by a client update.
 
 ### 2.3 Add-on platform limits
@@ -371,7 +371,7 @@ The block layout was settled in the design review. Pixel sizes, frame art and th
 
 - `/dreamfold` opens the game (from M1). A **minimap icon** comes in M9 (Decision 11). It uses LibDataBroker and LibDBIcon so that button collectors such as MinimapButtonButton and OneForAll can group it.
 - **Auto-pause and hide** when combat starts. Optional auto-hide when a dungeon or battleground queue pops, when entering an instance, on a ready check, or on a summon (the same triggers Stone & Spire uses).
-- A small "paused" button stays up so the player can return with one click.
+- A small "paused" button stays up so the player can return with one click. It's dim during combat, glows "Resume" afterwards, and never reopens the window by itself (D76). Right-click dismisses it.
 
 ---
 
@@ -389,12 +389,14 @@ dreamfold/            -- repository root (not shipped)
 Dreamfold/            -- the add-on: exactly what ships
   Dreamfold.toc
   Core/
-    Init.lua          -- namespace, events, slash command, SavedVariables setup
+    Init.lua          -- namespace, event dispatch, onLoad hooks, /dreamfold subcommands
     RNG.lua           -- seeded PRNG (xorshift)
     EventBus.lua      -- internal pub/sub between systems
-    Save.lua          -- serialization of run state + meta state
+    Save.lua          -- defaults, schemaVersion and migration chains for both DBs (M1)
+    Assets.lua        -- registry resolver: lazy, cached, fallback chains, miss log (M1)
   Data/
-    Assets.lua        -- asset registry: key → { candidates..., fallback }
+    Strings.lua       -- all player-facing text (D70)
+    Assets.lua        -- asset registry: key → { candidates..., "@Bundled" }
     Specs/            -- one file per spec
     Abilities/        -- ability definitions
     Monsters.lua
@@ -415,7 +417,8 @@ Dreamfold/            -- the add-on: exactly what ships
     MainFrame.lua
     GridRenderer.lua  -- pooled texture tiles
     Panels.lua
-    Input.lua         -- override bindings, mouse handling
+    Input.lua         -- override bindings, mouse handling (M1: the release side)
+    Pause.lua         -- auto-pause, the paused button, the combat refusal (D70, D76)
     Hub.lua
   Media/
     Textures/         -- custom tiles (TGA/BLP), grid overlay, fallback art
@@ -428,6 +431,7 @@ Tools/                -- in the repository root, dev only, not shipped
   build_candidates.lua, candidate_rules.lua, display_candidates.lua
   convert_probe.lua   -- AssetProbe results → AssetInventory.lua + probe_report.md
   check_assets.lua    -- checks every Assets.lua candidate against the inventory
+  make_fallbacks.lua  -- writes the bundled Fallback, Solid and Grip TGAs
   sim.lua             -- headless balance sim: seeded fights and runs, no client (D63)
   lua/, listfile/     -- Lua 5.1 interpreter and downloaded data (not committed)
 ```
@@ -468,7 +472,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 
 ### 11.5 Testing
 
-- **Tests start in M1 (Decision 12)** with a small hand-written runner (`tests/run.lua`, no installs), run with `Tools\lua\lua5.1.exe tests\run.lua`. M1 covers the save migration chain and the registry's fallback resolver, with the WoW API stubbed out.
+- **Tests start in M1 (Decision 12)** with a small hand-written runner (`tests/run.lua`, no installs), run with `Tools\lua\lua5.1.exe tests\run.lua [filter]`. `tests/wow_stub.lua` fakes enough of the client to load every TOC file in order and fire events, so the load order, slash commands, the layout shell and auto-pause are tested offline too. M1 ends with 39 tests.
 - Unit tests for `Game/` (map generation, FOV, pathfinding, combat math) join from M2, under the same runner.
 - A seed-replay test: the same seed plus the same inputs must give the same end state.
 - **Headless balance sim (D63):** `Tools/sim.lua` plays N seeded fights (from M3) or whole runs (from M4) with a Basic and a Good bot. The bots use the same `Game/` outcome-preview function as the UI and the enemy AI. Fight-length and HP-loss targets (D56, D62) are assertions against the Good bot; the Basic bot should clear act 1.
@@ -482,7 +486,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 |---|---|---|
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
 | M0b | **Asset probe, round 2** (planned, **runs just before M4**, D74) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on), sleep and stand animations for the waking screens, and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
-| M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and the account-wide `DreamfoldRunDB` (D70) with `schemaVersion` and a migration chain; the mirror-layout setting (D55); auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
+| M1 | **Skeleton** ✅ 2026-12-07 | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and the account-wide `DreamfoldRunDB` (D70) with `schemaVersion` and a migration chain; the mirror-layout setting (D55); auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & exploring** | A compact generated floor (a required path plus side rooms with door icons; fight rooms at most 15×11), 40 px tiles with the layer rules and UI scale (D67), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
 | M3 | **Combat core** | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
 | M4 | **The one-act slice** (D48, D74) | 3 Vault floors with route doors (a few rewards and twists), the Vault's furniture mechanic, chest and vendor side rooms, and the Vault boss (2×2 support); **all 6 shared types at rank I** and 1 Vault elite; talent tiers T1–T2 with the talent-pick UI; HP, ration and Unraveling UI; **minimal versions** of the rest site (Rest, Temper on basic tiers, Forage), one vendor with a fixed stock, Camping with Warm Glow only, gold, and a handful of Reveries and items; the waking death and victory screens; the teaching floor and Merrow's hints (D71); animation speeds, Move undo and the End Turn safety (D72); save and resume, with the optional Save & continue button (D68); a bare-bones Slumbering Gate. The **full-run sim** tunes the numbers first (D63). **Then a playtest, on real flight paths, before widening** |
@@ -605,6 +609,13 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D72 | **Accessibility** (review) | Animation speed Normal / Fast / Instant. **Move undo** until an Action or Instant follows it; no undo after an Action resolves. **End Turn safety:** a second click if an Action is unused (on by default). | Misclicks in turbulence shouldn't cost a run; undoing movement reveals nothing, and previews already cover Actions. |
 | D73 | **The Instant budget** (review) | A rule for writing specs: the starting kit has exactly 1 Instant (its movement ability); talents add at most 2 more; capstone Instants are once per fight; "make X an Instant" effects are procs. Added to the §7.3 checklist; the sim tracks trinket use. | Keeps the Instant slot free most turns for trinkets and belt items without adding a fourth slot. |
 | D74 | **Milestone fit** (review) | **M4 is an explicit list of minimal versions** (Rest, Temper and Forage, one vendor, Warm Glow, all 6 types at rank I, a Vault elite, 2×2 boss support, waking screens, the teaching floor and more). **M0b runs just before M4.** A timed full-run playtest joins M6; a basic Bestiary moves to M6; the tank and healer prototypes (D8) become a post-v1 item. | The slice relied on later milestones and left out things it needed. Writing it out makes the playtest build honest. |
+
+M1 build decisions, settled live on 2026-12-07:
+
+| # | Question | Outcome | Why |
+|---|---|---|---|
+| D75 | **What resizing does** | The right column (240 px), top strip (28 px) and bottom bar (88 px) are fixed; extra space goes to the grid pane, which shows more of the floor while exploring. The minimum size is a 15×11 room at the current tile size plus the chrome (868×588 at 40 px). | Fight rooms always fit, text never scales, and tile size stays the job of the 32/40/48 setting (D67). |
+| D76 | **What happens when combat ends** | Nothing reopens by itself. The paused button turns from a dim "in combat" into a glowing "Resume"; a click or `/dreamfold` reopens the window. An explicit open request made during combat (D70) still opens when combat ends. | Open-world fights come in clusters; a window popping up between pulls would be worse than one click. |
 
 ---
 
