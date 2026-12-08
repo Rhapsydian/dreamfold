@@ -7,8 +7,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 
 ## Status
 
-- **Done:** M0 (asset probe), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights against three rank I enemy types, with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over. Bolts track their target and cast-time spells cost Move (D85, D86).
-- **Next:** the [run-level balance targets](docs/design/open-questions.md#6-run-level-balance-targets-open) (§6), the asset probe round 2 (M0b) and the one-act slice (M4).
+- **Done:** M0 and M0b (asset probes), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights against three rank I enemy types, with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over. Bolts track their target and cast-time spells cost Move (D85, D86). The Vault now uses Karazhan's indoor textures (D87).
+- **Next:** the [run-level balance targets](docs/design/open-questions.md#6-run-level-balance-targets-open) (§6) and the one-act slice (M4).
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation
@@ -55,6 +55,6 @@ Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed):
 - `Tools\lua\lua5.1.exe Tools\check_assets.lua` checks every `Dreamfold/Data/Assets.lua` candidate against the verified inventory.
 - `Tools\lua\lua5.1.exe Tools\dump_floor.lua <seed> [<seed>...]` prints generated floors as ASCII.
 - `Tools\lua\lua5.1.exe Tools\make_fallbacks.lua` rewrites the bundled fallback textures in `Dreamfold/Media/Textures/`.
-- `Tools\lua\lua5.1.exe Tools\build_candidates.lua` rebuilds the AssetProbe candidate list (needs the listfile and the two `wowf` tables in `Tools\listfile\`).
+- `Tools\lua\lua5.1.exe Tools\build_candidates.lua` rebuilds the AssetProbe candidate list (needs the listfile and the `wowf` CreatureModelData and CreatureDisplayInfo tables in `Tools\listfile\`).
 - `Tools\lua\lua5.1.exe Tools\convert_probe.lua "<WTF\Account\<acct>\SavedVariables\AssetProbe.lua>"` turns a probe run into `Tools/AssetInventory.lua` and `Tools/probe_report.md`.
 - In game, AssetProbe's commands are listed by `/probe`.
