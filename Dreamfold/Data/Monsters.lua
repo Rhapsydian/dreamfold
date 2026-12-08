@@ -8,3 +8,15 @@ ns.Monsters = {
   caster  = { id = "caster",  archetype = "caster" },
   swarmer = { id = "swarmer", archetype = "melee" },
 }
+
+-- Group compositions for path fights (combat.md: normal fights hold 2-3 enemies; Swarmers
+-- come in packs). A room uses at most as many as it has spots (MapGen gives 2-4).
+ns.Encounters = {
+  normal = {
+    { "brute", "caster" },
+    { "brute", "swarmer", "swarmer" },
+    { "caster", "swarmer", "swarmer" },
+    { "brute", "caster", "swarmer" },
+    { "swarmer", "swarmer", "swarmer" },
+  },
+}

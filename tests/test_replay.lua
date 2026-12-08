@@ -55,3 +55,22 @@ test("fight seeds differ by run, floor and room", function()
   local s = C.FightSeed("DF1", 2, 3)
   ok(s ~= C.FightSeed("DF1", 2, 2)); ok(s ~= C.FightSeed("DF1", 3, 3)); ok(s ~= C.FightSeed("DF2", 2, 3))
 end)
+
+test("replay holds through the Unraveling's seeded picks", function()
+  local function stall()
+    local s = spec("DF-replay-long")
+    s.heroes[1].hp, s.heroes[1].maxHp = 2000, 2000
+    return C.New(s)
+  end
+  local a, log = stall(), {}
+  for i = 1, 14 do
+    for _, cmd in ipairs({ { op = "step", dx = i % 3 - 1, dy = (i + 1) % 3 - 1 }, { op = "end" } }) do
+      log[#log + 1] = cmd
+      C.Do(a, cmd)
+    end
+  end
+  ok(a.unravel and a.unravel.fired >= 6, "the Unraveling fired")
+  local b = stall()
+  for _, cmd in ipairs(log) do C.Do(b, cmd) end
+  deepEq(b, a)
+end)

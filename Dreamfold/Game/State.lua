@@ -3,11 +3,15 @@
 --
 -- A run is plain data, saved as DreamfoldRunDB.run every move (D2, D70):
 --   run = { seed, floorIndex, player = {x, y}, explored = { [tileIndex] = true },
---           cleared = { [roomId] = true }, rngState = {s1, s2} }
+--           cleared = { [roomId] = true }, rngState = {s1, s2},
+--           spec ("frost"), hp (carries over between fights, D20), dead,
+--           fight (the live fight, plain data: Game/Combat.lua; saved mid-fight too) }
 -- The floor itself isn't saved: it's regenerated from seed + floorIndex (§11.3).
 --
--- M2 stub (D52, replaced by combat in M3): stepping into an uncleared path fight room
--- clears it at once. The exit opens when both path fights are cleared.
+-- Fights (D52): stepping into an uncleared path fight room starts a fight there.
+-- Until the fight UI exists (M3, session 05) the client keeps the M2 stub, which clears
+-- the room at once; tests and the sim set game.realFights = true for real fights.
+-- The exit opens when both path fights are cleared.
 
 local ADDON, ns = ...
 
@@ -17,6 +21,8 @@ ns.State = State
 
 local T = ns.MapGen.T
 
+State.realFights = false -- the client's default until the fight UI lands (see above)
+
 -- The seed for one floor of a run.
 function State.FloorSeed(seed, floorIndex)
   return tostring(seed) .. "/" .. tostring(floorIndex)
@@ -24,9 +30,16 @@ end
 
 -- A fresh run on floor 1.
 function State.NewRun(seed)
-  local run = { seed = seed, floorIndex = 1, explored = {}, cleared = {} }
+  local run = { seed = seed, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
+  run.hp = State.MaxHp(run)
   run.rngState = ns.RNG.new(seed):state()
   return run
+end
+
+-- The hero's max HP for this run (gear and talents add to it later).
+function State.MaxHp(run)
+  local stats = ns.Balance and ns.Balance.heroes[run.spec or "frost"]
+  return stats and stats.hp or 60
 end
 
 -- Wraps saved run data in a live game object (regenerates the floor, recomputes sight).
@@ -91,6 +104,7 @@ end
 --   "exitLocked"        stood on the exit before both path fights were cleared
 --   "floor" (index)     took the open exit; a new floor was entered
 function State:Step(dx, dy)
+  if self.run.fight or self.run.dead then return false, {} end
   local p = self.run.player
   local function passable(x, y) return self:IsWalkable(x, y) end
   if not ns.Pathfinding.CanStep(passable, p.x, p.y, dx, dy) then return false, {} end
@@ -115,6 +129,11 @@ function State:onEnter()
 
   -- D52: crossing the threshold (onto the room's floor) starts the fight.
   if room and room.kind == "fight" and code == T.FLOOR and not self.run.cleared[roomId] then
+    if self.realFights then
+      self:StartFight(roomId)
+      events[#events + 1] = { type = "fightStart", room = roomId }
+      return events
+    end
     self.run.cleared[roomId] = true
     events[#events + 1] = { type = "fightStub", room = roomId }
   end
@@ -141,4 +160,62 @@ function State:Enemies()
     end
   end
   return list
+end
+
+---------------------------------------------------------------------------
+-- Fights (M3)
+---------------------------------------------------------------------------
+
+-- Builds the fight for a path fight room: its group comes from the fight's own seed, and
+-- stands on the room's enemy spots (MapGen). The hero starts where they crossed in.
+function State:StartFight(roomId)
+  local run = self.run
+  local room = self.floor.rooms[roomId]
+  local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
+  local group = ns.RNG.new(seed .. "/group"):pick(ns.Encounters.normal)
+  local enemies = {}
+  for i = 1, math.min(#group, #room.spots) do
+    enemies[i] = { kind = group[i], x = room.spots[i].x, y = room.spots[i].y }
+  end
+  local fight = ns.Combat.New({
+    kind = "normal", seed = seed,
+    arena = { x = room.x, y = room.y, w = room.w, h = room.h },
+    heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
+                 maxHp = State.MaxHp(run) } },
+    enemies = enemies,
+  })
+  fight.room = roomId
+  run.fight = fight
+  return fight
+end
+
+function State:Fight()
+  return self.run.fight
+end
+
+-- Sends one fight command (Combat.Do). When the fight ends, the run takes over again.
+-- Returns ok, events; the events include "fightWon" or "runLost" at the end.
+function State:FightCommand(cmd)
+  local fight = self.run.fight
+  if not fight then return false, "noFight" end
+  local okDo, events = ns.Combat.Do(fight, cmd)
+  if okDo and (fight.phase == "won" or fight.phase == "lost") then self:EndFight(events) end
+  return okDo, events
+end
+
+-- HP carries over (D20); the hero stays where the fight left them.
+function State:EndFight(events)
+  local run, fight = self.run, self.run.fight
+  local hero = ns.Combat.Hero(fight)
+  run.hp = hero.hp
+  run.fight = nil
+  if fight.phase == "won" then
+    run.cleared[fight.room] = true
+    run.player = { x = hero.x, y = hero.y }
+    self:updateSight()
+    events[#events + 1] = { type = "fightWon", room = fight.room, rounds = fight.round }
+  else
+    run.dead = true
+    events[#events + 1] = { type = "runLost" }
+  end
 end

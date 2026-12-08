@@ -26,7 +26,7 @@ Save.defaults = {
     history = {},          -- finished runs (M6)
   },
   DreamfoldRunDB = {
-    schemaVersion = 1,
+    schemaVersion = 2,
     run = nil,             -- the live run (M4)
   },
 }
@@ -37,6 +37,14 @@ Save.migrations = {
   },
   DreamfoldRunDB = {
     [1] = function(db) end,
+    -- M3: runs carry the spec and HP between fights (D20).
+    [2] = function(db)
+      local run = db.run
+      if type(run) == "table" then
+        run.spec = run.spec or "frost"
+        run.hp = run.hp or ns.State.MaxHp(run)
+      end
+    end,
   },
 }
 
