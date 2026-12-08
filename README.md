@@ -7,8 +7,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 
 - Full design: [DESIGN.md](DESIGN.md) (decision log in §13)
 - **M0, Asset probe: done (2026-12-07).** Results in [Tools/probe_report.md](Tools/probe_report.md); the verified inventory is `Data/AssetInventory.lua`.
-- **Design pass: done (2026-12-07).** Detailed design is in [docs/design/](docs/design/): core loop, combat, progression, enemies, rooms, Hub and story, plus the Frost Mage spec and the research notes. Decisions D1–D48 are in DESIGN.md §13.
-- Next: **M1, Skeleton.** TOC, main frame, slash command, SavedVariables, auto-pause on combat. After that, the plan is a one-act vertical slice (M4) and a playtest, then widening (DESIGN.md §12).
+- **Design pass and design review: done (2026-12-07).** Detailed design is in [docs/design/](docs/design/): core loop, combat, progression, enemies, rooms, Hub and story, plus the Frost Mage spec and the research notes. Every gap the review found is resolved ([open-questions.md](docs/design/open-questions.md)). Decisions D1–D74 are in DESIGN.md §13.
+- Next: **M1, Skeleton.** TOC, the §10.1 layout shell, slash command, SavedVariables (with the account-wide run), auto-pause on combat. After that come grid and combat (M2–M3, with a headless balance sim), then the asset probe round 2 (M0b), a one-act vertical slice (M4) and a flight-path playtest, then widening (DESIGN.md §12).
 
 ## Dev tools
 
