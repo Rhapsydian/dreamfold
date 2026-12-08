@@ -62,6 +62,10 @@ test("a save from a newer version is left untouched and flagged", function()
   eq(DreamfoldRunDB.run.floor, 3)
   eq(ns.Save.readOnly.DreamfoldRunDB, true)
   ok(wow.printed[#wow.printed]:find("newer version", 1, true), "player warned")
+  ok(ns.runDB ~= DreamfoldRunDB, "the session runs on a throwaway copy")
+  eq(ns.runDB.run, nil)
+  ns.runDB.run = { floor = 1 }
+  eq(DreamfoldRunDB.run.floor, 3, "the newer save is still untouched")
 end)
 
 test("an unreadable save is replaced and the player is told", function()

@@ -86,16 +86,19 @@ function Save.Upgrade(db, chain, defaults)
   return db, status
 end
 
--- Names of DBs written by a newer version: the game must not write to these.
+-- Names of DBs written by a newer version. Their saved table is left alone and the
+-- session runs on a throwaway copy of the defaults instead, so nothing can overwrite it.
 Save.readOnly = {}
 
 local function load(name)
   local db, status = Save.Upgrade(_G[name], Save.migrations[name], Save.defaults[name])
-  _G[name] = db
   if status == "future" then
     Save.readOnly[name] = true
     ns.Print(ns.L.saveFromFuture:format(name))
-  elseif status == "replaced" then
+    return (Save.Upgrade(nil, Save.migrations[name], Save.defaults[name]))
+  end
+  _G[name] = db
+  if status == "replaced" then
     ns.Print(ns.L.saveReplaced:format(name))
   end
   return db

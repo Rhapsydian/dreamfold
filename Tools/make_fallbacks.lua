@@ -3,6 +3,7 @@
 --
 --   Fallback.tga  16x16 magenta/black checker: a resolved miss is obvious on screen
 --   Solid.tga     8x8 white: tinted with SetVertexColor, stands in for frame art
+--   Grip.tga      16x16 resize grip for the main window
 --
 -- Uncompressed 32-bit TGA, origin top-left; WoW loads these from an add-on folder.
 -- New media files need a full client restart before WoW sees them (M0).
@@ -34,3 +35,10 @@ writeTGA("Fallback.tga", 16, 16, function(x, y)
 end)
 
 writeTGA("Solid.tga", 8, 8, function() return 255, 255, 255, 255 end)
+
+-- Resize grip: diagonal stripes in the bottom-right triangle (no Classic grip art was verified in M0).
+writeTGA("Grip.tga", 16, 16, function(x, y)
+  local d = x + y
+  if d >= 15 and d % 5 < 2 then return 230, 200, 140, 220 end
+  return 0, 0, 0, 0
+end)

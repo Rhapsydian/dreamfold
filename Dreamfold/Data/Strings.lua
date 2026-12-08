@@ -16,6 +16,20 @@ ns.L = {
   saveFromFuture = "%s was saved by a newer version of Dreamfold. It won't be changed; update the add-on to use it.",
   saveReplaced   = "%s was unreadable and has been reset.",
 
+  -- Main window (UI/MainFrame.lua, UI/Panels.lua)
+  fanMadeLong    = "Fan-made · not affiliated with Blizzard",
+  settings       = "Settings",
+  mirrorLayout   = "Mirror layout",
+  mirrorOn       = "Mirror layout on: the side column is on the left.",
+  mirrorOff      = "Mirror layout off: the side column is on the right.",
+  locationNone   = "The Slumbering Gate",
+  gridEmpty      = "The fold is quiet.",
+  goldRationsNone = "Gold —  ·  Rations —",
+  blockYou       = "YOU",
+  blockTarget    = "TARGET",
+  blockMap       = "FLOOR MAP",
+  blockBar       = "ABILITIES  ·  TRINKET  ·  BELT  ·  LOG",
+
   -- Asset registry
   assetsNoMisses = "Every asset resolved; no fallbacks used.",
   assetsMisses   = "%d asset candidate(s) missing (a later candidate or a fallback was used):",

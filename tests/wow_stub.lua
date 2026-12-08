@@ -17,10 +17,11 @@ local Widget = {}
 
 local getters = {
   GetWidth = 0, GetHeight = 0, GetLeft = 0, GetTop = 0, GetBottom = 0, GetRight = 0,
-  GetScale = 1, GetEffectiveScale = 1, GetAlpha = 1, GetNumPoints = 0,
+  GetScale = 1, GetEffectiveScale = 1, GetAlpha = 1, GetNumPoints = 0, GetFrameLevel = 1,
 }
 
 Widget.__index = function(self, key)
+  if key:sub(1, 1) == "_" then return nil end -- the stub's own state fields
   if getters[key] ~= nil then
     local v = getters[key]
     return function(w) return rawget(w, "_" .. key) or v end
@@ -56,6 +57,12 @@ Widget.methods = {
   end,
   SetPoint = function(self, ...) self._points = self._points or {}; table.insert(self._points, { ... }) end,
   ClearAllPoints = function(self) self._points = {} end,
+  GetPoint = function(self, i)
+    local p = self._points and self._points[i or 1]
+    if p then return unpack(p) end
+  end,
+  SetHighlightTexture = function(self) self._highlight = M.newWidget("Texture", nil, self) end,
+  GetHighlightTexture = function(self) return self._highlight end,
   GetName = function(self) return self._name end,
   GetParent = function(self) return self._parent end,
   CreateTexture = function(self) return M.newWidget("Texture", nil, self) end,

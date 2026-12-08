@@ -20,6 +20,10 @@ ns.AssetData = {
   ["frame.panel.bg"]      = { "Interface\\Tooltips\\UI-Tooltip-Background", "@Solid" },
   ["frame.panel.border"]  = { "Interface\\Tooltips\\UI-Tooltip-Border", "@Solid" },
 
+  -- Window controls (UI/MainFrame.lua)
+  ["icon.settings"]       = { "Interface\\ICONS\\INV_Misc_Gear_01", "@Fallback" },
+  ["ui.resize.grip"]      = { "@Grip" },
+
   -- The add-on's own icon (paused button; minimap icon in M9)
   ["icon.addon"]          = { "Interface\\ICONS\\Ability_Druid_Dreamstate", "Interface\\ICONS\\INV_Enchant_DustDream", "@Fallback" },
 
