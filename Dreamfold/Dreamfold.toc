@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Dreamfold of Karazhan
+## Notes: A fan-made, non-canon turn-based roguelike in the dreams beneath Karazhan.
+## Author: Rhapsydian
+## Version: 0.1.0-dev
+## SavedVariables: DreamfoldDB, DreamfoldRunDB
+
+Data\Strings.lua
+Core\Init.lua

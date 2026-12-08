@@ -3,7 +3,7 @@
 --   Tools\lua\lua5.1.exe Tools\convert_probe.lua "<path to WTF\Account\<acct>\SavedVariables\AssetProbe.lua>"
 --
 -- Inputs:  the AssetProbe SavedVariables file, Tools/AssetProbe/Candidates.lua
--- Outputs: Data/AssetInventory.lua   (generated reference data for building Data/Assets.lua in M1)
+-- Outputs: Tools/AssetInventory.lua  (generated reference data for building Data/Assets.lua in M1)
 --          Tools/probe_report.md     (human-readable summary)
 --
 -- What counts as verified (from the M0 self-checks):
@@ -15,7 +15,7 @@
 --                      the listening pass in M7.
 
 local svPath = assert(arg[1], "usage: convert_probe.lua <AssetProbe.lua SavedVariables file>")
-local INVENTORY = "Data/AssetInventory.lua"
+local INVENTORY = "Tools/AssetInventory.lua"
 local REPORT = "Tools/probe_report.md"
 
 -- Load the SavedVariables file in an empty sandbox so it can only define data.
@@ -74,7 +74,7 @@ for _, c in ipairs(C.sounds) do
 end
 
 ---------------------------------------------------------------------------
--- Write Data/AssetInventory.lua
+-- Write Tools/AssetInventory.lua
 ---------------------------------------------------------------------------
 local function q(s) return string.format("%q", s) end
 local f = assert(io.open(INVENTORY, "w"))

@@ -1,0 +1,167 @@
+-- A permissive stand-in for the WoW client API, enough to load the add-on offline.
+-- Unknown widget methods are no-ops, so the stub only needs to model what tests check:
+-- events, scripts, slash commands, texture-path resolution, combat state and chat output.
+--
+--   local wow = require("wow_stub")
+--   local ns = wow.install()           -- fresh globals
+--   wow.loadAddon()                    -- runs every file in Dreamfold.toc, in order
+--   wow.fire("ADDON_LOADED", "Dreamfold")
+
+local M = {}
+
+local frames      -- every widget created since install()
+M.printed = {}    -- chat lines
+
+-- Widgets -----------------------------------------------------------------
+local Widget = {}
+
+local getters = {
+  GetWidth = 0, GetHeight = 0, GetLeft = 0, GetTop = 0, GetBottom = 0, GetRight = 0,
+  GetScale = 1, GetEffectiveScale = 1, GetAlpha = 1, GetNumPoints = 0,
+}
+
+Widget.__index = function(self, key)
+  if getters[key] ~= nil then
+    local v = getters[key]
+    return function(w) return rawget(w, "_" .. key) or v end
+  end
+  return Widget.methods[key] or function() end
+end
+
+Widget.methods = {
+  SetScript = function(self, what, fn) self._scripts[what] = fn end,
+  GetScript = function(self, what) return self._scripts[what] end,
+  HookScript = function(self, what, fn)
+    local old = self._scripts[what]
+    self._scripts[what] = function(...) if old then old(...) end fn(...) end
+  end,
+  RegisterEvent = function(self, e) self._events[e] = true end,
+  UnregisterEvent = function(self, e) self._events[e] = nil end,
+  Show = function(self) self._shown = true; local f = self._scripts.OnShow; if f then f(self) end end,
+  Hide = function(self) self._shown = false; local f = self._scripts.OnHide; if f then f(self) end end,
+  IsShown = function(self) return self._shown end,
+  IsVisible = function(self) return self._shown end,
+  SetShown = function(self, v) if v then self:Show() else self:Hide() end end,
+  SetSize = function(self, w, h) self._GetWidth, self._GetHeight = w, h end,
+  SetWidth = function(self, w) self._GetWidth = w end,
+  SetHeight = function(self, h) self._GetHeight = h end,
+  SetText = function(self, t) self._text = t end,
+  GetText = function(self) return self._text end,
+  SetTexture = function(self, path) self._texture = path; return true end,
+  GetTextureFileID = function(self)
+    local p = self._texture
+    if type(p) == "number" then return p end
+    if p == nil then return nil end
+    return M.textureFileID(p)
+  end,
+  SetPoint = function(self, ...) self._points = self._points or {}; table.insert(self._points, { ... }) end,
+  ClearAllPoints = function(self) self._points = {} end,
+  GetName = function(self) return self._name end,
+  GetParent = function(self) return self._parent end,
+  CreateTexture = function(self) return M.newWidget("Texture", nil, self) end,
+  CreateFontString = function(self) return M.newWidget("FontString", nil, self) end,
+  CreateAnimationGroup = function(self) return M.newWidget("AnimationGroup", nil, self) end,
+  CreateAnimation = function(self) return M.newWidget("Animation", nil, self) end,
+  Click = function(self, button) local f = self._scripts.OnClick; if f then f(self, button or "LeftButton") end end,
+}
+
+function M.newWidget(kind, name, parent)
+  local w = setmetatable({ _kind = kind, _name = name, _parent = parent, _scripts = {}, _events = {}, _shown = true }, Widget)
+  table.insert(frames, w)
+  if name then _G[name] = w end
+  return w
+end
+
+-- Default texture check: every path resolves. Tests override this.
+function M.textureFileID(path) return 1 end
+
+-- Install -----------------------------------------------------------------
+function M.install()
+  frames = {}
+  M.printed = {}
+  M.inCombat = false
+  M.timers = {}
+
+  UIParent = M.newWidget("Frame", "UIParent")
+  GameTooltip = M.newWidget("GameTooltip", "GameTooltip")
+  CreateFrame = function(kind, name, parent) return M.newWidget(kind, name, parent) end
+  print = function(...)
+    local parts = {}
+    for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+    table.insert(M.printed, table.concat(parts, " "))
+  end
+  SlashCmdList = {}
+  UISpecialFrames = {}
+  InCombatLockdown = function() return M.inCombat end
+  GetScreenWidth = function() return 1920 end
+  GetScreenHeight = function() return 1080 end
+  GetServerTime = function() return 1765100000 end
+  GetBuildInfo = function() return "1.60.1", "71309", "Dec 4 2026", 16001 end
+  ClearOverrideBindings = function() end
+  SetOverrideBinding = function() end
+  SetOverrideBindingClick = function() end
+  hooksecurefunc = function() end
+  C_Timer = {
+    After = function(_, fn) table.insert(M.timers, fn) end,
+    NewTicker = function(_, fn) table.insert(M.timers, fn); return { Cancel = function() end } end,
+  }
+  DreamfoldDB, DreamfoldRunDB = nil, nil
+  return M
+end
+
+-- Runs queued C_Timer callbacks once (enough for "after combat" style delays).
+function M.flushTimers()
+  local t = M.timers
+  M.timers = {}
+  for _, fn in ipairs(t) do fn() end
+end
+
+function M.fire(event, ...)
+  if event == "PLAYER_REGEN_DISABLED" then M.inCombat = true end
+  if event == "PLAYER_REGEN_ENABLED" then M.inCombat = false end
+  for _, w in ipairs(frames) do
+    if w._events[event] and w._scripts.OnEvent then
+      w._scripts.OnEvent(w, event, ...)
+    end
+  end
+end
+
+function M.slash(msg)
+  SlashCmdList.DREAMFOLD(msg or "")
+end
+
+-- Loads the add-on the way the client does: each TOC file gets (addonName, ns).
+function M.tocFiles(tocPath)
+  local files = {}
+  for line in io.lines(tocPath) do
+    line = line:gsub("%s+$", "")
+    if line ~= "" and not line:match("^#") then
+      table.insert(files, (line:gsub("\\", "/")))
+    end
+  end
+  return files
+end
+
+function M.loadAddon(root)
+  root = root or "Dreamfold"
+  local ns = {}
+  for _, file in ipairs(M.tocFiles(root .. "/Dreamfold.toc")) do
+    local chunk, err = loadfile(root .. "/" .. file)
+    if not chunk then error("load " .. file .. ": " .. err, 2) end
+    chunk("Dreamfold", ns)
+  end
+  M.ns = ns
+  return ns
+end
+
+-- Loads single add-on files into a given namespace (for unit tests of one module).
+function M.loadFiles(ns, ...)
+  for _, file in ipairs({ ... }) do
+    local chunk, err = loadfile("Dreamfold/" .. file)
+    if not chunk then error("load " .. file .. ": " .. err, 2) end
+    chunk("Dreamfold", ns)
+  end
+  return ns
+end
+
+return M
