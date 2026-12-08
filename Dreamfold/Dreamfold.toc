@@ -12,6 +12,9 @@ Core\Save.lua
 Core\Assets.lua
 Core\RNG.lua
 Game\MapGen.lua
+Game\Pathfinding.lua
+Game\FOV.lua
+Game\State.lua
 UI\Input.lua
 UI\Panels.lua
 UI\MainFrame.lua
