@@ -136,6 +136,9 @@ test("winning hands back to exploring with the room cleared", function()
     ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
     if ns.Fight.Active() then press("SPACE") end
   end
+  ok(ns.Fight.IsPlaying(), "the last kill plays out on the fight's board")
+  ok(ns.GridRenderer.marks, "still drawn as a fight")
+  settle(ns)
   ok(not ns.Fight.Active(), "fight over")
   ok(game.run.cleared[2]); ok(game.run.hp > 0)
   ok(logHas(ns, "The echoes scatter"))
@@ -519,4 +522,67 @@ test("hits flash their tile and float the damage; End Turn skips the rest", func
   ok(not ns.Fight.IsPlaying(), "skipped to the end")
   ok(logHas(ns, "hits you"), "every hit still logged")
   for i = 1, ns.GridRenderer.unitsShown do ok(not ns.GridRenderer.units[i].float:IsShown()) end
+end)
+
+-- CP6: your own moves and spells play back too
+
+-- A tile your Move reaches in exactly n steps, or nil.
+local function reachIn(ns, fight, n)
+  local hero = ns.Combat.Hero(fight)
+  for _, t in ipairs(ns.AI.Reachable(fight, hero, hero.moveLeft)) do
+    if t.steps == n then return t end
+  end
+end
+
+test("clicking a tile walks you there one tile at a time; the next click finishes it first", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local hero = ns.Combat.Hero(fight)
+  local start = { x = hero.x, y = hero.y }
+  local t = reachIn(ns, fight, 2)
+  ok(t, "a tile two steps away")
+  ns.Fight.Click(t.x, t.y, "LeftButton")
+  ok(ns.Fight.OwnPlaying())
+  local v = ns.GridRenderer.positions[hero.id]
+  eq(v.x, t.path[1].x); eq(v.y, t.path[1].y) -- the first step shows at once
+  eq(ns.FightPanels.endTurn:GetText(), ns.L.endTurn, "not locked like the enemy phase")
+  -- Another input finishes the walk, then goes through.
+  ns.Fight.Undo()
+  ok(not ns.Fight.IsPlaying()); eq(hero.x, start.x); eq(hero.y, start.y)
+end)
+
+test("Frostbolt flies to its target, then the hit lands", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local hero = ns.Combat.Hero(fight)
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  ns.Fight.Click(e.x, e.y, "LeftButton")
+  local fl = ns.GridRenderer.flight
+  ok(fl, "a missile in flight"); eq(fl.m.icon, "ability.frostbolt")
+  eq(fl.m.from.x, hero.x); eq(fl.m.to.x, e.x); eq(fl.m.to.y, e.y)
+  ok(ns.GridRenderer.missileFrame:IsShown())
+  wow.tick() -- it arrives
+  ok(ns.GridRenderer.flash[ns.Combat.Key(e.x, e.y)] or ns.GridRenderer.floats[e.id], "the hit lands")
+  settle(ns)
+  ok(not ns.GridRenderer.missileFrame:IsShown())
+end)
+
+test("Frost Nova rings you in frost; Blink fades you out and in", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local hero = ns.Combat.Hero(fight)
+  ns.Fight.Select("frostnova"); ns.Fight.Select("frostnova")
+  ok(ns.Fight.OwnPlaying())
+  eq(ns.GridRenderer.flash[ns.Combat.Key(hero.x + 1, hero.y)], "frost")
+  settle(ns)
+  local t = reachIn(ns, fight, 2) or reachIn(ns, fight, 1)
+  ns.Fight.Select("blink")
+  ns.Fight.Click(t.x, t.y, "LeftButton")
+  ok(ns.Fight.OwnPlaying(), "Blink plays")
+  eq(ns.GridRenderer.positions[hero.id].alpha, 0.15, "fading out")
+  wow.tick()
+  eq(ns.GridRenderer.positions[hero.id].x, t.x, "arrives")
+  settle(ns)
+  eq(hero.x, t.x)
 end)

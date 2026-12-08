@@ -335,7 +335,7 @@ local function drawUnit(n, x, y, ring, setPortrait, info)
     u.portraitKey = setPortrait.key
   end
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
-  u:SetAlpha(info and info.alpha or 1)
+  u:SetAlpha((info and info.alpha or 1) * (info and info.alphaOver or 1))
   u.tileX, u.tileY = x, y
   GR.DrawUnitExtras(u, size, info)
   u:Show()
@@ -359,13 +359,14 @@ function GR.Refresh()
     for _, u in ipairs(units) do u:Hide() end
     return
   end
-  GR.marks = game:Fight() and GR.FightMarks(game:Fight()) or nil
+  -- A blow that ends the fight still plays out on the fight's board (GR.playFight).
+  local fight = game:Fight() or (GR.playing and GR.playFight) or nil
+  GR.marks = fight and GR.FightMarks(fight) or nil
   for i = 1, GR.cols * GR.rows do
     local col, row = (i - 1) % GR.cols, math.floor((i - 1) / GR.cols)
     drawCell(cells[i], GR.camX + col, GR.camY + row)
   end
 
-  local fight = game:Fight()
   if fight then
     GR.DrawFightUnits(fight, drawUnit, playerPortrait)
     return
@@ -428,6 +429,7 @@ GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be 
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack" }
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
+GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
 local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "echo", "ends", "threat", "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
@@ -484,6 +486,7 @@ function GR.DrawFightCell(c, x, y)
   for _, kind in ipairs(PRIORITY) do
     if m[kind][k] then
       local w = GR.WASH[kind]
+      if kind == "flash" and m.flash[k] == "frost" then w = GR.WASH.frost end
       c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show()
       local icon = GR.MARK_ICON[kind]
       if kind == "target" or kind == "area" then icon = "ability." .. ns.Fight.targeting end
@@ -509,7 +512,9 @@ function GR.DrawUnitExtras(u, size, info)
     u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide(); u.hpLoss:Hide(); u.kill:Hide(); u.float:Hide()
     return
   end
-  u.float:SetText(info.float or ""); u.float:SetShown(info.float ~= nil)
+  local fl = info.float
+  u.float:SetText(fl and fl.text or ""); u.float:SetShown(fl ~= nil)
+  if fl and fl.color == "frost" then u.float:SetTextColor(0.55, 0.85, 1) else u.float:SetTextColor(1, 0.25, 0.2) end
   local pv = info.preview
   local barH = math.max(3, math.floor(size * 0.08))
   local barW = size - 6
@@ -586,6 +591,7 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
       local x, y = over and over.x or u.x, over and over.y or u.y
       if over then
         info.hp, info.preview = over.hp, nil
+        if over.alpha then info.alphaOver = over.alpha end
         info.float = GR.floats and GR.floats[u.id]
       end
       if u.side == "friend" then
@@ -623,4 +629,38 @@ GR.onUnitLeave = function(owner, unitId)
     ns.FightPanels.hoverId = nil
     ns.FightPanels.UpdatePanels()
   end
+end
+
+-- Playback: a spell icon flying from one tile to another over dur seconds (Frostbolt,
+-- Ice Lance). One texture on its own frame above the units; m = nil hides it.
+function GR.ShowMissile(m, dur)
+  if not GR.missileFrame then
+    if not canvas then return end
+    local f = CreateFrame("Frame", nil, canvas)
+    f:SetFrameLevel(canvas:GetFrameLevel() + 20)
+    f:SetAllPoints(canvas)
+    f.tex = f:CreateTexture(nil, "OVERLAY")
+    f:SetScript("OnUpdate", function(self, elapsed) GR.AdvanceMissile(elapsed) end)
+    GR.missileFrame = f
+  end
+  local f = GR.missileFrame
+  GR.flight = m and { m = m, t = 0, dur = math.max(0.01, dur or 0.2) } or nil
+  if not m then f:Hide() return end
+  local s = math.floor(tileSize() * 0.45)
+  f.tex:SetTexture(ns.Assets.Get(m.icon)); f.tex:SetSize(s, s)
+  f:Show()
+  GR.AdvanceMissile(0)
+end
+
+function GR.AdvanceMissile(dt)
+  local fl = GR.flight
+  if not fl then return end
+  fl.t = math.min(fl.dur, fl.t + dt)
+  local k = fl.t / fl.dur
+  local size = tileSize()
+  local x = fl.m.from.x + (fl.m.to.x - fl.m.from.x) * k
+  local y = fl.m.from.y + (fl.m.to.y - fl.m.from.y) * k
+  GR.missileFrame.tex:ClearAllPoints()
+  GR.missileFrame.tex:SetPoint("CENTER", canvas, "TOPLEFT", (x - GR.camX + 0.5) * size, -(y - GR.camY + 0.5) * size)
+  GR.missileFrame.tex.at = { x = x, y = y } -- tests read where it is
 end

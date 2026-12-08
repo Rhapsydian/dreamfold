@@ -9,9 +9,10 @@
 --   * Space, "." or the End Turn button ends the turn. With your Action unused it asks for a
 --     second press (D72).
 --   * Arrows and the numpad step one tile.
---   * The enemy phase plays back beat by beat (moves 0.14 s a tile, hits about 0.35 s) with
---     input locked; End Turn again skips to the end. The game has already resolved it all:
---     playback only shows it.
+--   * Every command plays back beat by beat (moves 0.14 s a tile, hits about 0.35 s; your
+--     spells fly or spread first). The game has already resolved it all: playback only
+--     shows it. Your own moves and spells finish at once on your next input, which then
+--     goes through; the enemy phase locks input, and End Turn again skips it.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -90,12 +91,18 @@ end
 ---------------------------------------------------------------------------
 
 -- Sends one command. Returns true if the game took it.
+-- True while input must wait (the enemy phase is playing). Your own playback finishes at once.
+function Fight.Wait()
+  if Fight.busy and Fight.OwnPlaying() then Fight.Skip() end
+  return Fight.busy
+end
+
 function Fight.Send(cmd)
-  if Fight.busy then return false end
+  if Fight.Wait() then return false end
   local g = game()
   local fight = g and g:Fight()
   if not fight then return false end
-  local before = cmd.op == "end" and Fight.PLAYBACK and Fight.Snapshot(fight) or nil
+  local before = Fight.PLAYBACK and Fight.Snapshot(fight) or nil
   local okDo, events = g:FightCommand(cmd)
   if not okDo then
     UI.Log(L.fightRefused[events] or tostring(events))
@@ -116,7 +123,7 @@ function Fight.Send(cmd)
     end
     changed()
   end
-  if before then Fight.Play(fight, events, before, finish) else finish(false) end
+  if before then Fight.Play(fight, events, before, finish, cmd.op ~= "end") else finish(false) end
   return true
 end
 
@@ -131,7 +138,7 @@ end
 -- and other no-target abilities, where the second press casts.
 function Fight.Select(id)
   local fight = Fight.Get()
-  if not fight or Fight.busy then return end
+  if not fight or Fight.Wait() then return end
   if Fight.targeting == id then
     if ns.Abilities[id].target == "self" then
       Fight.Send({ op = "use", ability = id })
@@ -160,7 +167,11 @@ function Fight.Cancel()
 end
 
 function Fight.EndTurn()
-  if Fight.busy then Fight.Skip() return end -- a second press skips the playback
+  if Fight.busy then -- a press during the enemy phase skips it; during yours, finishes it
+    local own = Fight.OwnPlaying()
+    Fight.Skip()
+    if not own then return end
+  end
   local fight = Fight.Get()
   if not fight then return end
   local hero = C.Hero(fight)
@@ -181,7 +192,7 @@ function Fight.Step(dx, dy) Fight.Send({ op = "step", dx = dx, dy = dy }) end
 -- target; otherwise an enemy is Frostbolted and an empty tile is walked to.
 function Fight.Click(x, y, button)
   local fight = Fight.Get()
-  if not fight or Fight.busy then return end
+  if not fight or Fight.Wait() then return end
   if button ~= "LeftButton" then Fight.Cancel() return end
   local u = C.UnitAt(fight, x, y)
   local id = Fight.targeting
@@ -225,6 +236,8 @@ end
 Fight.PLAYBACK = true
 Fight.BEAT_STEP = 0.14 -- a tile of movement, the same pace as walking
 Fight.BEAT_HIT = 0.35  -- an attack, bolt, collapse or echo
+Fight.BEAT_CAST = 0.2  -- a spell on its way: Frostbolt's flight, Nova's spread, Blink's fade
+Fight.MISSILES = { frostbolt = true, icelance = true }
 Fight.busy = false
 local play -- { beats, i, timer, view, fight, finish }
 
@@ -238,10 +251,12 @@ end
 -- Turns events into beats. Each beat: { dur, fx = list, log = events to report }.
 -- fx: { kind = "pos", unit, x, y } | { kind = "hp", unit, hp, amount } | { kind = "dead", unit }
 --     | { kind = "show", unit, x, y, hp } | { kind = "flash", tiles }
-function Fight.Beats(fight, events, before)
+--     | { kind = "missile", icon, from, to } | { kind = "alpha", unit, a } | { kind = "float", unit, text, color }
+-- own: your command (no opening pause: your first step shows at once).
+function Fight.Beats(fight, events, before, own)
   local sim = {}
   for id, v in pairs(before) do sim[id] = { x = v.x, y = v.y, hp = v.hp } end
-  local beats = { { dur = Fight.BEAT_STEP, fx = {}, log = {} } } -- the board as it was, briefly
+  local beats = { { dur = own and 0 or Fight.BEAT_STEP, fx = {}, log = {} } } -- the board as it was
   local cur = beats[1]
   local function beat(dur, hit)
     cur = { dur = dur, fx = {}, log = {}, hit = hit }
@@ -281,6 +296,29 @@ function Fight.Beats(fight, events, before)
       add({ kind = "hp", unit = e.unit, hp = sim[e.unit].hp, amount = e.amount })
     elseif t == "death" then
       add({ kind = "dead", unit = e.unit })
+    elseif t == "use" and sim[e.unit] then
+      local from = sim[e.unit]
+      local target = type(e.target) == "number" and sim[e.target]
+      if Fight.MISSILES[e.ability] and target then
+        beat(Fight.BEAT_CAST)
+        add({ kind = "missile", icon = "ability." .. e.ability, from = { x = from.x, y = from.y },
+              to = { x = target.x, y = target.y } })
+      elseif e.ability == "frostnova" then
+        local tiles = {}
+        for _, d in ipairs(ns.Pathfinding.DIRS) do tiles[#tiles + 1] = { x = from.x + d[1], y = from.y + d[2] } end
+        beat(Fight.BEAT_HIT, true) -- the ring of frost; its hits land on the same beat
+        add({ kind = "flash", tiles = tiles, color = "frost" })
+      end
+    elseif t == "blink" and sim[e.unit] then
+      beat(Fight.BEAT_CAST)
+      add({ kind = "alpha", unit = e.unit, a = 0.15 })
+      beat(Fight.BEAT_CAST)
+      add({ kind = "pos", unit = e.unit, x = e.to.x, y = e.to.y })
+      add({ kind = "alpha", unit = e.unit, a = 1 })
+      add({ kind = "flash", tiles = { e.to }, color = "frost" })
+      sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif (t == "frozen" or t == "shatter") and sim[e.unit] then
+      add({ kind = "float", unit = e.unit, text = t == "frozen" and L.floatFrozen or L.floatShatter, color = "frost" })
     end
     cur.log[#cur.log + 1] = e
   end
@@ -289,17 +327,23 @@ end
 
 local function applyBeat(b)
   local view = play.view
-  GR.flash, GR.floats = {}, {}
+  GR.flash, GR.floats, GR.missile = {}, {}, nil
   for _, fx in ipairs(b.fx) do
     local v = view[fx.unit]
     if fx.kind == "pos" and v then v.x, v.y = fx.x, fx.y
     elseif fx.kind == "hp" and v then
       v.hp = fx.hp
-      GR.floats[fx.unit] = "-" .. fx.amount
+      local f = GR.floats[fx.unit]
+      GR.floats[fx.unit] = { text = "-" .. fx.amount .. (f and (" " .. f.text) or ""), color = f and f.color }
+    elseif fx.kind == "float" and v then
+      local f = GR.floats[fx.unit]
+      GR.floats[fx.unit] = { text = (f and (f.text .. " ") or "") .. fx.text, color = fx.color }
+    elseif fx.kind == "alpha" and v then v.alpha = fx.a
+    elseif fx.kind == "missile" then GR.missile = fx
     elseif fx.kind == "dead" and v then v.dead = true
     elseif fx.kind == "show" then view[fx.unit] = { x = fx.x, y = fx.y, hp = fx.hp }
     elseif fx.kind == "flash" then
-      for _, t in ipairs(fx.tiles) do GR.flash[C.Key(t.x, t.y)] = true end
+      for _, t in ipairs(fx.tiles) do GR.flash[C.Key(t.x, t.y)] = fx.color or true end
     end
   end
   Fight.Report(play.fight, b.log)
@@ -308,7 +352,8 @@ end
 local function stop()
   local p = play
   play, Fight.busy = nil, false
-  GR.positions, GR.playing, GR.flash, GR.floats = nil, false, nil, nil
+  GR.positions, GR.playing, GR.flash, GR.floats, GR.missile, GR.playFight = nil, false, nil, nil, nil, nil
+  GR.ShowMissile(nil)
   p.finish(true)
 end
 
@@ -320,6 +365,7 @@ local function step()
   if not b then stop() return end
   applyBeat(b)
   GR.Refresh()
+  GR.ShowMissile(GR.missile, b.dur)
   if ns.FightPanels then ns.FightPanels.UpdatePanels() end
   if b.dur > 0 then
     p.timer = C_Timer.NewTimer(b.dur, step)
@@ -328,9 +374,11 @@ local function step()
   end
 end
 
--- Plays the enemy phase, then calls finish(true) (the log is already written).
-function Fight.Play(fight, events, before, finish)
-  local beats = Fight.Beats(fight, events, before)
+-- Plays a command's events, then calls finish(true) (the log is already written).
+-- own: your command rather than the enemy phase. Nothing to show: finishes at once.
+function Fight.Play(fight, events, before, finish, own)
+  local beats = Fight.Beats(fight, events, before, own)
+  if #beats < 2 then finish(false) return end
   local view = {}
   for id, v in pairs(before) do
     view[id] = { x = v.x, y = v.y, hp = v.hp, dead = v.dead }
@@ -338,11 +386,12 @@ function Fight.Play(fight, events, before, finish)
   for _, u in ipairs(fight.units) do
     if not view[u.id] then view[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = true } end -- not yet echoed
   end
-  play = { beats = beats, i = 0, view = view, fight = fight, finish = finish }
+  play = { beats = beats, i = 0, view = view, fight = fight, finish = finish, own = own }
   Fight.busy = true
-  GR.positions, GR.playing = view, true
+  GR.positions, GR.playing, GR.playFight = view, true, fight
   if ns.FightHover then ns.FightHover.Track(false) end
   if ns.FightPanels then ns.FightPanels.Update() end
+  if own and fight == Fight.Get() then GR.Follow(false) end -- the camera heads where you're going
   step()
 end
 
@@ -359,3 +408,5 @@ function Fight.Skip()
 end
 
 function Fight.IsPlaying() return play ~= nil end
+function Fight.OwnPlaying() return play ~= nil and play.own == true end
+function Fight.Locked() return Fight.busy and not Fight.OwnPlaying() end

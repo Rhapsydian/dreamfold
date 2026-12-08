@@ -184,7 +184,7 @@ function FP.Update()
   if not FP.built then return end
   local f = fight()
   local hero = f and C.Hero(f)
-  local inFight = f ~= nil and f.phase == "player" and not ns.Fight.busy
+  local inFight = f ~= nil and f.phase == "player" and not ns.Fight.Locked()
   if bar.label then bar.label:SetShown(not f) end
   for _, b in ipairs(FP.abilities) do
     b:SetShown(f ~= nil)
@@ -200,7 +200,7 @@ function FP.Update()
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
   if f then
-    if ns.Fight.busy then
+    if ns.Fight.Locked() then
       FP.endTurn:SetText(L.skipPlayback) -- End Turn again skips the enemy-phase playback
     else
       FP.endTurn:SetText(ns.Fight.IsArmed() and L.endTurnArmed or L.endTurn)
