@@ -106,7 +106,11 @@ function M.install()
   GetScreenHeight = function() return 1080 end
   GetServerTime = function() return 1765100000 end
   GetBuildInfo = function() return "1.60.1", "71309", "Dec 4 2026", 16001 end
-  ClearOverrideBindings = function() end
+  M.bindingsCleared = 0
+  ClearOverrideBindings = function()
+    if M.inCombat then error("ClearOverrideBindings blocked in combat lockdown") end
+    M.bindingsCleared = M.bindingsCleared + 1
+  end
   SetOverrideBinding = function() end
   SetOverrideBindingClick = function() end
   hooksecurefunc = function() end
@@ -125,14 +129,16 @@ function M.flushTimers()
   for _, fn in ipairs(t) do fn() end
 end
 
+-- Like the client, PLAYER_REGEN_DISABLED fires just BEFORE lockdown begins (handlers can
+-- still release bindings), and lockdown has ended by the time PLAYER_REGEN_ENABLED fires.
 function M.fire(event, ...)
-  if event == "PLAYER_REGEN_DISABLED" then M.inCombat = true end
   if event == "PLAYER_REGEN_ENABLED" then M.inCombat = false end
   for _, w in ipairs(frames) do
     if w._events[event] and w._scripts.OnEvent then
       w._scripts.OnEvent(w, event, ...)
     end
   end
+  if event == "PLAYER_REGEN_DISABLED" then M.inCombat = true end
 end
 
 function M.slash(msg)

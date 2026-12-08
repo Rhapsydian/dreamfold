@@ -158,9 +158,7 @@ function UI.IsShown()
   return main ~= nil and main:IsShown()
 end
 
-ns.Toggle = function()
-  if UI.IsShown() then UI.Hide() else UI.Show() end
-end
+-- ns.Toggle (the /dreamfold handler) lives in UI/Pause.lua, which refuses it in combat.
 
 ns.commands.mirror = function()
   UI.SetMirror(not settings().mirror)

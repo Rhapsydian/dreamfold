@@ -10,5 +10,7 @@ Data\Assets.lua
 Core\Init.lua
 Core\Save.lua
 Core\Assets.lua
+UI\Input.lua
 UI\Panels.lua
 UI\MainFrame.lua
+UI\Pause.lua

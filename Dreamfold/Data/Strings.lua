@@ -30,6 +30,14 @@ ns.L = {
   blockMap       = "FLOOR MAP",
   blockBar       = "ABILITIES  ·  TRINKET  ·  BELT  ·  LOG",
 
+  -- Auto-pause (UI/Pause.lua)
+  pausedCombat     = "Dreamfold — in combat",
+  pausedResume     = "Dreamfold — Resume",
+  pausedTipCombat  = "Paused while you're in combat. Click to open it as soon as combat ends.",
+  pausedTipResume  = "Combat is over. Click to return to the fold.",
+  pausedTipDismiss = "Drag to move. Right-click to dismiss.",
+  combatRefused    = "You're in combat. Dreamfold will open when combat ends.",
+
   -- Asset registry
   assetsNoMisses = "Every asset resolved; no fallbacks used.",
   assetsMisses   = "%d asset candidate(s) missing (a later candidate or a fallback was used):",
