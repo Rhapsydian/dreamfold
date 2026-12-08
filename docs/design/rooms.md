@@ -50,6 +50,8 @@ Each shrine offers **2 blessings, and you take 1.** A blessing lasts the rest of
   - a **Darkmoon peddler** stocks odd trinkets;
   - the **circle's quartermaster** carries an arcane-leaning stock and the occasional Experiment Log.
 
+**Fight rooms are at most 15×11 tiles** (D67), so a whole fight fits on screen at 40 px.
+
 ## Rest sites (D40)
 
 There's a rest site **before every act boss**, and one can also appear as a door reward. **Choose one:**
@@ -99,7 +101,7 @@ The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may 
 |---|---|
 | **Elite on the Path** | One path fight becomes an elite |
 | **Darkness** | While exploring, sight range is halved and enemies show only within 3 tiles. Once a fight starts, every enemy in it and its intent is shown as usual |
-| **Bounty** | Double gold, but enemies fight one rank higher |
+| **Bounty** | Double gold, but enemies fight one rank higher. In act 3, where there's no rank IV, each fight gets +1 enemy instead (D62) |
 | **Echoing** | A Fallen Delver hunts you and joins one fight. With no run history yet, it's a fallen circle arcanist instead (D66) |
 | **Lean Times** | Rations heal half as much |
 

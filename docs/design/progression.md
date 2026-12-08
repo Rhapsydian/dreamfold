@@ -30,7 +30,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
   | T5 | After act 3, floor 1 | Modify |
   | T6 | After act 3, floor 2 | **Mastery:** 2 upgrades for the capstone you took, plus 1 shared option (like HotS's level-20 picks) |
 
-  Every act ends with a power spike. The mastery tier is the one designed exception to the no-pairings rule below. That makes **22 talents per spec** (5 tiers × 3, plus 7 in the mastery tier), or **110 for the v1 roster**.
+  Every act ends with a power spike. The mastery tier is the one designed exception to the no-pairings rule above. That makes **22 talents per spec** (5 tiers × 3, plus 7 in the mastery tier), or **110 for the v1 roster**.
 - **Balance tracking:** locally, record how often each talent is picked in its tier alongside the clear rate. A talent picked far more often than its siblings is a problem even if its win rate looks normal.
 - **Forever flavor:** the talent screen can use Forever's "gold medal" milestones (11/16/21/31 points) as visual markers.
 - **Content cost:** see the tier template above (22 per spec). A 4th option in the modify and learn tiers would add 5 more per spec.

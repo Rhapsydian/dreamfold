@@ -1,6 +1,6 @@
 # Open questions (from the design review, 2026-12-07)
 
-A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Sections 1 and 3 were then decided live (D49–D66). Sections 4 and 5 are still open. Mark items resolved as they're decided, with a link to the decision.
+A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Nothing here is open now. Mark items resolved as they're decided, with a link to the decision.
 
 ## 1. Blocks building: all resolved 2026-12-07
 
@@ -25,32 +25,18 @@ A deep review of every design doc: an independent read plus a session read. The 
 - ~~Somnaris's chain needs the Bloom~~ → **D65:** accepting a chain pins its biome.
 - ~~Undesigned flows~~ → **D66:** full-bag swap panel, waking death and victory screens, abandon, Delver fallback, Echo AI, 2×2 pathing, Stitched Fold, Lucidity prices, key map.
 
-## 4. Risks
+## 4. Risks: all resolved 2026-12-07
 
-- **Reading the board at 25 px:** layer priority, an inspect mode, colorblind-safe shapes.
-- **A force-quit escapes a losing fight.** Document it, or prompt saves at floor ends.
-- **No explicit v1 content counts** (Reveries, events, legendary items), so "done" is undefined.
-- **CPU cost of hover previews:** needs a cloneable state and caching.
-- **Platform details:**
-  - block `/dreamfold` during combat lockdown;
-  - localization (keep text in `Data/`);
-  - daily seeds differ by region;
-  - runs stranded on another character.
-- **No tutorial or onboarding.**
-- **Accessibility:** UI scale, animation speed (needed for the M4 playtest), the one-turn undo.
-- **The crowded Instant slot:** spec Instants may crowd out trinkets and belt items.
+- ~~Reading the board at 25 px~~ → **D67:** 40 px tiles, fight rooms capped at 15×11, fixed layers, shape over color, Alt inspect (DESIGN.md §10.1).
+- ~~A force-quit escapes a losing fight~~ → **D68:** accepted and documented, plus an optional Save & continue button.
+- ~~No explicit v1 content counts~~ → **D69:** the v1 content bar in DESIGN.md §12, with the 3× pool rule.
+- ~~CPU cost of hover previews~~ and ~~platform details~~ → **D70:** cloned-state previews with caching; combat-lockdown refusal; text in `Data/`; a UTC daily; the active run moves account-wide.
+- ~~No tutorial or onboarding~~ → **D71:** the teaching floor and Merrow's hints ([hub-and-story.md](hub-and-story.md)).
+- ~~Accessibility~~ → **D72:** animation speeds, Move undo, End Turn safety ([combat.md](combat.md#in-a-fight)).
+- ~~The crowded Instant slot~~ → **D73:** the Instant budget, added to the §7.3 checklist.
 
-## 5. Milestone fit
+## 5. Milestone fit: all resolved 2026-12-07
 
-- **The M4 slice depends on M5 and M6 pieces** (Temper, Forage, vendors, camp features, the Moroes portrait from M0b). Pull minimal versions forward, or cut them from the slice.
-- **M4 also needs things nobody listed:**
-  - the furniture mechanic;
-  - the other three enemy types;
-  - Vault elites;
-  - side rooms;
-  - 2×2 boss support;
-  - talent, HP and ration UI;
-  - death and victory screens;
-  - a minimal tutorial.
-- **A timed full-run playtest after M6.**
-- **Smaller ordering issues:** the Bestiary (M9) is shown by the Archive in M6, and the tank and healer prototypes (D8) aren't on any milestone.
+- ~~The M4 slice depends on M5 and M6 pieces~~ and ~~M4's unlisted needs~~ → **D74:** M4 is an explicit list of minimal versions, and M0b runs just before it.
+- ~~A timed full-run playtest~~ → joins M6's "done when" (D74).
+- ~~The Bestiary and the tank and healer prototypes~~ → a basic Bestiary moves to M6; the prototypes become a post-v1 item (D74).

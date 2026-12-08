@@ -27,7 +27,7 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - they bring 1–2 helpers and always drop a relic;
   - random elite affixes are a possible future ascension tier.
 - **Bosses** (D34, D35):
-  - **2×2 tiles** (a 50 px portrait).
+  - **2×2 tiles** (an 80 px portrait at the default 40 px tiles).
   - **Three phases**, at 100%, 66% and 33% HP, each adding one move. A phase change is telegraphed a turn ahead.
   - **Fights run 8–12 rounds**, and each boss uses its biome's mechanic.
   - **Every boss is its fold's Heart:** the circle's anchor for that fold. It takes the form of that memory's echo: a canon figure where one fits naturally, an original form where none does. The name follows the pattern *"Echo of X, Heart of the Y."* Medivh is kept out of the boss pool and saved for the story reveal.
@@ -178,4 +178,4 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 ## Still open
 
 - Real numbers, from the base stats above, set in M3/M4 with the balance sim.
-- How many biomes v1 ships, which depends on the probe round.
+- Which biomes fill the v1 count of 4 plus the Stitched Fold (D69) depends on the probe round.

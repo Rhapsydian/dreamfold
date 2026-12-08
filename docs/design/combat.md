@@ -12,7 +12,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
   - **You can see the group from the doorway,** with their intents shown as idle.
   - **Crossing the threshold starts the fight,** and you act first. Attacking across the threshold also starts it normally.
   - **Stealth specs can enter unseen,** move a few tiles, then open the fight. The enemies are then **Surprised** and skip their first phase.
-  - **Groups in other rooms don't join,** except through explicit rules: the Echoing Delver, Unraveling reinforcements and boss summons.
+  - **Groups in other rooms don't join,** except through explicit rules: the Fallen Delver (from the Echoing twist), Unraveling reinforcements and boss summons.
   - **Sleepers stay asleep** until something makes noise.
   - **Darkness** hides the group beyond 3 tiles, even from the doorway.
 
@@ -23,7 +23,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 - **Line of sight** runs center to center. Walls, props and 2×2 bosses block it; units don't.
 - **Telegraphed areas ignore line of sight.** If a tile is marked, it gets hit.
 
-### Combat
+### In a fight
 
 - **Phased rounds (D51):** each round is **your phase** (the hero, then the pet), then **the enemy phase.** Enemies act in a fixed order, shown as small numbers on their intents.
 - **You always act first.** An ambush from stealth or from unseen leaves the enemies **Surprised**, so they skip their first phase.
@@ -33,6 +33,10 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
   - **Instant:** a second, smaller ability. Instants are what WoW players know as **off-GCD** abilities. Trinkets, belt consumables and spec abilities like Blink or Presence of Mind use this slot.
 - The turn tracker shows three pips: `Move ▸ Action ▸ Instant`. Every tooltip says which slot an ability uses.
 - **Every spec has at least one positioning Instant,** such as Blink, Charge or Shadowstep. With one hero, positioning carries the depth (the Hoplite lesson).
+- **The Instant budget (D73):** a spec's starting kit has exactly 1 Instant (its movement ability), talents add at most 2 more, capstone Instants are once per fight, and "make X an Instant" effects are procs. Most turns leave the Instant free for the trinket or a belt item.
+- **Move undo (D72):** you can undo your Move until you take an Action or Instant after it. Nothing can be undone once an Action resolves; the outcome preview already shows what will happen.
+- **End Turn safety (D72):** if your Action is unused, End Turn needs a second click. It's on by default.
+- **Animation speed** is Normal, Fast (about 2×) or Instant (D72).
 - **A fight ends when every enemy is dead.** Fleeing may come later as a spec tool.
 
 ## Enemy intent: everything is shown
@@ -67,7 +71,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
     - a reinforcement echo appears;
     - the biome's mechanic speeds up (furniture slides, corruption spreads, surges come faster).
   - Every effect is announced a round ahead, so it follows the full-intent rule.
-- **Display and reset:** a small bar on the turn tracker shows the calm rounds running out, and **it resets every fight.**
+- **Display and reset:** a bar in the top strip (D55) shows the calm rounds running out, and **it resets every fight.**
 - **Why it exists:** to stop stalling. Mana regen, slows and Blink would otherwise let a careful player kite one slow enemy forever.
 - **Bosses have no calm timer.** Their three phases are their escalation.
 - **It should rarely fire in a fight played well.** It's there for stalling and slow play, so fight tuning aims to finish before the calm runs out (see Encounters).
@@ -130,6 +134,4 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 
 - Whether Move can be split around the Action.
 - Reactions (opportunity attacks, counters), if any.
-- A one-turn undo. Tactical Breach Wizards ships free rewind, and it would help interrupted players.
 - Fleeing.
-- The enemy roster per biome and the act bosses.

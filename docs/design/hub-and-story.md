@@ -9,8 +9,8 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
   | Station | What it does |
   |---|---|
   | **The Waking Stone** | Start a run, front and center: one click from opening the add-on to diving in. Also where you choose a seed or the daily |
-  | **The Spec Altar** | Choose a spec and see its talent tree and which options you've unlocked |
-  | **The Quartermaster** | Spend Lucidity on unlocks |
+  | **The Spec Altar** | Choose a spec, buy new specs with Lucidity, and see its talent tree and mastery track |
+  | **The Quartermaster** | Spend Lucidity on item, blueprint and capped-power unlocks |
   | **The Workshop** | Camp-feature blueprints and campfire tiers |
   | **The Archive** | Experiment Logs, Guardian's Notes, Bestiary and run history |
 
@@ -18,7 +18,8 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
   - **The story reason:** the Dreamfold lets you take on roles your character could never hold. A Warrior can wake as a Frost Mage. This is the in-world reason for "any spec on any character" (D5).
   - **When you choose a spec,** the model is dressed in that class's iconic Classic set, using the dressing-room "try on" function. *This needs the M0b probe (do Forever's item appearances load?). The fallback is a class-colored aura.*
   - **Waking up (D66):** the death and victory screens open on this model waking at the Gate. On a death you jolt awake; on a win you wake calmly. Then the run summary slides in.
-- **The host** stands beside the Gate and speaks a line after every run. Her lines change with your progress and with the logs you've found.
+- **The host** stands beside the Gate and speaks a line after every run.
+- **She's also the tutorial (D71).** On the account's first run, the first floor is a **teaching floor**: the required path's 2 fights (a Brute, then a Brute with 2 Swarmers), no twists, and one chest room. Merrow gives a **one-line hint the first time each mechanic appears**: the first intent, Chill stack, ration prompt, Camp, pair of doors and Unraveling tick. Each hint is a small speech bubble from her portrait. It never blocks a click and appears once per account. A "hints off" setting silences them, and **Replay tutorial** in the Hub's settings resets them. Her lines change with your progress and with the logs you've found.
 
 ## The host: Arcanist Merrow Vale / Somnaris (D43)
 
@@ -89,5 +90,5 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 ## Still open
 
 - The Experiment Log and Guardian's Note texts (a writing pass, not design).
-- How many logs there are, and the exact unlock thresholds. The Guardian's Note checklist itself is written with the story pass.
+- The exact unlock thresholds (v1 aims for about 20 logs and 10 Notes, D69). The Guardian's Note checklist itself is written with the story pass.
 - Merrow's line set.

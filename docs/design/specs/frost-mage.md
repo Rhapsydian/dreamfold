@@ -104,7 +104,7 @@ The hero enters at 48/60 HP. There are four enemies:
 **Round 1**
 - **Intent:** the Brute will close in and hit you for 9. The Caster marks *your tile* for a bolt. The rats advance.
 - **You:**
-  - **Action:** Frostbolt the Brute (22 HP left, Chill 1, so it now has Move 3). Its intent updates live: it can't reach you this turn, so the attack becomes a move.
+  - **Action:** Frostbolt the Brute (22 HP left, Chill 1, so its Move drops from 3 to 2). Its intent updates live: it can't reach you this turn, so the attack becomes a move.
   - **Move:** sidestep out of the Caster's marked tile, keeping your distance from the Brute.
   - Mana is 90.
 - **Enemies:** the bolt hits an empty tile. The Brute closes to 2 tiles. The fast rats reach you.
@@ -115,11 +115,11 @@ The hero enters at 48/60 HP. There are four enemies:
   - **Action:** Frost Nova. Both rats are Frozen and take 3 damage each (5 HP left).
   - **Instant:** Blink 4 tiles, away from everything and off the Caster's mark.
   - Mana is 60.
-- **Enemies:** the rats are rooted, so their attacks whiff. The Brute's 3 Move can't close the gap, so its attack whiffs too. The bolt misses.
+- **Enemies:** the rats are rooted, so their attacks whiff. The Brute's 2 Move can't close the gap, so its attack whiffs too. The bolt misses.
   *This turn is the "recognizable within 3 turns" moment: freeze, then step away.*
 
 **Rounds 3–5**
-- **You:** two more Frostbolts on the Brute as it lumbers in. At 2 Chill it has Move 2; the third stack Freezes it (6 HP left). In round 5, Ice Lance **Shatters it for 16.** It's dead.
+- **You:** two more Frostbolts on the Brute as it lumbers in. At 2 Chill it has Move 1; the third stack Freezes it (6 HP left). In round 5, Ice Lance **Shatters it for 16.** It's dead.
 - **Enemies:** the rats thawed at the end of round 2. They catch up and bite for 3 each in two of these rounds (−12 HP), and the Caster lands one bolt (−8 HP). You're at 28 HP.
 - Mana is 47.
 
@@ -131,7 +131,7 @@ The hero enters at 48/60 HP. There are four enemies:
 
 **An honest tally (corrected after the design review):**
 - The fight takes **about 10 rounds** and costs **about 20 HP and three-quarters of your mana.**
-- That's **over the 4–8 round target,** and it runs past the Unraveling's calm stretch of about 6 rounds.
+- That's **far over the target** (3–5 rounds for a normal fight, D56), and it runs past the Unraveling's 6 calm rounds.
 - The first draft of this example undercounted the actions.
 - **Resolved by D56 and D62: this walkthrough is now a tuning target, not a description.** A normal fight should end in 3–5 rounds, before the 6-round calm runs out. With the relative base stats in [enemies.md](../enemies.md#base-stats-in-relative-units-d62), this fight should end in about 5 rounds. The levers:
   - normal enemies have about 30–40% less HP than this walkthrough assumed;

@@ -109,7 +109,7 @@ A small circle of (fictional) arcanists found the sealed experiment after Medivh
 
 > **Detailed design lives in `docs/design/`** (Decision 26): [core-loop.md](docs/design/core-loop.md), [combat.md](docs/design/combat.md), [progression.md](docs/design/progression.md), and [research-notes.md](docs/design/research-notes.md) for the prior art and Forever facts behind them. This document keeps the overview and the decision log (§13).
 
-The core loop was reworked in the design session on 2026-12-07 (D13–D25):
+The core loop was reworked in the design session on 2026-12-07 (D13–D26):
 
 ```
 Hub (the Slumbering Gate) → pick an unlocked spec (+ starting gear option) → Run
@@ -123,7 +123,7 @@ Death or victory → Lucidity + logs + unlocks → Hub
 ```
 
 - **Who it's for:** fun on a long flight path, and deep enough that someone logs in just to play it. It's not a full, deep roguelike.
-- **Saving:** the run state is updated every turn. After `/reload` or a relog, the run resumes at the exact turn you left it. A client crash or force-quit reverts to your last reload or logout. Reloading doesn't reset a floor, so it can't be used to escape a losing fight. Each fight's rolls come from its own seed.
+- **Saving:** the run state is updated every turn. After `/reload` or a relog, the run resumes at the exact turn you left it. A client crash or force-quit reverts to your last reload or logout; that's accepted and documented (D68), and an optional **Save & continue** button on the floor-exit screen reloads for you. Reloading doesn't reset a floor, so it can't be used to escape a losing fight. Each fight's rolls come from its own seed.
 
 ---
 
@@ -131,11 +131,11 @@ Death or victory → Lucidity + logs + unlocks → Hub
 
 ### 5.1 Grid & floor shape
 
-- Tile grid, about **24×16 visible**, with the camera scrolling. Floors are **compact**: a required path of 2 fight rooms plus 1–3 side rooms, joined by short corridors (Decisions 15 and 37, [core-loop.md](docs/design/core-loop.md#floors)).
+- Tile grid with **40 px tiles** (D67): about 16×12 tiles visible, with the camera following you while exploring. **A fight room is at most 15×11,** so a whole fight is always on screen. Floors are **compact**: a required path of 2 fight rooms plus 1–3 side rooms, joined by short corridors (Decisions 15 and 37, [core-loop.md](docs/design/core-loop.md#floors)).
 - Generation: room placement as the base, then a **biome pass** that adds features. The original **dream pass** (instability modifiers) is dropped (§6). The fight generator rejects fights the player has no answer to ([combat.md](docs/design/combat.md)).
 - **Seeded RNG.** Every run has a seed, shown to the player, so runs can be shared and bugs reproduced. Use a custom PRNG (xorshift or similar), not `math.random`, so results are identical across clients.
 - **Ground rendering (Decision 1, prototyped in M0 with `/probe ground`):**
-  - **Continuous ground.** Each 25 px tile shows its own piece of a ground texture laid over the whole floor: wrap mode `REPEAT`, with texture coordinates from the tile's grid position. The texture **repeats every 4 tiles**. Squeezing a whole texture into each tile repeated the pattern every tile and looked wrong.
+  - **Continuous ground.** Each tile shows its own piece of a ground texture laid over the whole floor: wrap mode `REPEAT`, with texture coordinates from the tile's grid position. The texture **repeats every 4 tiles**. Squeezing a whole texture into each tile repeated the pattern every tile and looked wrong.
   - **Grid overlay:** one repeating texture over the whole floor, **soft dark at 60%**: a rounded rim that darkens toward each tile's edge, clear in the middle. It's our own art (`GridSoftDark.tga`, 64 px), so it ships with the add-on.
   - Walls use the biome's rock texture, darkened with a vertex color.
   - **Which tiles each biome uses is decided per biome when it's built** (the Vault in M2–M4, the others in M7), with the same in-client picker.
@@ -160,7 +160,7 @@ Death or victory → Lucidity + logs + unlocks → Hub
   - **On the grid**, creatures are **static portraits** from `SetPortraitTextureFromCreatureDisplayID` (Decision 1). The client renders them at runtime, so nothing of Blizzard's is shipped. They come out as round, head-and-shoulders tokens and cost almost nothing to draw. Live models aren't used on the grid; 8 of them cost 16% of the frame rate in M0.
   - **Fallback:** a custom archetype token tinted by biome, only for a display that fails to render. Spell and item icons aren't used for creatures.
 - Dream logic justifies mixing creatures from anywhere in the original world.
-- **Act bosses** end each of the 3 acts, with phases and a telegraphed attack pattern. Boss designs are still to come.
+- **Act bosses** end each of the 3 acts, with phases and a telegraphed attack pattern. Bosses are designed in [enemies.md](docs/design/enemies.md) (D34, D35).
 
 ---
 
@@ -223,7 +223,7 @@ WoW: Forever has **9 classes and 27 specs**, using the Classic talent-tree names
 
 **Later waves:** the other 22 specs, in rough priority order: Fire Mage, Feral Combat Druid, Retribution Paladin, Shadow Priest, Elemental Shaman, Combat Rogue, then the rest.
 
-**Tank and healer specs in a solo game** need a reinterpretation (deferred until after the launch roster, M8; see Decision 8 in section 13):
+**Tank and healer specs in a solo game** need a reinterpretation (deferred until after v1, D74; see Decision 8 in section 13):
 
 - *Tanks:* durability, damage reflection, controlling where enemies stand (taunt pulls them in; shields block corridors).
 - *Healers:* sustain plus a **summoned ally or dream-echo companion** they keep alive and empower.
@@ -256,6 +256,7 @@ Every spec has to pass this before it ships:
 - [ ] A unique resource or mechanic on the grid
 - [ ] At least one meaningful positioning decision per fight
 - [ ] Clears act 1 with basic play; act 3 requires knowing the spec's mechanics
+- [ ] Fits the **Instant budget** (D73): 1 Instant in the starting kit (the movement ability), at most 2 more from talents, capstone Instants once per fight
 
 ---
 
@@ -295,7 +296,7 @@ Full detail is in [progression.md](docs/design/progression.md) and [core-loop.md
 
 ### 9.3 Daily seed (M9)
 
-- The daily seed is a hash of the **server date** (`C_DateAndTime` / `GetServerTime`) and the **content data version**. The seed string carries the version (for example `DF1-8F3A`), so players on different add-on versions can see that they aren't playing the same run.
+- The daily seed is a hash of the **UTC date** (from `GetServerTime`, D70) and the **content data version**. The seed string carries the version (for example `DF1-8F3A`), so players on different add-on versions can see that they aren't playing the same run.
 - Any unlocked spec can play it.
 - It uses **Standard Rules** (D60): every content pool in that data version, the baseline talent tree, no bought power and ascension 0, so everyone plays the same run.
 - Your first attempt each day is your result; later attempts are marked as practice. This is only enforced locally.
@@ -337,6 +338,20 @@ The block layout was settled in the design review. Pixel sizes, frame art and th
 - **A pet gets a mini-panel** under YOU.
 - **A "mirror layout" setting** puts the column on the left. It only flips anchors, so it's built in from M1.
 - Render cost is light: static textures and FontStrings, with no live models beyond the target portrait.
+- **Tiles are 40 px by default** (UI scale 32 / 40 / 48), and a fight room (at most 15×11) always fits (D67).
+- **Grid layers, bottom to top** (D67):
+
+  | Layer | What it shows |
+  |---|---|
+  | Ground | Dimmed, with a soft grid |
+  | Tile state | Corruption, ice, surge tiles: a colored wash plus a texture pattern |
+  | Telegraph | A bold outline and hatching on target tiles; each threat has its own outline style |
+  | Unit | Portrait in a ring: red for hostile, green for friendly, gold for elites and bosses |
+  | Badges | At most 2 per unit, at the tile corners: the intent icon (top) and a stack counter (bottom) |
+
+- **Shape and pattern carry meaning, never color alone** (solid, dashed and hatched telegraphs; snowflake Chill pips), so the board is colorblind-safe by default.
+- **Holding Alt is inspect mode:** everything dims except the hovered unit and its threat area, with a full tooltip. Anything that doesn't fit on a tile lives there.
+- **The glance test** (M4 playtest): can you say who hits you next within 3 seconds?
 - Classic-style frame art (dialog borders, parchment and stone backgrounds) through the asset registry.
 - Tooltips use `GameTooltip` so the add-on feels native.
 
@@ -429,10 +444,11 @@ Tools/                -- in the repository root, dev only, not shipped
 
 ```
 ## SavedVariables: DreamfoldDB        -- meta progression, settings, run history
-## SavedVariablesPerCharacter: DreamfoldRunDB   -- in-progress run (per character)
+## SavedVariables: DreamfoldRunDB    -- the one in-progress run, account-wide (D70)
 ```
 
 - Include a `schemaVersion` with migration functions from day one.
+- **The active run is account-wide** (D70, changing D2's storage): it resumes on any character, and the Gate and waking screens show whichever character is logged in. If two characters are logged in at once, the last one to save wins (documented).
 - The live run state is kept in `DreamfoldRunDB` and updated every turn (Decision 2): seed, floor index, the list of tile changes since generation, entities, player and pet state, the Unraveling state of a fight in progress, and the **RNG state**. Saving the RNG state keeps a resumed run deterministic, which the seed-replay test depends on.
 - Store the floor as the seed plus its changes where practical. If that turns out to be awkward, storing the full floor is acceptable (a few KB, since floors are compact).
 
@@ -465,16 +481,37 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
-| M0b | **Asset probe, round 2** (planned) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on), sleep and stand animations for the waking screens, and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
-| M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and `DreamfoldRunDB` with `schemaVersion` and a migration chain; auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
-| M2 | **Grid & exploring** | A compact generated floor (a required path plus side rooms with door icons), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
+| M0b | **Asset probe, round 2** (planned, **runs just before M4**, D74) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on), sleep and stand animations for the waking screens, and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
+| M1 | **Skeleton** | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and the account-wide `DreamfoldRunDB` (D70) with `schemaVersion` and a migration chain; the mirror-layout setting (D55); auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
+| M2 | **Grid & exploring** | A compact generated floor (a required path plus side rooms with door icons; fight rooms at most 15×11), 40 px tiles with the layer rules and UI scale (D67), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
 | M3 | **Combat core** | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
-| M4 | **The one-act slice** (D48) | 3 Vault floors with route doors (a few rewards and twists), a rest site (Rest, Temper, Forage) and the Vault boss; talent tiers T1–T2; rations and Camping; basic gear and gold; a few Reveries; save and resume; a bare-bones Slumbering Gate. The **full-run sim** tunes the numbers first (D63). **Then a playtest, on real flight paths, before widening** |
+| M4 | **The one-act slice** (D48, D74) | 3 Vault floors with route doors (a few rewards and twists), the Vault's furniture mechanic, chest and vendor side rooms, and the Vault boss (2×2 support); **all 6 shared types at rank I** and 1 Vault elite; talent tiers T1–T2 with the talent-pick UI; HP, ration and Unraveling UI; **minimal versions** of the rest site (Rest, Temper on basic tiers, Forage), one vendor with a fixed stock, Camping with Warm Glow only, gold, and a handful of Reveries and items; the waking death and victory screens; the teaching floor and Merrow's hints (D71); animation speeds, Move undo and the End Turn safety (D72); save and resume, with the optional Save & continue button (D68); a bare-bones Slumbering Gate. The **full-run sim** tunes the numbers first (D63). **Then a playtest, on real flight paths, before widening** |
 | M5 | **Items & economy** | Full gear quality with dormant Epic effects, Temper, Legendaries and the Heart Ember; trinkets; utility consumables, belt and 6-slot bag; vendors and their services; Reveries pools and boss relic picks; shrines and chests ([rooms.md](docs/design/rooms.md), [progression.md](docs/design/progression.md)) |
-| M6 | **Hub, meta & events** | The full Slumbering Gate (stations, the player model, Merrow's lines); Lucidity unlocks, talent-option unlocks, camp-feature blueprints and campfire tiers; run history; the dream-echo event framework and first events; a full 3-act run with T1–T6 ([hub-and-story.md](docs/design/hub-and-story.md)) |
+| M6 | **Hub, meta & events** | The full Slumbering Gate (stations, the player model, Merrow's lines); Lucidity unlocks, talent-option unlocks, camp-feature blueprints and campfire tiers; run history and a basic Bestiary; the dream-echo event framework and first events; a full 3-act run with T1–T6, and a **timed full-run playtest** against the 30–45 minute target (D74) ([hub-and-story.md](docs/design/hub-and-story.md)) |
 | M7 | **Biomes & bosses** | Verdant Hush, Mana Rift and Nightmare Bloom alongside the Vault: signature enemies, mechanics, elites, ranks II–III, the 4 Hearts, biome twists, act pools ([enemies.md](docs/design/enemies.md)). Needs M0b |
 | M8 | **Launch roster** | Arms Warrior, Subtlety Rogue, Beast Mastery Hunter (pet, D3) and Affliction Warlock pass the identity checklist (§7.3); event chains, including legendary chains |
-| M9 | **Story, polish & release** | Experiment Logs and Guardian's Notes text; Somnaris's chain; the three ending tiers and the fourth act; Bestiary; about 10 ascension tiers; daily seed and share line; LibDBIcon minimap icon checked with MinimapButtonButton and OneForAll; settings and the optional auto-hides; a sound listening pass; final name-conflict check; CurseForge/Wago listing |
+| M9 | **Story, polish & release** | Experiment Logs and Guardian's Notes text; Somnaris's chain; the three ending tiers and the fourth act; Bestiary lore text; about 10 ascension tiers; daily seed and share line; LibDBIcon minimap icon checked with MinimapButtonButton and OneForAll; settings and the optional auto-hides; a sound listening pass; final name-conflict check; CurseForge/Wago listing |
+
+**After v1:** the tank and healer prototypes (D8), the guild leaderboard (D4), and new story arcs.
+
+**The v1 content bar** (D69; ceilings, with each item pool at least 3× what one run shows):
+
+| Content | v1 count |
+|---|---|
+| Specs | 5 |
+| Biomes | 4, plus the Stitched Fold |
+| Hearts | 4, plus Medivh's echo |
+| Enemies | 6 shared types × 3 ranks; 2 signature per biome (8); about 6 elites |
+| Reveries | about 30 |
+| Trinkets | about 15 |
+| Weapons and armor | about 12 weapons and 10 armor, each with a dormant Epic effect |
+| Legendaries | about 6 |
+| Utility consumables | about 8 |
+| Events | about 15, plus 3 chains (the Sentinel, Somnaris, one more) |
+| Route twists | 5 shared + 4 biome |
+| Camp blueprints | about 6, plus Warm Glow |
+| Ascension tiers | 10 |
+| Story text | about 20 Experiment Logs, 10 Guardian's Notes |
 
 ---
 
@@ -545,7 +582,7 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D49 | **The grid** (review) | **8 directions, diagonals cost 1** (Chebyshev). Ranges are squares; adjacent means 8 neighbors. No corner cutting between two blocked tiles. Line of sight is center to center, blocked by walls, props and 2×2 bosses, not units. Telegraphed areas ignore line of sight. | Matches how WoW players read space, keeps ranges simple, and gives telegraphs 8 clean directions. |
 | D50 | **What intents lock onto** (review) | **Split by kind:** melee locks onto you (moves toward you and hits if you're within its Move plus reach; the reach zone is shown); casts and bolts lock tiles when announced; charges lock a marked line; buffs and shields lock the named ally; a Move intent shows its destination. Intents update live. | Each kind locks the way it reads. Dodging bolts by moving stays a skill, and melee can't be dodged by stepping one tile. |
 | D51 | **Turn order** (review) | **Phased rounds:** your phase (hero, then pet), then the enemy phase in an order shown as numbers on the intents. **You always act first.** An ambush from stealth or from unseen makes enemies **Surprised** (they skip their first phase). | Full intent needs a clear "you, then them" rhythm. Numbered intents answer "who hits first" without an initiative bar. |
-| D52 | **Detection** (review) | **Room-based fights:** one group per fight room, visible from the doorway with idle intents. Crossing the threshold, or attacking across it, starts the fight. Stealth specs can enter unseen, move a few tiles, then open (Surprised). Other rooms join only by explicit rules (Echoing Delver, Unraveling reinforcements, boss summons). Sleepers wake on noise. Darkness hides groups beyond 3 tiles. | You choose when a fight starts, so there are no surprise pulls on a flight path, and stealth gets a real payoff. |
+| D52 | **Detection** (review) | **Room-based fights:** one group per fight room, visible from the doorway with idle intents. Crossing the threshold, or attacking across it, starts the fight. Stealth specs can enter unseen, move a few tiles, then open (Surprised). Other rooms join only by explicit rules (the Fallen Delver from the Echoing twist, Unraveling reinforcements, boss summons). Sleepers wake on noise. Darkness hides groups beyond 3 tiles. | You choose when a fight starts, so there are no surprise pulls on a flight path, and stealth gets a real payoff. |
 | D53 | **Resolve** (review) | Crowd control on elites and bosses: elites need 4 Chill to freeze, bosses 5; each freeze or stun adds +1 for the fight, shown as pips. A Frozen boss is rooted but still acts within reach (the Shatter window). Stuns become a **Stagger** (lose the next move, or the next intent is delayed a round; never a whole phase). A phase change clears crowd control and resets Resolve. | Control specs stay strong against big enemies without trivializing them. |
 | D54 | **Healing from abilities** (review) | **Fight-scoped:** HP at the start of a fight is a ceiling, shown on the health bar. Ability heals, lifesteal and drains only restore HP lost in this fight; only rations, Camping and Rest go above it. Absorbs need no rule. Pets follow the same rule. | Self-heal specs keep their identity without making the ration economy pointless. |
 | D55 | **UI layout** (review) | The block layout in §10.1: grid left; right column YOU, then TARGET, then gold, rations and floor map; top strip for location and the Unraveling; bottom bar for abilities, trinket, belt, log and End Turn; bag as a toggle pane. A mirror-layout setting from M1. Pixel layout belongs to M1's plan. | M1 builds the shell, so it needs a target. The right column matches WoW's minimap and bags, and stays apart from WoW's own unit frames. |
@@ -560,6 +597,14 @@ Core-loop decisions, settled live in the design and research session on 2026-12-
 | D64 | **Guardian's Notes** (review) | A **fixed checklist** of about 10 Notes, each with one known source (first kills of each act's Heart, particular chains, wins with 3 specs, a few ascension milestones **no higher than 5**). The Archive shows missing Notes as silhouettes with hints. About 25–40 runs for a committed player. | The true ending shouldn't need high ascension or rare luck. Ascension 6–10 stays pure challenge. |
 | D65 | **Biome pins** (review) | Accepting a chain whose finale needs a biome pins it for the run; accepting Somnaris's chain pins act 3 to the Nightmare Bloom. | Her finale always happens, using one override to the start-of-run roll. |
 | D66 | **Small flows** (review) | Full bag: a swap panel; dropped items stay on the floor until you leave it, and juggling them via the vendor is allowed. Death and victory screens open on your character waking at the Gate. Abandon counts as death on the current floor. The Fallen Delver falls back to a circle arcanist. 2×2 units need all 4 tiles passable. Stitched Fold rooms roll from biomes already seen. Lucidity prices in `Data/Balance.lua`. Key map in §10.2. | Defaults for flows the design hadn't covered, settled so nothing is improvised during the build. |
+| D67 | **Tile size and readability** (review) | **40 px tiles** by default (UI scale 32 / 40 / 48), not 25. **Fight rooms are capped at 15×11** so a whole fight fits in the grid area (about 16×12 tiles); the camera follows while exploring. Fixed layers (ground, tile state, telegraph, unit, at most 2 corner badges); shape and pattern carry meaning, never color alone; Alt inspect mode. | 25 px came from fitting a whole 24×16 floor on screen. Room-based fights (D52) only need one room visible, and static portraits cost the same at any size. |
+| D68 | **Force-quit** (review) | Accepted and documented: a force-quit reverts to the last reload or logout, and can't be detected. An optional **Save & continue** button on the floor-exit screen calls `ReloadUI()` (off by default). | Single-player and honor-system like the daily (D4). The button protects against real crashes without a loading screen every floor. |
+| D69 | **v1 content counts** (review) | The M9 "done" bar in §12 (Reveries about 30, events about 15 plus 3 chains, and so on). **Each item pool holds at least 3× what one run shows.** The counts are ceilings for v1; M4 needs only a few of each. | Makes "done" checkable and gives Lucidity pacing something to measure against. |
+| D70 | **Previews and platform** (review) | Previews run the action on a cheap clone of `Game/` state, cached per ability and target per turn, computed on hover only. `/dreamfold` in combat lockdown is refused and opens when combat ends. All player text in `Data/` string tables. The daily uses the **UTC date.** **The active run moves to account-wide storage** (changes D2's storage), so it resumes on any character. | Keeps hover fast and shared with the AI and sim. One run per account suits playing whoever is on the flight path, and a UTC daily is the same everywhere. |
+| D71 | **Onboarding** (review) | No separate tutorial. The account's **first run starts on a teaching floor** (2 constrained fights, no twists, one chest), and **Merrow gives one-line hints** the first time each mechanic appears, once per account. A "hints off" setting and a "Replay tutorial" option. | Teaches inside a real run, costs little content, and never repeats for veterans or alts. |
+| D72 | **Accessibility** (review) | Animation speed Normal / Fast / Instant. **Move undo** until an Action or Instant follows it; no undo after an Action resolves. **End Turn safety:** a second click if an Action is unused (on by default). | Misclicks in turbulence shouldn't cost a run; undoing movement reveals nothing, and previews already cover Actions. |
+| D73 | **The Instant budget** (review) | A rule for writing specs: the starting kit has exactly 1 Instant (its movement ability); talents add at most 2 more; capstone Instants are once per fight; "make X an Instant" effects are procs. Added to the §7.3 checklist; the sim tracks trinket use. | Keeps the Instant slot free most turns for trinkets and belt items without adding a fourth slot. |
+| D74 | **Milestone fit** (review) | **M4 is an explicit list of minimal versions** (Rest, Temper and Forage, one vendor, Warm Glow, all 6 types at rank I, a Vault elite, 2×2 boss support, waking screens, the teaching floor and more). **M0b runs just before M4.** A timed full-run playtest joins M6; a basic Bestiary moves to M6; the tank and healer prototypes (D8) become a post-v1 item. | The slice relied on later milestones and left out things it needed. Writing it out makes the playtest build honest. |
 
 ---
 
