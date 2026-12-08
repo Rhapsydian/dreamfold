@@ -73,7 +73,7 @@ function Fight.Report(fight, events)
       end
     elseif t == "frozen" then UI.Log(L.logFrozen:format(name(e.unit)))
     elseif t == "death" and fight.units[e.unit].side == "enemy" then UI.Log(L.logDies:format(name(e.unit)))
-    elseif t == "bolt" and not C.UnitAt(fight, e.tile.x, e.tile.y) then
+    elseif t == "bolt" and not e.hit then
       UI.Log(L.logBoltMiss:format(name(e.unit)))
     elseif t == "surprised" then UI.Log(L.logSurprised)
     elseif t == "unravelMark" and fight.unravel and fight.unravel.step == 1 then UI.Log(L.logUnravel)
@@ -278,12 +278,15 @@ function Fight.Beats(fight, events, before, own)
       if v then add({ kind = "flash", tiles = { { x = v.x, y = v.y } } }) end
     elseif t == "bolt" then
       local from = sim[e.unit]
-      if from then -- the bolt flies from the caster to its marked tile, then lands
+      -- A hit flies to its target, wherever it stood in the zone (D85); a miss, to the tile.
+      local v = e.hit and sim[e.target]
+      local to = v and { x = v.x, y = v.y } or e.tile
+      if from then
         beat(Fight.BEAT_CAST)
-        add({ kind = "missile", icon = "intent.bolt", from = { x = from.x, y = from.y }, to = e.tile })
+        add({ kind = "missile", icon = "intent.bolt", from = { x = from.x, y = from.y }, to = to })
       end
       beat(Fight.BEAT_HIT, true)
-      add({ kind = "flash", tiles = { e.tile } })
+      add({ kind = "flash", tiles = { to } })
     elseif t == "collapse" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles })

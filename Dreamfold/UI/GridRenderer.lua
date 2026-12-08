@@ -421,6 +421,8 @@ local key = function(x, y) return ns.Combat.Key(x, y) end
 GR.WASH = {
   reach    = { 0.3, 0.55, 0.95, 0.16 },  -- where your Move can take you
   bolt     = { 0.9, 0.15, 0.15, 0.38 },  -- a Caster's locked tile (D50)
+  boltZone = { 0.9, 0.15, 0.15, 0.2 },   -- the rest of its tracking zone (D85); the shape
+                                         -- is the bolt icon on the centre tile
   ends     = { 0.95, 0.5, 0.15, 0.22 },  -- where a melee enemy will end its move
   collapse = { 0.55, 0.2, 0.8, 0.4 },    -- an Unraveling collapse next round (D81)
   echo     = { 0.55, 0.2, 0.8, 0.25 },   -- an Unraveling echo next round
@@ -433,11 +435,12 @@ GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.co
                  danger = "intent.attack" }
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
-local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "echo", "ends", "threat", "reach" }
+local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "boltZone", "echo", "ends", "threat",
+                   "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
-  local m = { void = fight.void, reach = {}, bolt = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
+  local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
@@ -466,7 +469,13 @@ function GR.FightMarks(fight)
   end
   for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
     local i = e.intent
-    if i and i.kind == "bolt" and i.tile then m.bolt[key(i.tile.x, i.tile.y)] = true end
+    if i and i.kind == "bolt" and i.tile then
+      m.bolt[key(i.tile.x, i.tile.y)] = true
+      local r = i.track or 0 -- D85: the target is still hit anywhere in this square
+      for y = i.tile.y - r, i.tile.y + r do
+        for x = i.tile.x - r, i.tile.x + r do m.boltZone[key(x, y)] = true end
+      end
+    end
     if i and (i.kind == "attack" or i.kind == "move") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
       m.ends[key(i.dest.x, i.dest.y)] = true
     end

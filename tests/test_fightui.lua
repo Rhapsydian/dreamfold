@@ -647,3 +647,59 @@ test("each moving enemy's route is drawn from its tile to where it stops", funct
   eq(GR.linesShown, 0, "hidden while the enemy phase plays")
   settle(ns)
 end)
+
+-- Bolt tracking zone (D85) and cast-time Move cost (D86) -------------------------
+
+test("a Caster's bolt washes its whole tracking zone; the icon stays on the centre", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local C = ns.Combat
+  local h = C.Hero(fight)
+  local c = C.Living(fight, "enemy")[1]
+  c.intent = { kind = "bolt", tile = { x = h.x, y = h.y }, target = h.id, track = 1, damage = 9 }
+  local m = ns.GridRenderer.FightMarks(fight)
+  ok(m.bolt[C.Key(h.x, h.y)], "centre")
+  local n = 0
+  for _ in pairs(m.boltZone) do n = n + 1 end
+  eq(n, 9, "3x3 zone")
+  ok(m.boltZone[C.Key(h.x + 1, h.y - 1)])
+end)
+
+test("Frostbolt's tooltip shows its Move cost; at 1 Move it greys out and says why", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local lines = {}
+  local add = GameTooltip.AddLine
+  GameTooltip.AddLine = function(self, text) lines[#lines + 1] = text end
+  local btn = DreamfoldAbility1
+  btn:GetScript("OnEnter")(btn)
+  local all = table.concat(lines, "\n")
+  ok(all:find("2 Move", 1, true), "cost line names the Move")
+  ok(not all:find("Needs", 1, true), "affordable at full Move")
+  local h = ns.Combat.Hero(fight)
+  eq(ns.UI.blocks.you.pipMove:GetText(), "Move " .. h.moveLeft .. " > " .. (h.moveLeft - 2), "hover previews the spend")
+  btn:GetScript("OnLeave")(btn)
+  eq(ns.UI.blocks.you.pipMove:GetText(), "Move " .. h.moveLeft)
+  h.moveLeft = 1
+  ns.FightPanels.Update()
+  ok(btn.icon._desaturated, "greyed")
+  lines = {}
+  btn:GetScript("OnEnter")(btn)
+  ok(table.concat(lines, "\n"):find(ns.L.abilityNeedsMove:format(2, 1), 1, true))
+  lines = {}
+  DreamfoldAbility2:GetScript("OnEnter")(DreamfoldAbility2)
+  ok(not table.concat(lines, "\n"):find("Move", 1, true), "Ice Lance shows no Move cost")
+  GameTooltip.AddLine = add
+end)
+
+test("clicking an enemy with too little Move left refuses the Frostbolt", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  local hp = e.hp
+  ns.Combat.Hero(fight).moveLeft = 1
+  ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
+  eq(e.hp, hp)
+  ok(logHas(ns, ns.L.fightRefused.move))
+end)

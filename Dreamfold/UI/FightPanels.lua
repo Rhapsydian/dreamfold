@@ -33,6 +33,7 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   GameTooltip:AddLine(L.abilityNames[id] or id, 1, 1, 1)
   GameTooltip:AddLine(L.slotNames[ab.slot], 0.6, 0.8, 1)
   local parts = { L.abilityCost:format(bal.cost or 0) }
+  if (bal.moveCost or 0) > 0 then parts[#parts + 1] = L.abilityMoveCost:format(bal.moveCost) end -- D86
   if bal.range then parts[#parts + 1] = L.abilityRange:format(bal.range) end
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
   GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8)
@@ -46,6 +47,9 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   local hero = f and C.Hero(f)
   if hero and (hero.cd[id] or 0) > 0 then
     GameTooltip:AddLine(L.abilityCdLeft:format(hero.cd[id]), 1, 0.3, 0.3)
+  end
+  if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
+    GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
   end
   GameTooltip:AddLine(L.abilityKey:format(slotIndex), 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
@@ -61,7 +65,7 @@ function FP.IntentText(f, e)
     if steps > 0 then return L.intentAttackMove:format(steps, i.damage) end
     return L.intentAttack:format(i.damage)
   elseif i.kind == "bolt" then
-    return L.intentBolt:format(i.damage)
+    return L.intentBolt:format(i.damage, i.track or 0)
   elseif i.kind == "move" then
     return ns.Monsters[e.kind].archetype == "caster" and L.intentMoveCaster or L.intentMove
   end
@@ -135,8 +139,14 @@ local function abilityButton(parent, index, id)
   b.cd:SetPoint("CENTER")
   b.abilityId, b.index = id, index
   b:SetScript("OnClick", function() ns.Input.Safe(ns.Fight.Select, id) end)
-  b:SetScript("OnEnter", function(self) FP.AbilityTooltip(self, id, index) end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnEnter", function(self)
+    FP.AbilityTooltip(self, id, index)
+    FP.hoverAbility = id; FP.UpdatePanels()
+  end)
+  b:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+    FP.hoverAbility = nil; FP.UpdatePanels()
+  end)
   return b
 end
 
@@ -404,6 +414,19 @@ function FP.Cycle()
   FP.UpdatePanels()
 end
 
+-- The Move an ability about to be cast would spend (D86): the hovered button, else the
+-- default click on a hovered enemy, else the picked ability. 0 when nothing costs Move.
+function FP.PendingMoveCost(f)
+  local id = FP.hoverAbility
+  if not id then
+    local s = ns.FightHover and ns.FightHover.state
+    local cmd = s and s.cmd
+    id = (cmd and cmd.op == "use" and cmd.ability) or (ns.Fight and ns.Fight.targeting)
+  end
+  if not id or not f or not C.Ready(f, nil, id) then return 0 end
+  return ns.Balance.abilities[id].moveCost or 0
+end
+
 local function setPip(fs, text, available)
   fs:SetText(text)
   if available then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(0.4, 0.4, 0.4) end
@@ -427,7 +450,9 @@ function FP.UpdatePanels()
     you.hp.marker:SetPoint("CENTER", you.hp, "LEFT", BAR_W * h.ceiling / h.maxHp, 0)
     you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
     setBar(you.mana, h.mana, h.maxMana)
-    setPip(you.pipMove, L.pipMove:format(h.moveLeft), h.moveLeft > 0)
+    local spend = FP.PendingMoveCost(f)
+    setPip(you.pipMove, spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
+      or L.pipMove:format(h.moveLeft), h.moveLeft > 0)
     setPip(you.pipAction, L.pipAction, not h.action)
     setPip(you.pipInstant, L.pipInstant, not h.instant)
   elseif g then
