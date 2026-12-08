@@ -14,6 +14,15 @@ ns.Balance = {
   novaResolveChill = 2,     -- Frost Nova adds this much Chill to elites and bosses instead
   calm = { normal = 6, elite = 8 }, -- Unraveling calm rounds (D56); bosses have none
 
+  -- The run between fights (core-loop.md; M4, session 08). Shares are of max HP.
+  run = {
+    floorsPerAct = 3,       -- path floors before the rest site and the boss door
+    ration = { heal = 0.33, start = 2, cap = 3, conjuredHeal = 0.5 }, -- conjured heals half (D57)
+    rationDrop = 0,         -- chance a won path fight drops a ration (swept by Tools/runsim.lua)
+    warmGlow = 0.10,        -- Camp's shield for the next fight (D59)
+    rest = 0.40,            -- the rest site's Rest (D40)
+  },
+
   -- Heroes, by spec id
   heroes = {
     frost = { hp = 60, mana = 100, regen = 5 },

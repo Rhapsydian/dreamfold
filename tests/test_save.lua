@@ -7,6 +7,17 @@ local function fresh()
   return wow.loadAddon()
 end
 
+test("a version-2 run gains rations and the act stage (M4)", function()
+  wow.install()
+  DreamfoldRunDB = { schemaVersion = 2, run = { seed = "v2", floorIndex = 2, explored = {}, cleared = {},
+                                                spec = "frost", hp = 33 } }
+  local ns = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  local run = DreamfoldRunDB.run
+  eq(DreamfoldRunDB.schemaVersion, 3)
+  eq(#run.rations, 2); eq(run.stage, "floor"); eq(run.conjured, false); eq(run.hp, 33)
+end)
+
 test("fresh install gets both DBs at the latest version with defaults", function()
   local ns = fresh()
   wow.fire("ADDON_LOADED", "Dreamfold")

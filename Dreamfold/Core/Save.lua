@@ -26,7 +26,7 @@ Save.defaults = {
     history = {},          -- finished runs (M6)
   },
   DreamfoldRunDB = {
-    schemaVersion = 2,
+    schemaVersion = 3,
     run = nil,             -- the live run (M4)
   },
 }
@@ -44,6 +44,10 @@ Save.migrations = {
         run.spec = run.spec or "frost"
         run.hp = run.hp or ns.State.MaxHp(run)
       end
+    end,
+    -- M4 (session 08): rations, Conjure, Camp, the act's stage.
+    [3] = function(db)
+      if type(db.run) == "table" then ns.State.FillRunDefaults(db.run) end
     end,
   },
 }

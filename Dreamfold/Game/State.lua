@@ -28,12 +28,35 @@ function State.FloorSeed(seed, floorIndex)
   return tostring(seed) .. "/" .. tostring(floorIndex)
 end
 
+-- The run's between-fight numbers (Data/Balance.lua run). Like MaxHp, State still works
+-- without Balance loaded (the M2 explore tests): the fallback is the same numbers.
+local FALLBACK_RUN = { floorsPerAct = 3, ration = { heal = 0.33, start = 2, cap = 3, conjuredHeal = 0.5 },
+                       rationDrop = 0, warmGlow = 0.10, rest = 0.40 }
+local function R() return ns.Balance and ns.Balance.run or FALLBACK_RUN end
+
 -- A fresh run on floor 1.
 function State.NewRun(seed)
   local run = { seed = seed, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
   run.hp = State.MaxHp(run)
   run.rngState = ns.RNG.new(seed):state()
+  State.FillRunDefaults(run)
   return run
+end
+
+-- The M4 act fields (session 08), for new runs and for saves from before them:
+--   rations   list of "normal" / "conjured" (D57), at most R().ration.cap
+--   conjured  Conjure used this act;  camped  Camped on this floor
+--   shield    a pending Warm Glow for the next fight (D59), in HP
+--   stage     "floor" (exploring), "rest" (the rest site), "bossDoor" (the act's end for now)
+function State.FillRunDefaults(run)
+  if run.rations == nil then
+    run.rations = {}
+    for i = 1, R().ration.start do run.rations[i] = "normal" end
+  end
+  run.conjured = run.conjured or false
+  run.camped = run.camped or false
+  run.shield = run.shield or 0
+  run.stage = run.stage or "floor"
 end
 
 -- The hero's max HP for this run (gear and talents add to it later).
@@ -44,6 +67,7 @@ end
 
 -- Wraps saved run data in a live game object (regenerates the floor, recomputes sight).
 function State.Load(run)
+  State.FillRunDefaults(run)
   local self = setmetatable({ run = run }, State)
   self:enterFloor(run.player == nil)
   return self
@@ -104,7 +128,7 @@ end
 --   "exitLocked"        stood on the exit before both path fights were cleared
 --   "floor" (index)     took the open exit; a new floor was entered
 function State:Step(dx, dy)
-  if self.run.fight or self.run.dead then return false, {} end
+  if self.run.fight or self.run.dead or self.run.stage ~= "floor" then return false, {} end
   local p = self.run.player
   local function passable(x, y) return self:IsWalkable(x, y) end
   if not ns.Pathfinding.CanStep(passable, p.x, p.y, dx, dy) then return false, {} end
@@ -140,8 +164,15 @@ function State:onEnter()
 
   if code == T.EXIT then
     if self:ExitOpen() then
+      if self.run.floorIndex >= R().floorsPerAct then
+        -- The act's last floor: the rest site comes before the boss door (D40).
+        self.run.stage = "rest"
+        events[#events + 1] = { type = "restSite" }
+        return events
+      end
       self.run.floorIndex = self.run.floorIndex + 1
       self.run.explored, self.run.cleared = {}, {}
+      self.run.camped = false
       self:enterFloor(true)
       events[#events + 1] = { type = "floor", index = self.run.floorIndex }
     else
@@ -181,11 +212,12 @@ function State:StartFight(roomId)
     kind = "normal", seed = seed,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
-                 maxHp = State.MaxHp(run) } },
+                 maxHp = State.MaxHp(run), shield = run.shield } },
     enemies = enemies,
   })
   fight.room = roomId
   run.fight = fight
+  run.shield = 0 -- Warm Glow is spent on this fight
   return fight
 end
 
@@ -203,6 +235,121 @@ function State:FightCommand(cmd)
   return okDo, events
 end
 
+---------------------------------------------------------------------------
+-- Between fights (M4, session 08): rations, Conjure, Camp, the rest site
+---------------------------------------------------------------------------
+
+-- Class perks (D57): Mages conjure one ration per act.
+State.CONJURE = { frost = true }
+
+local function share(run, part) return math.floor(State.MaxHp(run) * part + 0.5) end
+
+-- What one ration of this kind heals, in HP.
+function State.RationHeal(run, kind)
+  local r = R().ration
+  local heal = share(run, r.heal)
+  if kind == "conjured" then heal = math.floor(heal * r.conjuredHeal + 0.5) end
+  return heal
+end
+
+-- The shield Camp's Warm Glow gives (D59), and what Rest heals (D40).
+function State.WarmGlow(run) return share(run, R().warmGlow) end
+function State.RestHeal(run) return share(run, R().rest) end
+
+-- Out of combat and alive: the only time between-fight commands work.
+function State:idle()
+  return not self.run.fight and not self.run.dead
+end
+
+-- Which ration Eat would use: a conjured one first, since it vanishes with the act.
+function State:NextRation()
+  local list = self.run.rations
+  for i, kind in ipairs(list) do if kind == "conjured" then return i, kind end end
+  if #list > 0 then return #list, list[#list] end
+end
+
+-- Each command returns ok, events; a refusal returns false, reason.
+function State:CanEat()
+  local run = self.run
+  if not self:idle() then return false, "busy" end
+  if not self:NextRation() then return false, "none" end
+  if run.hp >= State.MaxHp(run) then return false, "full" end
+  return true
+end
+
+function State:Eat()
+  local okEat, why = self:CanEat()
+  if not okEat then return false, why end
+  local run = self.run
+  local i, kind = self:NextRation()
+  table.remove(run.rations, i)
+  local before = run.hp
+  run.hp = math.min(State.MaxHp(run), run.hp + State.RationHeal(run, kind))
+  return true, { { type = "ate", kind = kind, amount = run.hp - before } }
+end
+
+function State:CanConjure()
+  local run = self.run
+  if not State.CONJURE[run.spec or "frost"] then return false, "class" end
+  if not self:idle() then return false, "busy" end
+  if run.conjured then return false, "used" end
+  if #run.rations >= R().ration.cap then return false, "cap" end
+  return true
+end
+
+function State:Conjure()
+  local okC, why = self:CanConjure()
+  if not okC then return false, why end
+  local run = self.run
+  run.conjured = true
+  run.rations[#run.rations + 1] = "conjured"
+  return true, { { type = "conjured" } }
+end
+
+-- Camp: once per floor, out of combat, where the room you stand in is clear.
+function State:CanCamp()
+  local run = self.run
+  if not self:idle() then return false, "busy" end
+  if run.stage ~= "floor" then return false, "stage" end
+  if run.camped then return false, "used" end
+  local roomId = self.floor.roomAt[self:index(run.player.x, run.player.y)]
+  local room = roomId and self.floor.rooms[roomId]
+  if room and room.kind == "fight" and not run.cleared[roomId] then return false, "notClear" end
+  return true
+end
+
+function State:Camp()
+  local okC, why = self:CanCamp()
+  if not okC then return false, why end
+  local run = self.run
+  run.camped = true
+  run.shield = State.WarmGlow(run)
+  return true, { { type = "camped", shield = run.shield } }
+end
+
+-- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap). Temper
+-- waits for gear (M5). Then the boss door; act 1 stops there until the boss exists.
+-- Conjured rations stay until the act really ends (after the boss), so they're kept here.
+function State:RestChoice(choice)
+  local run = self.run
+  if not self:idle() or run.stage ~= "rest" then return false, "stage" end
+  local events = {}
+  if choice == "rest" then
+    local before = run.hp
+    run.hp = math.min(State.MaxHp(run), run.hp + State.RestHeal(run))
+    events[#events + 1] = { type = "rested", amount = run.hp - before }
+  elseif choice == "forage" then
+    local full = #run.rations >= R().ration.cap
+    if not full then run.rations[#run.rations + 1] = "normal" end
+    events[#events + 1] = { type = "foraged", full = full }
+  else
+    return false, "choice"
+  end
+  run.stage = "bossDoor"
+  events[#events + 1] = { type = "bossDoor" }
+  return true, events
+end
+
 -- HP carries over (D20); the hero stays where the fight left them.
 function State:EndFight(events)
   local run, fight = self.run, self.run.fight
@@ -214,6 +361,16 @@ function State:EndFight(events)
     run.player = { x = hero.x, y = hero.y }
     self:updateSight()
     events[#events + 1] = { type = "fightWon", room = fight.room, rounds = fight.round }
+    -- A ration drop, rolled from the fight's own seed so a reload can't reroll it.
+    local drop = R().rationDrop or 0
+    if drop > 0 and ns.RNG.new(ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/loot"):chance(drop) then
+      if #run.rations < R().ration.cap then
+        run.rations[#run.rations + 1] = "normal"
+        events[#events + 1] = { type = "rationFound" }
+      else
+        events[#events + 1] = { type = "rationFound", full = true }
+      end
+    end
   else
     run.dead = true
     events[#events + 1] = { type = "runLost" }

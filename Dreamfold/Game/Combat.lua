@@ -72,6 +72,7 @@ function Combat.AddHero(fight, h)
   }
   u.hp = h.hp or u.maxHp
   u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
+  u.shield = h.shield or 0 -- Warm Glow (D59): soaks damage before HP; ends with the fight
   fight.units[u.id] = u
   return u
 end
@@ -187,10 +188,12 @@ Combat.CheckEnd = checkEnd
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead then return 0 end
   local dealt = math.max(0, amount - (u.armor or 0))
-  dealt = math.min(dealt, u.hp)
+  local absorbed = math.min(dealt, u.shield or 0)
+  if absorbed > 0 then u.shield = u.shield - absorbed end
+  dealt = math.min(dealt - absorbed, u.hp)
   u.hp = u.hp - dealt
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
-                          source = opts and opts.source or nil }
+                          source = opts and opts.source or nil, absorbed = absorbed > 0 and absorbed or nil }
   if u.hp <= 0 then
     u.dead = true
     u.frozen, u.intent = false, nil

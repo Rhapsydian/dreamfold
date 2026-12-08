@@ -172,5 +172,5 @@ test("M2 runs gain spec and HP when the run DB migrates to version 2", function(
   wow.loadFiles(all, "Core/Save.lua")
   local db = all.Save.Upgrade({ schemaVersion = 1, run = { seed = "old", floorIndex = 2 } },
     all.Save.migrations.DreamfoldRunDB, all.Save.defaults.DreamfoldRunDB)
-  eq(db.schemaVersion, 2); eq(db.run.spec, "frost"); eq(db.run.hp, 60)
+  eq(db.schemaVersion, #all.Save.migrations.DreamfoldRunDB); eq(db.run.spec, "frost"); eq(db.run.hp, 60)
 end)
