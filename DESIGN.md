@@ -358,14 +358,44 @@ The block layout was settled in the design review. Pixel sizes, frame art and th
 - Classic-style frame art (dialog borders, parchment and stone backgrounds) through the asset registry.
 - Tooltips use `GameTooltip` so the add-on feels native.
 
+**The fight UI as built (M3, 2026-12-08).** `UI/Fight.lua` is the controller (commands, log, targeting, playback), `UI/FightPanels.lua` the ability bar, YOU, TARGET and the Unraveling bar, `UI/FightHover.lua` the previews; `GridRenderer` draws the fight layers. The UI only reads the fight and sends commands; the game decides everything.
+
+- **The board:**
+  - Reachable tiles get a faint blue wash while Move remains; click one to walk there (undo with Backspace).
+  - Every enemy shows its intent badge (icon, damage, acting order) and a thin HP bar; Chill or Resolve pips sit at the bottom.
+  - Telegraphs: bolt tiles in red, the tile a melee enemy will stop on in orange, **with a line along its route** from the enemy to that tile, and next round's collapse or echo in violet (D84).
+  - Each mark has its own icon as well as its color.
+- **Abilities:**
+  - Press 1–4 or click a bar button, then click a highlighted target. Frost Nova casts on a second press or a click on yourself; right-click cancels.
+  - With nothing picked, clicking an enemy Frostbolts it (Ice Lance if it's Frozen).
+  - Bar buttons grey out without Mana or on cooldown, and their tooltip names the slot (Action or Instant).
+- **Panels:**
+  - **YOU:** HP with the healing-ceiling marker (D54), Mana, and the Move / Action / Instant pips, greyed once spent.
+  - **TARGET:** portrait, name, type, HP, Chill or Resolve, intent in words and acting order. It shows the hovered enemy, else the one picked with Tab or a click, else the one acting first.
+  - **The top strip:** "Calm N" with pips, then "Unraveling".
+- **Previews and threat (D84):**
+  - Hovering a target with an ability picked shows the outcome on the board (pale lost HP, a skull on a kill, Frozen, changed intents) and in TARGET.
+  - Hovering an enemy shows its threat zone and the default click's outcome; holding Alt dims everything else and adds its stats.
+  - Hovering a Move or Blink tile plays the enemy phase after that move: the tooltip says who would hit you there and for how much, and harmless enemies' badges fade.
+  - Every preview is `Combat.Preview`, cached until the fight changes.
+- **Playback:** every command plays back from its events after the game has resolved it.
+  - Moves take 0.14 s a tile and hits about 0.35 s, with the tile flashing and the damage floating.
+  - Frostbolt, Ice Lance and casters' bolts fly to their tile first; Nova rings you in frost; Blink fades you out and in.
+  - Your own playback finishes at once on your next input, which then goes through.
+  - The enemy phase locks input; End Turn reads "Skip" and skips it.
+  - The speed setting (Normal / Fast / Instant) stays in M4 (D72).
+- **End Turn safety** (D72): with your Action unused, End Turn asks for a second press.
+- **Death** shows "You fell" on the grid; the run ends and "Enter the fold" returns. The waking screen is M4.
+- **Render cost:** about two textures per grid cell (created once), badges and HP bars on the pooled unit frames, one flying texture, and pooled line objects for routes. Previews run on hover only and are cached. No live models: TARGET's portrait is static.
+
 ### 10.2 Input
 
-- **Mouse:** click to move or attack (with pathfinding), right-click to inspect, click abilities and then a target tile.
+- **Mouse:** click to move or attack (with pathfinding), click abilities and then a target tile, right-click to cancel a picked ability. Inspecting is Alt + hover (as built in M3).
 - **Keyboard (only while the window has focus, D66):**
   - arrows or numpad to move (diagonals on the numpad, or use the mouse);
   - 1–6 for abilities, T for the trinket, Z and X for the belt;
   - B for the bag, M for the floor map, Tab to cycle targets;
-  - Space or `.` to end the turn, `g` to pick up;
+  - Space or `.` to end the turn (or skip the enemy phase's playback), Backspace to undo your Move, `g` to pick up;
   - hold Alt and hover to inspect;
   - `Esc` to pause or close.
 - Override bindings are set when the window opens and **always released** when it hides, when combat starts, or when the add-on encounters an error.
@@ -492,7 +522,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | M0b | **Asset probe, round 2** (planned, **runs just before M4**, D74) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on), sleep and stand animations for the waking screens, and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
 | M1 | **Skeleton** ✅ 2026-12-07 | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and the account-wide `DreamfoldRunDB` (D70) with `schemaVersion` and a migration chain; the mirror-layout setting (D55); auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & exploring** ✅ 2026-12-07 | A compact generated floor (a required path plus side rooms with door icons; fight rooms at most 15×11), 40 px tiles with the layer rules and UI scale (D67), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
-| M3 | **Combat core** (engine ✅ 2026-12-08; the fight UI is next) | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
+| M3 | **Combat core** ✅ 2026-12-08 (engine in session 4, fight UI in session 5, §10.1) | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
 | M4 | **The one-act slice** (D48, D74) | 3 Vault floors with route doors (a few rewards and twists), the Vault's furniture mechanic, chest and vendor side rooms, and the Vault boss (2×2 support); **all 6 shared types at rank I** and 1 Vault elite; talent tiers T1–T2 with the talent-pick UI; HP, ration and Unraveling UI; **minimal versions** of the rest site (Rest, Temper on basic tiers, Forage), one vendor with a fixed stock, Camping with Warm Glow only, gold, and a handful of Reveries and items; the waking death and victory screens; the teaching floor and Merrow's hints (D71); animation speeds, Move undo and the End Turn safety (D72); save and resume, with the optional Save & continue button (D68); a bare-bones Slumbering Gate. The **full-run sim** tunes the numbers first (D63). **Then a playtest, on real flight paths, before widening** |
 | M5 | **Items & economy** | Full gear quality with dormant Epic effects, Temper, Legendaries and the Heart Ember; trinkets; utility consumables, belt and 6-slot bag; vendors and their services; Reveries pools and boss relic picks; shrines and chests ([rooms.md](docs/design/rooms.md), [progression.md](docs/design/progression.md)) |
 | M6 | **Hub, meta & events** | The full Slumbering Gate (stations, the player model, Merrow's lines); Lucidity unlocks, talent-option unlocks, camp-feature blueprints and campfire tiers; run history and a basic Bestiary; the dream-echo event framework and first events; a full 3-act run with T1–T6, and a **timed full-run playtest** against the 30–45 minute target (D74) ([hub-and-story.md](docs/design/hub-and-story.md)) |
@@ -637,6 +667,12 @@ M3 build decisions, settled live on 2026-12-08:
 | D81 | **What the Unraveling does in M3** | After the calm rounds, one effect per round, announced at the start of your phase and fired at the end of the round, alternating and growing: **collapse** 1, 2, 3+ tiles near the hero (void: impassable, see-through; a unit caught on one takes 25% of its max HP and is shunted to the nearest free tile) and **echo** (a Swarmer-strength enemy on a marked tile away from you). The biome mechanic speeding up waits for M4. | Collapses squeeze a staller's space and echoes add pressure, both readable a round ahead. Picks come from the fight's own seed, so fights still replay. |
 | D82 | **Fight length** (sim tuning) | **The Brute becomes a 2-hit enemy** (16 HP) instead of 3, amending D62's table. | One damaging Action per round means rounds track total hits: with a 3-hit Brute, Brute + Caster + Swarmer took 6 rounds and only ~75% of fights fit 3–5. With 2 hits, 96% do (mean 3.9). |
 | D83 | **HP loss** (sim tuning) | Rank I hits are **12 / 9 / 4** (Brute / Caster / Swarmer, about 20 / 15 / 7% of your HP). The 15–25% "played well" target is read as a **band between the sim's bots**: the Basic bot (never dodges) wins 95%+ and loses at most 50%, the Good bot (1-ply search through Preview) wins every fight and loses at most 25%. | With full intent, Blink and Nova, a perfect-information bot dodges almost everything (~5% HP lost at any damage level), so damage numbers move only the Basic bot. A skilled human sits between the two. Whether rank I is too avoidable is the M4 playtest's question; run-level targets are open ([open-questions.md](docs/design/open-questions.md#6-run-level-balance-targets-open)). |
+
+M3 fight UI decisions, settled live on 2026-12-08:
+
+| # | Question | Outcome | Why |
+|---|---|---|---|
+| D84 | **How much threat the board shows** | **Always shown:** each enemy's intent badge (icon, damage, acting order), bolt tiles, and the tile a moving enemy will stop on, with a line along its route. **On hover:** an enemy's full threat zone (Move plus reach; for a caster, every tile it could mark); Alt dims the rest and adds its stats. **On a Move tile:** who could hit you there, from a preview of that move followed by the enemy phase. | The badges answer the glance test (§10.1) without filling the board; zones on hover keep the board quiet until you ask. The Move-tile preview runs the real enemy phase on a clone, so it can never disagree with what happens (D63, D70). |
 
 ---
 

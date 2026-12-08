@@ -54,4 +54,22 @@ To decide live once the full-run sim exists, against real numbers. Starting sugg
 
 - the Basic bot clears act 1 about 30–50% of the time;
 - the Good bot clears act 1 about 90% of the time, using 1–2 rations;
-- what levers close the gap if the Good bot finds act 1 trivial (the Vault's furniture mechanic, the elite, group makeup, enemies that are harder to dodge).
+- what levers close the gap if the Good bot finds act 1 trivial (the Vault's furniture mechanic, the elite, group makeup, enemies that are harder to dodge: see §7).
+
+## 7. Bolt tracking and cast-time Move cost: open
+
+Raised on 2026-12-08, after playing the M3 fight UI; settle both **at the start of the next session, before the M4 balance pass** (§6), so the pass tunes the new rules rather than the old ones. Both make you weaker: Basic-bot win rates were already the worrying number (D83), so run the sim before and after.
+
+**Bolt tracking.** An enemy's single-target spell (today, the Caster's bolt, D50) is dodged by stepping one tile off the marked tile, so it almost never hits anyone paying attention. Proposal:
+- the bolt keeps its target and the tile it locked a round ahead, and still hits the target if it stands **within radius R** of that tile when it fires;
+- suggested R = 1 (a 3×3 zone): escaping costs 2 of your 4 Move, so dodging becomes a real trade against positioning, and Blink gains a job as the clean escape;
+- the board shows the zone instead of one tile; the Move-tile danger preview needs no change, as it plays the real enemy phase (D84);
+- to decide: R per enemy type or tier (an elite caster tracking farther), and confirming the bolt hits only its target, never another unit in the zone.
+
+**Cast-time Move cost.** Player spells that have a cast time in WoW cost Move, to stand for the cast. Proposal:
+- a flat Move cost of about the cast time in seconds: Frostbolt costs 2 Move; Ice Lance, Frost Nova and Blink stay free (instant in WoW), so Ice Lance becomes the spell you cast on the move;
+- no partial payment: with fewer than 2 Move left, Frostbolt can't be cast that turn;
+- applies to every later spec's cast-time spells (Fireball, Shadow Bolt, Aimed Shot and the like) through `Data/Balance.lua`, so it needs a per-ability field, not a Frost special case;
+- to decide: the cost per spell, and how it interacts with D80 (split Move) and D72 (undo is locked in by an Action).
+
+Together, dodging a tracked bolt (2 Move) and casting Frostbolt (2 Move) fill a turn: good tension, but a large shift.
