@@ -61,9 +61,10 @@ local function selfCheck(done)
 end
 
 local function probeAll(done)
-  local list = AssetProbe_Candidates.textures
-  local out = {}
-  AssetProbeDB.textures = out
+  local list = ns.TextureList(ns.autoRound2)
+  -- Merge into earlier results (round 2 must not wipe round 1's).
+  AssetProbeDB.textures = AssetProbeDB.textures or {}
+  local out = AssetProbeDB.textures
   local index = 1
   local function nextBatch()
     if index > #list then return done() end
@@ -96,7 +97,7 @@ ns.steps.textures = function(done)
   selfCheck(function()
     probeAll(function()
       for _, t in ipairs(pool) do t:SetTexture(nil) end
-      ns.Print(("textures: %d candidates tried by ID and by path."):format(#AssetProbe_Candidates.textures))
+      ns.Print(("textures: %d candidates tried by ID and by path."):format(#ns.TextureList(ns.autoRound2)))
       done()
     end)
   end)

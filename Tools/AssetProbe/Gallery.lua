@@ -2,6 +2,7 @@
 -- Each cell starts as "Pass"; click its button to mark it FAIL (wrong, broken,
 -- untextured or unusable). Moving to another page or closing saves the page.
 -- Results: AssetProbeDB.review.models[displayID] = "pass" | "fail"
+-- /probe models r2 (M0b): only round-2 displays not already reviewed in round 1.
 
 local ADDON, ns = ...
 
@@ -10,7 +11,26 @@ local PER_PAGE = COLS * ROWS
 local CELL_W, CELL_H = 160, 150
 local MODEL_H = 112
 
-local panel, cells, page
+local panel, cells, page, round2, round2List
+
+-- Round-2 displays, minus any display ID round 1 already reviewed.
+local function round2Displays()
+  if round2List then return round2List end
+  local seen = {}
+  for _, c in ipairs(AssetProbe_Candidates.displays) do
+    if c[5] ~= 2 then seen[c[1]] = true end
+  end
+  round2List = {}
+  for _, c in ipairs(AssetProbe_Candidates.displays) do
+    if c[5] == 2 and not seen[c[1]] then
+      seen[c[1]] = true
+      round2List[#round2List + 1] = c
+    end
+  end
+  return round2List
+end
+
+local function displayList() return round2 and round2Displays() or ns.UniqueDisplays() end
 
 local function savePage()
   local review = ns.Review("models")
@@ -27,7 +47,7 @@ local function setState(cell, state)
 end
 
 local function showPage(n)
-  local list = ns.UniqueDisplays()
+  local list = displayList()
   local pages = math.ceil(#list / PER_PAGE)
   page = math.max(1, math.min(n, pages))
   local review = ns.Review("models")
@@ -79,7 +99,9 @@ local function build()
   panel:SetScript("OnHide", savePage)
 end
 
-ns.commands.models = function()
+ns.commands.models = function(args)
+  local r2 = ns.IsRound2(args)
+  if r2 ~= round2 then round2, page = r2, 1 end -- switching lists
   if not panel then build() end
   panel:Show()
   showPage(page or 1)

@@ -82,9 +82,10 @@ ns.steps.models = function(done)
     ns.Print(("model self-check: nonsense display gave model file %s; portrait API %s.")
       :format(tostring(bad.modelFileID), portraitApi and "present" or "MISSING"))
 
-    local list = AssetProbe_Candidates.displays
-    local out = {}
-    AssetProbeDB.displays = out
+    local list = ns.DisplayList(ns.autoRound2)
+    -- Merge into earlier results (round 2 must not wipe round 1's).
+    AssetProbeDB.displays = AssetProbeDB.displays or {}
+    local out = AssetProbeDB.displays
     local nextIndex, finished = 1, 0
 
     local function feed(s)

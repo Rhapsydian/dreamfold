@@ -31,6 +31,9 @@ local SETS = {
   { name = "Verdant Hush",    biome = "verdant",   floor = 188639, floor2 = 186836, path = 188636, wall = 188643 }, -- Moonglade grass, Ashenvale moss, Moonglade dirt, Moonglade rock
   { name = "Vault of Echoes", biome = "vault",     floor = 187071, floor2 = 187091, path = 187072, wall = 187095 }, -- Duskwood cobblestone, mulch, cobblestone 2, rock
   { name = "Nightmare Bloom", biome = "nightmare", floor = 188474, floor2 = 188463, path = 188477, wall = 188479 }, -- Felwood moss, corruption, road, rock
+  -- M0b: indoor Vault textures. Starts on D78's outdoor set; each slot cycles through the
+  -- indoor textures that passed /probe auto r2. The picks are what CP3 swaps into Dreamfold.
+  { name = "Vault indoor (M0b)", biome = "vaultIndoor", floor = 187071, floor2 = 187071, path = 187072, wall = 187095 },
 }
 
 local panel, tiles, grid, tokens, pools, names
@@ -45,6 +48,11 @@ local function buildPools()
       table.insert(pools[c[4]], c[1])
       names[c[1]] = c[2]:match("([^\\]+)$")
     end
+  end
+  pools.vaultIndoor = {}
+  for _, c in ipairs(ns.IndoorSurvivors()) do
+    table.insert(pools.vaultIndoor, c[1])
+    names[c[1]] = c[2]:match("([^\\]+)$")
   end
 end
 

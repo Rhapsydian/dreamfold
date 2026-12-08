@@ -83,13 +83,57 @@ end)
 -- /probe
 ---------------------------------------------------------------------------
 local AUTO_STEPS = { "textures", "sounds", "models" }
+local AUTO_STEPS_R2 = { "textures", "models" } -- round 2 has no new sounds
+
+---------------------------------------------------------------------------
+-- Rounds (M0b). Candidates carry a round field (texture [5], display [5]).
+-- "r2" after a command limits it to round 2; results are merged into the
+-- saved tables, never replacing round 1's.
+---------------------------------------------------------------------------
+function ns.IsRound2(arg) return strtrim(arg or ""):lower() == "r2" end
+
+-- Textures for the automatic check: all of them, or only round 2.
+function ns.TextureList(r2)
+  if not r2 then return AssetProbe_Candidates.textures end
+  local list = {}
+  for _, c in ipairs(AssetProbe_Candidates.textures) do
+    if c[5] == 2 then list[#list + 1] = c end
+  end
+  return list
+end
+
+-- Displays for the automatic check: all of them, or only round 2.
+function ns.DisplayList(r2)
+  if not r2 then return AssetProbe_Candidates.displays end
+  local list = {}
+  for _, c in ipairs(AssetProbe_Candidates.displays) do
+    if c[5] == 2 then list[#list + 1] = c end
+  end
+  return list
+end
+
+-- Indoor (dungeon) textures worth reviewing by eye: those whose path resolved to
+-- a file ID in /probe auto r2. If none resolved (the signal may not work for
+-- dungeon textures either) or auto hasn't run, all of them.
+function ns.IndoorSurvivors()
+  local all, kept = {}, {}
+  local results = AssetProbeDB.textures or {}
+  for _, c in ipairs(AssetProbe_Candidates.textures) do
+    if c[3] == "indoor" then
+      all[#all + 1] = c
+      local r = results[c[1]]
+      if r and r[4] then kept[#kept + 1] = c end
+    end
+  end
+  return #kept > 0 and kept or all, #kept, #all
+end
 
 local function runSteps(names, index)
   index = index or 1
   local name = names[index]
   if not name then
     ns.running = false
-    AssetProbeDB.meta.autoFinishedAt = time()
+    AssetProbeDB.meta[ns.autoRound2 and "autoR2FinishedAt" or "autoFinishedAt"] = time()
     ns.SetStatus("Done. Type /reload to save the results to disk.")
     ns.Print("done. Type /reload to save the results to disk.")
     return
@@ -100,12 +144,13 @@ end
 SLASH_ASSETPROBE1 = "/probe"
 SlashCmdList.ASSETPROBE = function(msg)
   local cmd = strtrim(msg or ""):lower()
-  if cmd == "auto" then
+  if cmd == "auto" or cmd == "auto r2" then
     if ns.running then return ns.Print("already running.") end
     if InCombatLockdown() then return ns.Print("leave combat first.") end
     ns.running = true
-    AssetProbeDB.meta.autoStartedAt = time()
-    runSteps(AUTO_STEPS)
+    ns.autoRound2 = (cmd == "auto r2")
+    AssetProbeDB.meta[ns.autoRound2 and "autoR2StartedAt" or "autoStartedAt"] = time()
+    runSteps(ns.autoRound2 and AUTO_STEPS_R2 or AUTO_STEPS)
   elseif ns.commands[cmd:match("^(%S+)") or ""] then
     if InCombatLockdown() then return ns.Print("leave combat first.") end
     local name, rest = cmd:match("^(%S+)%s*(.*)$")
@@ -119,6 +164,6 @@ SlashCmdList.ASSETPROBE = function(msg)
     AssetProbeDB.schemaVersion, AssetProbeDB.meta = 1, meta
     ns.Print("results cleared.")
   else
-    ns.Print("commands: /probe auto | models | portraits | tiles | cost <city|zone> | clip | ground | hide | reset")
+    ns.Print("commands: /probe auto [r2] | models [r2] | portraits | tiles [r2] | cost <city|zone> | clip | ground | tint | dress | hub | hide | reset")
   end
 end

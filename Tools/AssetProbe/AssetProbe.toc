@@ -17,3 +17,6 @@ Tiles.lua
 CostTest.lua
 Clip.lua
 Ground.lua
+Tint.lua
+Dress.lua
+Hub.lua

@@ -9,6 +9,8 @@
 --   ugly  = draws but doesn't read well at this size
 --   blank = nothing drawn (the file is missing in this client)
 -- Results: AssetProbeDB.review.tiles[fileID] = "ok" | "ugly" | "blank"
+-- /probe tiles r2 (M0b): only round-2 ground tiles, then the indoor Vault textures
+-- that passed the path check in /probe auto r2 (see ns.IndoorSurvivors).
 
 local ADDON, ns = ...
 
@@ -19,13 +21,19 @@ local CELL_W, CELL_H = 2 * 3 * TILE + 26, 3 * TILE + 44
 local NEXT_STATE = { ok = "ugly", ugly = "blank", blank = "ok" }
 local STATE_TEXT = { ok = "ok", ugly = "|cffffd040ugly|r", blank = "|cffff4040blank|r" }
 
-local panel, cells, page, tiles
+local panel, cells, page, tiles, tilesRound2
 
 local function tileList()
   if tiles then return tiles end
   tiles = {}
   for _, c in ipairs(AssetProbe_Candidates.textures) do
-    if c[3] == "tile" then tiles[#tiles + 1] = c end
+    if c[3] == "tile" and (not tilesRound2 or c[5] == 2) then tiles[#tiles + 1] = c end
+  end
+  if tilesRound2 then
+    local indoor, kept, all = ns.IndoorSurvivors()
+    for _, c in ipairs(indoor) do tiles[#tiles + 1] = c end
+    ns.Print(("tiles r2: indoor textures %d of %d passed the path check%s.")
+      :format(kept, all, kept == 0 and " (none did, so all are shown)" or ""))
   end
   return tiles
 end
@@ -56,7 +64,7 @@ local function showPage(n)
       cell:Show()
       for _, t in ipairs(cell.full) do t:SetTexture(c[1]) end
       for _, t in ipairs(cell.crop) do t:SetTexture(c[1]); t:SetTexCoord(0, 0.25, 0, 0.25) end
-      cell.label:SetText(("%s (%s)"):format(c[2]:match("([^\\]+)$"), c[4]))
+      cell.label:SetText(("%s (%s%s)"):format(c[2]:match("([^\\]+)$"), c[4], c[3] == "indoor" and ", indoor" or ""))
       setState(cell, review[c[1]] or "ok")
     else
       cell:Hide()
@@ -106,7 +114,9 @@ local function build()
   panel:SetScript("OnHide", savePage)
 end
 
-ns.commands.tiles = function()
+ns.commands.tiles = function(args)
+  local r2 = ns.IsRound2(args)
+  if r2 ~= tilesRound2 then tiles, page, tilesRound2 = nil, 1, r2 end -- switching lists
   if not panel then build() end
   panel:Show()
   showPage(page or 1)
