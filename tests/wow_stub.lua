@@ -48,6 +48,8 @@ Widget.methods = {
   SetHeight = function(self, h) self._GetHeight = h end,
   SetText = function(self, t) self._text = t end,
   GetText = function(self) return self._text end,
+  SetTextColor = function(self, r, g, b, a) self._textColor = { r, g, b, a } end,
+  GetTextColor = function(self) local c = self._textColor or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] or 1 end,
   SetVertexColor = function(self, r, g, b) self._color = { r, g, b } end,
   SetDesaturated = function(self, v) self._desaturated = v end,
   SetTexture = function(self, path) self._texture = path; return true end,

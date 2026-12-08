@@ -175,6 +175,7 @@ function Fight.Click(x, y, button)
   if id then
     local kind = ns.Abilities[id].target
     if kind == "enemy" and u and u.side == "enemy" then
+      ns.FightPanels.selectedId = u.id
       Fight.Send({ op = "use", ability = id, target = u.id })
     elseif kind == "tile" and not u then
       Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
@@ -197,6 +198,7 @@ ns.Input.onAction = function(action)
   if not Fight.Active() then return end
   if action == "endTurn" then Fight.EndTurn()
   elseif action == "undo" then Fight.Undo()
+  elseif action == "cycle" then ns.FightPanels.Cycle()
   elseif action:match("^ability%d$") then
     local id = ns.Specs.frost.abilities[tonumber(action:sub(-1))]
     if id then Fight.Select(id) end

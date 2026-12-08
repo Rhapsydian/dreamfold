@@ -289,3 +289,70 @@ test("fight keys listen for key-down clicks, as bindings send them (regression)"
     ok(clicks and clicks[1] == "AnyDown", key .. " fires on key down")
   end
 end)
+
+test("YOU shows HP, Mana, the ceiling marker and spent pips", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local you = ns.UI.blocks.you
+  local h = ns.Combat.Hero(fight)
+  ok(you.hp:IsShown() and you.mana:IsShown() and you.pips:IsShown())
+  eq(you.hp.text:GetText(), ("%d / %d"):format(h.hp, h.maxHp))
+  eq(you.mana.text:GetText(), ("%d / %d"):format(h.mana, h.maxMana))
+  eq(you.pipMove:GetText(), "Move " .. h.moveLeft)
+  h.ceiling = h.maxHp - 10; h.hp = h.ceiling - 5
+  ns.FightPanels.Update()
+  ok(you.hp.marker:IsShown(), "D54 ceiling marked")
+  h.action = true
+  ns.FightPanels.Update()
+  local r = select(1, you.pipAction:GetTextColor())
+  ok(r < 0.5, "spent Action greys out")
+end)
+
+test("TARGET follows hover, Tab cycles enemies, and it empties when the fight ends", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local FP, t = ns.FightPanels, ns.UI.blocks.target
+  local first = FP.TargetUnit(fight)
+  ok(first and first.side == "enemy")
+  ok(t.name:IsShown()); eq(t.name:GetText(), ns.Fight.Name(fight, first))
+  ok((t.intent:GetText() or "") ~= "", "intent in words")
+  local order = ns.Turn.EnemyOrder(fight)
+  if #order > 1 then
+    press("TAB")
+    ok(FP.TargetUnit(fight).id ~= first.id, "Tab moves on")
+  end
+  local GR = ns.GridRenderer
+  for i = 1, GR.unitsShown do
+    local u = GR.units[i]
+    if u.unitId ~= first.id and fight.units[u.unitId].side == "enemy" then
+      u:GetScript("OnEnter")(u)
+      eq(FP.TargetUnit(fight).id, u.unitId, "hover wins")
+      u:GetScript("OnLeave")(u)
+      break
+    end
+  end
+  for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do e.hp = 0; e.dead = true end
+  ns.FightPanels.Update()
+  ok(not t.name:IsShown())
+end)
+
+test("the Unraveling bar counts calm rounds, then reads Unraveling", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local u = ns.UI.blocks.strip.unravel
+  ok(u:IsShown())
+  local calm = ns.Unraveling.Calm(fight)
+  eq(u.text:GetText(), "Calm " .. calm)
+  fight.round = calm + 1
+  ns.FightPanels.Update()
+  eq(u.text:GetText(), "Unraveling")
+end)
+
+test("exploring: YOU shows the run's HP; no fight widgets", function()
+  local ns = boot()
+  ns.Explore.StartRun("youpanel")
+  ns.FightPanels.Update()
+  local b = ns.UI.blocks
+  ok(b.you.hp:IsShown()); ok(not b.you.mana:IsShown()); ok(not b.strip.unravel:IsShown())
+  ok(not b.target.name:IsShown())
+end)

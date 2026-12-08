@@ -97,7 +97,10 @@ local function getUnit(n)
     -- Hovering a unit shows its tooltip; clicks pass through to the tile it stands on.
     u:EnableMouse(true)
     u:SetScript("OnEnter", function(self) if GR.onUnitEnter and self.unitId then GR.onUnitEnter(self, self.unitId) end end)
-    u:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    u:SetScript("OnLeave", function(self)
+      GameTooltip:Hide()
+      if GR.onUnitLeave then GR.onUnitLeave(self, self.unitId) end
+    end)
     u:SetScript("OnMouseUp", function(self, button)
       if GR.onClick and self.tileX then GR.onClick(self.tileX, self.tileY, button) end
     end)
@@ -557,5 +560,16 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
 end
 
 GR.onUnitEnter = function(owner, unitId)
-  if ns.FightPanels and ns.Fight.Active() then ns.FightPanels.UnitTooltip(owner, unitId) end
+  if ns.FightPanels and ns.Fight.Active() then
+    ns.FightPanels.UnitTooltip(owner, unitId)
+    ns.FightPanels.hoverId = unitId -- TARGET follows the mouse
+    ns.FightPanels.UpdatePanels()
+  end
+end
+
+GR.onUnitLeave = function(owner, unitId)
+  if ns.FightPanels and ns.FightPanels.hoverId == unitId then
+    ns.FightPanels.hoverId = nil
+    ns.FightPanels.UpdatePanels()
+  end
 end

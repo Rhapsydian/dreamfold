@@ -161,6 +161,7 @@ function FP.Build()
   bar.log:ClearAllPoints()
   bar.log:SetPoint("BOTTOMLEFT", 10, 8)
   bar.log:SetPoint("RIGHT", -130, 0)
+  FP.BuildPanels()
   FP.built = true
   FP.Update()
 end
@@ -188,5 +189,246 @@ function FP.Update()
   if f then
     FP.endTurn:SetText(ns.Fight.IsArmed() and L.endTurnArmed or L.endTurn)
     if FP.undo.SetEnabled then FP.undo:SetEnabled(inFight and hero and hero.undo ~= nil) end
+  end
+  if not f then FP.hoverId, FP.selectedId = nil, nil end
+  FP.UpdatePanels()
+end
+
+---------------------------------------------------------------------------
+-- YOU, TARGET and the Unraveling bar (§10.1, D54, D55)
+--
+--   YOU                          TARGET
+--   Frost Mage                   [portrait] Flesh Golem
+--   [HP ▓▓▓▓▓▓▓▓│░░ 48/60]                  Brute
+--   [Mana ▓▓▓▓▓▓▓▓▓░ 90/100]     [HP ▓▓▓▓▓▓░░ 12/16]
+--   Move 4 · Action · Instant    Chill 1: Move 2
+--                                Will move 2 and hit you for 12.
+--                                Acts 2nd in the enemy phase.
+-- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling"
+---------------------------------------------------------------------------
+
+FP.hoverId, FP.selectedId = nil, nil
+
+local BAR_W = 216
+
+-- A bar: a mouse-aware frame with a background, a fill, an optional marker and centered text.
+local function makeBar(parent, h, r, g, b, tip)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(BAR_W, h)
+  f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetColorTexture(0, 0, 0, 0.7)
+  f.fill = f:CreateTexture(nil, "ARTWORK"); f.fill:SetPoint("TOPLEFT"); f.fill:SetPoint("BOTTOMLEFT")
+  f.fill:SetColorTexture(r, g, b, 0.9)
+  f.marker = f:CreateTexture(nil, "OVERLAY"); f.marker:SetColorTexture(1, 1, 1, 1); f.marker:SetSize(2, h + 4)
+  f.marker:Hide()
+  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER")
+  f:EnableMouse(true)
+  f:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    for _, line in ipairs(tip()) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return f
+end
+
+local function setBar(f, value, max)
+  local frac = max > 0 and math.max(0, math.min(1, value / max)) or 0
+  f.fill:SetWidth(math.max(1, BAR_W * frac))
+  f.fill:SetShown(frac > 0)
+  f.text:SetText(L.barValue:format(value, max))
+end
+
+local function heroNow()
+  local f = fight()
+  if f then return C.Hero(f), f end
+end
+
+function FP.BuildPanels()
+  local b = UI.blocks
+  -- YOU
+  local you = b.you
+  you.spec = you:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  you.spec:SetPoint("TOPLEFT", 10, -22)
+  you.hp = makeBar(you, 14, 0.2, 0.75, 0.2, function()
+    local lines = { L.hpTip }
+    local h = heroNow()
+    if h and h.ceiling < h.maxHp then lines[#lines + 1] = L.ceilingTip:format(h.ceiling) end
+    return lines
+  end)
+  you.hp:SetPoint("TOPLEFT", 10, -42)
+  you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
+    return { L.manaTip:format(ns.Balance.heroes.frost.regen) }
+  end)
+  you.mana:SetPoint("TOPLEFT", you.hp, "BOTTOMLEFT", 0, -6)
+  you.pips = CreateFrame("Frame", nil, you)
+  you.pips:SetSize(BAR_W, 16)
+  you.pips:SetPoint("TOPLEFT", you.mana, "BOTTOMLEFT", 0, -10)
+  you.pips:EnableMouse(true)
+  you.pips:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(L.pipTip, 1, 1, 1, true); GameTooltip:Show()
+  end)
+  you.pips:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  you.pipMove = you.pips:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  you.pipMove:SetPoint("LEFT")
+  you.pipAction = you.pips:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  you.pipAction:SetPoint("LEFT", you.pipMove, "RIGHT", 14, 0)
+  you.pipInstant = you.pips:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  you.pipInstant:SetPoint("LEFT", you.pipAction, "RIGHT", 14, 0)
+
+  -- TARGET
+  local t = b.target
+  t.portrait = t:CreateTexture(nil, "ARTWORK")
+  t.portrait:SetSize(40, 40); t.portrait:SetPoint("TOPLEFT", 10, -22)
+  t.ring = t:CreateTexture(nil, "OVERLAY")
+  t.ring:SetTexture(ns.Assets.Get("unit.ring"))
+  t.ring:SetPoint("TOPLEFT", t.portrait, "TOPLEFT", -3, 3); t.ring:SetPoint("BOTTOMRIGHT", t.portrait, "BOTTOMRIGHT", 3, -3)
+  t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  t.name:SetPoint("TOPLEFT", t.portrait, "TOPRIGHT", 10, -4)
+  t.kind = t:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  t.kind:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -3)
+  t.hp = makeBar(t, 12, 0.85, 0.2, 0.2, function() return { L.hpTip } end)
+  t.hp:SetPoint("TOPLEFT", 10, -70)
+  t.status = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  t.status:SetPoint("TOPLEFT", t.hp, "BOTTOMLEFT", 0, -5)
+  t.intent = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  t.intent:SetPoint("TOPLEFT", t.status, "BOTTOMLEFT", 0, -3)
+  t.intent:SetWidth(BAR_W); t.intent:SetJustifyH("LEFT")
+  t.order = t:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  t.order:SetPoint("TOPLEFT", t.intent, "BOTTOMLEFT", 0, -2)
+  t.empty = t:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  t.empty:SetPoint("CENTER", 0, -6)
+
+  -- The Unraveling, on the strip's right, left of the cog and close button.
+  local s = b.strip
+  local u = CreateFrame("Frame", nil, s)
+  u:SetSize(150, 18); u:SetPoint("RIGHT", s, "RIGHT", -56, 0)
+  u.text = u:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  u.text:SetPoint("LEFT")
+  u.pips = {}
+  for i = 1, 8 do
+    local p = u:CreateTexture(nil, "ARTWORK")
+    p:SetSize(7, 12)
+    p:SetPoint("LEFT", u.text, "RIGHT", 6 + (i - 1) * 9, 0)
+    u.pips[i] = p
+  end
+  u:EnableMouse(true)
+  u:SetScript("OnEnter", function(self)
+    local f = fight()
+    local left = f and ns.Unraveling.CalmLeft(f)
+    if not left then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(left > 0 and L.unravelTip:format(left) or L.unravelTipNow, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  u:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  s.unravel = u
+  FP.panelsBuilt = true
+end
+
+-- The enemy TARGET shows: the hovered one, else the one picked with Tab or a click, else the
+-- one that acts first.
+function FP.TargetUnit(f)
+  if not f then return nil end
+  local function live(id)
+    local u = id and f.units[id]
+    if u and not u.dead and u.side == "enemy" then return u end
+  end
+  local picked = live(FP.hoverId) or live(FP.selectedId)
+  if picked then return picked end
+  local first
+  for _, e in ipairs(C.Living(f, "enemy")) do
+    if e.intent and e.intent.order == 1 then return e end
+    first = first or e
+  end
+  return first
+end
+
+-- Tab: the next living enemy after the current one, by acting order.
+function FP.Cycle()
+  local f = fight()
+  if not f then return end
+  local list = ns.Turn.EnemyOrder(f)
+  if #list == 0 then return end
+  local cur = FP.TargetUnit(f)
+  local nextOne = list[1]
+  for i, e in ipairs(list) do
+    if cur and e.id == cur.id then nextOne = list[i % #list + 1] break end
+  end
+  FP.selectedId, FP.hoverId = nextOne.id, nil
+  FP.UpdatePanels()
+end
+
+local function setPip(fs, text, available)
+  fs:SetText(text)
+  if available then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(0.4, 0.4, 0.4) end
+end
+
+function FP.UpdatePanels()
+  if not FP.panelsBuilt then return end
+  local b = UI.blocks
+  local f = fight()
+  local g = ns.Explore.GetGame()
+  local you, t, u = b.you, b.target, b.strip.unravel
+
+  -- YOU: in a fight, the hero; exploring, the run's carried HP.
+  local h = f and C.Hero(f)
+  you.spec:SetShown(g ~= nil); you.hp:SetShown(g ~= nil)
+  you.spec:SetText(L.specNames[(g and g.run.spec) or "frost"] or "")
+  if h then
+    setBar(you.hp, h.hp, h.maxHp)
+    you.hp.marker:ClearAllPoints()
+    you.hp.marker:SetPoint("CENTER", you.hp, "LEFT", BAR_W * h.ceiling / h.maxHp, 0)
+    you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
+    setBar(you.mana, h.mana, h.maxMana)
+    setPip(you.pipMove, L.pipMove:format(h.moveLeft), h.moveLeft > 0)
+    setPip(you.pipAction, L.pipAction, not h.action)
+    setPip(you.pipInstant, L.pipInstant, not h.instant)
+  elseif g then
+    setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
+    you.hp.marker:Hide()
+  end
+  you.mana:SetShown(h ~= nil); you.pips:SetShown(h ~= nil)
+
+  -- TARGET
+  local e = FP.TargetUnit(f)
+  for _, w in ipairs({ t.portrait, t.ring, t.name, t.kind, t.hp, t.status, t.intent, t.order }) do w:SetShown(e ~= nil) end
+  t.empty:SetShown(f ~= nil and e == nil)
+  t.empty:SetText(L.targetNone)
+  if e then
+    local id = ns.GridRenderer.DisplayFor(f, e)
+    if t.portraitId ~= id then SetPortraitTextureFromCreatureDisplayID(t.portrait, id); t.portraitId = id end
+    local ring = e.tier ~= "normal" and ns.GridRenderer.RING.elite or ns.GridRenderer.RING.hostile
+    t.ring:SetVertexColor(ring[1], ring[2], ring[3])
+    t.name:SetText(ns.Fight.Name(f, e))
+    t.kind:SetText(L.monsterKinds[e.kind] or e.kind)
+    setBar(t.hp, e.hp, e.maxHp)
+    if e.frozen then
+      t.status:SetText(L.unitFrozen)
+    elseif e.tier ~= "normal" then
+      t.status:SetText(L.unitChillResolve:format(e.chill or 0, C.FreezeAt(e))) -- D53 Resolve
+    elseif (e.chill or 0) > 0 then
+      t.status:SetText(L.unitChill:format(e.chill, C.MoveOf(e)))
+    else
+      t.status:SetText("")
+    end
+    t.intent:SetText(FP.IntentText(f, e) or "")
+    local o = e.intent and not e.intent.surprised and e.intent.order
+    t.order:SetText(o and L.intentOrder:format(L.ordinals[o] or tostring(o)) or "")
+  end
+
+  -- The Unraveling bar (D55): calm rounds left, then "Unraveling".
+  local left = f and ns.Unraveling.CalmLeft(f)
+  u:SetShown(left ~= nil)
+  if left then
+    local calm = ns.Unraveling.Calm(f)
+    if left > 0 then
+      u.text:SetText(L.unravelCalm:format(left)); u.text:SetTextColor(0.8, 0.8, 1)
+    else
+      u.text:SetText(L.unravelNow); u.text:SetTextColor(1, 0.35, 0.9)
+    end
+    for i, p in ipairs(u.pips) do
+      p:SetShown(i <= calm)
+      if i <= left then p:SetColorTexture(0.6, 0.6, 1, 0.9) else p:SetColorTexture(0.25, 0.1, 0.3, 0.9) end
+    end
   end
 end

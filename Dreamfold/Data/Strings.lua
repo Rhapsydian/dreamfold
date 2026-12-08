@@ -113,6 +113,23 @@ ns.L = {
   unitMoveLeft   = "Move left: %d",
   unitClickHint  = "Click to Frostbolt it (Ice Lance if Frozen).",
 
+  -- YOU, TARGET and the Unraveling bar (UI/FightPanels.lua)
+  specNames      = { frost = "Frost Mage" },
+  barValue       = "%d / %d",
+  pipMove        = "Move %d",
+  pipAction      = "Action",
+  pipInstant     = "Instant",
+  pipTip         = "Each turn: Move up to 4 tiles (split as you like), one Action and one Instant. Greyed means spent.",
+  hpTip          = "Health carries over between fights; rations, camping and rest restore it.",
+  ceilingTip     = "Healing ceiling: %d. Ability heals can't restore HP above what you started this fight with.",
+  manaTip        = "Mana refills at the start of each fight and regenerates %d a turn.",
+  targetNone     = "No target",
+  targetHint     = "Hover an enemy, or press Tab to cycle.",
+  unravelCalm    = "Calm %d",
+  unravelNow     = "Unraveling",
+  unravelTip     = "The fold holds for %d more round(s). After that it unravels: each round a marked collapse or echo strikes, announced a round ahead.",
+  unravelTipNow  = "The fold is unraveling: each round a marked collapse or echo strikes. Finish the fight.",
+
   -- Creature names by portrait display ID (Data/Assets.lua ns.CreatureData)
   creatureNames = {
     [1061] = "Flesh Golem", [7533] = "Gargoyle", [1245] = "Skeletal Mage", [16279] = "Necromancer",
