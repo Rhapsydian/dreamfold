@@ -72,8 +72,9 @@ function M.newWidget(kind, name, parent)
   return w
 end
 
--- Default texture check: every path resolves. Tests override this.
-function M.textureFileID(path) return 1 end
+-- Default texture check: every path resolves. Tests override this after install().
+local function everyPathExists(path) return 1 end
+M.textureFileID = everyPathExists
 
 -- Install -----------------------------------------------------------------
 function M.install()
@@ -81,6 +82,7 @@ function M.install()
   M.printed = {}
   M.inCombat = false
   M.timers = {}
+  M.textureFileID = everyPathExists
 
   UIParent = M.newWidget("Frame", "UIParent")
   GameTooltip = M.newWidget("GameTooltip", "GameTooltip")

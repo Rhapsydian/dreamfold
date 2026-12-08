@@ -1,0 +1,36 @@
+-- Writes the bundled fallback textures that end every registry chain (Data/Assets.lua).
+-- Run from the repository root:  Tools\lua\lua5.1.exe Tools\make_fallbacks.lua
+--
+--   Fallback.tga  16x16 magenta/black checker: a resolved miss is obvious on screen
+--   Solid.tga     8x8 white: tinted with SetVertexColor, stands in for frame art
+--
+-- Uncompressed 32-bit TGA, origin top-left; WoW loads these from an add-on folder.
+-- New media files need a full client restart before WoW sees them (M0).
+
+local OUT = "Dreamfold/Media/Textures/"
+
+local function u16(n) return string.char(n % 256, math.floor(n / 256) % 256) end
+
+local function writeTGA(name, w, h, pixel)
+  local f = assert(io.open(OUT .. name, "wb"))
+  -- id length, no colormap, type 2 (truecolor), colormap spec, x/y origin, size, 32 bpp,
+  -- descriptor 0x28 = 8 alpha bits + top-left origin
+  f:write(string.char(0, 0, 2), string.rep("\0", 5), u16(0), u16(0), u16(w), u16(h), string.char(32, 0x28))
+  for y = 0, h - 1 do
+    local row = {}
+    for x = 0, w - 1 do
+      local r, g, b, a = pixel(x, y)
+      row[#row + 1] = string.char(b, g, r, a) -- TGA stores BGRA
+    end
+    f:write(table.concat(row))
+  end
+  f:close()
+  print("wrote " .. OUT .. name)
+end
+
+writeTGA("Fallback.tga", 16, 16, function(x, y)
+  if (math.floor(x / 4) + math.floor(y / 4)) % 2 == 0 then return 255, 0, 255, 255 end
+  return 0, 0, 0, 255
+end)
+
+writeTGA("Solid.tga", 8, 8, function() return 255, 255, 255, 255 end)

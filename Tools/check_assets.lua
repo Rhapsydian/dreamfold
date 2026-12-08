@@ -1,0 +1,80 @@
+-- Checks every candidate in Dreamfold/Data/Assets.lua against the verified M0 inventory
+-- (Tools/AssetInventory.lua), offline, so a typo never needs a client restart to find (D10).
+-- Run from the repository root:  Tools\lua\lua5.1.exe Tools\check_assets.lua
+--
+-- Rules:
+--   * keys look like "word.word[.word...]" (lowercase letters, digits, dots)
+--   * a path candidate must be in the inventory (case-insensitive, as WoW is)
+--   * a file-ID candidate must be in the inventory
+--   * an "@Name" candidate must exist as Dreamfold/Media/Textures/Name.tga
+--   * every chain ends with an "@" bundled file, so it can never come up empty
+-- Exits 1 if anything fails.
+--
+-- Tests load this file with "as-module" to get check() without running it.
+
+local function fileExists(path)
+  local f = io.open(path, "rb")
+  if f then f:close() return true end
+  return false
+end
+
+local function normPath(p) return (p:gsub("/", "\\"):lower()) end
+
+-- data: the AssetData table; inventory: DreamfoldAssetInventory; exists(path) -> bool.
+-- Returns a sorted list of problem strings (empty when everything passes).
+local function check(data, inventory, exists)
+  exists = exists or fileExists
+  local paths, ids = {}, {}
+  for _, section in ipairs({ "icons", "frames", "tiles" }) do
+    for _, e in ipairs(inventory[section] or {}) do
+      ids[e.id] = true
+      if e.path then paths[normPath(e.path)] = true end
+    end
+  end
+
+  local problems = {}
+  local function bad(key, msg) table.insert(problems, key .. ": " .. msg) end
+
+  for key, chain in pairs(data) do
+    if type(key) ~= "string" or not key:match("^[a-z0-9]+%.[a-z0-9.]+$") or key:match("%.%.") or key:match("%.$") then
+      bad(tostring(key), "key must be lowercase words joined by dots")
+    end
+    if type(chain) ~= "table" or #chain == 0 then
+      bad(key, "empty chain")
+    else
+      for i, c in ipairs(chain) do
+        if type(c) == "number" then
+          if not ids[c] then bad(key, ("candidate %d: file ID %d not in the inventory"):format(i, c)) end
+        elseif type(c) == "string" and c:sub(1, 1) == "@" then
+          local file = "Dreamfold/Media/Textures/" .. c:sub(2) .. ".tga"
+          if not exists(file) then bad(key, ("candidate %d: bundled file %s is missing"):format(i, file)) end
+        elseif type(c) == "string" then
+          if not paths[normPath(c)] then bad(key, ("candidate %d: path not in the inventory: %s"):format(i, c)) end
+        else
+          bad(key, ("candidate %d: must be a path, a file ID or \"@Name\""):format(i))
+        end
+      end
+      local last = chain[#chain]
+      if not (type(last) == "string" and last:sub(1, 1) == "@") then
+        bad(key, "chain must end with a bundled \"@\" file")
+      end
+    end
+  end
+  table.sort(problems)
+  return problems
+end
+
+if ... == "as-module" then return check end
+
+-- Script mode --------------------------------------------------------------
+dofile("Tools/AssetInventory.lua")
+local ns = {}
+assert(loadfile("Dreamfold/Data/Assets.lua"))("Dreamfold", ns)
+
+local count = 0
+for _ in pairs(ns.AssetData) do count = count + 1 end
+
+local problems = check(ns.AssetData, DreamfoldAssetInventory)
+for _, p in ipairs(problems) do print("FAIL " .. p) end
+print(("%d keys checked, %d problem(s)"):format(count, #problems))
+os.exit(#problems == 0 and 0 or 1)

@@ -15,4 +15,8 @@ ns.L = {
   -- Saved data
   saveFromFuture = "%s was saved by a newer version of Dreamfold. It won't be changed; update the add-on to use it.",
   saveReplaced   = "%s was unreadable and has been reset.",
+
+  -- Asset registry
+  assetsNoMisses = "Every asset resolved; no fallbacks used.",
+  assetsMisses   = "%d asset candidate(s) missing (a later candidate or a fallback was used):",
 }

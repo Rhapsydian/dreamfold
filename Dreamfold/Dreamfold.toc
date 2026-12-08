@@ -6,5 +6,7 @@
 ## SavedVariables: DreamfoldDB, DreamfoldRunDB
 
 Data\Strings.lua
+Data\Assets.lua
 Core\Init.lua
 Core\Save.lua
+Core\Assets.lua
