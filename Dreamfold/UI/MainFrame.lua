@@ -84,12 +84,24 @@ local function build()
 
   local blocks = UI.BuildPanels(main)
 
-  -- Drag by the top strip only, so later clicks on the grid never move the window.
+  -- Drag by the top strip and the header plate only, so later clicks on the grid never
+  -- move the window. The strip's hit area reaches out over the frame border to the very
+  -- top and side edges; a handle over the plate covers the part that sticks out above.
   local strip = blocks.strip
-  strip:EnableMouse(true)
-  strip:RegisterForDrag("LeftButton")
-  strip:SetScript("OnDragStart", function() main:StartMoving() end)
-  strip:SetScript("OnDragStop", function() main:StopMovingOrSizing(); saveGeometry() end)
+  local pad = UI.CHROME.pad
+  local function makeDraggable(f)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function() main:StartMoving() end)
+    f:SetScript("OnDragStop", function() main:StopMovingOrSizing(); saveGeometry() end)
+  end
+  makeDraggable(strip)
+  strip:SetHitRectInsets(-pad, -pad, -pad, 0)
+
+  local handle = CreateFrame("Frame", nil, main)
+  handle:SetPoint("TOP", header, "TOP", 0, 0)
+  handle:SetSize(240, 40)
+  makeDraggable(handle)
 
   -- Close and settings cog on the right of the strip.
   local close = CreateFrame("Button", nil, strip, "UIPanelCloseButton")
