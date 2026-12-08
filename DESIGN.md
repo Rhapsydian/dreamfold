@@ -132,13 +132,16 @@ Death or victory → Lucidity + logs + unlocks → Hub
 ### 5.1 Grid & floor shape
 
 - Tile grid with **40 px tiles** (D67): about 16×12 tiles visible, with the camera following you while exploring. **A fight room is at most 15×11,** so a whole fight is always on screen. Floors are **compact**: a required path of 2 fight rooms plus 1–3 side rooms, joined by short corridors (Decisions 15 and 37, [core-loop.md](docs/design/core-loop.md#floors)).
+- **Floor layout (built in M2):** entry room → fight → fight → exit room in a row, joined by 1-wide L-shaped corridors, with 1–3 side rooms hanging above or below the path rooms. Every room meets its corridor at an explicit **doorway tile**, since fights start on the threshold (D52). Side rooms show their D37 icon (fight, elite, chest, shrine, vendor, event) on their doorway. The exit opens once both path fights are cleared. `Tools/dump_floor.lua <seed>` prints a floor as ASCII.
+- **Field of view (D77):** line of sight runs center to center (D49). Corridors light within 4 tiles. A room lights whole while you stand on its doorway or inside it; a room glimpsed diagonally through a door shows only the tiles in line of sight. Explored tiles stay dimmed. The Darkness twist (M4) is a 3-tile radius with no whole-room lighting.
+- **Camera (D79):** follows you with a dead zone (it moves once you leave the middle third), clamped to the floor's edges, and glides there over 0.4 s with an ease-out. A new floor, a resize or opening the window snaps instead. A bigger window shows more floor (D75).
 - Generation: room placement as the base, then a **biome pass** that adds features. The original **dream pass** (instability modifiers) is dropped (§6). The fight generator rejects fights the player has no answer to ([combat.md](docs/design/combat.md)).
-- **Seeded RNG.** Every run has a seed, shown to the player, so runs can be shared and bugs reproduced. Use a custom PRNG (xorshift or similar), not `math.random`, so results are identical across clients.
+- **Seeded RNG.** Every run has a seed, shown to the player, so runs can be shared and bugs reproduced. Use a custom PRNG, not `math.random`, so results are identical across clients. **Built as L'Ecuyer's combined generator** (`Core/RNG.lua`), not xorshift: xorshift needs bit operations, which the offline Lua 5.1 lacks, and the combined generator works in plain doubles everywhere. A floor's seed is `<run seed>/<floor index>`, so a floor regenerates exactly from the saved run.
 - **Ground rendering (Decision 1, prototyped in M0 with `/probe ground`):**
   - **Continuous ground.** Each tile shows its own piece of a ground texture laid over the whole floor: wrap mode `REPEAT`, with texture coordinates from the tile's grid position. The texture **repeats every 4 tiles**. Squeezing a whole texture into each tile repeated the pattern every tile and looked wrong.
   - **Grid overlay:** one repeating texture over the whole floor, **soft dark at 60%**: a rounded rim that darkens toward each tile's edge, clear in the middle. It's our own art (`GridSoftDark.tga`, 64 px), so it ships with the add-on.
   - Walls use the biome's rock texture, darkened with a vertex color.
-  - **Which tiles each biome uses is decided per biome when it's built** (the Vault in M2–M4, the others in M7), with the same in-client picker.
+  - **Which tiles each biome uses is decided per biome when it's built** (the Vault in M2–M4, the others in M7), with the same in-client picker. The Vault uses the verified outdoor set for now (D78).
 
 ### 5.2 Biomes
 
@@ -390,13 +393,13 @@ Dreamfold/            -- the add-on: exactly what ships
   Dreamfold.toc
   Core/
     Init.lua          -- namespace, event dispatch, onLoad hooks, /dreamfold subcommands
-    RNG.lua           -- seeded PRNG (xorshift)
+    RNG.lua           -- seeded PRNG, L'Ecuyer combined generator with a saveable state (M2, §5.1)
     EventBus.lua      -- internal pub/sub between systems
     Save.lua          -- defaults, schemaVersion and migration chains for both DBs (M1)
     Assets.lua        -- registry resolver: lazy, cached, fallback chains, miss log (M1)
   Data/
     Strings.lua       -- all player-facing text (D70)
-    Assets.lua        -- asset registry: key → { candidates..., "@Bundled" }
+    Assets.lua        -- asset registry: key → { candidates..., "@Bundled" }; ns.CreatureData display IDs
     Specs/            -- one file per spec
     Abilities/        -- ability definitions
     Monsters.lua
@@ -405,19 +408,20 @@ Dreamfold/            -- the add-on: exactly what ships
     Logs.lua          -- Experiment Log text
     Balance.lua       -- every tuning number in one table, swept by the sim (D63)
   Game/
-    State.lua         -- authoritative game state (pure Lua, no UI calls)
-    MapGen.lua
-    FOV.lua
-    Pathfinding.lua   -- A* on grid
+    State.lua         -- authoritative game state (pure Lua, no UI calls); M2: exploring, Step, PathTo
+    MapGen.lua        -- floor layout, doorways, side-room kinds, enemy spots (M2)
+    FOV.lua           -- line of sight and D77 lighting (M2)
+    Pathfinding.lua   -- A* on grid, 8 directions, no corner cutting (M2)
     Turn.lua          -- turn loop, initiative
     Combat.lua
     AI.lua            -- archetype behaviors; uses the same outcome preview as the UI (D63)
     Unraveling.lua    -- per-fight instability (D47)
   UI/
     MainFrame.lua
-    GridRenderer.lua  -- pooled texture tiles
+    GridRenderer.lua  -- pooled cell viewport on one canvas, camera glide (M2)
     Panels.lua
-    Input.lua         -- override bindings, mouse handling (M1: the release side)
+    Input.lua         -- override bindings on hidden buttons, key repeat, Input.Safe (M2)
+    Explore.lua       -- Enter the fold, click-to-walk, keyboard steps, run resume (M2)
     Pause.lua         -- auto-pause, the paused button, the combat refusal (D70, D76)
     Hub.lua
   Media/
@@ -431,7 +435,8 @@ Tools/                -- in the repository root, dev only, not shipped
   build_candidates.lua, candidate_rules.lua, display_candidates.lua
   convert_probe.lua   -- AssetProbe results → AssetInventory.lua + probe_report.md
   check_assets.lua    -- checks every Assets.lua candidate against the inventory
-  make_fallbacks.lua  -- writes the bundled Fallback, Solid and Grip TGAs
+  make_fallbacks.lua  -- writes the bundled Fallback, Solid, Grip and Ring TGAs
+  dump_floor.lua      -- prints generated floors as ASCII for a list of seeds (M2)
   sim.lua             -- headless balance sim: seeded fights and runs, no client (D63)
   lua/, listfile/     -- Lua 5.1 interpreter and downloaded data (not committed)
 ```
@@ -473,7 +478,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 ### 11.5 Testing
 
 - **Tests start in M1 (Decision 12)** with a small hand-written runner (`tests/run.lua`, no installs), run with `Tools\lua\lua5.1.exe tests\run.lua [filter]`. `tests/wow_stub.lua` fakes enough of the client to load every TOC file in order and fire events, so the load order, slash commands, the layout shell and auto-pause are tested offline too. M1 ends with 39 tests.
-- Unit tests for `Game/` (map generation, FOV, pathfinding, combat math) join from M2, under the same runner.
+- Unit tests for `Game/` join from M2 under the same runner: map generation (200 seeds), pathfinding, FOV, exploring state, the renderer and camera, and run save/resume. M2 ends with 90 tests. Combat math joins in M3.
 - A seed-replay test: the same seed plus the same inputs must give the same end state.
 - **Headless balance sim (D63):** `Tools/sim.lua` plays N seeded fights (from M3) or whole runs (from M4) with a Basic and a Good bot. The bots use the same `Game/` outcome-preview function as the UI and the enemy AI. Fight-length and HP-loss targets (D56, D62) are assertions against the Good bot; the Basic bot should clear act 1.
 - In-client smoke checklist each patch: load, open, start a run, enter combat (auto-pause), `/reload` mid-run, resume.
@@ -487,7 +492,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | M0 | **Asset probe** ✅ 2026-12-07 | Verified Classic-era asset list from the live Forever client; model-frame cost test run and Decision 1 settled |
 | M0b | **Asset probe, round 2** (planned, **runs just before M4**, D74) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on), sleep and stand animations for the waking screens, and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
 | M1 | **Skeleton** ✅ 2026-12-07 | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and the account-wide `DreamfoldRunDB` (D70) with `schemaVersion` and a migration chain; the mirror-layout setting (D55); auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
-| M2 | **Grid & exploring** | A compact generated floor (a required path plus side rooms with door icons; fight rooms at most 15×11), 40 px tiles with the layer rules and UI scale (D67), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
+| M2 | **Grid & exploring** ✅ 2026-12-07 | A compact generated floor (a required path plus side rooms with door icons; fight rooms at most 15×11), 40 px tiles with the layer rules and UI scale (D67), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
 | M3 | **Combat core** | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
 | M4 | **The one-act slice** (D48, D74) | 3 Vault floors with route doors (a few rewards and twists), the Vault's furniture mechanic, chest and vendor side rooms, and the Vault boss (2×2 support); **all 6 shared types at rank I** and 1 Vault elite; talent tiers T1–T2 with the talent-pick UI; HP, ration and Unraveling UI; **minimal versions** of the rest site (Rest, Temper on basic tiers, Forage), one vendor with a fixed stock, Camping with Warm Glow only, gold, and a handful of Reveries and items; the waking death and victory screens; the teaching floor and Merrow's hints (D71); animation speeds, Move undo and the End Turn safety (D72); save and resume, with the optional Save & continue button (D68); a bare-bones Slumbering Gate. The **full-run sim** tunes the numbers first (D63). **Then a playtest, on real flight paths, before widening** |
 | M5 | **Items & economy** | Full gear quality with dormant Epic effects, Temper, Legendaries and the Heart Ember; trinkets; utility consumables, belt and 6-slot bag; vendors and their services; Reveries pools and boss relic picks; shrines and chests ([rooms.md](docs/design/rooms.md), [progression.md](docs/design/progression.md)) |
@@ -616,6 +621,14 @@ M1 build decisions, settled live on 2026-12-07:
 |---|---|---|---|
 | D75 | **What resizing does** | The right column (240 px), top strip (28 px) and bottom bar (88 px) are fixed; extra space goes to the grid pane, which shows more of the floor while exploring. The minimum size is a 15×11 room at the current tile size plus the chrome (868×588 at 40 px). | Fight rooms always fit, text never scales, and tile size stays the job of the 32/40/48 setting (D67). |
 | D76 | **What happens when combat ends** | Nothing reopens by itself. The paused button turns from a dim "in combat" into a glowing "Resume"; a click or `/dreamfold` reopens the window. An explicit open request made during combat (D70) still opens when combat ends. | Open-world fights come in clusters; a window popping up between pulls would be worse than one click. |
+
+M2 build decisions, settled live on 2026-12-07:
+
+| # | Question | Outcome | Why |
+|---|---|---|---|
+| D77 | **How much of a room you see** | A room lights whole only while you stand on its doorway or inside it. Elsewhere, including corridors and glimpses diagonally through a door, you see true line of sight within 4 tiles. Explored tiles stay dimmed. The Darkness twist is a 3-tile radius with no whole-room lighting. | Rooms read as a whole and fights start on the threshold (D52), so the room is fully known before you commit. The first version lit a room whenever its doorway was in sight, which showed rooms from angles you shouldn't see into. |
+| D78 | **Vault of Echoes art for now** | The verified outdoor set: Duskwood cobblestone floor (187071), cobblestone path for corridors (187072), and rock base for walls (187095) darkened to (0.55, 0.55, 0.6), under the soft grid at 60%. All registry keys ending in a bundled fallback. | Ships M2 on verified assets; a later asset probe swaps them in one line each. |
+| D79 | **How the camera moves** | It keeps the middle-third dead zone but glides to the new spot over 0.4 s with an ease-out, instead of jumping. Click-walking is 0.14 s per tile. | A jump was jarring; 0.25 s and 0.08 s per tile both felt too fast in client. |
 
 ---
 
