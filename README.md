@@ -8,7 +8,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 ## Status
 
 - **Done:** M0 and M0b (asset probes), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights against three rank I enemy types, with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over. Bolts track their target and cast-time spells cost Move (D85, D86). The Vault now uses Karazhan's indoor textures (D87).
-- **Next:** the [run-level balance targets](docs/design/open-questions.md#6-run-level-balance-targets-open) (§6) and the one-act slice (M4).
+- **M4 (the one-act slice) is under way:** act 1's required path (3 floors, rations, Camp, the rest site) and the full-run sim, with run-level targets settled as D93–D96.
+- **Next:** the remaining shared types and Restless Furnishings, judged by the run sim (D96).
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation
@@ -52,6 +53,7 @@ Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed):
 
 - `Tools\lua\lua5.1.exe tests\run.lua [filter]` runs the offline tests (a stubbed WoW API loads the whole add-on).
 - `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|good]` runs the headless balance sim: seeded fights with a Basic and a Good bot, a report and pass/fail tuning targets (about 80 s for 200 fights).
+- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|good] [0|sweep|<drop>]` plays whole act-1 runs with both bots and checks the run-level targets (D94; about 2.5 min per 100 runs per bot).
 - `Tools\lua\lua5.1.exe Tools\check_assets.lua` checks every `Dreamfold/Data/Assets.lua` candidate against the verified inventory.
 - `Tools\lua\lua5.1.exe Tools\dump_floor.lua <seed> [<seed>...]` prints generated floors as ASCII.
 - `Tools\lua\lua5.1.exe Tools\make_fallbacks.lua` rewrites the bundled fallback textures in `Dreamfold/Media/Textures/`.

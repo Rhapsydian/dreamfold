@@ -1,0 +1,225 @@
+-- Full-run sim (D63, M4 session 08): plays act 1's required path with the fight sim's bots.
+--   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>]
+-- Run from the repository root. Each run is a real State: 3 floors x 2 path fights, entered
+-- from a doorway, played through State:FightCommand so HP carries over for real, with the
+-- bot's between-fight policy, then the rest site and the boss door (open-questions §6).
+--
+-- Between-fight policies (sim parameters, not game rules):
+--   Basic  conjures at once; camps before each floor's first fight; eats while HP <= 50%.
+--   Good   conjures at once; camps before each floor's first fight; eats while a whole
+--          ration's heal fits under max HP (nothing wasted).
+--   Both   take whichever rest-site choice is worth more HP: Rest's heal vs a ration's.
+-- "Clearing act 1" is reaching the boss door (session 08, decision 1). The report also gives
+-- HP at the door, raw and "effective" (HP plus every ration left, eaten up to max).
+-- Loaded with loadfile(...)("lib") it returns its helpers instead of running.
+
+local mode = ...
+local write = io.write
+local Sim = loadfile("Tools/sim.lua")("lib")
+local ns = Sim.ns
+local C, State, B = ns.Combat, ns.State, ns.Balance
+
+local Run = { Sim = Sim }
+
+-- Puts the hero on one of the room's doorways and steps inside; the fight starts.
+function Run.EnterRoom(game, roomId)
+  local f = game.floor
+  local doors = {}
+  for i, d in pairs(f.doors) do if d.room == roomId then doors[#doors + 1] = i end end
+  table.sort(doors)
+  local r = f.rooms[roomId]
+  for _, i in ipairs(doors) do
+    local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
+    for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      local nx, ny = x + dir[1], y + dir[2]
+      if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
+        game.run.player = { x = x, y = y }
+        game:Step(dir[1], dir[2])
+        return game:Fight()
+      end
+    end
+  end
+  error("no doorway into room " .. roomId)
+end
+
+-- Plays the live fight to its end through State:FightCommand. Returns "won", "lost" or
+-- "stalled" (still going after 30 rounds).
+function Run.PlayFight(game, botName)
+  local function send(cmd)
+    if game:Fight() and game:Fight().phase == "player" then game:FightCommand(cmd) end
+  end
+  while game:Fight() and game:Fight().round <= 30 do
+    local f = game:Fight()
+    if botName == "basic" then
+      local cmds, after = Sim.Basic(f)
+      for _, cmd in ipairs(cmds) do send(cmd) end
+      if game:Fight() then for _, cmd in ipairs(after(game:Fight())) do send(cmd) end end
+    else
+      for _, cmd in ipairs(Sim.Good(f)) do send(cmd) end
+    end
+    send({ op = "end" })
+  end
+  if game:Fight() then return "stalled" end
+  return game.run.dead and "lost" or "won"
+end
+
+-- Between fights: eat by the bot's rule. Returns rations eaten.
+function Run.EatPolicy(game, botName)
+  local run, eaten = game.run, 0
+  local max = State.MaxHp(run)
+  while game:CanEat() do
+    local _, kind = game:NextRation()
+    local want
+    if botName == "basic" then want = run.hp <= max * 0.5
+    else want = max - run.hp >= State.RationHeal(run, kind) end
+    if not want then break end
+    game:Eat()
+    eaten = eaten + 1
+  end
+  return eaten
+end
+
+-- HP plus every ration left, eaten up to max.
+function Run.EffectiveHp(run)
+  local hp = run.hp
+  for _, kind in ipairs(run.rations) do hp = hp + State.RationHeal(run, kind) end
+  return math.min(hp, State.MaxHp(run))
+end
+
+-- One act-1 run. Returns a result table.
+function Run.Play(seed, botName)
+  local run = State.NewRun(seed)
+  local game = State.Load(run)
+  game.realFights = true
+  local res = { fights = 0, eaten = 0, hpLost = {}, door = false }
+  game:Conjure()
+  for floor = 1, B.run.floorsPerAct do
+    for _, roomId in ipairs({ 2, 3 }) do
+      res.eaten = res.eaten + Run.EatPolicy(game, botName)
+      if roomId == 2 then game:Camp() end
+      local before = run.hp
+      Run.EnterRoom(game, roomId)
+      local outcome = Run.PlayFight(game, botName)
+      res.fights = res.fights + 1
+      res.hpLost[#res.hpLost + 1] = before - run.hp
+      if outcome ~= "won" then
+        res.outcome, res.diedAt = outcome, res.fights
+        return res
+      end
+    end
+    -- Both path fights won: take the exit.
+    run.cleared[2], run.cleared[3] = true, true
+    local e = game.floor.exit
+    run.player = { x = e.x - 1, y = e.y }
+    game:Step(1, 0)
+  end
+  assert(run.stage == "rest", "the act should end at the rest site")
+  res.eaten = res.eaten + Run.EatPolicy(game, botName)
+  local missing = State.MaxHp(run) - run.hp
+  local restWorth = math.min(State.RestHeal(run), missing)
+  local forageWorth = #run.rations < B.run.ration.cap and State.RationHeal(run, "normal") or 0
+  res.rest = restWorth >= forageWorth and "rest" or "forage"
+  game:RestChoice(res.rest)
+  res.eaten = res.eaten + Run.EatPolicy(game, botName)
+  res.door, res.outcome = true, "door"
+  res.hp, res.effective, res.unused = run.hp, Run.EffectiveHp(run), #run.rations
+  return res
+end
+
+function Run.Batch(n, botName)
+  local out = {}
+  for i = 1, n do out[i] = Run.Play("run" .. i, botName) end
+  return out
+end
+
+local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
+local function quantile(list, q)
+  if #list == 0 then return 0 end
+  table.sort(list)
+  return list[math.max(1, math.ceil(#list * q))]
+end
+
+function Run.Report(results, label)
+  local n, door, deaths, stalled = #results, 0, {}, 0
+  local hp, eff, eaten, unused, rest, lossByFight = {}, {}, 0, 0, 0, {}
+  for i = 1, 6 do deaths[i], lossByFight[i] = 0, { sum = 0, n = 0 } end
+  for _, r in ipairs(results) do
+    eaten = eaten + r.eaten
+    for i, l in ipairs(r.hpLost) do
+      lossByFight[i].sum, lossByFight[i].n = lossByFight[i].sum + l, lossByFight[i].n + 1
+    end
+    if r.door then
+      door = door + 1
+      hp[#hp + 1], eff[#eff + 1] = r.hp, r.effective
+      unused = unused + r.unused
+      if r.rest == "rest" then rest = rest + 1 end
+    else
+      deaths[r.diedAt] = deaths[r.diedAt] + 1
+      if r.outcome == "stalled" then stalled = stalled + 1 end
+    end
+  end
+  local maxHp = State.MaxHp({ spec = "frost" })
+  write(("%s bot, %d runs\n"):format(label, n))
+  write(("  reached the boss door  %d%%\n"):format(pct(door, n)))
+  local d = {}
+  for i = 1, 6 do d[i] = ("%d:%d"):format(i, deaths[i]) end
+  write(("  deaths by fight        %s%s\n"):format(table.concat(d, " "),
+    stalled > 0 and ("  (%d stalled)"):format(stalled) or ""))
+  local l = {}
+  for i = 1, 6 do
+    local s = lossByFight[i]
+    l[i] = s.n > 0 and ("%d"):format(math.floor(s.sum / s.n + 0.5)) or "-"
+  end
+  write(("  mean HP lost, fight 1-6  %s  (of %d)\n"):format(table.concat(l, " / "), maxHp))
+  write(("  rations eaten / run    %.1f\n"):format(eaten / n))
+  if door > 0 then
+    write(("  at the door: HP median %d, p10 %d; effective median %d, p10 %d; rations left %.1f\n"):format(
+      quantile(hp, 0.5), quantile(hp, 0.1), quantile(eff, 0.5), quantile(eff, 0.1), unused / door))
+    write(("  rest site: Rest %d%%, Forage %d%%\n"):format(pct(rest, door), pct(door - rest, door)))
+  end
+  local lossSum, lossN = 0, 0
+  for i = 1, 6 do lossSum, lossN = lossSum + lossByFight[i].sum, lossN + lossByFight[i].n end
+  return { n = n, door = door, eaten = eaten / n, lossPerFight = lossN > 0 and lossSum / lossN / maxHp or 0 }
+end
+
+-- The run-level targets (D94), checked on the required path at 0% ration drops.
+function Run.Targets(basic, good)
+  local checks = {}
+  local function check(name, pass) checks[#checks + 1] = { name = name, pass = pass } end
+  if basic then
+    local rate = basic.door / basic.n
+    check("Basic bot reaches the boss door 20-35%", rate >= 0.20 and rate <= 0.35)
+  end
+  if good then
+    check("Good bot reaches the boss door 90%+", good.door / good.n >= 0.90)
+    check("Good bot eats 1-2 rations per act", good.eaten >= 1 and good.eaten <= 2)
+    check("Good bot loses 8-12% HP per fight", good.lossPerFight >= 0.08 and good.lossPerFight <= 0.12)
+  end
+  return checks
+end
+
+if mode == "lib" then return Run end
+
+local n = tonumber(arg and arg[1]) or 100
+local which = arg and arg[2] or "both"
+local dropArg = arg and arg[3] or "0"
+local drops = dropArg == "sweep" and { 0, 0.25, 0.5 } or { tonumber(dropArg) or 0 }
+local t0 = os.clock()
+local failed = 0
+for _, p in ipairs(drops) do
+  B.run.rationDrop = p
+  write(("== ration drop %d%% ==\n"):format(math.floor(p * 100 + 0.5)))
+  local basic, good
+  if which ~= "good" then basic = Run.Report(Run.Batch(n, "basic"), "Basic") end
+  if which ~= "basic" then good = Run.Report(Run.Batch(n, "good"), "Good") end
+  if p == 0 then -- the targets are set on the required path with no drops (D94)
+    write("Targets (D94)\n")
+    for _, c in ipairs(Run.Targets(basic, good)) do
+      write(("  %s  %s\n"):format(c.pass and "PASS" or "FAIL", c.name))
+      if not c.pass then failed = failed + 1 end
+    end
+  end
+  io.flush()
+end
+write(("(%.1f s)\n"):format(os.clock() - t0))
+os.exit(failed == 0 and 0 or 1)

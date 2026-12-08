@@ -1,6 +1,6 @@
 # Open questions (from the design review, 2026-12-07)
 
-A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; sections 6 and 7 were raised on 2026-12-08. Section 7 was settled in session 06 (D85, D86); section 6 is open. Mark items resolved as they're decided, with a link to the decision.
+A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; sections 6 and 7 were raised on 2026-12-08. Section 7 was settled in session 06 (D85, D86) and section 6 in session 08 (D93–D96). All sections are settled. Mark items resolved as they're decided, with a link to the decision.
 
 ## 1. Blocks building: all resolved 2026-12-07
 
@@ -41,7 +41,21 @@ A deep review of every design doc: an independent read plus a session read. The 
 - ~~A timed full-run playtest~~ → joins M6's "done when" (D74).
 - ~~The Bestiary and the tank and healer prototypes~~ → a basic Bestiary moves to M6; the prototypes become a post-v1 item (D74).
 
-## 6. Run-level balance targets: open
+## 6. Run-level balance targets: resolved 2026-12-08
+
+**Resolved in session 08** against the first full-run sim (`Tools/runsim.lua`, required path only, 100 runs per bot):
+- **D93:** act 1 is measured on its required path, and "clearing" means reaching the boss door.
+- **D94:** the targets.
+  - Basic: 20–35% on the required path, 35–50% over the whole act.
+  - Good: at least 90%, eating 1–2 rations and losing about 8–12% per fight. This replaces D83's per-fight band.
+- **D95:** the boss is tuned on effective arrival HP.
+- **D96:** the levers, in order: the 3 remaining types and Restless Furnishings, then group makeup. No lever may push Basic below 20%.
+
+Baseline at 0% drops:
+- Basic reaches the door 25% of the time (passes);
+- Good reaches it 100% of the time, eating 0.9 rations and losing about 5% per fight (fails: too easy).
+
+The original question follows.
 
 Raised on 2026-12-08, after the M3 fight sim; settle it at the start of M4.
 

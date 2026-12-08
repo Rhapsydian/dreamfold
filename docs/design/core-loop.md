@@ -96,4 +96,4 @@ Death or victory → meta currency → Hub unlocks
 
 ## Still open
 
-- Exact floor counts per act. Rooms, events, route doors, shrines, rest sites and vendors are now in [rooms.md](rooms.md).
+- ~~Exact floor counts per act~~ → **D93:** 3 floors per act (6 path fights), then the rest site and the boss. Rooms, events, route doors, shrines, rest sites and vendors are now in [rooms.md](rooms.md).
