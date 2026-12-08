@@ -3,8 +3,10 @@
 --   * Line of sight is center to center (D49): a tile is seen if no tile strictly between
 --     the two centers blocks sight. Walls and void block; doorways and floors don't.
 --   * Corridors (and anything else) reveal within a radius of 4, with line of sight.
---   * Rooms reveal whole: if any floor or doorway tile of a room is seen, every tile of that
---     room (interior and wall ring) is seen. So a group is visible from the doorway (D52).
+--   * Rooms reveal whole only when you stand on one of their doorways or inside them: every
+--     tile of that room (interior and wall ring) is seen. So a group is visible from the
+--     doorway (D52), literally. From a corridor you see only what's in true line of sight
+--     through the door; glimpsing a doorway at an angle reveals nothing behind it.
 --   * opts.radius and opts.wholeRooms = false give the Darkness twist (M4): 3, no whole rooms.
 
 local ADDON, ns = ...
@@ -61,32 +63,22 @@ function FOV.Compute(floor, px, py, opts)
   opts = opts or {}
   local radius = opts.radius or FOV.RADIUS
   local whole = opts.wholeRooms ~= false
-  local visible, rooms = {}, {}
+  local visible = {}
 
   for y = py - radius, py + radius do
     for x = px - radius, px + radius do
       if x >= 1 and y >= 1 and x <= floor.w and y <= floor.h and FOV.LineOfSight(floor, px, py, x, y) then
         local i = floor.index(x, y)
-        local code = floor.tiles[i]
-        if code ~= ns.MapGen.T.VOID then
-          visible[i] = true
-          -- Only a room's floor or doorway triggers the whole-room reveal: walking past a
-          -- room's outer wall shows the wall, not what's inside.
-          local r = floor.roomAt[i]
-          if r and ns.MapGen.walkable(code) then rooms[r] = true end
-        end
+        if floor.tiles[i] ~= ns.MapGen.T.VOID then visible[i] = true end
       end
     end
   end
 
-  -- The room you stand in is always seen whole, even if it's larger than the radius.
+  -- The room you stand in, or whose doorway you stand on, is seen whole (roomAt covers
+  -- interiors and wall rings, and a doorway is cut in its own room's ring).
   local here = floor.roomAt[floor.index(px, py)]
-  if here then rooms[here] = true end
-
-  if whole then
-    for id in pairs(rooms) do
-      for _, i in ipairs(roomTiles(floor, floor.rooms[id])) do visible[i] = true end
-    end
+  if whole and here then
+    for _, i in ipairs(roomTiles(floor, floor.rooms[here])) do visible[i] = true end
   end
   return visible
 end

@@ -114,11 +114,38 @@ local roomRows = {
   "  ##########  ",
 }
 
-test("seeing a room's doorway reveals the whole room (D77)", function()
+test("from the corridor, only tiles in true line of sight through the door show", function()
   local f = ascii(roomRows, { { 5, 3, 5, 3 } })
   local v = FOV.Compute(f, 7, 8) -- in the corridor, below the door
+  ok(v[f.index(7, 5)] and v[f.index(7, 4)], "straight through the door is seen")
+  ok(not v[f.index(5, 3)], "the corner behind the wall is not")
+  ok(not v[f.index(4, 2)], "nor the far wall ring")
+end)
+
+test("standing on a doorway reveals the whole room (D77, D52)", function()
+  local f = ascii(roomRows, { { 5, 3, 5, 3 } })
+  local v = FOV.Compute(f, 7, 6) -- on the door
   ok(v[f.index(5, 3)] and v[f.index(9, 5)], "far interior corners revealed")
   ok(v[f.index(4, 2)], "the wall ring too")
+end)
+
+test("glimpsing a doorway at an angle reveals nothing behind it (regression)", function()
+  -- The corridor climbs diagonally to a door on the room's left wall (the in-client case).
+  local rows = {
+    "    ####### ",
+    "    #.....# ",
+    "  ###.....# ",
+    "  #,+.....# ",
+    "  #,#.....# ",
+    "  #,#.....# ",
+    " #,######## ",
+    " ###        ",
+  }
+  local f = ascii(rows, { { 6, 2, 5, 5 } })
+  local v = FOV.Compute(f, 3, 7)
+  ok(v[f.index(5, 4)], "the doorway itself is in sight")
+  ok(not v[f.index(10, 6)], "the room's far corner is not")
+  ok(not v[f.index(6, 6)], "nor the tile behind the wall beside the door")
 end)
 
 test("walking past a room's outer wall doesn't reveal its inside", function()
@@ -138,13 +165,14 @@ end)
 
 test("Darkness: radius 3 and no whole-room reveal", function()
   local f = ascii(roomRows, { { 5, 3, 5, 3 } })
-  -- (5,5) is 3 tiles away but behind the wall beside the door: only a whole-room reveal shows it.
-  local normal = FOV.Compute(f, 7, 8)
-  local dark = FOV.Compute(f, 7, 8, { radius = 3, wholeRooms = false })
-  ok(normal[f.index(5, 5)], "normally the whole room shows")
-  ok(not dark[f.index(5, 5)], "in Darkness the tile out of line of sight stays dark")
-  ok(dark[f.index(7, 5)], "the tile straight through the door is still seen")
-  ok(not dark[f.index(7, 4)], "4 tiles away is past the Darkness radius")
+  -- On the doorway: (4,2) is 4 tiles away, so only the whole-room reveal shows it.
+  local normal = FOV.Compute(f, 7, 6)
+  local dark = FOV.Compute(f, 7, 6, { radius = 3, wholeRooms = false })
+  ok(normal[f.index(4, 2)], "normally the whole room shows")
+  ok(not dark[f.index(4, 2)], "in Darkness it stays dark")
+  ok(dark[f.index(7, 3)], "tiles within 3 in line of sight are still seen")
+  local corridor = FOV.Compute(f, 7, 8, { radius = 3, wholeRooms = false })
+  ok(not corridor[f.index(7, 4)], "4 tiles away is past the Darkness radius")
 end)
 
 -- Exploring state ------------------------------------------------------------
