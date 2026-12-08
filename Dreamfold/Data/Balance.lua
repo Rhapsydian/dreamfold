@@ -19,9 +19,10 @@ ns.Balance = {
     frost = { hp = 60, mana = 100, regen = 5 },
   },
 
-  -- Abilities, by id (structure lives in Data/Specs/)
+  -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a
+  -- cast time, about the WoW cast in seconds; paid in full or not castable (D86). Unset = 0.
   abilities = {
-    frostbolt = { cost = 10, range = 6, damage = 8, chill = 1 },
+    frostbolt = { cost = 10, moveCost = 2, range = 6, damage = 8, chill = 1 },
     icelance  = { cost = 8, range = 6, damage = 4, shatter = 4 },
     frostnova = { cost = 20, damage = 3, cooldown = 4 },
     blink     = { cost = 15, range = 4, cooldown = 3 },

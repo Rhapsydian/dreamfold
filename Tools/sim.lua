@@ -6,7 +6,8 @@
 -- Two bots, both playing only through Combat.Do and judging only through the game's own
 -- Combat.Preview (one judgement):
 --   Basic  Ice Lance anything Frozen, else Frostbolt the weakest enemy in reach, else walk
---          toward the nearest. Never dodges.
+--          toward the nearest, stopping where Frostbolt's Move cost (D86) still lets it cast
+--          if it can. Never dodges.
 --   Good   searches every Move tile x every Action (move before or after it), scores each by
 --          previewing the whole enemy phase, then tries adding Blink.
 --
@@ -76,11 +77,21 @@ function Sim.Basic(f)
     for _, e in ipairs(C.Living(f, "enemy")) do
       if not near or C.Dist(h.x, h.y, e.x, e.y) < C.Dist(h.x, h.y, near.x, near.y) then near = e end
     end
-    local best
+    local fb = ns.Balance.abilities.frostbolt
+    local spare = h.moveLeft - (fb.moveCost or 0)
+    local best, bestCast
     for _, t in ipairs(ns.AI.Reachable(f, h, h.moveLeft)) do
       local d = C.Dist(t.x, t.y, near.x, near.y)
       if not best or d < best.d then best = { x = t.x, y = t.y, d = d } end
+      -- Closest tile that still leaves Move to Frostbolt someone from it.
+      if t.steps <= spare then
+        for _, e in ipairs(C.Living(f, "enemy")) do
+          if C.Dist(t.x, t.y, e.x, e.y) <= fb.range and C.LOS(f, t.x, t.y, e.x, e.y)
+            and (not bestCast or d < bestCast.d) then bestCast = { x = t.x, y = t.y, d = d } end
+        end
+      end
     end
+    best = bestCast or best
     if best and (best.x ~= h.x or best.y ~= h.y) then cmds[#cmds + 1] = { op = "move", x = best.x, y = best.y } end
   end
   return cmds, function(after) -- second pass once the move is applied
@@ -110,7 +121,8 @@ local function score(before, after)
   for _, e in ipairs(C.Living(after, "enemy")) do
     local i = e.intent
     if i and i.kind == "attack" then s = s - i.damage * 6 end
-    if i and i.kind == "bolt" then s = s - 2 end -- dodgeable
+    -- Tracked bolts (D85) cost about 2 Move to dodge, which competes with Frostbolt (D86).
+    if i and i.kind == "bolt" then s = s - i.damage * 3 end
     s = s - C.Dist(e.x, e.y, h1.x, h1.y) * 0.5 -- fights end faster up close
   end
   s = s + h1.mana * 0.1

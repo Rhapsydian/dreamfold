@@ -285,6 +285,7 @@ function Combat.Ready(fight, uid, id)
   if u[ab.slot] then return false, "slot" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
   if u.mana < (bal.cost or 0) then return false, "mana" end
+  if (u.moveLeft or 0) < (bal.moveCost or 0) then return false, "move" end -- D86
   return true
 end
 
@@ -355,6 +356,7 @@ function Combat.Use(fight, uid, id, target)
   local u = uid and fight.units[uid] or Combat.Hero(fight)
   local ab, bal = ns.Abilities[id], B().abilities[id]
   u.mana = u.mana - (bal.cost or 0)
+  u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   u[ab.slot] = true
   if bal.cooldown then u.cd[id] = bal.cooldown end
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
