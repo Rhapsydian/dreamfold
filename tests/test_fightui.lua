@@ -586,3 +586,40 @@ test("Frost Nova rings you in frost; Blink fades you out and in", function()
   settle(ns)
   eq(hero.x, t.x)
 end)
+
+test("a caster's bolt flies from the caster to its marked tile before it lands", function()
+  local ns = boot()
+  local caster
+  for seed = 1, 40 do
+    local game, fight = intoFight(ns, "bolt" .. seed)
+    if fight then
+      for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+        if ns.Monsters[e.kind].archetype == "caster" then caster = e break end
+      end
+    end
+    if caster then break end
+  end
+  ok(caster, "a fight with a caster")
+  local fight = ns.Fight.Get()
+  local tile = { x = ns.Combat.Hero(fight).x, y = ns.Combat.Hero(fight).y }
+  caster.lock = tile -- a locked bolt fires this enemy phase (D50)
+  ns.AI.Refresh(fight, {})
+  eq(caster.intent.kind, "bolt")
+  local cx, cy = caster.x, caster.y
+  press("SPACE"); press("SPACE")
+  local flew
+  for _ = 1, 200 do
+    local fl = ns.GridRenderer.flight
+    if fl and fl.m.icon == "intent.bolt" then
+      flew = fl; break
+    end
+    if not ns.Fight.IsPlaying() then break end
+    wow.tick()
+  end
+  ok(flew, "the bolt flew")
+  eq(flew.m.from.x, cx); eq(flew.m.from.y, cy)
+  eq(flew.m.to.x, tile.x); eq(flew.m.to.y, tile.y)
+  wow.tick()
+  ok(ns.GridRenderer.flash and ns.GridRenderer.flash[ns.Combat.Key(tile.x, tile.y)], "then it lands")
+  settle(ns)
+end)

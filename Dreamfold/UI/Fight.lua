@@ -277,6 +277,11 @@ function Fight.Beats(fight, events, before, own)
       beat(Fight.BEAT_HIT, true)
       if v then add({ kind = "flash", tiles = { { x = v.x, y = v.y } } }) end
     elseif t == "bolt" then
+      local from = sim[e.unit]
+      if from then -- the bolt flies from the caster to its marked tile, then lands
+        beat(Fight.BEAT_CAST)
+        add({ kind = "missile", icon = "intent.bolt", from = { x = from.x, y = from.y }, to = e.tile })
+      end
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = { e.tile } })
     elseif t == "collapse" then
