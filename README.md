@@ -5,13 +5,34 @@ Not affiliated with or endorsed by Blizzard Entertainment.
 
 Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the leaders of his day through dreams. He abandoned it and sealed it away. After his death, a circle of arcanists found it and tried to finish it. Each attempt tore loose an unstable pocket dimension where arcane magic and the Emerald Dream mix. Players dive into these dreamfolds as heroes based on WoW: Forever's classes and specs.
 
-- Full design: [DESIGN.md](DESIGN.md) (decision log in §13)
-- **M0, Asset probe: done (2026-12-07).** Results in [Tools/probe_report.md](Tools/probe_report.md); the verified inventory is `Tools/AssetInventory.lua`.
-- **Design pass and design review: done (2026-12-07).** Detailed design is in [docs/design/](docs/design/): core loop, combat, progression, enemies, rooms, Hub and story, plus the Frost Mage spec and the research notes. Every gap the review found is resolved ([open-questions.md](docs/design/open-questions.md)). Decisions D1–D74 are in DESIGN.md §13; one new open item (run-level balance targets) waits for M4.
-- **M1, Skeleton: done (2026-12-07).** The `Dreamfold/` add-on loads in Forever: `/dreamfold` opens an empty §10.1 layout shell (movable, resizable, with a mirror setting), saved data has a migration chain, assets resolve through the registry, and combat auto-pauses behind a Resume button. Decisions D75–D76.
-- **M2, Grid & exploring: done (2026-12-07).** "Enter the fold" generates a seeded Vault of Echoes floor (entry, two fight rooms, exit, side rooms with door icons). Walk by click or by arrows and numpad, with field of view, a gliding camera and 32/40/48 px tiles. Fight rooms are a stub that clears on entry, and the run resumes exactly after `/reload`. Decisions D77–D79.
-- **M3, Combat core: engine done (2026-12-08).** The pure-Lua fight engine is built and tested, but not yet visible in the client: Frost Mage's starting kit, Move + Action + Instant turns with a split Move and undo, Chill, Frozen and Shatter, three rank I enemy types whose intents always predict exactly what they'll do, outcome previews, the Unraveling, HP carry-over and death, mid-fight saves, and a seed-replay test. The headless sim (`Tools/sim.lua`) did the first tuning pass. Decisions D80–D83. The client still clears fight rooms on entry until the fight UI lands.
-- Next: **M3's fight UI** (wireframes first). Then the asset probe round 2 (M0b), a one-act vertical slice (M4) with the full-run sim and a flight-path playtest, then widening (DESIGN.md §12).
+## Status
+
+- **Done:** M0 (asset probe), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights against three rank I enemy types, with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over.
+- **Next:** settle bolt tracking and the cast-time Move cost ([open-questions §7](docs/design/open-questions.md#7-bolt-tracking-and-cast-time-move-cost-open)), then the [run-level balance targets](docs/design/open-questions.md#6-run-level-balance-targets-open) (§6), the asset probe round 2 (M0b) and the one-act slice (M4).
+- Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
+
+## Documentation
+
+- [DESIGN.md](DESIGN.md), the full design:
+  [pitch](DESIGN.md#1-pitch) ·
+  [core loop](DESIGN.md#4-core-loop) ·
+  [classes and specs](DESIGN.md#7-classes--specs) ·
+  [UI and UX](DESIGN.md#10-ui--ux) ·
+  [technical architecture](DESIGN.md#11-technical-architecture) ·
+  [milestones](DESIGN.md#12-milestones) ·
+  [decision log](DESIGN.md#13-decisions)
+- [docs/design/](docs/design/), the detailed design:
+  [core loop](docs/design/core-loop.md) ·
+  [combat](docs/design/combat.md) ·
+  [enemies](docs/design/enemies.md) ·
+  [rooms](docs/design/rooms.md) ·
+  [progression](docs/design/progression.md) ·
+  [Hub and story](docs/design/hub-and-story.md) ·
+  [Frost Mage](docs/design/specs/frost-mage.md) ·
+  [research notes](docs/design/research-notes.md)
+- [Open questions](docs/design/open-questions.md): the design review's items (all settled) and the questions still open.
+- [Session logs](docs/session-logs/): goals, decisions and work for each dev session.
+- [Asset probe report](Tools/probe_report.md): the verified Classic-era assets (inventory in `Tools/AssetInventory.lua`).
 
 ## Installing for development
 
