@@ -1,7 +1,7 @@
 -- /probe dress (M0b): the Hub's player model (hub-and-story.md, "For the M0b probe").
 -- Two questions:
 --   1. Does a dressed model (the dressing room's "try on") load Classic set appearances
---      in Forever? Ten sets: tier 1 and tier 2 for each launch spec's class.
+--      in Forever? Round 2 of this page: Dungeon Set 2 plus controls (see SETS).
 --   2. Can the model play sleep and stand animations for the waking screens (D66)?
 -- The model is your own character; try-on swaps the gear shown, not your real gear.
 -- Item data may need a moment to arrive from the server; if a set looks half-dressed,
@@ -9,23 +9,29 @@
 -- items the client knows by name, which also catches a wrong item ID.
 -- Results: AssetProbeDB.review.dress = {
 --   api = { setUnit, tryOn, undress, setAnimation },
---   sets = { [key] = { verdict = "loaded" | "partial" | "failed", known = n, names = { ... } } },
+--   sets = { [key] = { verdict = "loaded" | "partial" | "failed", known = n, names = { ... },
+--                      tried = n, errors = n } },
 --   anims = { sleep = id, wake = id, jolt = id, stand = id } }
 
 local ADDON, ns = ...
 
--- Classic tier sets, 8 pieces each (head, shoulder, chest, wrist, waist, hands, legs, feet).
+-- Sets to try on, 8 pieces each (head, shoulder, chest, wrist, waist, hands, legs, feet).
+-- Round 1 tried T1 and T2: Undress() stripped the model and TryOn() added nothing. Forever's
+-- public ItemSparse table has no rows for T0, T1 or T2 (their raid tier isn't open yet), though
+-- their appearances exist. Dungeon Set 2 (T0.5) has both, so it's the first row now; the second
+-- row holds controls: your own equipped items by link (does TryOn work at all?), the 2269xx copy
+-- of Sorcerer's, one T0.5 chest over your own gear, and T1/T2 Mage for comparison.
 local SETS = {
-  { key = "mage1",    label = "T1 Mage",    name = "Arcanist",      items = { 16795, 16797, 16798, 16799, 16802, 16801, 16796, 16800 } },
-  { key = "warrior1", label = "T1 Warrior", name = "Might",         items = { 16866, 16868, 16865, 16861, 16864, 16863, 16867, 16862 } },
-  { key = "rogue1",   label = "T1 Rogue",   name = "Nightslayer",   items = { 16821, 16823, 16820, 16825, 16827, 16826, 16822, 16824 } },
-  { key = "hunter1",  label = "T1 Hunter",  name = "Giantstalker",  items = { 16846, 16848, 16845, 16850, 16851, 16852, 16847, 16849 } },
-  { key = "warlock1", label = "T1 Warlock", name = "Felheart",      items = { 16808, 16807, 16809, 16804, 16806, 16805, 16810, 16803 } },
-  { key = "mage2",    label = "T2 Mage",    name = "Netherwind",    items = { 16914, 16917, 16916, 16918, 16818, 16913, 16915, 16912 } },
-  { key = "warrior2", label = "T2 Warrior", name = "Wrath",         items = { 16963, 16961, 16966, 16959, 16960, 16964, 16962, 16965 } },
-  { key = "rogue2",   label = "T2 Rogue",   name = "Bloodfang",     items = { 16908, 16832, 16905, 16911, 16910, 16907, 16909, 16906 } },
-  { key = "hunter2",  label = "T2 Hunter",  name = "Dragonstalker", items = { 16939, 16937, 16942, 16935, 16936, 16940, 16938, 16941 } },
-  { key = "warlock2", label = "T2 Warlock", name = "Nemesis",       items = { 16929, 16932, 16931, 16934, 16933, 16928, 16930, 16927 } },
+  { key = "mage05",    label = "T0.5 Mage",    name = "Sorcerer's",    items = { 22065, 22068, 22069, 22063, 22062, 22066, 22067, 22064 } },
+  { key = "warrior05", label = "T0.5 Warrior", name = "Heroism",       items = { 21999, 22001, 21997, 21996, 21994, 21998, 22000, 21995 } },
+  { key = "rogue05",   label = "T0.5 Rogue",   name = "Darkmantle",    items = { 22005, 22008, 22009, 22004, 22002, 22006, 22007, 22003 } },
+  { key = "hunter05",  label = "T0.5 Hunter",  name = "Beastmaster's", items = { 22013, 22016, 22060, 22011, 22010, 22015, 22017, 22061 } },
+  { key = "warlock05", label = "T0.5 Warlock", name = "Deathmist",     items = { 22074, 22073, 22075, 22071, 22070, 22077, 22072, 22076 } },
+  { key = "own",       label = "Own (links)",  name = "your equipped items, by link", own = true },
+  { key = "mage05alt", label = "T0.5 Mage alt", name = "Sorcerer's (2269xx)", items = { 226941, 226939, 226944, 226937, 226938, 226942, 226940, 226943 } },
+  { key = "chest05",   label = "1 chest, no strip", name = "Sorcerer's Robes over your gear", items = { 22069 }, keepGear = true },
+  { key = "mage1",     label = "T1 Mage",      name = "Arcanist",      items = { 16795, 16797, 16798, 16799, 16802, 16801, 16796, 16800 } },
+  { key = "mage2",     label = "T2 Mage",      name = "Netherwind",    items = { 16914, 16917, 16916, 16918, 16818, 16913, 16915, 16912 } },
 }
 
 -- Animation IDs to try first (AnimationData). The stepper reaches any other ID.
@@ -52,32 +58,54 @@ local function itemName(id)
   return name
 end
 
+-- The links (or "item:ID" strings) a set tries on.
+local function setLinks(set)
+  local links = {}
+  if set.own then
+    for slot = 1, 19 do
+      local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+      if link then links[#links + 1] = link end
+    end
+  else
+    for _, id in ipairs(set.items) do links[#links + 1] = "item:" .. id end
+  end
+  return links
+end
+
 local function requestItems(set)
-  for _, id in ipairs(set.items) do
+  for _, id in ipairs(set.items or {}) do
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id)
-    else GetItemInfo(id) end
+    else pcall(GetItemInfo, id) end
   end
 end
 
 local function dressIn(set)
   current = set
-  requestItems(set)
-  model:SetUnit("player")
-  if model.Undress then model:Undress() end
-  for _, id in ipairs(set.items) do pcall(model.TryOn, model, "item:" .. id) end
-  local known, names = 0, {}
-  for i, id in ipairs(set.items) do
-    local name = itemName(id)
-    if name then known = known + 1 end
-    names[i] = name or ("?" .. id)
-  end
+  -- Save the entry first, so a later error still leaves a record of the attempt.
   local review = ns.Review("dress")
   review.sets = review.sets or {}
   local entry = review.sets[set.key] or {}
-  entry.known, entry.names = known, names
   review.sets[set.key] = entry
-  panel.info:SetText(("%s (%s): %d of 8 items known by name%s. Mark it below.")
-    :format(set.label, set.name, known, entry.verdict and (", saved: " .. entry.verdict) or ""))
+  requestItems(set)
+  pcall(model.SetUnit, model, "player")
+  if model.Undress and not set.keepGear then pcall(model.Undress, model) end
+  local links, errors = setLinks(set), 0
+  for _, link in ipairs(links) do
+    if not pcall(model.TryOn, model, link) then errors = errors + 1 end
+  end
+  local known, names = 0, {}
+  for i, id in ipairs(set.items or {}) do
+    local ok, name = pcall(GetItemInfo, id)
+    name = ok and name or nil
+    if name then known = known + 1 end
+    names[i] = name or ("?" .. id)
+  end
+  entry.known, entry.names, entry.tried, entry.errors = known, names, #links, errors
+  local knownText = set.own and ("%d equipped items by link"):format(#links)
+    or ("%d of %d items known by name"):format(known, #set.items)
+  panel.info:SetText(("%s (%s): %s%s%s. Mark it below.")
+    :format(set.label, set.name, knownText, errors > 0 and (", " .. errors .. " TryOn errors") or "",
+      entry.verdict and (", saved: " .. entry.verdict) or ""))
 end
 
 local function playAnim(id)
@@ -101,7 +129,7 @@ local function build()
     undress = model.Undress ~= nil, setAnimation = model.SetAnimation ~= nil,
   }
 
-  -- Set buttons: tier 1 on the top row, tier 2 below.
+  -- Set buttons: T0.5 on the top row, the controls below.
   for i, set in ipairs(SETS) do
     local b = ns.Button(panel, set.label, 118, function() dressIn(set) end)
     local col, row = (i - 1) % 5, math.floor((i - 1) / 5)
