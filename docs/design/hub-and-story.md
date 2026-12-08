@@ -17,6 +17,7 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 - **Your own character stands at the Gate** (the user's idea), as a live player model. It's one model, off the grid, so it costs almost nothing to draw.
   - **The story reason:** the Dreamfold lets you take on roles your character could never hold. A Warrior can wake as a Frost Mage. This is the in-world reason for "any spec on any character" (D5).
   - **When you choose a spec,** the model is dressed in that class's iconic Classic set, using the dressing-room "try on" function. *This needs the M0b probe (do Forever's item appearances load?). The fallback is a class-colored aura.*
+  - **Waking up (D66):** the death and victory screens open on this model waking at the Gate. On a death you jolt awake; on a win you wake calmly. Then the run summary slides in.
 - **The host** stands beside the Gate and speaks a line after every run. Her lines change with your progress and with the logs you've found.
 
 ## The host: Arcanist Merrow Vale / Somnaris (D43)
@@ -39,6 +40,7 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
    - **Act 3, in the Bloom:** her **true form** appears, standing against the echo of Emeriss. That's the reveal.
    - **Reward:** a Legendary or a Heart Ember, like any chain. **In the Hub, her portrait and lines change permanently.**
    - It uses the run's one chain slot, so chasing her story competes with chasing a legendary chain.
+   - **Accepting it pins act 3 to the Nightmare Bloom** for that run (D65), so the finale can always happen. The act track shows "The Bloom calls."
 
 ## Endings: three tiers (D45)
 
@@ -46,15 +48,22 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 |---|---|---|
 | **The first win** | Destroy the act 3 Heart | The fold collapses, and the credits roll. Merrow is still hiding something |
 | **Layer 1: the host's chain** | Complete Somnaris's chain | The Nightmare is leaking into the folds, and the green dragons already knew |
-| **Layer 2: the true ending** | Collect every **Guardian's Note** (rare: high ascension tiers, rare events, chain rewards) to unlock a special final run | A **fourth act: the original sealed fold beneath Karazhan.** **Medivh's echo** is its final Heart, and the reveal is what he was reaching for, and what reached back through him |
+| **Layer 2: the true ending** | Collect every **Guardian's Note** to unlock a special final run | A **fourth act: the original sealed fold beneath Karazhan.** **Medivh's echo** is its final Heart, and the reveal is what he was reaching for, and what reached back through him |
 
+- **Guardian's Notes are a fixed checklist, not random drops (D64).** There are about 10, each with one known, reachable source, for example:
+  - the first kill of each act's Heart;
+  - finishing particular event chains;
+  - a first win with 3 different specs;
+  - a couple of ascension milestones, **never above ascension 5.**
+
+  The Archive shows missing Notes as silhouettes with a vague hint ("Found where the Vault's Heart falls…"). A committed player should reach the true ending in about 25–40 runs.
 - The fourth act reuses the Vault's textures and the boss template. Its main cost is one boss plus the story beats.
 - **Future releases can add new story arcs** if the game finds an audience (the user's call). An arc is a new chain, new logs, and perhaps a new fold, with no change to the core.
 
 ## The story during a run
 
 - **Experiment Logs:** the circle's records. They're found mostly through dream-echo events (the Circle Arcanist), some vendors (the circle's quartermaster), and boss rewards. Some carry the hints about Merrow.
-- **Guardian's Notes:** Medivh's fragments. They're much rarer, and they drive the true ending.
+- **Guardian's Notes:** Medivh's fragments. They're much rarer, each tied to a milestone (D64), and they drive the true ending.
 - **Bestiary:** fills in as you meet enemies. A Heart's entry unlocks when you defeat it.
 - **The circle stays unnamed** for now. Its name could be revealed in a log later.
 
@@ -75,9 +84,10 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 - A green dragon portrait for Somnaris's true form (shared with the Emeriss check).
 - A human portrait or model for Merrow.
 - A Hub backdrop: our own art, or Classic UI art from the inventory.
+- Can the Hub's player model play sleep and stand animations (`SetAnimation`) for the waking screens? The fallback is a fade from dark.
 
 ## Still open
 
 - The Experiment Log and Guardian's Note texts (a writing pass, not design).
-- How many logs and notes there are, and the exact unlock thresholds.
+- How many logs there are, and the exact unlock thresholds. The Guardian's Note checklist itself is written with the story pass.
 - Merrow's line set.

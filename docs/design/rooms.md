@@ -12,7 +12,7 @@ entry ─▶ [path fight] ─▶ [path fight] ─▶ exit (2 doors)
 
 - **The required path:** entry, then **2 path fights**, then the exit. The exit unlocks once both path fights are cleared.
 - **Side rooms (1–3)** branch off the path. **Each side door shows an icon** for what's behind it, so you choose with full information.
-- **Each floor has 2–4 fights:** the 2 required ones plus any optional fights or elites you take.
+- **Each floor has 2 required fights,** plus any optional fights or elites you choose to take.
 - **No stealth-skipping.** Stealth decides *how* a fight starts (the Rogue's ambush opener), not whether it happens.
 - **Camping** works anywhere on the floor once the room you're in is clear (once per floor; see [core-loop.md](core-loop.md#between-fights)).
 
@@ -56,7 +56,9 @@ There's a rest site **before every act boss**, and one can also appear as a door
 
 - **Rest:** restore about 40% of max HP.
 - **Temper:** raise one equipped item by one quality step (see Gear quality below). **This stops at Epic.**
-- **Forage:** refill rations to the cap and add 1 consumable to your bag.
+- **Forage:** gain **1 ration** and 1 consumable (D58). If your rations are already at the cap, you get a second consumable instead.
+
+Each choice has its own identity: Rest is the biggest heal right now, Forage is supplies you carry, and Temper is the greedy option.
 
 ## Gear quality and legendaries (D41)
 
@@ -71,7 +73,7 @@ There's a rest site **before every act boss**, and one can also appear as a door
 - **Every weapon and armor piece has a dormant effect,** shown greyed out in its tooltip from the start ("Epic: every 3rd hit applies a Chill"). You always know what you're tempering toward.
 - **Effects are deterministic:** "every 3rd hit" or "the first spell each fight," never a percent chance.
 - **Normal Tempering stops at Epic.**
-- **Legendaries are found** (act bosses, rare events, Trials), **or tempered under a special condition:**
+- **Legendaries are found** (act bosses, rare events, event chains, and Trials once they exist), **or tempered under a special condition:**
   - **Heart Ember:** an act boss's relic pick *sometimes* (rarely) offers a **Heart Ember**, a shard of the destroyed fold Heart, in place of one of the boss relics. Taking it means giving up that relic.
   - **A Heart Ember plus Temper at a rest site turns one Epic into its Legendary form.**
   - **Event chains** (see Events) can also end in a Legendary or a Heart Ember.
@@ -96,9 +98,9 @@ The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may 
 | Twist | Rule for that floor |
 |---|---|
 | **Elite on the Path** | One path fight becomes an elite |
-| **Darkness** | Sight range is halved, and enemies are revealed only within 3 tiles |
+| **Darkness** | While exploring, sight range is halved and enemies show only within 3 tiles. Once a fight starts, every enemy in it and its intent is shown as usual |
 | **Bounty** | Double gold, but enemies fight one rank higher |
-| **Echoing** | A Fallen Delver hunts you and joins one fight |
+| **Echoing** | A Fallen Delver hunts you and joins one fight. With no run history yet, it's a fallen circle arcanist instead (D66) |
 | **Lean Times** | Rations heal half as much |
 
 **Biome twists:**
@@ -110,7 +112,7 @@ The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may 
 | Mana Rift | **Surging** | New surge tiles every round |
 | Nightmare Bloom | **Rot** | Each fight starts with 30% of its tiles corrupted |
 
-**Pity timer:** a Rest or Vendor door appears at least once every 3 floors, and a rest site always comes before the act boss. Twists can stack into ascension tiers later.
+**Pity timer:** a Vendor door appears at least once per act. A rest site always comes before the act boss. Twists can stack into ascension tiers later.
 
 ## Events: dream-echo encounters (D39)
 
@@ -131,6 +133,7 @@ The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may 
     - Once you accept, a follow-up event is **guaranteed to appear as a side room** further on, marked on its door.
   - **What a chain pays:** the end can be a **Legendary** or a **Heart Ember**, which makes chains the main way to work toward a Legendary on purpose.
   - **Limit:** only one chain can be active in a run.
+  - **Biome pins (D65):** a chain whose finale needs a particular biome pins that biome for the run when you accept it. The act track shows it (for Somnaris's chain: "The Bloom calls").
   - **Example:**
     - **Act 1:** the Wounded Sentinel's gift starts *The Sentinel's Vigil*.
     - **Act 2:** her echo appears again, asking you to clear a corrupted grove (an optional elite).

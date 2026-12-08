@@ -12,7 +12,7 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   | 2 | **Dream or Arcane** | Verdant Hush ✓ · Mana Rift ✓ (tinted) · Primordial Dream *(probe)* |
   | 3 | **Corruption** | Nightmare Bloom ✓ · Blighted Echo *(probe)* |
 
-  **Stitched Fold** shows up as a rare floor variant in any act.
+  **Stitched Fold** shows up as a rare floor variant in any act. **Rules (D66):** each room rolls one biome from those the run has already seen, and that biome's enemies and mechanic apply inside the room. Each door shows its room's biome icon.
 - **What each biome contains** (D32):
   - the **six shared types**, shown with that biome's portraits;
   - **2 signature enemies**;
@@ -22,6 +22,8 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
 - **Scaling** (D33): each type has **ranks I, II and III**, one per act, and each rank adds one new trick that can be telegraphed. Stats grow about 25% per act. Fights mix more types as the run goes on.
 - **Elites:**
   - handcrafted per biome, fighting one rank above the current act;
+  - **in act 3 they cap at rank III** (D62). Their edge becomes **+1 helper and +1 Resolve pip**, so no rank IV is needed;
+  - crowd control on elites and bosses goes through **Resolve** ([combat.md](combat.md#resolve-crowd-control-on-elites-and-bosses-d53));
   - they bring 1–2 helpers and always drop a relic;
   - random elite affixes are a possible future ascension tier.
 - **Bosses** (D34, D35):
@@ -31,13 +33,34 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - **Every boss is its fold's Heart:** the circle's anchor for that fold. It takes the form of that memory's echo: a canon figure where one fits naturally, an original form where none does. The name follows the pattern *"Echo of X, Heart of the Y."* Medivh is kept out of the boss pool and saved for the story reveal.
   - Destroying the Heart collapses the fold and ends the act.
 
+## Base stats, in relative units (D62)
+
+Stats are written relative to the hero, so they stay meaningful whatever the final numbers are. M3 and M4 turn them into real values in `Data/Balance.lua`, and the headless balance sim (D63) checks them.
+
+- **HP** is counted in **hits to kill** with the spec's main attack (Frostbolt for Frost).
+- **Damage** is a **percentage of the hero's max HP.**
+
+| Type | Act 1 HP (main hits) | Hit (% of your HP) | Move |
+|---|---|---|---|
+| Brute | 3 | ~15% | 3 |
+| Skirmisher | 2 | ~8% | 4 |
+| Caster | 2 | ~12% (bolt) | 3 |
+| Swarmer | 1 | ~5% | 4 |
+| Warden | 4 | ~10% | 2 |
+| Echo | 2 | mirrors your action | 3 |
+
+- **A normal act 1 fight** (2–3 enemies) takes about 5–7 hits to clear and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
+- **Each act adds about 25%** to HP and damage, plus the next rank's trick.
+- **2×2 units** path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. Boss rooms are built with corridors at least 2 tiles wide (D66).
+- **Echoes and the Fallen Delver** use the same single `Game/` judgement as every other enemy. When an Echo copies one of your abilities, its intent shows *your* ability's icon (D66).
+
 ## The six shared types, ranks I–III
 
 | Type | Rank I (act 1) | Rank II adds (act 2) | Rank III adds (act 3) |
 |---|---|---|---|
 | **Brute** | A heavy melee hit | **Charge:** rushes 3 tiles in a telegraphed line and hits whatever it reaches | **Cleave:** its hit also strikes the tiles beside its target (your pet, too) |
 | **Skirmisher** | Hits, then steps back 2 tiles | **Pounce:** leaps up to 3 tiles to a marked tile, then hits | **Hamstring:** its hit roots you for your next turn |
-| **Caster** | A bolt at a marked tile | **Marks two tiles;** only one gets hit, and you have to guess which to leave | **Ward:** shields an ally below 50% HP instead of attacking |
+| **Caster** | A bolt at a marked tile | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Pack Tactics:** +1 damage for each other Swarmer next to you | **Rally:** when one dies, the rest gain +1 Move next turn |
 | **Warden** | Guards a room or objective and won't chase past it | **Bulwark:** allies next to it take 3 less damage | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
 | **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your movement ability | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |
@@ -154,7 +177,5 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
 
 ## Still open
 
-- Numbers (HP, damage, rounds), and how many enemies of each type appear per fight in each act.
-- How Echo-type enemies (and the Fallen Delver) are shown when they copy an ability.
-- Stitched Fold rules.
+- Real numbers, from the base stats above, set in M3/M4 with the balance sim.
 - How many biomes v1 ships, which depends on the probe round.

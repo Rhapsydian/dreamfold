@@ -1,6 +1,6 @@
 # Combat
 
-Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). This replaces the lockstep turn model from the original draft.
+Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md §13](../../DESIGN.md#13-decisions)). This replaces the lockstep turn model from the original draft. The design review on 2026-12-07 settled the grid, intent locking, turn order, detection, Resolve, healing and fight length (D49–D56).
 
 ## Turn model: a BG3-style hybrid
 
@@ -8,11 +8,25 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 
 - **Outside combat you move freely:** click to walk, with pathfinding. No turns pass while exploring.
 - Each room has its own **field of view**: unseen areas stay dark, and explored tiles stay dimmed.
-- **A fight starts when an enemy spots you.** Sneaking up on a group (Subtlety Rogue's stealth, for example) lets you open the fight on your own terms.
+- **Fights are room-based (D52).** Each fight room holds one group.
+  - **You can see the group from the doorway,** with their intents shown as idle.
+  - **Crossing the threshold starts the fight,** and you act first. Attacking across the threshold also starts it normally.
+  - **Stealth specs can enter unseen,** move a few tiles, then open the fight. The enemies are then **Surprised** and skip their first phase.
+  - **Groups in other rooms don't join,** except through explicit rules: the Echoing Delver, Unraveling reinforcements and boss summons.
+  - **Sleepers stay asleep** until something makes noise.
+  - **Darkness** hides the group beyond 3 tiles, even from the doorway.
+
+### The grid (D49)
+
+- **8 directions, and a diagonal step costs 1** (Chebyshev distance). Ranges are squares, and "adjacent" means all 8 neighbors. Telegraphed lines run in 8 directions.
+- **No corner cutting:** you can't step diagonally between two blocked tiles.
+- **Line of sight** runs center to center. Walls, props and 2×2 bosses block it; units don't.
+- **Telegraphed areas ignore line of sight.** If a tile is marked, it gets hit.
 
 ### Combat
 
-- **Initiative** puts the hero, the pet and every enemy in order.
+- **Phased rounds (D51):** each round is **your phase** (the hero, then the pet), then **the enemy phase.** Enemies act in a fixed order, shown as small numbers on their intents.
+- **You always act first.** An ambush from stealth or from unseen leaves the enemies **Surprised**, so they skip their first phase.
 - **Each turn has three slots:**
   - **Move:** up to 4 tiles. That's the base for **every spec**; specs differ through abilities and talents.
   - **Action:** the main ability or attack.
@@ -25,7 +39,12 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 
 - **Every enemy shows an intent icon** above it: attack (with damage), cast (with the target tiles marked), defend, buff or move.
 - **Intent shows who and where,** not just a number.
-- **A telegraphed cast locks onto its tiles when it's announced.** Moving off a marked tile dodges it.
+- **What an intent locks onto depends on its kind (D50):**
+  - **Melee locks onto you.** On its turn the enemy moves toward you and hits if you're within its Move plus reach. Its reach zone is shown.
+  - **Casts and bolts lock onto tiles** when announced. Moving off a marked tile dodges them.
+  - **Charges lock a marked line.**
+  - **Buffs and shields lock onto the named ally.**
+  - **A Move intent shows its destination.**
 - **Intent updates live:** when your action changes what an enemy can do, such as a slowed Brute that can no longer reach you, its intent icon changes right away.
 - **Hovering previews the outcome:** hovering an ability before you commit shows hits, kills, the knockback landing tile, and an animated preview where it helps (the Into the Breach and Tactical Breach Wizards lessons).
 - **Unclear means cut.** An enemy ability that can't be telegraphed clearly is cut ("clarity over cool ideas").
@@ -42,7 +61,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 
 - **The story reason:** combat and strife weaken the fabric of a fold (the user's framing). The circle's logs can mention it: "every skirmish left the anchor weaker…"
 - **How it plays:**
-  - Each fight has **about 6 calm rounds.** After that, the fold **starts to unravel.**
+  - Each fight has a stretch of **calm rounds** that depends on the fight type (D56): **6 for normal fights, 8 for elites.** After that, the fold **starts to unravel.**
   - **Each round, one telegraphed dream effect fires,** and they escalate:
     - a tile collapses into the void;
     - a reinforcement echo appears;
@@ -50,19 +69,33 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
   - Every effect is announced a round ahead, so it follows the full-intent rule.
 - **Display and reset:** a small bar on the turn tracker shows the calm rounds running out, and **it resets every fight.**
 - **Why it exists:** to stop stalling. Mana regen, slows and Blink would otherwise let a careful player kite one slow enemy forever.
-- **Bosses pace their own Unraveling.** Their fights run 8–12 rounds, so their calm stretch is longer or tied to phases.
+- **Bosses have no calm timer.** Their three phases are their escalation.
+- **It should rarely fire in a fight played well.** It's there for stalling and slow play, so fight tuning aims to finish before the calm runs out (see Encounters).
 - Twists and ascension tiers can shorten the calm stretch.
 
 ## Encounters
 
-- **Normal fights:** 2–5 enemies against the hero (plus the pet).
+- **Normal fights:** usually 2–3 enemies against the hero (plus the pet).
 - **Elites:** 1 strong enemy with 1–2 adds. Elites always drop a relic.
 - **Act bosses:** a single big enemy with phases and its own pattern of telegraphed attacks.
-- **Length:** about 4–8 rounds, roughly 1–2 minutes. That's 5–10 player turns, in line with Into the Breach missions.
+- **Length targets (D56):**
+
+  | Fight | Rounds | Unraveling calm |
+  |---|---|---|
+  | Normal | 3–5 | 6 rounds |
+  | Elite | 5–7 | 8 rounds |
+  | Boss | 8–12 | none (phases) |
+
+  At about 20–30 seconds a round, a normal fight takes about 2 minutes, which keeps a run at 30–45 minutes. The targets are checked by the headless balance sim (D63) and then on real flight paths.
 
 ## HP and resources
 
-- **HP carries over** from fight to fight. Healing comes from rations and Camping ([core-loop.md](core-loop.md#between-fights)).
+- **HP carries over** from fight to fight. Healing comes from rations, Camping and Rest sites ([core-loop.md](core-loop.md#between-fights)).
+- **Healing from abilities is fight-scoped (D54).** Your HP when a fight starts becomes a **ceiling,** shown as a marker on the health bar.
+  - Ability heals, lifesteal and drains (Victory Rush, Drain Life) can restore only HP lost in this fight.
+  - Only rations, Camping and Rest raise HP above the ceiling.
+  - Absorbs and shields need no rule: they vanish when the fight ends.
+  - Pets follow the same rule on their own health bar (Mend Pet).
 - **Resources** (Mana, Rage, Energy) **reset at the start of each fight.** Each fight is about playing well, not about saving mana for later.
 - **WoW: Forever Hunters use Mana,** not Focus. Our Beast Mastery spec follows Forever.
 
@@ -72,6 +105,13 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 - **Armor** is a flat reduction.
 - **Crits come from mechanics,** not from chance: shatter, attacks from stealth.
 - **Status effects:** slow, root, freeze, stun, bleed, damage over time, corruption, dream-sleep.
+
+### Resolve: crowd control on elites and bosses (D53)
+
+- **Elites need 4 Chill to freeze, bosses 5.** Each freeze or stun that lands raises the threshold by 1 for the rest of the fight. The threshold shows as pips on the token.
+- **A Frozen boss is rooted but still acts** within its reach. That's the Shatter window.
+- **Stuns on elites and bosses become a Stagger:** the enemy loses its next move, or its next intent is delayed a round. It never skips a whole phase.
+- **A boss phase change clears crowd control and resets Resolve.**
 
 ## Monsters (kept from the original draft)
 
@@ -84,7 +124,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
   - **Echo:** copies one of the player's abilities.
 - **Few types per fight, with clear silhouettes,** so the board reads at a glance.
 - **On the grid, creatures are static portraits** (D1). Live models appear only in panels.
-- Biome assignments and boss designs are still to come (an enemies deep dive).
+- Ranks, base stats, biome rosters and bosses are in [enemies.md](enemies.md).
 
 ## Still open
 

@@ -17,6 +17,7 @@ Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gi
 - **Frost Nova freezes instantly,** whatever the stack count.
 - **Ice Lance against a Frozen target Shatters:** it deals ×4 damage and consumes Frozen.
 - **Fingers of Frost** is a talent (T3) that speeds this up.
+- **Elites and bosses resist through Resolve** ([combat.md](../combat.md#resolve-crowd-control-on-elites-and-bosses-d53), D53): an elite needs 4 Chill to freeze and a boss 5, and each freeze raises that by 1 for the rest of the fight. Frost Nova adds 2 Chill to them instead of freezing outright (a call made while writing this up). A Frozen boss is rooted but still acts within reach, which is Frost's Shatter window.
 
 ## Resource: Mana (D28)
 
@@ -117,19 +118,28 @@ The hero enters at 48/60 HP. There are four enemies:
 - **Enemies:** the rats are rooted, so their attacks whiff. The Brute's 3 Move can't close the gap, so its attack whiffs too. The bolt misses.
   *This turn is the "recognizable within 3 turns" moment: freeze, then step away.*
 
-**Rounds 3–4**
-- **You:** two more Frostbolts on the Brute as it lumbers in. At 2 Chill it has Move 2; at the third stack it's **Frozen** (6 HP left).
-- Mana is 50.
-- **Enemies:** the Caster lands one bolt for 8 while you're busy (40 HP).
+**Rounds 3–5**
+- **You:** two more Frostbolts on the Brute as it lumbers in. At 2 Chill it has Move 2; the third stack Freezes it (6 HP left). In round 5, Ice Lance **Shatters it for 16.** It's dead.
+- **Enemies:** the rats thawed at the end of round 2. They catch up and bite for 3 each in two of these rounds (−12 HP), and the Caster lands one bolt (−8 HP). You're at 28 HP.
+- Mana is 47.
 
-**Round 5**
-- **You:** Ice Lance the Frozen Brute and **Shatter it for 16.** It's dead.
-
-**Rounds 6–8**
+**Rounds 6–7**
 - One Frostbolt finishes each 5-HP rat.
-- Build Chill on the Caster, then Ice Lance it once it's Frozen.
 
-The fight takes about 8 rounds, the top of the 4–8 target. You end at about 40 HP and about 35 Mana, which is about the intended cost of a normal fight. One thing to watch in playtesting: a single Brute takes 3 Frostbolts to freeze, which may make fights run long. Ice Shards (T1) and Fingers of Frost (T3) are the in-run fixes.
+**Rounds 8–10**
+- Two Frostbolts on the Caster (16 damage), then Ice Lance finishes it. It isn't Frozen yet, so there's no Shatter, but 4 damage is enough.
+
+**An honest tally (corrected after the design review):**
+- The fight takes **about 10 rounds** and costs **about 20 HP and three-quarters of your mana.**
+- That's **over the 4–8 round target,** and it runs past the Unraveling's calm stretch of about 6 rounds.
+- The first draft of this example undercounted the actions.
+- **Resolved by D56 and D62: this walkthrough is now a tuning target, not a description.** A normal fight should end in 3–5 rounds, before the 6-round calm runs out. With the relative base stats in [enemies.md](../enemies.md#base-stats-in-relative-units-d62), this fight should end in about 5 rounds. The levers:
+  - normal enemies have about 30–40% less HP than this walkthrough assumed;
+  - ordinary rooms hold 2–3 enemies, not 4;
+  - possibly one more efficient early damage option for Frost.
+
+  The headless balance sim (D63) checks the target in M3, and the flight-path playtest in M4 confirms it.
+- Ice Shards (T1) and Fingers of Frost (T3) speed Frost up later in the run, but act 1 fights happen before those picks.
 
 ## Rules this walkthrough settled (calls)
 

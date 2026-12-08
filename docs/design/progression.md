@@ -13,6 +13,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 - **Some tiers teach a new ability.** One of those comes **mid-run**, so act 2 gets its own power spike (like HotS's level-10 heroic).
 - **One capstone tier,** a nod to Classic's 31-point talents. For Frost, a choice between Icy Veins, Cold Snap and Blizzard, say.
 - **Meta unlocks:** each tier opens with **2 choices**, and the 3rd unlocks through playing that spec, about **one unlock every 1–3 runs**, so a spec is fully open after **about 10–15 runs**. A 4th option per tier could come later.
+  - **Each spec has a mastery track (D61).** Runs, floors cleared and act bosses killed with that spec fill it, and it opens the extra choices in a fixed order. Talent options are **earned by playing, never bought,** so "I main Frost" means something and nobody buys a spec's best options before playing it.
 - **Rules for writing talents** (from HotS's balance history):
   - **At least one option per tier depends on what you found this run,** such as your weapon type, a relic, or your trinket's cooldown. Fixed menus get solved when the best pick doesn't depend on the run.
   - **Every talent has a number to tune.** No talents that are simply on or off.
@@ -47,7 +48,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
   - From white to blue, each quality step adds stats.
   - At **Epic, the item's dormant effect wakes up.** It's shown greyed out in the tooltip from the start, and it's deterministic.
   - Tempering at rest sites stops at Epic.
-  - **Legendaries are found** (act bosses, rare events, event chains), **or tempered from an Epic with a rare Heart Ember.** You can wear at most one.
+  - **Legendaries are found** (act bosses, rare events, event chains, and Trials once they exist), **or tempered from an Epic with a rare Heart Ember.** You can wear at most one.
 - **Starting gear options** are a small, capped meta unlock, mostly sidegrades. For example, Arms could start with a two-handed axe or sword and board.
 
 ## Relics
@@ -75,7 +76,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 The rule is **variety first, with only a little capped power.** A hero on run 50 is not meaningfully stronger than on run 1; there's simply much more possible.
 
 - **Variety unlocks:**
-  - **Specs,** the biggest reward.
+  - **Specs,** the biggest reward. **Frost Mage and Arms Warrior are open from the start** (D61): one ranged control spec and one simple melee spec. Subtlety, Beast Mastery and Affliction are bought with Lucidity at the Spec Altar, in any order, and the first one is cheap.
   - **Extra talent choices per tier** (see above).
   - **New items** added to the drop pools: relics, trinkets, weapons, armor and consumables.
   - **Route modifiers and biomes.**
@@ -85,10 +86,13 @@ The rule is **variety first, with only a little capped power.** A hero on run 50
   - starting gear options;
   - 1–2 extra belt slots;
   - bigger bags.
-- **Currency:** **Lucidity** (Decision 46): each run makes you more lucid, more in control of the dream. It was "Dream Residue" in the original draft.
+- **Currency:** **Lucidity** (Decision 46): each run makes you more lucid, more in control of the dream. It was "Dream Residue" in the original draft. Lucidity buys breadth (specs, items, blueprints and the capped power), not talent options.
+  - **Prices** live in `Data/Balance.lua` and are tuned with the run sim and playtests (D66). Targets: the first spec unlock within 2–3 runs, and all launch content in about 40–60 runs.
+- **Standard Rules** (D60): the daily seed, and any shared seed that carries the Standard Rules flag (for example `DF1-S-8F3A`), use every content pool in that data version, the baseline talent tree, no bought power and ascension 0. That makes runs identical between players. Ordinary shared seeds use your own unlocks.
 - **Ascension:** about **10 stacking tiers,** unlocked after your first win. Each adds **one rule change,** such as more elites, weaker rations, pricier vendors, a smaller belt, tougher enemy movesets, or a harder final boss. Both Slay the Spire 2 and Monster Train 2 cut back to about 10 tiers.
+  - **Story never needs more than ascension 5** (D64). Tiers 6–10 are pure challenge, rewarded with cosmetics or a harder version of the fourth act.
 
 ## Still open
 
-- Drop rates and pricing.
+- Drop rates.
 - How long unlocks take, measured in actual playtests.
