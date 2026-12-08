@@ -260,6 +260,7 @@ end
 function H.Poll()
   local GR = ns.GridRenderer
   local vp = GR.viewport
+  if ns.Fight.busy then return end
   if not vp or not fight() or not vp:IsMouseOver() then
     if H.tile then H.Set(nil) end
     return

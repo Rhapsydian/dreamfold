@@ -122,6 +122,10 @@ local function getUnit(n)
     u.hpLoss:SetColorTexture(1, 0.95, 0.6, 1)
     u.kill = u:CreateTexture(nil, "OVERLAY", nil, 4)
     u.kill:SetTexture(ns.Assets.Get("mark.kill"))
+    -- Playback: the damage a beat deals, over the unit.
+    u.float = u:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+    u.float:SetPoint("CENTER", 0, 4)
+    u.float:SetTextColor(1, 0.25, 0.2)
     units[n] = u
   end
   return u
@@ -423,11 +427,14 @@ GR.WASH.threat = { 0.95, 0.2, 0.2, 0.2 }  -- a hovered enemy's threat zone (D84)
 GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be hit
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack" }
-local PRIORITY = { "target", "area", "danger", "collapse", "bolt", "echo", "ends", "threat", "reach" }
+GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
+local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "echo", "ends", "threat", "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
-  local m = { void = fight.void, reach = {}, bolt = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {} }
+  local m = { void = fight.void, reach = {}, bolt = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
+              threat = {}, danger = {}, flash = GR.flash or {} }
+  if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
   if picked and hero and fight.phase == "player" then
@@ -499,9 +506,10 @@ local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "in
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
 function GR.DrawUnitExtras(u, size, info)
   if not info then
-    u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide(); u.hpLoss:Hide(); u.kill:Hide()
+    u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide(); u.hpLoss:Hide(); u.kill:Hide(); u.float:Hide()
     return
   end
+  u.float:SetText(info.float or ""); u.float:SetShown(info.float ~= nil)
   local pv = info.preview
   local barH = math.max(3, math.floor(size * 0.08))
   local barW = size - 6
@@ -567,18 +575,25 @@ end
 function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
   local n = 0
   for _, u in ipairs(fight.units) do
-    if not u.dead then
+    local over = GR.positions and GR.positions[u.id] -- enemy-phase playback
+    local visible
+    if over then visible = not over.dead else visible = not u.dead end
+    if visible then
       n = n + 1
       local H = ns.FightHover
       local info = { hp = u.hp, maxHp = u.maxHp, friendly = u.side == "friend", preview = H and H.UnitPreview(u.id) }
       local hitters, inspect = H and H.Hitters(), H and H.Inspecting()
-      local over = GR.positions and GR.positions[u.id] -- enemy-phase playback (CP5)
       local x, y = over and over.x or u.x, over and over.y or u.y
+      if over then
+        info.hp, info.preview = over.hp, nil
+        info.float = GR.floats and GR.floats[u.id]
+      end
       if u.side == "friend" then
         if inspect then info.alpha = 0.35 end
         drawUnit(n, x, y, RING.friendly, playerPortrait, info)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
+        if GR.playing then info.intent = nil end -- the new intents show once it's over
         if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
         info.alpha = u.echo and 0.65 or 1
         if hitters and not hitters[u.id] then info.badgeAlpha = 0.3 end -- not a threat there

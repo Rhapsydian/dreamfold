@@ -25,6 +25,15 @@ end
 
 local function press(key) _G[wow.bindings[key]]:Click() end
 
+-- Lets an enemy-phase playback run to its end, one beat per tick.
+local function settle(ns)
+  for _ = 1, 500 do
+    if not ns.Fight.IsPlaying() then return end
+    wow.tick()
+  end
+  error("playback never ended")
+end
+
 -- Starts a run and walks through fight room 2's doorway: a fight begins.
 local function intoFight(ns, seed)
   ns.Explore.StartRun(seed or "fightui")
@@ -140,6 +149,8 @@ test("dying ends the run: the grid says so and offers a new one", function()
   crowd(ns, fight)
   ns.Combat.Hero(fight).hp = 1
   press("SPACE"); press("SPACE")
+  ok(ns.Fight.IsPlaying(), "the killing blow plays out first")
+  settle(ns)
   eq(ns.Explore.GetGame(), nil); eq(DreamfoldRunDB.run, nil)
   ok(DreamfoldEnterButton:IsShown())
   eq(ns.UI.blocks.grid.empty:GetText(), ns.L.gridFell)
@@ -188,7 +199,9 @@ test("the End Turn button asks again with the Action unused, then ends the turn"
   DreamfoldEndTurn:Click()
   eq(fight.round, 1); eq(DreamfoldEndTurn:GetText(), ns.L.endTurnArmed)
   DreamfoldEndTurn:Click()
-  eq(fight.round, 2); eq(DreamfoldEndTurn:GetText(), ns.L.endTurn)
+  eq(fight.round, 2); eq(DreamfoldEndTurn:GetText(), ns.L.skipPlayback)
+  settle(ns)
+  eq(DreamfoldEndTurn:GetText(), ns.L.endTurn)
 end)
 
 test("key 1 picks Frostbolt, lights valid targets; a click casts it", function()
@@ -444,4 +457,66 @@ test("the mouse leaving the board clears the hover", function()
   ok(ns.FightHover.state)
   ns.FightHover.Poll() -- the stub's viewport never reports the mouse over it
   eq(ns.FightHover.state, nil)
+end)
+
+-- CP5: enemy-phase playback
+
+test("the enemy phase plays back step by step, with input locked", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local mover, path
+  for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+    if e.intent and e.intent.path and #e.intent.path >= 2 then mover, path = e, e.intent.path break end
+  end
+  ok(mover, "some enemy walks more than one tile")
+  local start = { x = mover.x, y = mover.y }
+  press("SPACE"); press("SPACE")
+  ok(ns.Fight.IsPlaying() and ns.Fight.busy)
+  -- Input is locked: clicks, abilities and undo do nothing.
+  local hero = ns.Combat.Hero(fight)
+  local hx, hy = hero.x, hero.y
+  ns.Fight.Click(hx + 1, hy, "LeftButton")
+  ns.Fight.Select("frostbolt")
+  eq(ns.Fight.targeting, nil); eq(hero.x, hx)
+  eq(ns.FightPanels.endTurn:GetText(), ns.L.skipPlayback, "End Turn becomes Skip")
+  -- The walker is seen on every tile of its path, in order, not just at the end.
+  local seen, at = {}, nil
+  for _ = 1, 500 do
+    local v = ns.GridRenderer.positions and ns.GridRenderer.positions[mover.id]
+    if v and (not at or at.x ~= v.x or at.y ~= v.y) then
+      at = { x = v.x, y = v.y }; seen[#seen + 1] = at
+    end
+    if not ns.Fight.IsPlaying() then break end
+    wow.tick()
+  end
+  eq(seen[1].x, start.x); eq(seen[1].y, start.y)
+  eq(#seen, #path + 1, "one stop per tile")
+  eq(seen[2].x, path[1].x); eq(seen[2].y, path[1].y)
+  ok(not ns.Fight.busy); eq(ns.GridRenderer.positions, nil)
+  eq(ns.FightPanels.endTurn:GetText(), ns.L.endTurn)
+end)
+
+test("hits flash their tile and float the damage; End Turn skips the rest", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local hero = ns.Combat.Hero(fight)
+  press("SPACE"); press("SPACE")
+  local flashed, floated = false, false
+  for _ = 1, 500 do
+    if not ns.Fight.IsPlaying() then break end
+    local GR = ns.GridRenderer
+    if GR.flash and next(GR.flash) then flashed = true end
+    for i = 1, GR.unitsShown do if GR.units[i].float:IsShown() then floated = true end end
+    if flashed and floated then break end
+    wow.tick()
+  end
+  ok(flashed, "a hit tile flashed"); ok(floated, "damage floated")
+  local shownHp = ns.GridRenderer.positions[hero.id].hp
+  ok(ns.UI.blocks.you.hp.text:GetText():find("^" .. shownHp .. " /"), "YOU follows the playback")
+  ok(ns.Fight.IsPlaying(), "still going")
+  press("SPACE")
+  ok(not ns.Fight.IsPlaying(), "skipped to the end")
+  ok(logHas(ns, "hits you"), "every hit still logged")
+  for i = 1, ns.GridRenderer.unitsShown do ok(not ns.GridRenderer.units[i].float:IsShown()) end
 end)

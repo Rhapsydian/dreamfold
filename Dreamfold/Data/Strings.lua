@@ -131,6 +131,8 @@ ns.L = {
   inspectFreeze  = "Freezes at %d Chill.",
   inspectZone    = "Red tiles: everywhere it could hit next enemy phase.",
 
+  skipPlayback   = "Skip",
+
   -- YOU, TARGET and the Unraveling bar (UI/FightPanels.lua)
   specNames      = { frost = "Frost Mage" },
   barValue       = "%d / %d",

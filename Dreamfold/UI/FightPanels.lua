@@ -184,7 +184,7 @@ function FP.Update()
   if not FP.built then return end
   local f = fight()
   local hero = f and C.Hero(f)
-  local inFight = f ~= nil and f.phase == "player"
+  local inFight = f ~= nil and f.phase == "player" and not ns.Fight.busy
   if bar.label then bar.label:SetShown(not f) end
   for _, b in ipairs(FP.abilities) do
     b:SetShown(f ~= nil)
@@ -200,7 +200,11 @@ function FP.Update()
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
   if f then
-    FP.endTurn:SetText(ns.Fight.IsArmed() and L.endTurnArmed or L.endTurn)
+    if ns.Fight.busy then
+      FP.endTurn:SetText(L.skipPlayback) -- End Turn again skips the enemy-phase playback
+    else
+      FP.endTurn:SetText(ns.Fight.IsArmed() and L.endTurnArmed or L.endTurn)
+    end
     if FP.undo.SetEnabled then FP.undo:SetEnabled(inFight and hero and hero.undo ~= nil) end
   end
   if not f then FP.hoverId, FP.selectedId = nil, nil end
@@ -417,7 +421,8 @@ function FP.UpdatePanels()
   you.spec:SetShown(g ~= nil); you.hp:SetShown(g ~= nil)
   you.spec:SetText(L.specNames[(g and g.run.spec) or "frost"] or "")
   if h then
-    setBar(you.hp, h.hp, h.maxHp)
+    local shown = ns.GridRenderer.positions and ns.GridRenderer.positions[h.id] -- playback
+    setBar(you.hp, shown and shown.hp or h.hp, h.maxHp)
     you.hp.marker:ClearAllPoints()
     you.hp.marker:SetPoint("CENTER", you.hp, "LEFT", BAR_W * h.ceiling / h.maxHp, 0)
     you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
@@ -443,7 +448,8 @@ function FP.UpdatePanels()
     t.ring:SetVertexColor(ring[1], ring[2], ring[3])
     t.name:SetText(ns.Fight.Name(f, e))
     t.kind:SetText(L.monsterKinds[e.kind] or e.kind)
-    setBar(t.hp, e.hp, e.maxHp)
+    local shownE = ns.GridRenderer.positions and ns.GridRenderer.positions[e.id]
+    setBar(t.hp, shownE and shownE.hp or e.hp, e.maxHp)
     if e.frozen then
       t.status:SetText(L.unitFrozen)
     elseif e.tier ~= "normal" then

@@ -9,6 +9,9 @@
 --   * Space, "." or the End Turn button ends the turn. With your Action unused it asks for a
 --     second press (D72).
 --   * Arrows and the numpad step one tile.
+--   * The enemy phase plays back beat by beat (moves 0.14 s a tile, hits about 0.35 s) with
+--     input locked; End Turn again skips to the end. The game has already resolved it all:
+--     playback only shows it.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -88,9 +91,11 @@ end
 
 -- Sends one command. Returns true if the game took it.
 function Fight.Send(cmd)
+  if Fight.busy then return false end
   local g = game()
   local fight = g and g:Fight()
   if not fight then return false end
+  local before = cmd.op == "end" and Fight.PLAYBACK and Fight.Snapshot(fight) or nil
   local okDo, events = g:FightCommand(cmd)
   if not okDo then
     UI.Log(L.fightRefused[events] or tostring(events))
@@ -98,17 +103,20 @@ function Fight.Send(cmd)
   end
   armed = false
   Fight.targeting = nil
-  Fight.Report(fight, events)
-  for _, e in ipairs(events) do
-    if e.type == "runLost" then ns.Explore.RunLost() return true end
+  local function finish(logged)
+    if not logged then Fight.Report(fight, events) end
+    for _, e in ipairs(events) do
+      if e.type == "runLost" then ns.Explore.RunLost() changed() return end
+    end
+    if g:Fight() then
+      GR.Follow(false)
+      GR.Refresh()
+    else
+      GR.Follow(true) -- back to exploring: re-center on the player
+    end
+    changed()
   end
-  if g:Fight() then
-    GR.Follow(false)
-    GR.Refresh()
-  else
-    GR.Follow(true) -- back to exploring: re-center on the player
-  end
-  changed()
+  if before then Fight.Play(fight, events, before, finish) else finish(false) end
   return true
 end
 
@@ -123,7 +131,7 @@ end
 -- and other no-target abilities, where the second press casts.
 function Fight.Select(id)
   local fight = Fight.Get()
-  if not fight then return end
+  if not fight or Fight.busy then return end
   if Fight.targeting == id then
     if ns.Abilities[id].target == "self" then
       Fight.Send({ op = "use", ability = id })
@@ -152,6 +160,7 @@ function Fight.Cancel()
 end
 
 function Fight.EndTurn()
+  if Fight.busy then Fight.Skip() return end -- a second press skips the playback
   local fight = Fight.Get()
   if not fight then return end
   local hero = C.Hero(fight)
@@ -172,7 +181,7 @@ function Fight.Step(dx, dy) Fight.Send({ op = "step", dx = dx, dy = dy }) end
 -- target; otherwise an enemy is Frostbolted and an empty tile is walked to.
 function Fight.Click(x, y, button)
   local fight = Fight.Get()
-  if not fight then return end
+  if not fight or Fight.busy then return end
   if button ~= "LeftButton" then Fight.Cancel() return end
   local u = C.UnitAt(fight, x, y)
   local id = Fight.targeting
@@ -208,3 +217,145 @@ ns.Input.onAction = function(action)
     if id then Fight.Select(id) end
   end
 end
+
+---------------------------------------------------------------------------
+-- Enemy-phase playback (CP5)
+---------------------------------------------------------------------------
+
+Fight.PLAYBACK = true
+Fight.BEAT_STEP = 0.14 -- a tile of movement, the same pace as walking
+Fight.BEAT_HIT = 0.35  -- an attack, bolt, collapse or echo
+Fight.busy = false
+local play -- { beats, i, timer, view, fight, finish }
+
+-- Where every unit is before the command: { [id] = { x, y, hp, dead } }.
+function Fight.Snapshot(fight)
+  local s = {}
+  for _, u in ipairs(fight.units) do s[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = u.dead } end
+  return s
+end
+
+-- Turns events into beats. Each beat: { dur, fx = list, log = events to report }.
+-- fx: { kind = "pos", unit, x, y } | { kind = "hp", unit, hp, amount } | { kind = "dead", unit }
+--     | { kind = "show", unit, x, y, hp } | { kind = "flash", tiles }
+function Fight.Beats(fight, events, before)
+  local sim = {}
+  for id, v in pairs(before) do sim[id] = { x = v.x, y = v.y, hp = v.hp } end
+  local beats = { { dur = Fight.BEAT_STEP, fx = {}, log = {} } } -- the board as it was, briefly
+  local cur = beats[1]
+  local function beat(dur, hit)
+    cur = { dur = dur, fx = {}, log = {}, hit = hit }
+    beats[#beats + 1] = cur
+    return cur
+  end
+  local function add(fx) cur.fx[#cur.fx + 1] = fx end
+  for _, e in ipairs(events) do
+    local t = e.type
+    if t == "move" and sim[e.unit] then
+      for _, st in ipairs(e.path) do
+        beat(Fight.BEAT_STEP)
+        add({ kind = "pos", unit = e.unit, x = st.x, y = st.y })
+        sim[e.unit].x, sim[e.unit].y = st.x, st.y
+      end
+    elseif t == "attack" then
+      local v = sim[e.target]
+      beat(Fight.BEAT_HIT, true)
+      if v then add({ kind = "flash", tiles = { { x = v.x, y = v.y } } }) end
+    elseif t == "bolt" then
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = { e.tile } })
+    elseif t == "collapse" then
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = e.tiles })
+    elseif t == "echo" then
+      local u = fight.units[e.unit]
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "show", unit = e.unit, x = u.x, y = u.y, hp = u.maxHp })
+      sim[e.unit] = { x = u.x, y = u.y, hp = u.maxHp }
+    elseif t == "shunt" and sim[e.unit] then
+      add({ kind = "pos", unit = e.unit, x = e.to.x, y = e.to.y })
+      sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif t == "damage" and sim[e.unit] then
+      if not cur.hit then beat(Fight.BEAT_HIT, true) end
+      sim[e.unit].hp = math.max(0, sim[e.unit].hp - e.amount)
+      add({ kind = "hp", unit = e.unit, hp = sim[e.unit].hp, amount = e.amount })
+    elseif t == "death" then
+      add({ kind = "dead", unit = e.unit })
+    end
+    cur.log[#cur.log + 1] = e
+  end
+  return beats
+end
+
+local function applyBeat(b)
+  local view = play.view
+  GR.flash, GR.floats = {}, {}
+  for _, fx in ipairs(b.fx) do
+    local v = view[fx.unit]
+    if fx.kind == "pos" and v then v.x, v.y = fx.x, fx.y
+    elseif fx.kind == "hp" and v then
+      v.hp = fx.hp
+      GR.floats[fx.unit] = "-" .. fx.amount
+    elseif fx.kind == "dead" and v then v.dead = true
+    elseif fx.kind == "show" then view[fx.unit] = { x = fx.x, y = fx.y, hp = fx.hp }
+    elseif fx.kind == "flash" then
+      for _, t in ipairs(fx.tiles) do GR.flash[C.Key(t.x, t.y)] = true end
+    end
+  end
+  Fight.Report(play.fight, b.log)
+end
+
+local function stop()
+  local p = play
+  play, Fight.busy = nil, false
+  GR.positions, GR.playing, GR.flash, GR.floats = nil, false, nil, nil
+  p.finish(true)
+end
+
+local function step()
+  local p = play
+  if not p then return end
+  p.i = p.i + 1
+  local b = p.beats[p.i]
+  if not b then stop() return end
+  applyBeat(b)
+  GR.Refresh()
+  if ns.FightPanels then ns.FightPanels.UpdatePanels() end
+  if b.dur > 0 then
+    p.timer = C_Timer.NewTimer(b.dur, step)
+  else
+    step()
+  end
+end
+
+-- Plays the enemy phase, then calls finish(true) (the log is already written).
+function Fight.Play(fight, events, before, finish)
+  local beats = Fight.Beats(fight, events, before)
+  local view = {}
+  for id, v in pairs(before) do
+    view[id] = { x = v.x, y = v.y, hp = v.hp, dead = v.dead }
+  end
+  for _, u in ipairs(fight.units) do
+    if not view[u.id] then view[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = true } end -- not yet echoed
+  end
+  play = { beats = beats, i = 0, view = view, fight = fight, finish = finish }
+  Fight.busy = true
+  GR.positions, GR.playing = view, true
+  if ns.FightHover then ns.FightHover.Track(false) end
+  if ns.FightPanels then ns.FightPanels.Update() end
+  step()
+end
+
+-- Shows the rest at once.
+function Fight.Skip()
+  local p = play
+  if not p then return end
+  if p.timer then p.timer:Cancel() end
+  while p.beats[p.i + 1] do
+    p.i = p.i + 1
+    applyBeat(p.beats[p.i])
+  end
+  stop()
+end
+
+function Fight.IsPlaying() return play ~= nil end
