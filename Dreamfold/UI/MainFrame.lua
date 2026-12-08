@@ -50,6 +50,13 @@ local function openMenu(owner)
       root:CreateCheckbox(L.mirrorLayout,
         function() return settings().mirror end,
         function() UI.SetMirror(not settings().mirror) end)
+      root:CreateDivider()
+      root:CreateTitle(L.tileSize)
+      for _, size in ipairs(UI.TILE_SIZES) do
+        root:CreateRadio(L.tileSizeOption:format(size),
+          function() return settings().tileSize == size end,
+          function() UI.SetTileSize(size) end)
+      end
     end)
   else
     UI.SetMirror(not settings().mirror) -- no menu API: the cog just toggles mirror
@@ -83,6 +90,7 @@ local function build()
   title:SetText(L.title)
 
   local blocks = UI.BuildPanels(main)
+  ns.GridRenderer.Attach(blocks.grid)
 
   -- Drag by the top strip and the header plate only, so later clicks on the grid never
   -- move the window. The strip's hit area reaches out over the frame border to the very
@@ -159,6 +167,20 @@ function UI.IsShown()
 end
 
 -- ns.Toggle (the /dreamfold handler) lives in UI/Pause.lua, which refuses it in combat.
+
+UI.TILE_SIZES = { 32, 40, 48 } -- D67
+
+ns.commands.tiles = function(arg)
+  local size = tonumber(arg)
+  for _, s in ipairs(UI.TILE_SIZES) do
+    if s == size then
+      UI.SetTileSize(size)
+      ns.Print(L.tileSizeSet:format(size))
+      return
+    end
+  end
+  ns.Print(L.tileSizeUsage)
+end
 
 ns.commands.mirror = function()
   UI.SetMirror(not settings().mirror)

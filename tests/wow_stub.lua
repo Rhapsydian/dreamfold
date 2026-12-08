@@ -48,6 +48,8 @@ Widget.methods = {
   SetHeight = function(self, h) self._GetHeight = h end,
   SetText = function(self, t) self._text = t end,
   GetText = function(self) return self._text end,
+  SetVertexColor = function(self, r, g, b) self._color = { r, g, b } end,
+  SetDesaturated = function(self, v) self._desaturated = v end,
   SetTexture = function(self, path) self._texture = path; return true end,
   GetTextureFileID = function(self)
     local p = self._texture
@@ -114,6 +116,10 @@ function M.install()
   SetOverrideBinding = function() end
   SetOverrideBindingClick = function() end
   hooksecurefunc = function() end
+  M.cursor = { 0, 0 }
+  GetCursorPosition = function() return M.cursor[1], M.cursor[2] end
+  SetPortraitTexture = function(tex, unit) tex._portrait = unit end
+  SetPortraitTextureFromCreatureDisplayID = function(tex, id) tex._portrait = id end
   C_Timer = {
     After = function(_, fn) table.insert(M.timers, fn) end,
     NewTicker = function(_, fn) table.insert(M.timers, fn); return { Cancel = function() end } end,

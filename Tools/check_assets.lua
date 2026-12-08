@@ -8,6 +8,7 @@
 --   * a file-ID candidate must be in the inventory
 --   * an "@Name" candidate must exist as Dreamfold/Media/Textures/Name.tga
 --   * every chain ends with an "@" bundled file, so it can never come up empty
+--   * every creature display in ns.CreatureData is one M0 verified as a usable portrait
 -- Exits 1 if anything fails.
 --
 -- Tests load this file with "as-module" to get check() without running it.
@@ -64,7 +65,29 @@ local function check(data, inventory, exists)
   return problems
 end
 
-if ... == "as-module" then return check end
+-- Creature display chains: every ID must be a display M0 verified as a usable portrait.
+local function checkCreatures(creatures, inventory)
+  local ok = {}
+  for _, d in ipairs(inventory.displays or {}) do
+    if d.portrait then ok[d.id] = true end
+  end
+  local problems = {}
+  for key, list in pairs(creatures or {}) do
+    if not key:match("^creature%.[a-z0-9.]+$") then
+      table.insert(problems, key .. ": creature keys start with \"creature.\"")
+    end
+    if type(list) ~= "table" or #list == 0 then table.insert(problems, key .. ": empty list") end
+    for i, id in ipairs(list) do
+      if not ok[id] then
+        table.insert(problems, ("%s: display %s is not a verified portrait"):format(key, tostring(id)))
+      end
+    end
+  end
+  table.sort(problems)
+  return problems
+end
+
+if ... == "as-module" then return check, checkCreatures end
 
 -- Script mode --------------------------------------------------------------
 dofile("Tools/AssetInventory.lua")
@@ -75,6 +98,8 @@ local count = 0
 for _ in pairs(ns.AssetData) do count = count + 1 end
 
 local problems = check(ns.AssetData, DreamfoldAssetInventory)
+for _, p in ipairs(checkCreatures(ns.CreatureData, DreamfoldAssetInventory)) do table.insert(problems, p) end
+for _ in pairs(ns.CreatureData or {}) do count = count + 1 end
 for _, p in ipairs(problems) do print("FAIL " .. p) end
 print(("%d keys checked, %d problem(s)"):format(count, #problems))
 os.exit(#problems == 0 and 0 or 1)

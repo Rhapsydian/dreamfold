@@ -17,5 +17,7 @@ Game\FOV.lua
 Game\State.lua
 UI\Input.lua
 UI\Panels.lua
+UI\GridRenderer.lua
 UI\MainFrame.lua
 UI\Pause.lua
+UI\Explore.lua

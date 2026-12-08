@@ -4,6 +4,8 @@
 --   Fallback.tga  16x16 magenta/black checker: a resolved miss is obvious on screen
 --   Solid.tga     8x8 white: tinted with SetVertexColor, stands in for frame art
 --   Grip.tga      16x16 resize grip for the main window
+--   Ring.tga      64x64 unit ring for grid portraits
+-- (GridSoftDark.tga is not generated: it's the M0 probe's soft grid, copied as is.)
 --
 -- Uncompressed 32-bit TGA, origin top-left; WoW loads these from an add-on folder.
 -- New media files need a full client restart before WoW sees them (M0).
@@ -35,6 +37,13 @@ writeTGA("Fallback.tga", 16, 16, function(x, y)
 end)
 
 writeTGA("Solid.tga", 8, 8, function() return 255, 255, 255, 255 end)
+
+-- Unit ring (D67 unit layer): a white anti-aliased ring, tinted red / green / gold in code.
+writeTGA("Ring.tga", 64, 64, function(x, y)
+  local d = math.sqrt((x - 31.5) ^ 2 + (y - 31.5) ^ 2)
+  local a = math.max(0, math.min(1, math.min(31.5 - d, d - 26.5) + 0.5))
+  return 255, 255, 255, math.floor(a * 255 + 0.5)
+end)
 
 -- Resize grip: diagonal stripes in the bottom-right triangle (no Classic grip art was verified in M0).
 writeTGA("Grip.tga", 16, 16, function(x, y)
