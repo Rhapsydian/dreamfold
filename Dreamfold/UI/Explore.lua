@@ -1,23 +1,176 @@
--- Wires the exploring state (Game/State.lua) to the grid and input.
--- M2 CP3: only a dev preview, /dreamfold floor [seed], which shows an unsaved floor and
--- jumps along the click path. CP4 replaces it with real runs, walking and saving.
+-- Wires the exploring state (Game/State.lua) to the window: the run, walking, keys, the log.
+--
+--   * No run: the grid shows "Enter the fold", which starts one from a new seed.
+--   * The run lives in DreamfoldRunDB.run (account-wide, D70). The game mutates that very
+--     table, so every move is already "saved" for the next /reload or logout (D2).
+--   * Click a known tile to walk there (A*, one tile per WALK_STEP seconds); a new click
+--     changes course. Arrows and the numpad step one tile, repeating while held.
+--   * Walking stops at anything worth seeing: a fight room's threshold, the exit.
 
 local ADDON, ns = ...
-local GR = ns.GridRenderer
+local L = ns.L
+local UI, GR = ns.UI, ns.GridRenderer
 
 local Explore = {}
 ns.Explore = Explore
 
-ns.commands.floor = function(arg)
-  local seed = (arg ~= "" and arg) or tostring(GetServerTime())
-  local game = ns.State.Load(ns.State.NewRun(seed))
-  ns.Pause.Open()
-  GR.SetGame(game)
-  GR.onClick = function(x, y)
-    local path = game:PathTo(x, y)
-    if not path then return end
-    for _, s in ipairs(path) do game:StepTo(s.x, s.y) end
-    GR.Follow()
+Explore.WALK_STEP = 0.08 -- seconds per tile (animation speeds come in M4, D72)
+
+local game
+local walkTicker, walkPath
+
+function Explore.GetGame() return game end
+
+local function updateLocation()
+  if game then
+    UI.SetLocation(L.locationRun:format(1, game.run.floorIndex, L.biomeVault))
+  else
+    UI.SetLocation(L.locationNone)
   end
-  ns.Print(("Dev floor, seed %s (not saved)."):format(seed))
+end
+
+local function updateEnterButton()
+  if Explore.enterButton then Explore.enterButton:SetShown(game == nil) end
+end
+
+---------------------------------------------------------------------------
+-- Events from the game -> log lines (and whether to stop walking)
+---------------------------------------------------------------------------
+
+local function handle(events)
+  local stop = false
+  for _, e in ipairs(events) do
+    if e.type == "fightStub" then
+      UI.Log(L.logFightStub)
+      stop = true
+    elseif e.type == "exitLocked" then
+      UI.Log(L.logExitLocked)
+      stop = true
+    elseif e.type == "floor" then
+      UI.Log(L.logNewFloor:format(e.index))
+      updateLocation()
+      stop = true
+    end
+  end
+  return stop
+end
+
+---------------------------------------------------------------------------
+-- Walking
+---------------------------------------------------------------------------
+
+function Explore.StopWalking()
+  if walkTicker then walkTicker:Cancel() end
+  walkTicker, walkPath = nil, nil
+end
+
+local function walkStep()
+  if not game or not walkPath or #walkPath == 0 then
+    Explore.StopWalking()
+    return
+  end
+  local nextTile = table.remove(walkPath, 1)
+  local floorBefore = game.run.floorIndex
+  local okStep, events = game:StepTo(nextTile.x, nextTile.y)
+  local stop = handle(events)
+  GR.Follow(game.run.floorIndex ~= floorBefore)
+  if not okStep or stop or #walkPath == 0 then Explore.StopWalking() end
+end
+
+-- Walks to a known tile along the shortest path; replaces any walk in progress.
+function Explore.WalkTo(x, y)
+  if not game then return end
+  local path = game:PathTo(x, y)
+  if not path or #path == 0 then return end
+  Explore.StopWalking()
+  walkPath = path
+  walkStep() -- the first step happens at once, so a click feels immediate
+  if walkPath then
+    walkTicker = C_Timer.NewTicker(Explore.WALK_STEP, function() ns.Input.Safe(walkStep) end)
+  end
+end
+
+-- One step from the keyboard (cancels a click-walk).
+function Explore.Step(dx, dy)
+  if not game then return end
+  Explore.StopWalking()
+  local floorBefore = game.run.floorIndex
+  local okStep, events = game:Step(dx, dy)
+  if okStep then
+    handle(events)
+    GR.Follow(game.run.floorIndex ~= floorBefore)
+  end
+end
+
+---------------------------------------------------------------------------
+-- The run
+---------------------------------------------------------------------------
+
+local function attach(g)
+  game = g
+  GR.SetGame(g)
+  updateLocation()
+  updateEnterButton()
+end
+
+function Explore.StartRun(seed)
+  seed = seed or tostring(GetServerTime())
+  ns.runDB.run = ns.State.NewRun(seed)
+  attach(ns.State.Load(ns.runDB.run))
+  UI.Log(L.logEnterFold)
+end
+
+-- Picks up a saved run the first time the window opens (after login or /reload).
+local function resume()
+  if game or not ns.runDB.run then return end
+  local okLoad, result = pcall(ns.State.Load, ns.runDB.run)
+  if okLoad then
+    attach(result)
+    UI.Log(L.logResume:format(result.run.floorIndex))
+  else
+    ns.Print(L.runUnreadable)
+    ns.runDB.run = nil
+  end
+end
+
+function Explore.Abandon()
+  Explore.StopWalking()
+  ns.runDB.run = nil
+  attach(nil)
+  UI.logLines = {}
+  UI.Log(L.logAbandoned)
+end
+
+---------------------------------------------------------------------------
+-- Hooks into the window, the grid and the keys
+---------------------------------------------------------------------------
+
+table.insert(UI.showHooks, function()
+  if not Explore.enterButton then
+    local b = CreateFrame("Button", "DreamfoldEnterButton", UI.blocks.grid.overlay, "UIPanelButtonTemplate")
+    b:SetSize(160, 28)
+    b:SetPoint("CENTER", 0, -16)
+    b:SetText(L.enterFold)
+    b:SetScript("OnClick", function() Explore.StartRun() end)
+    Explore.enterButton = b
+  end
+  resume()
+  updateEnterButton()
+  updateLocation()
+  ns.Input.Acquire()
+end)
+
+table.insert(UI.hideHooks, function() Explore.StopWalking() end)
+
+GR.onClick = function(x, y, button)
+  if button == "LeftButton" then Explore.WalkTo(x, y) end
+end
+
+ns.Input.onMove = function(dx, dy) Explore.Step(dx, dy) end
+
+-- Provisional until the Gate exists (M4): drop the current run.
+ns.commands.abandon = function()
+  if not ns.runDB.run then ns.Print(L.noRun) return end
+  Explore.Abandon()
+  ns.Print(L.runAbandoned)
 end

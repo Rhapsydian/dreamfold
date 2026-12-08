@@ -8,6 +8,8 @@ local UI = ns.UI
 
 local main -- DreamfoldMainFrame
 
+UI.showHooks, UI.hideHooks = {}, {} -- functions run when the window shows or hides
+
 local function settings() return ns.db.settings end
 
 local function saveGeometry()
@@ -143,8 +145,12 @@ local function build()
   grip:SetScript("OnMouseDown", function() main:StartSizing("BOTTOMRIGHT") end)
   grip:SetScript("OnMouseUp", function() main:StopMovingOrSizing(); saveGeometry() end)
 
+  -- Show/hide hooks: other files add functions to these lists (keys, walking, the run).
+  main:SetScript("OnShow", function()
+    for _, fn in ipairs(UI.showHooks) do fn() end
+  end)
   main:SetScript("OnHide", function()
-    if UI.onHide then UI.onHide() end
+    for _, fn in ipairs(UI.hideHooks) do fn() end
   end)
 
   restoreGeometry()

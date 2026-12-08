@@ -57,9 +57,21 @@ function UI.BuildPanels(main)
   b.target = makeBlock(b.column, L.blockTarget)
   b.map    = makeBlock(b.column, L.blockMap)
 
-  b.grid.empty = b.grid:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
-  b.grid.empty:SetPoint("CENTER")
+  -- A layer above the grid viewport for messages and the "Enter the fold" button.
+  b.grid.overlay = CreateFrame("Frame", nil, b.grid)
+  b.grid.overlay:SetAllPoints()
+  b.grid.overlay:SetFrameLevel(b.grid:GetFrameLevel() + 20)
+  b.grid.empty = b.grid.overlay:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
+  b.grid.empty:SetPoint("CENTER", 0, 20)
   b.grid.empty:SetText(L.gridEmpty)
+
+  -- The log: the last 3 lines, bottom-left of the bar (§10.1).
+  b.bar.log = b.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.bar.log:SetPoint("BOTTOMLEFT", 10, 8)
+  b.bar.log:SetPoint("RIGHT", -10, 0)
+  b.bar.log:SetJustifyH("LEFT")
+  b.bar.log:SetJustifyV("BOTTOM")
+  b.bar.log:SetSpacing(2)
 
   b.strip.fanMade = b.strip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   b.strip.fanMade:SetPoint("LEFT", 4, 0)
@@ -81,6 +93,18 @@ function UI.BuildPanels(main)
   b.map.status:SetText(L.goldRationsNone)
 
   return b
+end
+
+-- Adds a line to the log, keeping the last 3 (the bar shows only those).
+UI.logLines = {}
+function UI.Log(text)
+  table.insert(UI.logLines, text)
+  while #UI.logLines > 3 do table.remove(UI.logLines, 1) end
+  if UI.blocks then UI.blocks.bar.log:SetText(table.concat(UI.logLines, "\n")) end
+end
+
+function UI.SetLocation(text)
+  if UI.blocks then UI.blocks.strip.location:SetText(text) end
 end
 
 -- Anchors the strip, grid, bar and column; mirror puts the column on the left.

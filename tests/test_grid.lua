@@ -2,13 +2,14 @@
 
 local wow = require("wow_stub")
 
--- Boots the add-on, opens a dev floor and gives the viewport a real size.
+-- Boots the add-on, opens the window, starts a run and gives the viewport a real size.
 local function boot(seed, w, h, db)
   wow.install()
   DreamfoldDB = db
   local ns = wow.loadAddon()
   wow.fire("ADDON_LOADED", "Dreamfold")
-  wow.slash("floor " .. (seed or "77"))
+  wow.slash("")
+  ns.Explore.StartRun(seed or "77")
   local GR = ns.GridRenderer
   GR.viewport:SetSize(w or 600, h or 440)
   GR.Rebuild()

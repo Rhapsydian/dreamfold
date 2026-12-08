@@ -112,20 +112,50 @@ function M.install()
   ClearOverrideBindings = function()
     if M.inCombat then error("ClearOverrideBindings blocked in combat lockdown") end
     M.bindingsCleared = M.bindingsCleared + 1
+    M.bindings = {}
   end
+  M.bindings = {} -- key -> button name, while bound
   SetOverrideBinding = function() end
-  SetOverrideBindingClick = function() end
+  SetOverrideBindingClick = function(owner, priority, key, buttonName)
+    if M.inCombat then error("SetOverrideBindingClick blocked in combat lockdown") end
+    M.bindings[key] = buttonName
+  end
   hooksecurefunc = function() end
   M.cursor = { 0, 0 }
   GetCursorPosition = function() return M.cursor[1], M.cursor[2] end
   SetPortraitTexture = function(tex, unit) tex._portrait = unit end
   SetPortraitTextureFromCreatureDisplayID = function(tex, id) tex._portrait = id end
+  -- Timers don't run on their own: tests advance them with M.tick() / M.flushTimers().
+  M.tickers = {}
+  local function newHandle(fn, repeating)
+    local h = { fn = fn, repeating = repeating, cancelled = false }
+    h.Cancel = function(self) self.cancelled = true end
+    h.IsCancelled = function(self) return self.cancelled end
+    table.insert(M.tickers, h)
+    return h
+  end
   C_Timer = {
     After = function(_, fn) table.insert(M.timers, fn) end,
-    NewTicker = function(_, fn) table.insert(M.timers, fn); return { Cancel = function() end } end,
+    NewTimer = function(_, fn) return newHandle(fn, false) end,
+    NewTicker = function(_, fn) return newHandle(fn, true) end,
   }
   DreamfoldDB, DreamfoldRunDB = nil, nil
   return M
+end
+
+-- Fires every live timer and ticker once (one "interval" passes for all of them).
+-- One-shot timers are then done; tickers stay live until cancelled.
+function M.tick(times)
+  for _ = 1, times or 1 do
+    local live = {}
+    for _, h in ipairs(M.tickers) do if not h.cancelled then live[#live + 1] = h end end
+    for _, h in ipairs(live) do
+      if not h.cancelled then
+        h.fn(h)
+        if not h.repeating then h.cancelled = true end
+      end
+    end
+  end
 end
 
 -- Runs queued C_Timer callbacks once (enough for "after combat" style delays).

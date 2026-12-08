@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: /dreamfold mirror, /dreamfold assets.",
+  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -33,6 +33,20 @@ ns.L = {
   blockTarget    = "TARGET",
   blockMap       = "FLOOR MAP",
   blockBar       = "ABILITIES  ·  TRINKET  ·  BELT  ·  LOG",
+
+  -- Exploring (UI/Explore.lua)
+  locationRun    = "Act %d  ·  Floor %d  ·  %s",
+  biomeVault     = "Vault of Echoes",
+  enterFold      = "Enter the fold",
+  logEnterFold   = "You step into the Vault of Echoes.",
+  logResume      = "The fold remembers you. Floor %d.",
+  logFightStub   = "The echoes here fade before they take shape.",
+  logExitLocked  = "The way on is sealed while echoes remain.",
+  logNewFloor    = "You slip deeper into the fold. Floor %d.",
+  logAbandoned   = "You let the dream go.",
+  runUnreadable  = "The saved run couldn't be read and was cleared.",
+  noRun          = "There's no run in progress.",
+  runAbandoned   = "Run abandoned.",
 
   -- Auto-pause (UI/Pause.lua)
   pausedCombat     = "Dreamfold — in combat",

@@ -137,7 +137,7 @@ ns.Toggle = function()
 end
 
 -- Hiding the window, for any reason, gives the keys back.
-UI.onHide = function() ns.Input.Release() end
+table.insert(UI.hideHooks, function() ns.Input.Release() end)
 
 ns.On("PLAYER_REGEN_DISABLED", function()
   if UI.IsShown() then
