@@ -79,7 +79,12 @@ Widget.methods = {
   CreateAnimation = function(self) return M.newWidget("Animation", nil, self) end,
   RegisterForClicks = function(self, ...) self._clicks = { ... } end,
   GetRegisteredClicks = function(self) return self._clicks end,
-  Click = function(self, button) local f = self._scripts.OnClick; if f then f(self, button or "LeftButton") end end,
+  Click = function(self, button)
+    if self._disabled then return end -- like the client: a disabled button ignores clicks
+    local f = self._scripts.OnClick; if f then f(self, button or "LeftButton") end
+  end,
+  SetEnabled = function(self, v) self._disabled = not v end,
+  IsEnabled = function(self) return not self._disabled end,
 }
 
 function M.newWidget(kind, name, parent)

@@ -219,6 +219,7 @@ function FP.Update()
   end
   if not f then FP.hoverId, FP.selectedId = nil, nil end
   FP.UpdatePanels()
+  if ns.Act then ns.Act.Update() end -- the between-fight buttons hide and show with fights
 end
 
 ---------------------------------------------------------------------------
@@ -280,6 +281,12 @@ function FP.BuildPanels()
     local lines = { L.hpTip }
     local h = heroNow()
     if h and h.ceiling < h.maxHp then lines[#lines + 1] = L.ceilingTip:format(h.ceiling) end
+    local g = ns.Explore.GetGame()
+    if h and (h.shield or 0) > 0 then
+      lines[#lines + 1] = L.shieldTip:format(h.shield)
+    elseif not h and g and (g.run.shield or 0) > 0 then
+      lines[#lines + 1] = L.shieldPendingTip:format(g.run.shield)
+    end
     return lines
   end)
   you.hp:SetPoint("TOPLEFT", 10, -42)
@@ -459,6 +466,9 @@ function FP.UpdatePanels()
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
     you.hp.marker:Hide()
   end
+  -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.
+  local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
+  if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
   you.mana:SetShown(h ~= nil); you.pips:SetShown(h ~= nil)
 
   -- TARGET

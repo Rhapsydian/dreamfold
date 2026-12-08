@@ -55,8 +55,12 @@ local function handle(events)
       UI.Log(L.logNewFloor:format(e.index))
       updateLocation()
       stop = true
+    elseif e.type == "restSite" then
+      UI.Log(L.logRestSite)
+      stop = true
     end
   end
+  if ns.Act then ns.Act.Update() end
   return stop
 end
 

@@ -1,0 +1,152 @@
+-- The between-fight UI (UI/Act.lua, M4 session 08): the status line, Eat / Camp / Conjure,
+-- the shield on YOU, the rest site and the boss door, against the stubbed client.
+
+local wow = require("wow_stub")
+
+local function boot(runDB)
+  wow.install()
+  DreamfoldRunDB = runDB
+  local ns = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  return ns
+end
+
+local function open(ns)
+  wow.slash("")
+  ns.GridRenderer.viewport:SetSize(600, 440)
+  ns.GridRenderer.Rebuild()
+end
+
+local function copy(t)
+  if type(t) ~= "table" then return t end
+  local c = {}
+  for k, v in pairs(t) do c[k] = copy(v) end
+  return c
+end
+
+local function started(seed)
+  local ns = boot()
+  open(ns)
+  ns.Explore.StartRun(seed or "actui")
+  return ns, ns.Explore.GetGame()
+end
+
+local function logHas(ns, text)
+  return (ns.UI.blocks.bar.log:GetText() or ""):find(text, 1, true) ~= nil
+end
+
+-- Walks onto the exit of a floor whose path fights are already cleared.
+local function takeExit(ns, game)
+  game.run.cleared[2], game.run.cleared[3] = true, true
+  local e = game.floor.exit
+  game.run.player = { x = e.x - 1, y = e.y }
+  ns.Explore.Step(1, 0)
+end
+
+test("a run shows its floor and rations in the map block", function()
+  local ns = started()
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatus:format(1, 3, 2, 3))
+end)
+
+test("with no run the status line is the empty one and the buttons hide", function()
+  local ns = boot()
+  open(ns)
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldRationsNone)
+  eq(DreamfoldEat:IsShown(), false); eq(DreamfoldCamp:IsShown(), false)
+end)
+
+test("Eat is greyed at full HP; Camp and Conjure work", function()
+  local ns = started()
+  eq(DreamfoldEat:IsShown(), true); eq(DreamfoldEat:IsEnabled(), false)
+  eq(DreamfoldCamp:IsEnabled(), true); eq(DreamfoldConjure:IsEnabled(), true)
+end)
+
+test("Conjure adds a conjured ration and then greys out", function()
+  local ns, game = started()
+  DreamfoldConjure:Click()
+  eq(#game.run.rations, 3)
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatusConj:format(1, 3, 3, 3, 1))
+  eq(DreamfoldConjure:IsEnabled(), false)
+  ok(logHas(ns, ns.L.logConjured))
+end)
+
+test("Eat heals and the YOU bar follows", function()
+  local ns, game = started()
+  game.run.hp = 30
+  ns.Act.Update()
+  eq(DreamfoldEat:IsEnabled(), true)
+  DreamfoldEat:Click()
+  eq(game.run.hp, 50)
+  eq(ns.UI.blocks.you.hp.text:GetText(), ns.L.barValue:format(50, 60))
+  ok(logHas(ns, ns.L.logAte:format(20)))
+end)
+
+test("Camp shows the pending Warm Glow shield on YOU", function()
+  local ns, game = started()
+  DreamfoldCamp:Click()
+  eq(game.run.shield, 6)
+  eq(ns.UI.blocks.you.hp.text:GetText(), ns.L.barValue:format(60, 60) .. ns.L.shieldSuffix:format(6))
+  eq(DreamfoldCamp:IsEnabled(), false)
+end)
+
+test("a fight hides the buttons and shows the shield on the hero", function()
+  local ns, game = started()
+  DreamfoldCamp:Click()
+  for i = 1, game.floor.w * game.floor.h do game.run.explored[i] = true end
+  local r = game.floor.rooms[2]
+  ns.GridRenderer.onClick(r.x + math.floor(r.w / 2), r.y + math.floor(r.h / 2), "LeftButton")
+  wow.tick(200)
+  ok(game:Fight(), "a fight started")
+  eq(DreamfoldEat:IsShown(), false); eq(DreamfoldCamp:IsShown(), false)
+  ok(ns.UI.blocks.you.hp.text:GetText():find(ns.L.shieldSuffix:format(6), 1, true), "shield after the HP")
+end)
+
+test("floor 3's exit opens the rest site; Rest heals and leads to the boss door", function()
+  local ns, game = started()
+  takeExit(ns, game); takeExit(ns, game)
+  eq(game.run.floorIndex, 3)
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatus:format(3, 3, 2, 3))
+  game.run.hp = 20
+  takeExit(ns, game)
+  eq(game.run.stage, "rest")
+  eq(ns.Act.restPanel:IsShown(), true)
+  ok(logHas(ns, ns.L.logRestSite))
+  eq(DreamfoldCamp:IsShown(), false, "no camping at the rest site")
+  eq(DreamfoldRestRest:GetText(), ns.L.restRest:format(24))
+  DreamfoldRestRest:Click()
+  eq(game.run.hp, 44)
+  eq(ns.Act.restPanel:IsShown(), false); eq(ns.Act.doorPanel:IsShown(), true)
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatusDoor:format(2, 3))
+end)
+
+test("Forage at the rest site adds a ration", function()
+  local ns, game = started()
+  game.run.floorIndex = 3
+  game:enterFloor(true)
+  takeExit(ns, game)
+  DreamfoldRestForage:Click()
+  eq(#game.run.rations, 3)
+  eq(ns.Act.doorPanel:IsShown(), true)
+end)
+
+test("ending the run at the boss door goes back to 'Enter the fold'", function()
+  local ns, game = started()
+  game.run.stage = "bossDoor"
+  ns.Act.Update()
+  DreamfoldBossDoorEnd:Click()
+  eq(DreamfoldRunDB.run, nil)
+  eq(DreamfoldEnterButton:IsShown(), true)
+  eq(ns.Act.doorPanel:IsShown(), false)
+end)
+
+test("after /reload the rest site is still waiting", function()
+  local ns, game = started("restsave")
+  game.run.floorIndex = 3
+  game:enterFloor(true)
+  takeExit(ns, game)
+  local saved = copy(DreamfoldRunDB)
+  local ns2 = boot(saved)
+  open(ns2)
+  eq(ns2.Explore.GetGame().run.stage, "rest")
+  eq(ns2.Act.restPanel:IsShown(), true)
+end)

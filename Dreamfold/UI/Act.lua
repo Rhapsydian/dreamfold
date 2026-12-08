@@ -1,0 +1,225 @@
+-- Between fights in act 1 (M4 session 08, D93): the run's status line, the Eat / Camp /
+-- Conjure buttons, the rest site's choice and the boss door. The commands live in
+-- Game/State.lua; this file only shows them and sends them.
+--
+--   FLOOR MAP block:  Floor 2/3 · Rations 2/3 (1 conjured)
+--   bar (exploring):                                  [Eat] [Camp] [Conjure]
+--   grid overlay at the rest site:   Rest site — [Rest +24 HP] [Forage +1 ration]
+--   grid overlay at the boss door:   The boss door — [End the run]
+
+local ADDON, ns = ...
+local L = ns.L
+local UI = ns.UI
+
+local Act = {}
+ns.Act = Act
+
+local function game() return ns.Explore.GetGame() end
+
+local function tip(owner, lines)
+  GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+  for i, line in ipairs(lines) do
+    if i == 1 then GameTooltip:AddLine(line, 1, 1, 1, true) else GameTooltip:AddLine(line, 1, 0.3, 0.3, true) end
+  end
+  GameTooltip:Show()
+end
+
+---------------------------------------------------------------------------
+-- Commands
+---------------------------------------------------------------------------
+
+local function refresh()
+  if ns.FightPanels then ns.FightPanels.Update() end -- YOU's HP, then Act.Update
+  Act.Update()
+end
+
+-- Sends one between-fight command (State:Eat, :Camp, :Conjure) and logs the result.
+function Act.Do(name)
+  local g = game()
+  if not g then return false end
+  local okDo, result = g[name](g)
+  if not okDo then
+    UI.Log(L.refusal[result] or tostring(result))
+    refresh()
+    return false
+  end
+  for _, e in ipairs(result) do
+    if e.type == "ate" then
+      UI.Log((e.kind == "conjured" and L.logAteConj or L.logAte):format(e.amount))
+    elseif e.type == "camped" then UI.Log(L.logCamped:format(e.shield))
+    elseif e.type == "conjured" then UI.Log(L.logConjured)
+    end
+  end
+  refresh()
+  return true
+end
+
+function Act.Rest(choice)
+  local g = game()
+  if not g then return false end
+  local okDo, result = g:RestChoice(choice)
+  if not okDo then refresh() return false end
+  for _, e in ipairs(result) do
+    if e.type == "rested" then UI.Log(L.logRested:format(e.amount))
+    elseif e.type == "foraged" then UI.Log(e.full and L.logForagedFull or L.logForaged)
+    end
+  end
+  refresh()
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Building
+---------------------------------------------------------------------------
+
+local function button(parent, name, text, w, h)
+  local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+  b:SetSize(w, h)
+  b:SetText(text)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
+-- A small panel in the middle of the grid, above the floor.
+local function panel(title, text)
+  local p = CreateFrame("Frame", nil, UI.blocks.grid.overlay, "BackdropTemplate")
+  p:SetSize(360, 120)
+  p:SetPoint("CENTER", 0, 10)
+  if p.SetBackdrop then
+    p:SetBackdrop({
+      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
+      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    p:SetBackdropColor(0.05, 0.05, 0.09, 0.95)
+    p:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+  end
+  p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  p.title:SetPoint("TOP", 0, -12)
+  p.title:SetText(title)
+  p.text = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  p.text:SetPoint("TOP", p.title, "BOTTOM", 0, -8)
+  p.text:SetWidth(330)
+  p.text:SetText(text)
+  p:Hide()
+  return p
+end
+
+function Act.Build()
+  if Act.built or not UI.blocks then return end
+  local bar = UI.blocks.bar
+
+  -- Eat / Camp / Conjure: top right of the bar, where End Turn sits during fights.
+  Act.conjure = button(bar, "DreamfoldConjure", L.conjure, 80, 22)
+  Act.conjure:SetPoint("TOPRIGHT", -10, -8)
+  Act.camp = button(bar, "DreamfoldCamp", L.camp, 80, 22)
+  Act.camp:SetPoint("RIGHT", Act.conjure, "LEFT", -6, 0)
+  Act.eat = button(bar, "DreamfoldEat", L.eat, 80, 22)
+  Act.eat:SetPoint("RIGHT", Act.camp, "LEFT", -6, 0)
+
+  Act.eat:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Eat") end)
+  Act.camp:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Camp") end)
+  Act.conjure:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Conjure") end)
+
+  Act.eat:SetScript("OnEnter", function(self)
+    local g = game(); if not g then return end
+    local _, kind = g:NextRation()
+    local heal = ns.State.RationHeal(g.run, kind or "normal")
+    local lines = { (kind == "conjured" and L.eatTipConj or L.eatTip):format(heal) }
+    local okE, why = g:CanEat()
+    if not okE then lines[2] = L.refusal[why] end
+    tip(self, lines)
+  end)
+  Act.camp:SetScript("OnEnter", function(self)
+    local g = game(); if not g then return end
+    local lines = { L.campTip:format(ns.State.WarmGlow(g.run)) }
+    local okC, why = g:CanCamp()
+    if not okC then lines[2] = L.refusal[why] end
+    tip(self, lines)
+  end)
+  Act.conjure:SetScript("OnEnter", function(self)
+    local g = game(); if not g then return end
+    local lines = { L.conjureTip:format(ns.State.RationHeal(g.run, "conjured")) }
+    local okC, why = g:CanConjure()
+    if not okC then lines[2] = L.refusal[why] end
+    tip(self, lines)
+  end)
+
+  -- The rest site (D40).
+  Act.restPanel = panel(L.restTitle, L.restText)
+  Act.rest = button(Act.restPanel, "DreamfoldRestRest", "", 160, 26)
+  Act.rest:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 14)
+  Act.rest:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "rest") end)
+  Act.rest:SetScript("OnEnter", function(self)
+    local g = game(); if g then tip(self, { L.restRestTip:format(ns.State.RestHeal(g.run)) }) end
+  end)
+  Act.forage = button(Act.restPanel, "DreamfoldRestForage", "", 160, 26)
+  Act.forage:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 14)
+  Act.forage:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "forage") end)
+  Act.forage:SetScript("OnEnter", function(self) tip(self, { L.restForageTip }) end)
+
+  -- The boss door: act 1 stops here until the boss exists.
+  Act.doorPanel = panel(L.bossDoorTitle, L.bossDoorText)
+  Act.endRun = button(Act.doorPanel, "DreamfoldBossDoorEnd", L.bossDoorEnd, 160, 26)
+  Act.endRun:SetPoint("BOTTOM", 0, 14)
+  Act.endRun:SetScript("OnClick", function() ns.Input.Safe(ns.Explore.Abandon) end)
+
+  Act.built = true
+  Act.Update()
+end
+
+---------------------------------------------------------------------------
+-- Updating
+---------------------------------------------------------------------------
+
+local function enable(b, on)
+  if b.SetEnabled then b:SetEnabled(on and true or false) end
+end
+
+-- Re-reads the run: the status line, which buttons show and work, and the overlays.
+function Act.Update()
+  if not Act.built then return end
+  local g = game()
+  local run = g and g.run
+  local inFight = g ~= nil and g:Fight() ~= nil
+  local cap = ns.Balance.run.ration.cap
+
+  local status = UI.blocks.map.status
+  if not run then
+    status:SetText(L.goldRationsNone)
+  else
+    local n, conj = #run.rations, 0
+    for _, kind in ipairs(run.rations) do if kind == "conjured" then conj = conj + 1 end end
+    if run.stage == "rest" then
+      status:SetText(L.actStatusRest:format(n, cap))
+    elseif run.stage == "bossDoor" then
+      status:SetText(L.actStatusDoor:format(n, cap))
+    elseif conj > 0 then
+      status:SetText(L.actStatusConj:format(run.floorIndex, ns.Balance.run.floorsPerAct, n, cap, conj))
+    else
+      status:SetText(L.actStatus:format(run.floorIndex, ns.Balance.run.floorsPerAct, n, cap))
+    end
+  end
+
+  local showButtons = run ~= nil and not inFight and not run.dead
+  Act.eat:SetShown(showButtons)
+  Act.camp:SetShown(showButtons and run.stage == "floor")
+  Act.conjure:SetShown(showButtons and ns.State.CONJURE[run.spec or "frost"] == true)
+  if showButtons then
+    enable(Act.eat, (g:CanEat()))
+    enable(Act.camp, (g:CanCamp()))
+    enable(Act.conjure, (g:CanConjure()))
+  end
+
+  local stage = run and not inFight and run.stage
+  Act.restPanel:SetShown(stage == "rest")
+  Act.doorPanel:SetShown(stage == "bossDoor")
+  if stage == "rest" then
+    Act.rest:SetText(L.restRest:format(ns.State.RestHeal(run)))
+    Act.forage:SetText(#run.rations >= cap and L.restForageFull or L.restForage)
+  end
+end
+
+table.insert(UI.showHooks, function()
+  Act.Build()
+  Act.Update()
+end)

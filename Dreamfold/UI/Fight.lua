@@ -65,7 +65,11 @@ function Fight.Report(fight, events)
       local u = fight.units[e.unit]
       if u.side == "friend" then
         local src = e.source and fight.units[e.source]
-        if src then UI.Log(L.logHitYou:format(Fight.Name(fight, src), e.amount)) end
+        if src and e.absorbed then
+          UI.Log(L.logHitYouShield:format(Fight.Name(fight, src), e.amount, e.absorbed))
+        elseif src then
+          UI.Log(L.logHitYou:format(Fight.Name(fight, src), e.amount))
+        end
       elseif e.shatter then
         UI.Log(L.logShatter:format(name(e.unit), e.amount))
       else
@@ -82,6 +86,7 @@ function Fight.Report(fight, events)
     elseif t == "round" then UI.Log(L.logRound:format(e.round))
     elseif t == "fightWon" then UI.Log(L.logWon:format(e.rounds))
     elseif t == "runLost" then UI.Log(L.logFell)
+    elseif t == "rationFound" then UI.Log(e.full and L.logRationFull or L.logRationFound)
     end
   end
 end
