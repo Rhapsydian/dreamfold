@@ -11,4 +11,8 @@ ns.L = {
   -- Slash command
   help           = "/dreamfold — open or close the game. Also: /dreamfold mirror, /dreamfold assets.",
   notBuiltYet    = "That part of the fold isn't built yet.",
+
+  -- Saved data
+  saveFromFuture = "%s was saved by a newer version of Dreamfold. It won't be changed; update the add-on to use it.",
+  saveReplaced   = "%s was unreadable and has been reset.",
 }
