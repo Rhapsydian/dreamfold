@@ -170,3 +170,122 @@ test("collapsed tiles draw as void; Unraveling marks have a shape", function()
   local m = cellFor(GR, h.x, h.y + 1)
   eq(m.markKind, "collapse"); ok(m.mark:IsShown())
 end)
+
+-- CP2: the bar, targeting, tooltips ----------------------------------------------
+
+test("the fight bar shows only during a fight: four abilities, Undo and End Turn", function()
+  local ns = boot()
+  ns.Explore.StartRun("bar")
+  ok(not DreamfoldAbility1:IsShown(), "hidden while exploring"); ok(not DreamfoldEndTurn:IsShown())
+  intoFight(ns, "bar2")
+  for i = 1, 4 do ok(_G["DreamfoldAbility" .. i]:IsShown(), "ability " .. i) end
+  ok(DreamfoldEndTurn:IsShown()); ok(DreamfoldUndoMove:IsShown())
+end)
+
+test("the End Turn button asks again with the Action unused, then ends the turn", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  DreamfoldEndTurn:Click()
+  eq(fight.round, 1); eq(DreamfoldEndTurn:GetText(), ns.L.endTurnArmed)
+  DreamfoldEndTurn:Click()
+  eq(fight.round, 2); eq(DreamfoldEndTurn:GetText(), ns.L.endTurn)
+end)
+
+test("key 1 picks Frostbolt, lights valid targets; a click casts it", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  press("1")
+  eq(ns.Fight.targeting, "frostbolt"); ok(DreamfoldAbility1.selected:IsShown())
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  eq(cellFor(ns.GridRenderer, e.x, e.y).markKind, "target")
+  local hp = e.hp
+  ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
+  eq(e.hp, hp - 8); eq(ns.Fight.targeting, nil)
+  press("2")
+  ok(logHas(ns, ns.L.fightRefused.slot), "the Action is spent")
+end)
+
+test("right-click cancels targeting; picking the same ability again cancels too", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  press("1"); ns.GridRenderer.onClick(1, 1, "RightButton")
+  eq(ns.Fight.targeting, nil)
+  press("1"); press("1")
+  eq(ns.Fight.targeting, nil)
+end)
+
+test("Frost Nova: key 3 shows its area, key 3 again casts it", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local h = ns.Combat.Hero(fight)
+  press("3")
+  eq(cellFor(ns.GridRenderer, h.x + 1, h.y + 1).markKind, "area")
+  press("3")
+  eq(h.mana, 80)
+  local frozen = 0
+  for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do if e.frozen then frozen = frozen + 1 end end
+  ok(frozen >= 1, "adjacent enemies frozen")
+end)
+
+test("Blink: key 4, then a lit tile; it uses the Instant, not the Action", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local h = ns.Combat.Hero(fight)
+  press("4")
+  local GR = ns.GridRenderer
+  local tx, ty
+  for y = h.y - 3, h.y + 3 do
+    for x = h.x - 3, h.x + 3 do
+      local c = cellFor(GR, x, y)
+      if not tx and c and c.markKind == "target" and ns.Combat.Dist(x, y, h.x, h.y) >= 2 then tx, ty = x, y end
+    end
+  end
+  ok(tx, "a blink tile is lit")
+  GR.onClick(tx, ty, "LeftButton")
+  eq(h.x, tx); eq(h.y, ty); eq(h.instant, true); eq(h.action, false)
+end)
+
+test("hovering a unit shows its tooltip; intents read in words", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local GR = ns.GridRenderer
+  for i = 1, GR.unitsShown do
+    local u = GR.units[i]
+    u:GetScript("OnEnter")(u)
+  end
+  for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+    local text = ns.FightPanels.IntentText(fight, e)
+    ok(type(text) == "string" and #text > 0, "intent text for " .. e.kind)
+  end
+  DreamfoldAbility1:GetScript("OnEnter")(DreamfoldAbility1)
+end)
+
+test("clicking a unit's frame acts on its tile", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local GR = ns.GridRenderer
+  for i = 1, GR.unitsShown do
+    local u = GR.units[i]
+    if u.unitId and fight.units[u.unitId].side == "enemy" then
+      local e = fight.units[u.unitId]
+      local hp = e.hp
+      u:GetScript("OnMouseUp")(u, "LeftButton")
+      eq(e.hp, hp - 8)
+      break
+    end
+  end
+end)
+
+test("fight keys listen for key-down clicks, as bindings send them (regression)", function()
+  local ns = boot()
+  for _, key in ipairs({ "SPACE", "PERIOD", "BACKSPACE", "1", "4" }) do
+    local name = wow.bindings[key]
+    ok(name, key .. " is bound")
+    local clicks = _G[name]:GetRegisteredClicks()
+    ok(clicks and clicks[1] == "AnyDown", key .. " fires on key down")
+  end
+end)

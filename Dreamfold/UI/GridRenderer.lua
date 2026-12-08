@@ -94,6 +94,13 @@ local function getUnit(n)
     u.ring = u:CreateTexture(nil, "OVERLAY")
     u.ring:SetTexture(ns.Assets.Get("unit.ring"))
     u.ring:SetAllPoints()
+    -- Hovering a unit shows its tooltip; clicks pass through to the tile it stands on.
+    u:EnableMouse(true)
+    u:SetScript("OnEnter", function(self) if GR.onUnitEnter and self.unitId then GR.onUnitEnter(self, self.unitId) end end)
+    u:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    u:SetScript("OnMouseUp", function(self, button)
+      if GR.onClick and self.tileX then GR.onClick(self.tileX, self.tileY, button) end
+    end)
     -- Fight extras (hidden while exploring)
     u.hpBg = u:CreateTexture(nil, "OVERLAY", nil, 1)
     u.hpBg:SetColorTexture(0, 0, 0, 0.8)
@@ -317,6 +324,7 @@ local function drawUnit(n, x, y, ring, setPortrait, info)
   end
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
   u:SetAlpha(info and info.alpha or 1)
+  u.tileX, u.tileY = x, y
   GR.DrawUnitExtras(u, size, info)
   u:Show()
 end
@@ -401,13 +409,33 @@ GR.WASH = {
   collapse = { 0.55, 0.2, 0.8, 0.4 },    -- an Unraveling collapse next round (D81)
   echo     = { 0.55, 0.2, 0.8, 0.25 },   -- an Unraveling echo next round
 }
+GR.WASH.target = { 0.35, 0.75, 1, 0.45 }  -- a valid target for the picked ability
+GR.WASH.area   = { 0.55, 0.85, 1, 0.35 }  -- the area a no-target ability hits (Frost Nova)
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo" }
-local PRIORITY = { "collapse", "bolt", "echo", "ends", "reach" }
+local PRIORITY = { "target", "area", "collapse", "bolt", "echo", "ends", "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
-  local m = { void = fight.void, reach = {}, bolt = {}, ends = {}, collapse = {}, echo = {} }
+  local m = { void = fight.void, reach = {}, bolt = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {} }
   local hero = ns.Combat.Hero(fight)
+  local picked = ns.Fight and ns.Fight.targeting
+  if picked and hero and fight.phase == "player" then
+    local kind = ns.Abilities[picked].target
+    if kind == "enemy" then
+      for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+        if ns.Combat.CanUse(fight, nil, picked, e.id) then m.target[key(e.x, e.y)] = true end
+      end
+    elseif kind == "tile" then
+      local r = ns.Balance.abilities[picked].range or 1
+      for y = hero.y - r, hero.y + r do
+        for x = hero.x - r, hero.x + r do
+          if ns.Combat.CanUse(fight, nil, picked, { x = x, y = y }) then m.target[key(x, y)] = true end
+        end
+      end
+    else
+      for _, d in ipairs(ns.Pathfinding.DIRS) do m.area[key(hero.x + d[1], hero.y + d[2])] = true end
+    end
+  end
   if fight.phase == "player" and hero and not hero.dead and hero.moveLeft > 0 then
     for _, t in ipairs(ns.AI.Reachable(fight, hero, hero.moveLeft)) do
       if t.steps > 0 then m.reach[key(t.x, t.y)] = true end
@@ -438,6 +466,7 @@ function GR.DrawFightCell(c, x, y)
       local w = GR.WASH[kind]
       c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show()
       local icon = GR.MARK_ICON[kind]
+      if kind == "target" or kind == "area" then icon = "ability." .. ns.Fight.targeting end
       if icon then c.mark:SetTexture(ns.Assets.Get(icon)); c.mark:Show() else c.mark:Hide() end
       c.markKind = kind
       return
@@ -525,4 +554,8 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
   end
   for i = n + 1, #units do units[i]:Hide(); units[i].unitId = nil end
   GR.unitsShown = n
+end
+
+GR.onUnitEnter = function(owner, unitId)
+  if ns.FightPanels and ns.Fight.Active() then ns.FightPanels.UnitTooltip(owner, unitId) end
 end

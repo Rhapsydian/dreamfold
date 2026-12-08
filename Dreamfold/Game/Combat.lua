@@ -276,8 +276,8 @@ function Combat.UndoMove(fight, uid)
   return true, events
 end
 
--- Can unit uid use ability id on target now? target: a unit id ("enemy"), {x, y} ("tile").
-function Combat.CanUse(fight, uid, id, target)
+-- Could unit uid use ability id now, before picking a target? (slot, cooldown, Mana)
+function Combat.Ready(fight, uid, id)
   local u, why = actor(fight, uid)
   if not u then return false, why end
   local ab, bal = ns.Abilities[id], B().abilities[id]
@@ -285,6 +285,15 @@ function Combat.CanUse(fight, uid, id, target)
   if u[ab.slot] then return false, "slot" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
   if u.mana < (bal.cost or 0) then return false, "mana" end
+  return true
+end
+
+-- Can unit uid use ability id on target now? target: a unit id ("enemy"), {x, y} ("tile").
+function Combat.CanUse(fight, uid, id, target)
+  local okReady, why = Combat.Ready(fight, uid, id)
+  if not okReady then return false, why end
+  local u = uid and fight.units[uid] or Combat.Hero(fight)
+  local ab, bal = ns.Abilities[id], B().abilities[id]
   if ab.target == "enemy" then
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end

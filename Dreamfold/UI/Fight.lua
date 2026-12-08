@@ -3,9 +3,11 @@
 -- decides everything; this file only asks and reports.
 --
 --   * Click a lit (reachable) tile to move there; Backspace undoes your Move (D72, D80).
---   * Click an enemy to Frostbolt it (Ice Lance if it's Frozen): the CP1 stopgap until the
---     ability bar and targeting land.
---   * Space or "." ends the turn. With your Action unused it asks for a second press (D72).
+--   * Abilities: press 1-4 or click a bar button, then click a target (an enemy, or a tile for
+--     Blink). Frost Nova has no target: press its key again or click yourself. Right-click
+--     cancels. With nothing picked, clicking an enemy Frostbolts it (Ice Lance if Frozen).
+--   * Space, "." or the End Turn button ends the turn. With your Action unused it asks for a
+--     second press (D72).
 --   * Arrows and the numpad step one tile.
 
 local ADDON, ns = ...
@@ -17,6 +19,14 @@ local Fight = {}
 ns.Fight = Fight
 
 local armed = false -- End Turn safety: the next End Turn goes through
+Fight.targeting = nil -- the ability waiting for a target, or nil
+
+function Fight.IsArmed() return armed end
+
+local function changed()
+  if ns.FightPanels then ns.FightPanels.Update() end
+  if Fight.onChange then Fight.onChange() end
+end
 
 local function game() return ns.Explore.GetGame() end
 
@@ -83,6 +93,7 @@ function Fight.Send(cmd)
     return false
   end
   armed = false
+  Fight.targeting = nil
   Fight.Report(fight, events)
   for _, e in ipairs(events) do
     if e.type == "runLost" then ns.Explore.RunLost() return true end
@@ -93,15 +104,47 @@ function Fight.Send(cmd)
   else
     GR.Follow(true) -- back to exploring: re-center on the player
   end
-  if Fight.onChange then Fight.onChange() end
+  changed()
   return true
 end
 
 function Fight.Begin()
-  armed = false
+  armed, Fight.targeting = false, nil
   UI.Log(L.logFightStart)
   GR.Follow(true)
-  if Fight.onChange then Fight.onChange() end
+  changed()
+end
+
+-- Picks an ability (a bar button or keys 1-4). Picking it again cancels, except Frost Nova
+-- and other no-target abilities, where the second press casts.
+function Fight.Select(id)
+  local fight = Fight.Get()
+  if not fight then return end
+  if Fight.targeting == id then
+    if ns.Abilities[id].target == "self" then
+      Fight.Send({ op = "use", ability = id })
+    else
+      Fight.Cancel()
+    end
+    return
+  end
+  local okReady, why = C.Ready(fight, nil, id)
+  if not okReady then
+    UI.Log(L.fightRefused[why] or tostring(why))
+    return
+  end
+  Fight.targeting = id
+  local name = L.abilityNames[id] or id
+  UI.Log((ns.Abilities[id].target == "self" and L.targetSelf or L.targetPick):format(name))
+  GR.Refresh()
+  changed()
+end
+
+function Fight.Cancel()
+  if not Fight.targeting then return end
+  Fight.targeting = nil
+  GR.Refresh()
+  changed()
 end
 
 function Fight.EndTurn()
@@ -111,6 +154,7 @@ function Fight.EndTurn()
   if hero and not hero.action and not armed then
     armed = true
     UI.Log(L.logEndConfirm)
+    changed()
     return
   end
   Fight.Send({ op = "end" })
@@ -120,11 +164,27 @@ function Fight.Undo() Fight.Send({ op = "undo" }) end
 
 function Fight.Step(dx, dy) Fight.Send({ op = "step", dx = dx, dy = dy }) end
 
--- A left click on a tile: an enemy is attacked (CP1 stopgap), an empty tile is walked to.
+-- A click on a tile. Right-click cancels targeting. With an ability picked, the click is its
+-- target; otherwise an enemy is Frostbolted and an empty tile is walked to.
 function Fight.Click(x, y, button)
   local fight = Fight.Get()
-  if not fight or button ~= "LeftButton" then return end
+  if not fight then return end
+  if button ~= "LeftButton" then Fight.Cancel() return end
   local u = C.UnitAt(fight, x, y)
+  local id = Fight.targeting
+  if id then
+    local kind = ns.Abilities[id].target
+    if kind == "enemy" and u and u.side == "enemy" then
+      Fight.Send({ op = "use", ability = id, target = u.id })
+    elseif kind == "tile" and not u then
+      Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
+    elseif kind == "self" and u and u.side == "friend" then
+      Fight.Send({ op = "use", ability = id })
+    else
+      UI.Log(L.fightRefused.target)
+    end
+    return
+  end
   if u and u.side == "enemy" then
     local ability = (u.frozen and C.CanUse(fight, nil, "icelance", u.id)) and "icelance" or "frostbolt"
     Fight.Send({ op = "use", ability = ability, target = u.id })
@@ -137,5 +197,8 @@ ns.Input.onAction = function(action)
   if not Fight.Active() then return end
   if action == "endTurn" then Fight.EndTurn()
   elseif action == "undo" then Fight.Undo()
+  elseif action:match("^ability%d$") then
+    local id = ns.Specs.frost.abilities[tonumber(action:sub(-1))]
+    if id then Fight.Select(id) end
   end
 end

@@ -71,6 +71,8 @@ Widget.methods = {
   CreateFontString = function(self) return M.newWidget("FontString", nil, self) end,
   CreateAnimationGroup = function(self) return M.newWidget("AnimationGroup", nil, self) end,
   CreateAnimation = function(self) return M.newWidget("Animation", nil, self) end,
+  RegisterForClicks = function(self, ...) self._clicks = { ... } end,
+  GetRegisteredClicks = function(self) return self._clicks end,
   Click = function(self, button) local f = self._scripts.OnClick; if f then f(self, button or "LeftButton") end end,
 }
 

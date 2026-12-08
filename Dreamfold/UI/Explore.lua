@@ -114,6 +114,7 @@ end
 local function attach(g)
   game = g
   if g then g.realFights = true end -- M3: fight rooms hold real fights
+  if ns.FightPanels then ns.FightPanels.Update() end
   GR.SetGame(g)
   updateLocation()
   updateEnterButton()
@@ -169,8 +170,10 @@ table.insert(UI.showHooks, function()
     b:SetScript("OnClick", function() Explore.StartRun() end)
     Explore.enterButton = b
   end
+  ns.FightPanels.Build()
   resume()
   updateEnterButton()
+  ns.FightPanels.Update()
   updateLocation()
   ns.Input.Acquire()
 end)

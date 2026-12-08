@@ -27,7 +27,10 @@ Input.REPEAT_DELAY, Input.REPEAT_RATE = 0.25, 0.1 -- seconds before repeating, t
 Input.onMove = nil -- function(dx, dy), set by UI/Explore.lua
 
 -- Fight keys (§10.2, D66): pressed once, no repeat. Backspace undo isn't in D66's map yet.
-Input.ACTION_KEYS = { SPACE = "endTurn", PERIOD = "endTurn", BACKSPACE = "undo" }
+Input.ACTION_KEYS = {
+  SPACE = "endTurn", PERIOD = "endTurn", BACKSPACE = "undo",
+  ["1"] = "ability1", ["2"] = "ability2", ["3"] = "ability3", ["4"] = "ability4",
+}
 Input.onAction = nil -- function(action), set by UI/Fight.lua
 
 -- Runs fn(...); if it errors, release the keys first, then re-raise the error.
@@ -83,7 +86,11 @@ local function actionButton(key, action)
   local b = buttons[key]
   if not b then
     b = CreateFrame("Button", "DreamfoldKey_" .. key, Input.owner)
-    b:SetScript("OnClick", function()
+    -- Binding clicks arrive on key down; a Button only listens for LeftButtonUp unless
+    -- told otherwise, so without this the key does nothing (the first CP1 build's bug).
+    b:RegisterForClicks("AnyDown")
+    b:SetScript("OnClick", function(_, _, down)
+      if down == false then return end
       if Input.onAction then Input.Safe(Input.onAction, action) end
     end)
     buttons[key] = b
