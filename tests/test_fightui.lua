@@ -623,3 +623,27 @@ test("a caster's bolt flies from the caster to its marked tile before it lands",
   ok(ns.GridRenderer.flash and ns.GridRenderer.flash[ns.Combat.Key(tile.x, tile.y)], "then it lands")
   settle(ns)
 end)
+
+test("each moving enemy's route is drawn from its tile to where it stops", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR = ns.GridRenderer
+  local mover
+  for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+    if e.intent and e.intent.path and #e.intent.path > 0 then mover = e break end
+  end
+  ok(mover, "an enemy on the move")
+  local size = ns.db.settings.tileSize
+  local segs = {}
+  for i = 1, GR.linesShown do
+    if GR.lines[i].unitId == mover.id then segs[#segs + 1] = GR.lines[i] end
+  end
+  eq(#segs, #mover.intent.path, "one segment per step")
+  eq(segs[1]._start.x, (mover.x - GR.camX + 0.5) * size, "starts at the enemy")
+  local last = mover.intent.path[#mover.intent.path]
+  eq(segs[#segs]._end.x, (last.x - GR.camX + 0.5) * size, "ends where it stops")
+  eq(segs[#segs]._end.y, -(last.y - GR.camY + 0.5) * size)
+  press("SPACE"); press("SPACE")
+  eq(GR.linesShown, 0, "hidden while the enemy phase plays")
+  settle(ns)
+end)

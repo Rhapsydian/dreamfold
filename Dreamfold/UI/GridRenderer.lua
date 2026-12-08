@@ -357,6 +357,7 @@ function GR.Refresh()
   if not game then
     for _, c in ipairs(cells) do hideCell(c) end
     for _, u in ipairs(units) do u:Hide() end
+    for _, l in ipairs(GR.lines) do l:Hide() end
     return
   end
   -- A blow that ends the fight still plays out on the fight's board (GR.playFight).
@@ -372,6 +373,8 @@ function GR.Refresh()
     return
   end
 
+  for _, l in ipairs(GR.lines) do l:Hide() end -- fight paths
+  GR.linesShown = 0
   -- Units: the player, then every enemy currently in sight (D52: seen from the doorway).
   local n = 1
   local p = game.run.player
@@ -614,6 +617,47 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
   end
   for i = n + 1, #units do units[i]:Hide(); units[i].unitId = nil end
   GR.unitsShown = n
+  GR.DrawPaths(fight)
+end
+
+-- Each moving enemy's route, a thin line from its tile to where it will stop (D84), so
+-- it's clear who is going where. Follows the path round walls. Hidden during playback.
+GR.PATH_COLOR = { 0.95, 0.5, 0.15, 0.75 }
+GR.lines = {}
+function GR.DrawPaths(fight)
+  local n = 0
+  if not GR.playing and canvas.CreateLine then -- line objects: WoW 7.1+; skip quietly if absent
+    local size = tileSize()
+    local function at(x, y) return (x - GR.camX + 0.5) * size, -(y - GR.camY + 0.5) * size end
+    local H = ns.FightHover
+    for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+      local pv = H and H.UnitPreview(e.id)
+      local i = (pv and pv.intent) or e.intent
+      if i and i.path and #i.path > 0 then
+        local px, py = e.x, e.y
+        for _, st in ipairs(i.path) do
+          n = n + 1
+          local l = GR.lines[n]
+          if not l then
+            l = canvas:CreateLine(nil, "ARTWORK", nil, 3)
+            l:SetThickness(3)
+            GR.lines[n] = l
+          end
+          local c = GR.PATH_COLOR
+          l:SetColorTexture(c[1], c[2], c[3], c[4])
+          local x1, y1 = at(px, py)
+          local x2, y2 = at(st.x, st.y)
+          l:SetStartPoint("TOPLEFT", canvas, x1, y1)
+          l:SetEndPoint("TOPLEFT", canvas, x2, y2)
+          l.unitId = e.id
+          l:Show()
+          px, py = st.x, st.y
+        end
+      end
+    end
+  end
+  for i = n + 1, #GR.lines do GR.lines[i]:Hide(); GR.lines[i].unitId = nil end
+  GR.linesShown = n
 end
 
 GR.onUnitEnter = function(owner, unitId)
