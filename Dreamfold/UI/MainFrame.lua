@@ -113,7 +113,7 @@ local function build()
 
   -- Close and settings cog on the right of the strip.
   local close = CreateFrame("Button", nil, strip, "UIPanelCloseButton")
-  close:SetPoint("RIGHT", 4, 0)
+  close:SetPoint("RIGHT", -4, 0) -- clear of the frame border
   close:SetScript("OnClick", function() UI.Hide() end)
 
   local cog = CreateFrame("Button", nil, strip)

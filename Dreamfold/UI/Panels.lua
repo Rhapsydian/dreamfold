@@ -65,7 +65,7 @@ function UI.BuildPanels(main)
   b.strip.fanMade:SetPoint("LEFT", 4, 0)
   b.strip.fanMade:SetText(L.fanMadeLong)
   b.strip.location = b.strip:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  b.strip.location:SetPoint("CENTER")
+  b.strip.location:SetPoint("BOTTOM", 0, 1) -- sits below the header plate
   b.strip.location:SetText(L.locationNone)
 
   -- Inside the column: YOU and TARGET are fixed height, the map takes the rest.
