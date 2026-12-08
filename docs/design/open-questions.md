@@ -1,6 +1,6 @@
 # Open questions (from the design review, 2026-12-07)
 
-A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; section 6 was raised on 2026-12-08 and is open. Mark items resolved as they're decided, with a link to the decision.
+A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; sections 6 and 7 were raised on 2026-12-08 and are open. Mark items resolved as they're decided, with a link to the decision.
 
 ## 1. Blocks building: all resolved 2026-12-07
 
