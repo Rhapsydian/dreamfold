@@ -45,6 +45,7 @@ Widget.methods = {
   SetShown = function(self, v) if v then self:Show() else self:Hide() end end,
   SetSize = function(self, w, h) self._GetWidth, self._GetHeight = w, h end,
   SetWidth = function(self, w) self._GetWidth = w end,
+  SetAlpha = function(self, a) self._GetAlpha = a end,
   SetHeight = function(self, h) self._GetHeight = h end,
   SetText = function(self, t) self._text = t end,
   GetText = function(self) return self._text end,
@@ -127,6 +128,7 @@ function M.install()
   hooksecurefunc = function() end
   M.cursor = { 0, 0 }
   GetCursorPosition = function() return M.cursor[1], M.cursor[2] end
+  IsAltKeyDown = function() return M.alt end
   SetPortraitTexture = function(tex, unit) tex._portrait = unit end
   SetPortraitTextureFromCreatureDisplayID = function(tex, id) tex._portrait = id end
   -- Timers don't run on their own: tests advance them with M.tick() / M.flushTimers().

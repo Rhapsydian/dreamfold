@@ -356,3 +356,92 @@ test("exploring: YOU shows the run's HP; no fight widgets", function()
   ok(b.you.hp:IsShown()); ok(not b.you.mana:IsShown()); ok(not b.strip.unravel:IsShown())
   ok(not b.target.name:IsShown())
 end)
+
+-- CP4: hover previews, threat zones, move danger, Alt inspect
+
+local function unitFrame(ns, id)
+  local GR = ns.GridRenderer
+  for i = 1, GR.unitsShown do if GR.units[i].unitId == id then return GR.units[i] end end
+end
+
+test("picking Frostbolt and hovering an enemy previews the hit on the board and in TARGET", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  local hpBefore = e.hp
+  ns.Fight.Select("frostbolt")
+  ns.FightHover.Set(e.x, e.y, false)
+  local s = ns.FightHover.state
+  ok(s and s.mode == "target", "target preview")
+  local pv = ns.FightHover.UnitPreview(e.id)
+  ok(pv and pv.damage and pv.damage > 0, "damage previewed")
+  eq(e.hp, hpBefore, "the real fight is untouched")
+  local u = unitFrame(ns, e.id)
+  ok(u.hpLoss:IsShown() or u.kill:IsShown(), "lost HP or a skull on the unit")
+  ns.FightPanels.hoverId = e.id; ns.FightPanels.UpdatePanels()
+  ok((ns.UI.blocks.target.preview:GetText() or ""):find("Frostbolt", 1, true), "TARGET says what it does")
+end)
+
+test("a lethal hit shows the skull", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  e.hp = 1
+  ns.Fight.Select("frostbolt")
+  ns.FightHover.Set(e.x, e.y, false)
+  ok(ns.FightHover.UnitPreview(e.id).kill)
+  ok(unitFrame(ns, e.id).kill:IsShown())
+end)
+
+test("hovering an enemy shows its threat zone; Alt dims everything else", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  ns.FightHover.Set(e.x, e.y, false)
+  eq(ns.FightHover.state.mode, "enemy")
+  local zone = 0
+  for _ in pairs(ns.GridRenderer.marks.threat) do zone = zone + 1 end
+  ok(zone > 0, "threat tiles marked")
+  ok(ns.FightHover.state.preview, "the default click (Frostbolt) is previewed too")
+  ns.FightHover.Set(e.x, e.y, true)
+  eq(ns.FightHover.Inspecting(), e.id)
+  local hero = unitFrame(ns, ns.Combat.Hero(fight).id)
+  ok(hero:GetAlpha() < 0.5, "others dim")
+  ok(unitFrame(ns, e.id):GetAlpha() > 0.9, "the inspected one doesn't")
+end)
+
+test("the danger on a Move tile matches what the enemy phase really does there", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  crowd(ns, fight)
+  local hero = ns.Combat.Hero(fight)
+  local tx, ty
+  for k in pairs(ns.GridRenderer.marks.reach) do
+    tx, ty = k % 1000, math.floor(k / 1000) -- Combat.Key: y * 1000 + x
+    break
+  end
+  ok(tx, "some reachable tile")
+  ns.FightHover.Set(tx, ty, false)
+  local d = ns.FightHover.state and ns.FightHover.state.danger
+  ok(d, "danger worked out")
+  eq(ns.FightHover.Danger({ op = "move", x = tx, y = ty }), d, "cached")
+  local hpBefore = hero.hp
+  ns.Fight.Send({ op = "move", x = tx, y = ty })
+  ok(ns.FightHover.state == nil or ns.FightHover.state.danger ~= d, "a command drops the cache")
+  ns.Fight.Send({ op = "end" })
+  local hero2 = ns.Combat.Hero(game:Fight() or fight)
+  ok(d.total > 0, "crowded: the tile is dangerous")
+  eq(hpBefore - hero2.hp, d.total, "one judgement")
+end)
+
+test("the mouse leaving the board clears the hover", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local e = ns.Combat.Living(fight, "enemy")[1]
+  ns.FightHover.Set(e.x, e.y, false)
+  ok(ns.FightHover.state)
+  ns.FightHover.Poll() -- the stub's viewport never reports the mouse over it
+  eq(ns.FightHover.state, nil)
+end)

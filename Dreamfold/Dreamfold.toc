@@ -30,3 +30,4 @@ UI\Pause.lua
 UI\Explore.lua
 UI\Fight.lua
 UI\FightPanels.lua
+UI\FightHover.lua

@@ -24,6 +24,10 @@ Fight.targeting = nil -- the ability waiting for a target, or nil
 function Fight.IsArmed() return armed end
 
 local function changed()
+  if ns.FightHover then
+    ns.FightHover.Track(Fight.Active())
+    ns.FightHover.Invalidate() -- previews were of the old state
+  end
   if ns.FightPanels then ns.FightPanels.Update() end
   if Fight.onChange then Fight.onChange() end
 end

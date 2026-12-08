@@ -68,7 +68,7 @@ function FP.IntentText(f, e)
   return L.intentIdle
 end
 
-function FP.UnitTooltip(owner, unitId)
+function FP.UnitTooltip(owner, unitId, full)
   local f = fight()
   local u = f and f.units[unitId]
   if not u or u.dead then return end
@@ -97,7 +97,20 @@ function FP.UnitTooltip(owner, unitId)
       end
     end
     if u.echo then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
-    if not ns.Fight.targeting then GameTooltip:AddLine(L.unitClickHint, 0.5, 0.5, 0.5, true) end
+    if full then -- Alt inspect (D84)
+      local s = ns.Balance.monsters[u.kind]
+      if ns.Monsters[u.kind].archetype == "caster" then
+        GameTooltip:AddLine(L.inspectCaster:format(C.MoveOf(u), s.damage, s.range), 0.9, 0.9, 0.9, true)
+      else
+        GameTooltip:AddLine(L.inspectMelee:format(C.MoveOf(u), s.damage, s.reach), 0.9, 0.9, 0.9, true)
+      end
+      if (u.armor or 0) > 0 then GameTooltip:AddLine(L.inspectArmor:format(u.armor, u.armor), 0.9, 0.9, 0.9, true) end
+      GameTooltip:AddLine(L.inspectFreeze:format(C.FreezeAt(u)), 0.5, 0.8, 1)
+      GameTooltip:AddLine(L.inspectZone, 1, 0.4, 0.3, true)
+    else
+      if not ns.Fight.targeting then GameTooltip:AddLine(L.unitClickHint, 0.5, 0.5, 0.5, true) end
+      GameTooltip:AddLine(L.inspectHint, 0.5, 0.5, 0.5, true)
+    end
   end
   GameTooltip:Show()
 end
@@ -295,6 +308,10 @@ function FP.BuildPanels()
   t.intent:SetWidth(BAR_W); t.intent:SetJustifyH("LEFT")
   t.order = t:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   t.order:SetPoint("TOPLEFT", t.intent, "BOTTOMLEFT", 0, -2)
+  t.preview = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  t.preview:SetPoint("TOPLEFT", t.intent, "BOTTOMLEFT", 0, -3) -- in the acting order's place
+  t.preview:SetWidth(BAR_W); t.preview:SetJustifyH("LEFT")
+  t.preview:SetTextColor(1, 0.95, 0.6)
   t.empty = t:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   t.empty:SetPoint("CENTER", 0, -6)
 
@@ -341,6 +358,31 @@ function FP.TargetUnit(f)
     first = first or e
   end
   return first
+end
+
+-- What the hovered ability or click would do to e, in words (CP4), or nil.
+function FP.PreviewText(f, e)
+  local H = ns.FightHover
+  local s = H and H.state
+  if not (s and s.preview and s.cmd and s.cmd.ability) then return nil end
+  local name = L.abilityNames[s.cmd.ability] or s.cmd.ability
+  local p = s.preview
+  if p.kills[e.id] then return L.previewKill:format(name) end
+  local lines = {}
+  if p.damage[e.id] then
+    lines[#lines + 1] = L.previewHit:format(name, p.damage[e.id], p.fight.units[e.id].hp)
+  end
+  if p.frozen[e.id] then lines[#lines + 1] = L.previewFreeze:format(name) end
+  if p.intents[e.id] then
+    local after = p.fight.units[e.id]
+    local text = after and FP.IntentText(p.fight, after)
+    if text then lines[#lines + 1] = L.previewThen:format(text) end
+  end
+  if #lines == 0 then
+    if s.unit ~= e.id then return nil end
+    return L.previewNothing:format(name)
+  end
+  return table.concat(lines, " ")
 end
 
 -- Tab: the next living enemy after the current one, by acting order.
@@ -414,7 +456,11 @@ function FP.UpdatePanels()
     t.intent:SetText(FP.IntentText(f, e) or "")
     local o = e.intent and not e.intent.surprised and e.intent.order
     t.order:SetText(o and L.intentOrder:format(L.ordinals[o] or tostring(o)) or "")
+    local pt = FP.PreviewText(f, e)
+    t.preview:SetText(pt or "")
+    t.order:SetShown(pt == nil)
   end
+  t.preview:SetShown(e ~= nil)
 
   -- The Unraveling bar (D55): calm rounds left, then "Unraveling".
   local left = f and ns.Unraveling.CalmLeft(f)

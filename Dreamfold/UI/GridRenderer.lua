@@ -117,6 +117,11 @@ local function getUnit(n)
     u.pip:SetFrameLevel(u:GetFrameLevel() + 2)
     u.pip.icon = u.pip:CreateTexture(nil, "ARTWORK")
     u.pip.text = u.pip:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    -- Hover previews (CP4): the HP a hit would take, and a skull for a kill.
+    u.hpLoss = u:CreateTexture(nil, "OVERLAY", nil, 3)
+    u.hpLoss:SetColorTexture(1, 0.95, 0.6, 1)
+    u.kill = u:CreateTexture(nil, "OVERLAY", nil, 4)
+    u.kill:SetTexture(ns.Assets.Get("mark.kill"))
     units[n] = u
   end
   return u
@@ -414,8 +419,11 @@ GR.WASH = {
 }
 GR.WASH.target = { 0.35, 0.75, 1, 0.45 }  -- a valid target for the picked ability
 GR.WASH.area   = { 0.55, 0.85, 1, 0.35 }  -- the area a no-target ability hits (Frost Nova)
-GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo" }
-local PRIORITY = { "target", "area", "collapse", "bolt", "echo", "ends", "reach" }
+GR.WASH.threat = { 0.95, 0.2, 0.2, 0.2 }  -- a hovered enemy's threat zone (D84)
+GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be hit
+GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
+                 danger = "intent.attack" }
+local PRIORITY = { "target", "area", "danger", "collapse", "bolt", "echo", "ends", "threat", "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
@@ -457,6 +465,8 @@ function GR.FightMarks(fight)
   elseif p and p.kind == "echo" then
     m.echo[key(p.tile.x, p.tile.y)] = true
   end
+  local h = ns.FightHover and ns.FightHover.Marks() or {}
+  m.threat, m.danger = h.threat or {}, h.danger or {}
   return m
 end
 
@@ -489,22 +499,41 @@ local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "in
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
 function GR.DrawUnitExtras(u, size, info)
   if not info then
-    u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide()
+    u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide(); u.hpLoss:Hide(); u.kill:Hide()
     return
   end
+  local pv = info.preview
   local barH = math.max(3, math.floor(size * 0.08))
   local barW = size - 6
   u.hpBg:ClearAllPoints(); u.hpBg:SetPoint("BOTTOMLEFT", 3, 1); u.hpBg:SetSize(barW, barH); u.hpBg:Show()
-  local frac = info.maxHp > 0 and math.max(0, info.hp / info.maxHp) or 0
+  local after = math.max(0, info.hp - (pv and pv.damage or 0))
+  local frac = info.maxHp > 0 and after / info.maxHp or 0
   u.hpFill:ClearAllPoints(); u.hpFill:SetPoint("BOTTOMLEFT", 3, 1)
   u.hpFill:SetSize(math.max(1, barW * frac), barH)
   local col = info.friendly and RING.friendly or RING.hostile
   u.hpFill:SetColorTexture(col[1], col[2], col[3], 1)
   u.hpFill:SetShown(frac > 0)
+  -- A previewed hit: the HP it takes shows pale, after what's left.
+  local lost = info.maxHp > 0 and (info.hp - after) / info.maxHp or 0
+  if lost > 0 then
+    u.hpLoss:ClearAllPoints(); u.hpLoss:SetPoint("BOTTOMLEFT", 3 + barW * frac, 1)
+    u.hpLoss:SetSize(math.max(1, barW * lost), barH); u.hpLoss:Show()
+  else
+    u.hpLoss:Hide()
+  end
+  if pv and pv.kill then
+    local ks = math.floor(size * 0.5)
+    u.kill:ClearAllPoints(); u.kill:SetPoint("CENTER"); u.kill:SetSize(ks, ks); u.kill:Show()
+  else
+    u.kill:Hide()
+  end
 
   local b = u.badge
   local iconSize = math.floor(size * 0.38)
-  if info.intent then
+  local changedIntent = pv and pv.intent
+  if changedIntent then info.intent = changedIntent end
+  b:SetAlpha(info.badgeAlpha or 1)
+  if info.intent and not (pv and pv.kill) then
     b:ClearAllPoints(); b:SetPoint("BOTTOM", u, "TOP", 0, -math.floor(size * 0.2))
     b:SetSize(size, iconSize)
     b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(iconSize, iconSize)
@@ -513,12 +542,14 @@ function GR.DrawUnitExtras(u, size, info)
     b.order:SetText(info.intent.order and tostring(info.intent.order) or "")
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 1, 0)
     b.text:SetText(info.intent.damage and tostring(info.intent.damage) or "")
+    if changedIntent then b.text:SetTextColor(1, 1, 0.3) else b.text:SetTextColor(1, 1, 1) end
     b:Show()
   else
     b:Hide()
   end
 
   local p = u.pip
+  if pv and pv.frozen and not pv.kill then info.frozen = true end
   if info.frozen or (info.chill or 0) > 0 then
     local ps = math.floor(size * 0.3)
     p:ClearAllPoints(); p:SetPoint("BOTTOMLEFT", u, "BOTTOMLEFT", 0, barH + 1); p:SetSize(size, ps)
@@ -538,15 +569,20 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
   for _, u in ipairs(fight.units) do
     if not u.dead then
       n = n + 1
-      local info = { hp = u.hp, maxHp = u.maxHp, friendly = u.side == "friend" }
+      local H = ns.FightHover
+      local info = { hp = u.hp, maxHp = u.maxHp, friendly = u.side == "friend", preview = H and H.UnitPreview(u.id) }
+      local hitters, inspect = H and H.Hitters(), H and H.Inspecting()
       local over = GR.positions and GR.positions[u.id] -- enemy-phase playback (CP5)
       local x, y = over and over.x or u.x, over and over.y or u.y
       if u.side == "friend" then
+        if inspect then info.alpha = 0.35 end
         drawUnit(n, x, y, RING.friendly, playerPortrait, info)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
         if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
         info.alpha = u.echo and 0.65 or 1
+        if hitters and not hitters[u.id] then info.badgeAlpha = 0.3 end -- not a threat there
+        if inspect and inspect ~= u.id then info.alpha = info.alpha * 0.35 end -- Alt inspect
         local id = GR.DisplayFor(fight, u)
         drawUnit(n, x, y, u.tier ~= "normal" and RING.elite or RING.hostile, {
           key = id, fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,

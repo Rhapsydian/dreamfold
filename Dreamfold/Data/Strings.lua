@@ -113,6 +113,24 @@ ns.L = {
   unitMoveLeft   = "Move left: %d",
   unitClickHint  = "Click to Frostbolt it (Ice Lance if Frozen).",
 
+  -- Hover previews, threat zones and Alt inspect (UI/FightHover.lua; D70, D84)
+  dangerNone     = "Safe here: no enemy can hit you next turn.",
+  dangerTotal    = "Here you'd take %d damage next turn:",
+  dangerFrom     = "  %s: %d",
+  dangerOther    = "  The Unraveling: %d",
+  dangerDies     = "That would kill you.",
+  previewHit     = "%s: %d damage, %d HP left.",
+  previewKill    = "%s kills it.",
+  previewFreeze  = "%s freezes it.",
+  previewNothing = "%s: no damage.",
+  previewThen    = "Then: %s",
+  inspectHint    = "Hold Alt for details and its threat zone alone.",
+  inspectMelee   = "Move %d, hits for %d at reach %d.",
+  inspectCaster  = "Move %d, bolts for %d at range %d. Marks a tile one round ahead; step off it.",
+  inspectArmor   = "Armor %d: each hit on it does %d less.",
+  inspectFreeze  = "Freezes at %d Chill.",
+  inspectZone    = "Red tiles: everywhere it could hit next enemy phase.",
+
   -- YOU, TARGET and the Unraveling bar (UI/FightPanels.lua)
   specNames      = { frost = "Frost Mage" },
   barValue       = "%d / %d",

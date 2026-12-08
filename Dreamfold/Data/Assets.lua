@@ -58,6 +58,7 @@ ns.AssetData = {
   ["status.chill"]        = { "Interface\\ICONS\\Spell_Frost_FrostArmor02", "@Fallback" },
   ["status.frozen"]       = { "Interface\\ICONS\\Spell_Frost_FrozenCore", "@Fallback" },
   ["mark.collapse"]       = { "Interface\\ICONS\\Spell_Shadow_Twilight", "@Fallback" },
+  ["mark.kill"]           = { "Interface\\ICONS\\INV_Misc_Bone_HumanSkull_01", "@Fallback" },
   ["mark.echo"]           = { "Interface\\ICONS\\Spell_Shadow_Teleport", "@Fallback" },
 
   -- Last resorts, referenced directly by the resolver
