@@ -42,14 +42,15 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 
 | Type | Act 1 HP (main hits) | Hit (% of your HP) | Move |
 |---|---|---|---|
-| Brute | 3 | ~15% | 3 |
+| Brute | 2 (D82) | ~20% (D83) | 3 |
 | Skirmisher | 2 | ~8% | 4 |
-| Caster | 2 | ~12% (bolt) | 3 |
-| Swarmer | 1 | ~5% | 4 |
+| Caster | 2 | ~15% (bolt, D83) | 3 |
+| Swarmer | 1 | ~7% (D83) | 4 |
 | Warden | 4 | ~10% | 2 |
 | Echo | 2 | mirrors your action | 3 |
 
-- **A normal act 1 fight** (2–3 enemies) takes about 5–7 hits to clear and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
+- **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 16 HP / 12 damage, Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. The other three types are still the review's first guesses.
+- **A normal act 1 fight** (2–3 enemies) takes about 4–5 hits to clear and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
 - **Each act adds about 25%** to HP and damage, plus the next rank's trick.
 - **2×2 units** path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. Boss rooms are built with corridors at least 2 tiles wide (D66).
 - **Echoes and the Fallen Delver** use the same single `Game/` judgement as every other enemy. When an Echo copies one of your abilities, its intent shows *your* ability's icon (D66).

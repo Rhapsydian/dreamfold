@@ -129,6 +129,8 @@ The hero enters at 48/60 HP. There are four enemies:
 **Rounds 8–10**
 - Two Frostbolts on the Caster (16 damage), then Ice Lance finishes it. It isn't Frozen yet, so there's no Shatter, but 4 damage is enough.
 
+> **Retuned in M3 (D82, D83):** the Brute now has 16 HP and hits for 12, the Caster bolts for 9 and Swarmers bite for 4. The walkthrough below keeps its original numbers as the record of how the tuning target was found; the headless sim (`Tools/sim.lua`) is now the reference for how fights actually play.
+
 **An honest tally (corrected after the design review):**
 - The fight takes **about 10 rounds** and costs **about 20 HP and three-quarters of your mana.**
 - That's **far over the target** (3–5 rounds for a normal fight, D56), and it runs past the Unraveling's 6 calm rounds.

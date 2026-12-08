@@ -28,7 +28,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 - **Phased rounds (D51):** each round is **your phase** (the hero, then the pet), then **the enemy phase.** Enemies act in a fixed order, shown as small numbers on their intents.
 - **You always act first.** An ambush from stealth or from unseen leaves the enemies **Surprised**, so they skip their first phase.
 - **Each turn has three slots:**
-  - **Move:** up to 4 tiles. That's the base for **every spec**; specs differ through abilities and talents.
+  - **Move:** up to 4 tiles, spent in any pieces before, between or after the other slots (D80). That's the base for **every spec**; specs differ through abilities and talents.
   - **Action:** the main ability or attack.
   - **Instant:** a second, smaller ability. Instants are what WoW players know as **off-GCD** abilities. Trinkets, belt consumables and spec abilities like Blink or Presence of Mind use this slot.
 - The turn tracker shows three pips: `Move ▸ Action ▸ Instant`. Every tooltip says which slot an ability uses.
@@ -76,6 +76,11 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 - **Bosses have no calm timer.** Their three phases are their escalation.
 - **It should rarely fire in a fight played well.** It's there for stalling and slow play, so fight tuning aims to finish before the calm runs out (see Encounters).
 - Twists and ascension tiers can shorten the calm stretch.
+- **As built in M3 (D81):** each effect is announced at the start of your phase and fires at the end of that round. They alternate and grow: collapse 1 tile, echo, collapse 2, echo, collapse 3, and so on.
+  - **Collapse:** marked tiles near the hero become void (impassable, but see-through). A unit still on one takes 25% of its max HP and is shunted to the nearest free tile.
+  - **Echo:** a Swarmer-strength enemy appears on a marked tile away from you.
+  - The biome mechanic speeding up arrives with the biomes (M4).
+- **Casters' bolts hit whoever stands on the marked tile,** enemies included, so a bolt can be baited onto an ally (a call made while building M3).
 
 ## Encounters
 
@@ -130,8 +135,8 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 - **On the grid, creatures are static portraits** (D1). Live models appear only in panels.
 - Ranks, base stats, biome rosters and bosses are in [enemies.md](enemies.md).
 
-## Still open
+## Settled in M3, and still open
 
-- Whether Move can be split around the Action.
-- Reactions (opportunity attacks, counters), if any.
-- Fleeing.
+- ~~Whether Move can be split around the Action~~ → yes (D80).
+- ~~Reactions (opportunity attacks, counters)~~ → none in v1: moving past an enemy is always safe, which keeps intent the only thing to read.
+- **Still open:** fleeing, as a possible later spec tool.

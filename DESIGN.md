@@ -400,9 +400,8 @@ Dreamfold/            -- the add-on: exactly what ships
   Data/
     Strings.lua       -- all player-facing text (D70)
     Assets.lua        -- asset registry: key → { candidates..., "@Bundled" }; ns.CreatureData display IDs
-    Specs/            -- one file per spec
-    Abilities/        -- ability definitions
-    Monsters.lua
+    Specs/            -- one file per spec: kit structure and the ability definitions (M3: FrostMage.lua)
+    Monsters.lua      -- monster types and encounter groups (M3)
     Biomes.lua
     Items.lua
     Logs.lua          -- Experiment Log text
@@ -412,10 +411,10 @@ Dreamfold/            -- the add-on: exactly what ships
     MapGen.lua        -- floor layout, doorways, side-room kinds, enemy spots (M2)
     FOV.lua           -- line of sight and D77 lighting (M2)
     Pathfinding.lua   -- A* on grid, 8 directions, no corner cutting (M2)
-    Turn.lua          -- turn loop, initiative
-    Combat.lua
-    AI.lua            -- archetype behaviors; uses the same outcome preview as the UI (D63)
-    Unraveling.lua    -- per-fight instability (D47)
+    Combat.lua        -- plain-data fight state, commands (Do), Preview, damage and status (M3)
+    AI.lua            -- intents from the real enemy phase played on a clone: one judgement (D63) (M3)
+    Turn.lua          -- phased rounds, slots, regen, cooldowns, Surprised (D51) (M3)
+    Unraveling.lua    -- per-fight instability (D47, D81) (M3)
   UI/
     MainFrame.lua
     GridRenderer.lua  -- pooled cell viewport on one canvas, camera glide (M2)
@@ -493,7 +492,7 @@ A separate dev-only add-on (`Tools/AssetProbe/`, linked into the Forever AddOns 
 | M0b | **Asset probe, round 2** (planned, **runs just before M4**, D74) | Ground tiles and creatures for the new biomes, nightmare-themed creatures, boss portraits (Moroes, Attumen, the Dragons of Nightmare) with fallbacks, and the render cost of desaturate-and-tint for the Mana Rift ([enemies.md](docs/design/enemies.md#for-the-second-probe-round)); plus a dressed player model (try on), sleep and stand animations for the waking screens, and Hub portraits ([hub-and-story.md](docs/design/hub-and-story.md#for-the-m0b-probe)) |
 | M1 | **Skeleton** ✅ 2026-12-07 | `Dreamfold/` add-on folder and junction; TOC; `/dreamfold`; an empty §10.1 layout shell (movable, resizable, Classic frame art through the registry); `DreamfoldDB` and the account-wide `DreamfoldRunDB` (D70) with `schemaVersion` and a migration chain; the mirror-layout setting (D55); auto-pause on combat with the "paused" button; first registry keys and `check_assets.lua`; test runner with migration and resolver tests |
 | M2 | **Grid & exploring** ✅ 2026-12-07 | A compact generated floor (a required path plus side rooms with door icons; fight rooms at most 15×11), 40 px tiles with the layer rules and UI scale (D67), FOV, free click-to-move and keyboard movement, camera; Vault of Echoes textures |
-| M3 | **Combat core** | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
+| M3 | **Combat core** (engine ✅ 2026-12-08; the fight UI is next) | Frost Mage's 4 starting abilities; Move + Action + Instant turns; Chill and Frozen; full intent with outcome preview, telegraph locks and live intent updates; 3 types at rank I; **the Unraveling**; per-fight seeds; death; HP carry-over; fight-scoped healing and Resolve. First `Game/` tests, the seed-replay test, `Data/Balance.lua` and the **headless fight sim** (D63) |
 | M4 | **The one-act slice** (D48, D74) | 3 Vault floors with route doors (a few rewards and twists), the Vault's furniture mechanic, chest and vendor side rooms, and the Vault boss (2×2 support); **all 6 shared types at rank I** and 1 Vault elite; talent tiers T1–T2 with the talent-pick UI; HP, ration and Unraveling UI; **minimal versions** of the rest site (Rest, Temper on basic tiers, Forage), one vendor with a fixed stock, Camping with Warm Glow only, gold, and a handful of Reveries and items; the waking death and victory screens; the teaching floor and Merrow's hints (D71); animation speeds, Move undo and the End Turn safety (D72); save and resume, with the optional Save & continue button (D68); a bare-bones Slumbering Gate. The **full-run sim** tunes the numbers first (D63). **Then a playtest, on real flight paths, before widening** |
 | M5 | **Items & economy** | Full gear quality with dormant Epic effects, Temper, Legendaries and the Heart Ember; trinkets; utility consumables, belt and 6-slot bag; vendors and their services; Reveries pools and boss relic picks; shrines and chests ([rooms.md](docs/design/rooms.md), [progression.md](docs/design/progression.md)) |
 | M6 | **Hub, meta & events** | The full Slumbering Gate (stations, the player model, Merrow's lines); Lucidity unlocks, talent-option unlocks, camp-feature blueprints and campfire tiers; run history and a basic Bestiary; the dream-echo event framework and first events; a full 3-act run with T1–T6, and a **timed full-run playtest** against the 30–45 minute target (D74) ([hub-and-story.md](docs/design/hub-and-story.md)) |
@@ -629,6 +628,15 @@ M2 build decisions, settled live on 2026-12-07:
 | D77 | **How much of a room you see** | A room lights whole only while you stand on its doorway or inside it. Elsewhere, including corridors and glimpses diagonally through a door, you see true line of sight within 4 tiles. Explored tiles stay dimmed. The Darkness twist is a 3-tile radius with no whole-room lighting. | Rooms read as a whole and fights start on the threshold (D52), so the room is fully known before you commit. The first version lit a room whenever its doorway was in sight, which showed rooms from angles you shouldn't see into. |
 | D78 | **Vault of Echoes art for now** | The verified outdoor set: Duskwood cobblestone floor (187071), cobblestone path for corridors (187072), and rock base for walls (187095) darkened to (0.55, 0.55, 0.6), under the soft grid at 60%. All registry keys ending in a bundled fallback. | Ships M2 on verified assets; a later asset probe swaps them in one line each. |
 | D79 | **How the camera moves** | It keeps the middle-third dead zone but glides to the new spot over 0.4 s with an ease-out, instead of jumping. Click-walking is 0.14 s per tile. | A jump was jarring; 0.25 s and 0.08 s per tile both felt too fast in client. |
+
+M3 build decisions, settled live on 2026-12-08:
+
+| # | Question | Outcome | Why |
+|---|---|---|---|
+| D80 | **Can Move be split around the Action?** | **Yes:** Move is a 4-tile budget spent in any pieces, before, between or after the Action and the Instant. Undo (D72) covers only the steps since your last Action or Instant. | Allows "step in, Frost Nova, step out" plays; cheap to build, and undo stays honest because an Action locks in what came before it. |
+| D81 | **What the Unraveling does in M3** | After the calm rounds, one effect per round, announced at the start of your phase and fired at the end of the round, alternating and growing: **collapse** 1, 2, 3+ tiles near the hero (void: impassable, see-through; a unit caught on one takes 25% of its max HP and is shunted to the nearest free tile) and **echo** (a Swarmer-strength enemy on a marked tile away from you). The biome mechanic speeding up waits for M4. | Collapses squeeze a staller's space and echoes add pressure, both readable a round ahead. Picks come from the fight's own seed, so fights still replay. |
+| D82 | **Fight length** (sim tuning) | **The Brute becomes a 2-hit enemy** (16 HP) instead of 3, amending D62's table. | One damaging Action per round means rounds track total hits: with a 3-hit Brute, Brute + Caster + Swarmer took 6 rounds and only ~75% of fights fit 3–5. With 2 hits, 96% do (mean 3.9). |
+| D83 | **HP loss** (sim tuning) | Rank I hits are **12 / 9 / 4** (Brute / Caster / Swarmer, about 20 / 15 / 7% of your HP). The 15–25% "played well" target is read as a **band between the sim's bots**: the Basic bot (never dodges) wins 95%+ and loses at most 50%, the Good bot (1-ply search through Preview) wins every fight and loses at most 25%. | With full intent, Blink and Nova, a perfect-information bot dodges almost everything (~5% HP lost at any damage level), so damage numbers move only the Basic bot. A skilled human sits between the two. Whether rank I is too avoidable is the M4 playtest's question; run-level targets are open ([open-questions.md](docs/design/open-questions.md#6-run-level-balance-targets-open)). |
 
 ---
 

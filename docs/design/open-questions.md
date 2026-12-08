@@ -1,6 +1,6 @@
 # Open questions (from the design review, 2026-12-07)
 
-A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Nothing here is open now. Mark items resolved as they're decided, with a link to the decision.
+A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; section 6 was raised on 2026-12-08 and is open. Mark items resolved as they're decided, with a link to the decision.
 
 ## 1. Blocks building: all resolved 2026-12-07
 
@@ -40,3 +40,18 @@ A deep review of every design doc: an independent read plus a session read. The 
 - ~~The M4 slice depends on M5 and M6 pieces~~ and ~~M4's unlisted needs~~ → **D74:** M4 is an explicit list of minimal versions, and M0b runs just before it.
 - ~~A timed full-run playtest~~ → joins M6's "done when" (D74).
 - ~~The Bestiary and the tank and healer prototypes~~ → a basic Bestiary moves to M6; the prototypes become a post-v1 item (D74).
+
+## 6. Run-level balance targets: open
+
+Raised on 2026-12-08, after the M3 fight sim; settle it at the start of M4.
+
+The M3 fight sim tunes single fights (D82, D83), but no doc says how often a **run** should be won, so M4's full-run sim (D63) would have nothing to tune toward. Single fights are meant to be won: the threat is attrition across fights (D20), since HP carries over and rations are the only healing. The M3 numbers show why fight-level win rates mislead:
+
+- the Basic bot wins 96% of fights but loses about 40% HP in each, so it would likely die in the second or third fight of a run;
+- the Good bot loses about 5% per fight and could clear an act without a ration. Rank I may be too avoidable for skilled play, which damage numbers can't fix ([D83](../../DESIGN.md#13-decisions)).
+
+To decide live once the full-run sim exists, against real numbers. Starting suggestions only:
+
+- the Basic bot clears act 1 about 30–50% of the time;
+- the Good bot clears act 1 about 90% of the time, using 1–2 rations;
+- what levers close the gap if the Good bot finds act 1 trivial (the Vault's furniture mechanic, the elite, group makeup, enemies that are harder to dodge).
