@@ -27,10 +27,12 @@ ns.Balance = {
     blink     = { cost = 15, range = 4, cooldown = 3 },
   },
 
-  -- Enemies, rank I (act 1), by type
+  -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):
+  -- the Brute is a 2-hit enemy so normal fights land in 3-5 rounds; hits are about
+  -- 20% / 15% / 7% of the hero's HP.
   monsters = {
-    brute   = { hp = 24, damage = 9, move = 3, reach = 1 },
-    caster  = { hp = 16, damage = 7, move = 3, range = 6 },
-    swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
+    brute   = { hp = 16, damage = 12, move = 3, reach = 1 },
+    caster  = { hp = 16, damage = 9,  move = 3, range = 6 },
+    swarmer = { hp = 8,  damage = 4,  move = 4, reach = 1 },
   },
 }

@@ -6,6 +6,13 @@ local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/Fro
   "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/Combat.lua", "Game/Turn.lua")
 local C, Turn = ns.Combat, ns.Turn
 
+-- Rules tests use fixed numbers, so tuning Data/Balance.lua never breaks them.
+ns.Balance.monsters = {
+  brute   = { hp = 24, damage = 9, move = 3, reach = 1 },
+  caster  = { hp = 16, damage = 7, move = 3, range = 6 },
+  swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
+}
+
 -- A 10x8 arena at (2, 2) with the hero at (3, 5); enemies as { kind, x, y, tier }.
 local function fight(enemies, opts)
   opts = opts or {}

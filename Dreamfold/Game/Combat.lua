@@ -11,6 +11,8 @@
 --   void    { [key] = true }    collapsed tiles (D81): impassable, don't block sight
 --   rng     { s1, s2 }          the fight's own RNG state (per-fight seed)
 --   surprised  true while enemies skip their first phase (D51)
+--   quiet      set on the sim bots' search clones: skips the live intent refresh, which only
+--              feeds the display (enemy turns recompute their plans when they act)
 --   units   { unit... }         index = unit id; the dead stay in the list
 -- }
 -- unit = {
@@ -247,7 +249,7 @@ function Combat.MoveTo(fight, uid, x, y)
   u.x, u.y = x, y
   u.moveLeft = u.moveLeft - #path
   local events = { { type = "move", unit = u.id, path = path } }
-  if ns.AI then ns.AI.Refresh(fight, events) end
+  if ns.AI and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end
 
@@ -270,7 +272,7 @@ function Combat.UndoMove(fight, uid)
   u.x, u.y, u.moveLeft = u.undo.x, u.undo.y, u.undo.moveLeft
   u.undo = nil
   local events = { { type = "undo", unit = u.id } }
-  if ns.AI then ns.AI.Refresh(fight, events) end
+  if ns.AI and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end
 
@@ -349,7 +351,7 @@ function Combat.Use(fight, uid, id, target)
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }
   handlers[id](fight, u, bal, target, events)
-  if ns.AI and fight.phase == "player" then ns.AI.Refresh(fight, events) end
+  if ns.AI and fight.phase == "player" and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end
 
