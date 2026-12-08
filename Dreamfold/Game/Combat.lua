@@ -1,0 +1,354 @@
+-- The fight engine (combat.md, frost-mage.md). Pure Lua, no WoW API.
+--
+-- A fight is PLAIN DATA (no functions or metatables), so it saves with the run as
+-- run.fight and clones cheaply for previews (D70). Everything here is a function over it.
+--
+-- fight = {
+--   kind    "normal" | "elite" | "boss"
+--   round   1, 2, ...           phase "player" | "enemy" | "won" | "lost"
+--   arena   { x, y, w, h }      the room interior, in floor coordinates
+--   blocked { [key] = true }    props and pillars: impassable, block sight
+--   void    { [key] = true }    collapsed tiles (D81): impassable, don't block sight
+--   rng     { s1, s2 }          the fight's own RNG state (per-fight seed)
+--   surprised  true while enemies skip their first phase (D51)
+--   units   { unit... }         index = unit id; the dead stay in the list
+-- }
+-- unit = {
+--   id, side = "friend" | "enemy", kind (spec id or monster id), tier "normal"|"elite"|"boss"
+--   x, y, hp, maxHp, ceiling (D54), armor, dead
+--   friends: mana, maxMana, cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
+--            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
+--   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua)
+-- }
+--
+-- Commands return true, events or false, reason. Events are { type = ..., ... } tables for
+-- the UI and the combat log: move, blink, damage, chill, frozen, shatter, heal, death, won, lost.
+
+local ADDON, ns = ...
+
+local Combat = {}
+ns.Combat = Combat
+
+local function B() return ns.Balance end
+
+function Combat.Key(x, y) return y * 1000 + x end
+local key = Combat.Key
+
+function Combat.Dist(ax, ay, bx, by)
+  return math.max(math.abs(ax - bx), math.abs(ay - by))
+end
+
+---------------------------------------------------------------------------
+-- Building a fight
+---------------------------------------------------------------------------
+
+-- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, seed, surprised,
+--          heroes = { { spec = "frost", x, y, hp } ... },
+--          enemies = { { kind = "brute", x, y, tier } ... } }
+function Combat.New(spec)
+  local fight = {
+    kind = spec.kind or "normal", round = 1, phase = "player",
+    arena = { x = spec.arena.x, y = spec.arena.y, w = spec.arena.w, h = spec.arena.h },
+    blocked = {}, void = {}, units = {},
+    rng = ns.RNG.new(spec.seed or 1):state(),
+    surprised = spec.surprised or nil,
+  }
+  for _, b in ipairs(spec.blocked or {}) do fight.blocked[key(b.x or b[1], b.y or b[2])] = true end
+  for _, h in ipairs(spec.heroes or {}) do Combat.AddHero(fight, h) end
+  for _, e in ipairs(spec.enemies or {}) do Combat.AddEnemy(fight, e) end
+  if ns.Turn then ns.Turn.StartPlayerPhase(fight, {}) end
+  return fight
+end
+
+function Combat.AddHero(fight, h)
+  local stats = B().heroes[h.spec]
+  local u = {
+    id = #fight.units + 1, side = "friend", kind = h.spec, tier = "normal",
+    x = h.x, y = h.y, maxHp = h.maxHp or stats.hp, armor = h.armor or 0,
+    mana = stats.mana, maxMana = stats.mana, cd = {},
+    moveLeft = B().move, action = false, instant = false,
+  }
+  u.hp = h.hp or u.maxHp
+  u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
+  fight.units[u.id] = u
+  return u
+end
+
+function Combat.AddEnemy(fight, e)
+  local stats = B().monsters[e.kind]
+  local u = {
+    id = #fight.units + 1, side = "enemy", kind = e.kind, tier = e.tier or "normal",
+    x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
+    chill = 0, frozen = false, resolveAdd = 0, echo = e.echo or nil,
+  }
+  u.hp, u.ceiling = u.maxHp, u.maxHp
+  fight.units[u.id] = u
+  return u
+end
+
+-- A deep copy of plain data: previews and the sim work on clones (D70).
+function Combat.Clone(t)
+  if type(t) ~= "table" then return t end
+  local c = {}
+  for k, v in pairs(t) do c[k] = Combat.Clone(v) end
+  return c
+end
+
+---------------------------------------------------------------------------
+-- Queries
+---------------------------------------------------------------------------
+
+function Combat.Living(fight, side)
+  local list = {}
+  for _, u in ipairs(fight.units) do
+    if not u.dead and (side == nil or u.side == side) then list[#list + 1] = u end
+  end
+  return list
+end
+
+function Combat.Hero(fight)
+  for _, u in ipairs(fight.units) do
+    if u.side == "friend" then return u end
+  end
+end
+
+function Combat.UnitAt(fight, x, y)
+  for _, u in ipairs(fight.units) do
+    if not u.dead and u.x == x and u.y == y then return u end
+  end
+end
+
+function Combat.InArena(fight, x, y)
+  local a = fight.arena
+  return x >= a.x and y >= a.y and x < a.x + a.w and y < a.y + a.h
+end
+
+-- Ground you could stand on (ignoring units).
+function Combat.Open(fight, x, y)
+  local k = key(x, y)
+  return Combat.InArena(fight, x, y) and not fight.blocked[k] and not fight.void[k]
+end
+
+-- Ground nobody stands on.
+function Combat.Free(fight, x, y)
+  return Combat.Open(fight, x, y) and Combat.UnitAt(fight, x, y) == nil
+end
+
+-- Line of sight (D49): center to center; props block, units and void don't.
+function Combat.LOS(fight, x0, y0, x1, y1)
+  return ns.FOV.LineOfSightWith(function(x, y)
+    return not Combat.InArena(fight, x, y) or fight.blocked[key(x, y)] == true
+  end, x0, y0, x1, y1)
+end
+
+-- Chill needed to freeze this unit (D27, D53).
+function Combat.FreezeAt(u)
+  local r = B().resolve[u.tier]
+  if r then return r + (u.resolveAdd or 0) end
+  return B().freezeAt
+end
+
+-- A unit's Move this turn: the base, less 1 per Chill stack; 0 while Frozen (D27).
+function Combat.MoveOf(u)
+  if u.frozen then return 0 end
+  local base = u.side == "friend" and B().move or B().monsters[u.kind].move
+  return math.max(0, base - (u.chill or 0))
+end
+
+-- A path for unit u to (x, y) over free tiles (D49), or nil.
+function Combat.PathFor(fight, u, x, y)
+  local function passable(px, py)
+    if px == u.x and py == u.y then return true end
+    return Combat.Free(fight, px, py)
+  end
+  local a = fight.arena
+  return ns.Pathfinding.Find(passable, a.x + a.w + 2, u.x, u.y, x, y, 2000)
+end
+
+---------------------------------------------------------------------------
+-- Effects
+---------------------------------------------------------------------------
+
+local function checkEnd(fight, events)
+  if fight.phase == "won" or fight.phase == "lost" then return end
+  if #Combat.Living(fight, "friend") == 0 then
+    fight.phase = "lost"
+    events[#events + 1] = { type = "lost" }
+  elseif #Combat.Living(fight, "enemy") == 0 then
+    fight.phase = "won"
+    events[#events + 1] = { type = "won" }
+  end
+end
+Combat.CheckEnd = checkEnd
+
+-- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log.
+function Combat.Damage(fight, u, amount, events, opts)
+  if u.dead then return 0 end
+  local dealt = math.max(0, amount - (u.armor or 0))
+  dealt = math.min(dealt, u.hp)
+  u.hp = u.hp - dealt
+  events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
+                          source = opts and opts.source or nil }
+  if u.hp <= 0 then
+    u.dead = true
+    u.frozen, u.intent = false, nil
+    events[#events + 1] = { type = "death", unit = u.id }
+    checkEnd(fight, events)
+  end
+  return dealt
+end
+
+-- Ability heals stop at the fight's ceiling (D54).
+function Combat.Heal(fight, u, amount, events)
+  if u.dead then return 0 end
+  local room = math.max(0, math.min(u.ceiling, u.maxHp) - u.hp)
+  local healed = math.min(amount, room)
+  u.hp = u.hp + healed
+  events[#events + 1] = { type = "heal", unit = u.id, amount = healed }
+  return healed
+end
+
+function Combat.Freeze(fight, u, events)
+  if u.dead then return end
+  u.frozen, u.chill = true, 0
+  if B().resolve[u.tier] then u.resolveAdd = (u.resolveAdd or 0) + 1 end -- D53
+  events[#events + 1] = { type = "frozen", unit = u.id }
+end
+
+-- Each stack is -1 Move; at the threshold the unit freezes and the stacks clear (D27).
+function Combat.AddChill(fight, u, n, events)
+  if u.dead or u.side ~= "enemy" then return end
+  if u.frozen then return end -- Frozen already; stacks would only be cleared again
+  u.chill = (u.chill or 0) + n
+  events[#events + 1] = { type = "chill", unit = u.id, stacks = u.chill }
+  if u.chill >= Combat.FreezeAt(u) then Combat.Freeze(fight, u, events) end
+end
+
+---------------------------------------------------------------------------
+-- Commands
+---------------------------------------------------------------------------
+
+local function actor(fight, uid)
+  local u = uid and fight.units[uid] or Combat.Hero(fight)
+  if not u or u.dead or u.side ~= "friend" then return nil, "actor" end
+  if fight.phase ~= "player" then return nil, "phase" end
+  return u
+end
+
+-- Walks toward (x, y) along a path of free tiles, spending Move (D80: any number of pieces).
+function Combat.MoveTo(fight, uid, x, y)
+  local u, why = actor(fight, uid)
+  if not u then return false, why end
+  if x == u.x and y == u.y then return false, "here" end
+  local path = Combat.PathFor(fight, u, x, y)
+  if not path then return false, "blocked" end
+  if #path > u.moveLeft then return false, "far" end
+  u.undo = u.undo or { x = u.x, y = u.y, moveLeft = u.moveLeft }
+  u.x, u.y = x, y
+  u.moveLeft = u.moveLeft - #path
+  local events = { { type = "move", unit = u.id, path = path } }
+  if ns.AI then ns.AI.Refresh(fight, events) end
+  return true, events
+end
+
+-- One step by (dx, dy): the keyboard's move.
+function Combat.Step(fight, uid, dx, dy)
+  local u, why = actor(fight, uid)
+  if not u then return false, why end
+  if not ns.Pathfinding.CanStep(function(px, py) return Combat.Free(fight, px, py) end, u.x, u.y, dx, dy) then
+    return false, "blocked"
+  end
+  return Combat.MoveTo(fight, u.id, u.x + dx, u.y + dy)
+end
+
+-- Undoes the steps since the last Action or Instant (D72, D80).
+function Combat.UndoMove(fight, uid)
+  local u, why = actor(fight, uid)
+  if not u then return false, why end
+  if not u.undo then return false, "nothing" end
+  if not Combat.Free(fight, u.undo.x, u.undo.y) then return false, "blocked" end
+  u.x, u.y, u.moveLeft = u.undo.x, u.undo.y, u.undo.moveLeft
+  u.undo = nil
+  local events = { { type = "undo", unit = u.id } }
+  if ns.AI then ns.AI.Refresh(fight, events) end
+  return true, events
+end
+
+-- Can unit uid use ability id on target now? target: a unit id ("enemy"), {x, y} ("tile").
+function Combat.CanUse(fight, uid, id, target)
+  local u, why = actor(fight, uid)
+  if not u then return false, why end
+  local ab, bal = ns.Abilities[id], B().abilities[id]
+  if not ab or not bal then return false, "ability" end
+  if u[ab.slot] then return false, "slot" end
+  if (u.cd[id] or 0) > 0 then return false, "cooldown" end
+  if u.mana < (bal.cost or 0) then return false, "mana" end
+  if ab.target == "enemy" then
+    local t = fight.units[target]
+    if not t or t.dead or t.side ~= "enemy" then return false, "target" end
+    if Combat.Dist(u.x, u.y, t.x, t.y) > bal.range then return false, "range" end
+    if not Combat.LOS(fight, u.x, u.y, t.x, t.y) then return false, "los" end
+  elseif ab.target == "tile" then
+    if type(target) ~= "table" then return false, "target" end
+    if not Combat.Free(fight, target.x, target.y) then return false, "target" end
+    if Combat.Dist(u.x, u.y, target.x, target.y) > bal.range then return false, "range" end
+    if not Combat.LOS(fight, u.x, u.y, target.x, target.y) then return false, "los" end
+  end
+  return true
+end
+
+local handlers = {}
+
+handlers.frostbolt = function(fight, u, bal, target, events)
+  local t = fight.units[target]
+  Combat.Damage(fight, t, bal.damage, events, { source = u.id })
+  Combat.AddChill(fight, t, bal.chill, events)
+end
+
+-- Against a Frozen target: Shatter for xN, consuming Frozen (D27).
+handlers.icelance = function(fight, u, bal, target, events)
+  local t = fight.units[target]
+  if t.frozen then
+    t.frozen = false
+    events[#events + 1] = { type = "shatter", unit = t.id }
+    Combat.Damage(fight, t, bal.damage * bal.shatter, events, { shatter = true, source = u.id })
+  else
+    Combat.Damage(fight, t, bal.damage, events, { source = u.id })
+  end
+end
+
+-- Freezes every adjacent enemy outright; elites and bosses take Chill instead (D53).
+handlers.frostnova = function(fight, u, bal, target, events)
+  for _, t in ipairs(Combat.Living(fight, "enemy")) do
+    if Combat.Dist(u.x, u.y, t.x, t.y) == 1 then
+      Combat.Damage(fight, t, bal.damage, events, { source = u.id })
+      if not t.dead then
+        if B().resolve[t.tier] then
+          Combat.AddChill(fight, t, B().novaResolveChill, events)
+        else
+          Combat.Freeze(fight, t, events)
+        end
+      end
+    end
+  end
+end
+
+handlers.blink = function(fight, u, bal, target, events)
+  events[#events + 1] = { type = "blink", unit = u.id, from = { x = u.x, y = u.y }, to = { x = target.x, y = target.y } }
+  u.x, u.y = target.x, target.y
+end
+
+function Combat.Use(fight, uid, id, target)
+  local okUse, why = Combat.CanUse(fight, uid, id, target)
+  if not okUse then return false, why end
+  local u = uid and fight.units[uid] or Combat.Hero(fight)
+  local ab, bal = ns.Abilities[id], B().abilities[id]
+  u.mana = u.mana - (bal.cost or 0)
+  u[ab.slot] = true
+  if bal.cooldown then u.cd[id] = bal.cooldown end
+  u.undo = nil -- D72: an Action or Instant locks in the Move before it
+  local events = { { type = "use", unit = u.id, ability = id, target = target } }
+  handlers[id](fight, u, bal, target, events)
+  if ns.AI and fight.phase == "player" then ns.AI.Refresh(fight, events) end
+  return true, events
+end

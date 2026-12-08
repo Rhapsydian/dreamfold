@@ -1,0 +1,36 @@
+-- Every tuning number in one table (D63). The headless sim (Tools/sim.lua) sweeps these,
+-- so game code reads them at use time and never copies them at load.
+--
+-- Enemy numbers come from D62's relative units (enemies.md): HP in Frostbolt hits, damage as
+-- a share of the hero's HP. All of it is placeholder until the sim and the M4 playtest.
+
+local ADDON, ns = ...
+
+ns.Balance = {
+  -- Shared rules
+  move = 4,                 -- every spec's Move (combat.md)
+  freezeAt = 3,             -- Chill stacks that freeze a normal enemy (D27)
+  resolve = { elite = 4, boss = 5 }, -- Chill to freeze elites and bosses; +1 per freeze (D53)
+  novaResolveChill = 2,     -- Frost Nova adds this much Chill to elites and bosses instead
+  calm = { normal = 6, elite = 8 }, -- Unraveling calm rounds (D56); bosses have none
+
+  -- Heroes, by spec id
+  heroes = {
+    frost = { hp = 60, mana = 100, regen = 5 },
+  },
+
+  -- Abilities, by id (structure lives in Data/Specs/)
+  abilities = {
+    frostbolt = { cost = 10, range = 6, damage = 8, chill = 1 },
+    icelance  = { cost = 8, range = 6, damage = 4, shatter = 4 },
+    frostnova = { cost = 20, damage = 3, cooldown = 4 },
+    blink     = { cost = 15, range = 4, cooldown = 3 },
+  },
+
+  -- Enemies, rank I (act 1), by type
+  monsters = {
+    brute   = { hp = 24, damage = 9, move = 3, reach = 1 },
+    caster  = { hp = 16, damage = 7, move = 3, range = 6 },
+    swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
+  },
+}

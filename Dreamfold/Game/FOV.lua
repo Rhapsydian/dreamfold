@@ -24,7 +24,8 @@ end
 -- True if the straight line between the two tile centers is clear. The line is sampled
 -- finely and every tile it passes through (except the two ends) must be see-through.
 -- Lines that run exactly through a corner between two tiles pass if either side is open.
-function FOV.LineOfSight(floor, x0, y0, x1, y1)
+-- opaque(x, y) -> bool says which tiles block; fights pass their own (Game/Combat.lua).
+function FOV.LineOfSightWith(opaque, x0, y0, x1, y1)
   local dx, dy = x1 - x0, y1 - y0
   local steps = math.max(math.abs(dx), math.abs(dy)) * 4
   if steps == 0 then return true end
@@ -36,13 +37,17 @@ function FOV.LineOfSight(floor, x0, y0, x1, y1)
     local ya, yb = math.floor(fy + 0.5), math.ceil(fy - 0.5)
     local function blocks(x, y)
       if (x == x0 and y == y0) or (x == x1 and y == y1) then return false end
-      return opaque(floor, x, y)
+      return opaque(x, y)
     end
     if blocks(xa, ya) and blocks(xb, yb) and blocks(xa, yb) and blocks(xb, ya) then
       return false
     end
   end
   return true
+end
+
+function FOV.LineOfSight(floor, x0, y0, x1, y1)
+  return FOV.LineOfSightWith(function(x, y) return opaque(floor, x, y) end, x0, y0, x1, y1)
 end
 
 -- Every tile of a room: interior plus wall ring, cached on the room.
