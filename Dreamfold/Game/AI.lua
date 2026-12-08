@@ -8,12 +8,14 @@
 -- What intents lock onto (D50):
 --   melee ("attack" / "move")  locks onto a unit: it moves toward you on its turn and hits
 --                              if you're within its Move plus reach
---   caster ("bolt")            locks a TILE when announced; moving off it dodges the bolt.
---                              Whoever stands there when it fires is hit, friend or foe
---                              ("if a tile is marked, it gets hit").
+--   caster ("bolt")            locks its TARGET and that target's tile when announced. It
+--                              hits the target if it's within `track` of the tile when it
+--                              fires (D85, a 3x3 zone at track 1); otherwise it fizzles.
+--                              It never hits anyone else.
 --
 -- unit.intent = { kind = "attack"|"move"|"bolt"|"idle", order, target (unit id),
---                 damage, dest = {x,y} (where it ends up), tile = {x,y} (bolt), path }
+--                 damage, dest = {x,y} (where it ends up), tile = {x,y} (bolt),
+--                 track (bolt radius), path }
 
 local ADDON, ns = ...
 
@@ -26,6 +28,13 @@ local key = Combat.Key
 
 local function stats(e) return ns.Balance.monsters[e.kind] end
 local function archetype(e) return ns.Monsters[e.kind].archetype end
+
+-- An enemy spell's number: the monster's own override first, then the spell's default (D85).
+function AI.SpellStat(e, spell, stat)
+  local own = ns.Balance.monsters[e.kind][spell]
+  if own and own[stat] ~= nil then return own[stat] end
+  return ns.Balance.enemySpells[spell][stat]
+end
 
 -- The nearest living friendly unit (the hero; later also the pet). Ties go to the lower id.
 local function nearestFriend(fight, e)
@@ -121,7 +130,8 @@ end
 -- which it can mark you next round, preferring to keep its distance.
 local function planCaster(fight, e)
   if e.lock then
-    return { kind = "bolt", tile = { x = e.lock.x, y = e.lock.y }, damage = stats(e).damage,
+    return { kind = "bolt", tile = { x = e.lock.x, y = e.lock.y }, target = e.lock.target,
+             track = AI.SpellStat(e, "bolt", "track"), damage = stats(e).damage,
              dest = { x = e.x, y = e.y }, path = {} }
   end
   local target = nearestFriend(fight, e)
@@ -161,9 +171,10 @@ function AI.Act(fight, e, events)
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
   elseif plan.kind == "bolt" then
     e.lock = nil
-    events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile }
-    local victim = Combat.UnitAt(fight, plan.tile.x, plan.tile.y)
-    if victim then Combat.Damage(fight, victim, plan.damage, events, { source = e.id }) end
+    local t = fight.units[plan.target]
+    local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, plan.tile.x, plan.tile.y) <= plan.track
+    events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile, target = plan.target, hit = hit }
+    if hit then Combat.Damage(fight, t, plan.damage, events, { source = e.id }) end
   end
   return plan
 end
@@ -172,13 +183,16 @@ end
 -- Announcing and refreshing intents
 ---------------------------------------------------------------------------
 
--- Start of your phase: casters lock their bolt tiles (D50), then every intent is computed.
+-- Start of your phase: casters lock their target and its tile (D50, D85), then every intent
+-- is computed.
 function AI.Announce(fight, events)
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
     e.lock = nil
     if archetype(e) == "caster" then
       local target = nearestFriend(fight, e)
-      if target and canMark(fight, e, e.x, e.y, target) then e.lock = { x = target.x, y = target.y } end
+      if target and canMark(fight, e, e.x, e.y, target) then
+        e.lock = { x = target.x, y = target.y, target = target.id }
+      end
     end
   end
   AI.Refresh(fight, events)
@@ -186,7 +200,8 @@ end
 
 local function sameIntent(a, b)
   if a == nil or b == nil then return a == b end
-  if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order then return false end
+  if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
+    or a.track ~= b.track then return false end
   local ad, bd = a.dest or {}, b.dest or {}
   local at, bt = a.tile or {}, b.tile or {}
   return ad.x == bd.x and ad.y == bd.y and at.x == bt.x and at.y == bt.y
@@ -206,7 +221,7 @@ function AI.Refresh(fight, events)
       order = order + 1
       local plan = AI.Act(sim, se, {})
       local intent = { kind = plan.kind, order = order, target = plan.target, damage = plan.damage,
-                       dest = plan.dest, tile = plan.tile, path = plan.path }
+                       dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then

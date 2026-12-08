@@ -35,4 +35,10 @@ ns.Balance = {
     caster  = { hp = 16, damage = 9,  move = 3, range = 6 },
     swarmer = { hp = 8,  damage = 4,  move = 4, reach = 1 },
   },
+
+  -- Enemy spells, by id: defaults any monster entry above can override with a table of the
+  -- same name (e.g. caster = { ..., bolt = { track = 2 } }), read through AI.SpellStat (D85).
+  enemySpells = {
+    bolt = { track = 1 }, -- hits its target within this radius of the locked tile (3x3 at 1)
+  },
 }

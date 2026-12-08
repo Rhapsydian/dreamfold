@@ -85,14 +85,31 @@ end)
 
 -- Casters (D50) -----------------------------------------------------------------
 
-test("a Caster locks your tile when it can see you; stepping off dodges the bolt", function()
+test("a Caster locks you and your tile when it can see you; 2 tiles off dodges the bolt", function()
   local f = fight({ { "caster", 8, 5 } })
   local i = f.units[2].intent
   eq(i.kind, "bolt"); eq(i.tile.x, 3); eq(i.tile.y, 5); eq(i.damage, 7)
-  C.MoveTo(f, nil, 3, 6)
+  eq(i.target, 1); eq(i.track, 1)
+  C.MoveTo(f, nil, 3, 7)
   eq(f.units[2].intent.tile.y, 5, "the tile stays locked")
   local _, ev = Turn.EndTurn(f)
   eq(hero(f).hp, 60); eq(count(ev, "bolt"), 1)
+  for _, e in ipairs(ev) do if e.type == "bolt" then eq(e.hit, false) end end
+end)
+
+test("bolt tracking (D85): one tile off the locked tile still takes the bolt", function()
+  local f = fight({ { "caster", 8, 5 } })
+  C.MoveTo(f, nil, 2, 6) -- diagonal: Chebyshev 1
+  local _, ev = Turn.EndTurn(f)
+  eq(hero(f).hp, 53)
+  for _, e in ipairs(ev) do if e.type == "bolt" then eq(e.hit, true); eq(e.target, 1) end end
+end)
+
+test("Blink out of the zone dodges the bolt", function()
+  local f = fight({ { "caster", 8, 5 } })
+  ok(C.Use(f, nil, "blink", { x = 3, y = 8 }))
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60)
 end)
 
 test("standing on the marked tile takes the bolt", function()
@@ -101,14 +118,25 @@ test("standing on the marked tile takes the bolt", function()
   eq(hero(f).hp, 53)
 end)
 
-test("the marked tile is hit whoever stands there, even an ally", function()
+test("a bolt hits only its target, never another unit on the locked tile", function()
   local f = fight({ { "caster", 9, 8 }, { "brute", 9, 3 } })
-  f.units[3].intent = nil
-  f.units[2].lock = { x = 9, y = 3 }
+  f.units[2].lock = { x = 9, y = 3, target = 1 } -- your old tile, now the Brute's
   ns.AI.Refresh(f, {})
   eq(f.units[2].intent.order, 1, "the caster fires before the Brute moves off")
   Turn.EndTurn(f)
-  eq(f.units[3].hp, 24 - 7)
+  eq(f.units[3].hp, 24, "the Brute is untouched")
+  eq(hero(f).hp, 60, "you're far from the tile")
+end)
+
+test("a monster's own track overrides the spell default", function()
+  ns.Balance.monsters.caster.bolt = { track = 2 }
+  local f = fight({ { "caster", 8, 5 } })
+  eq(f.units[2].intent.track, 2)
+  C.MoveTo(f, nil, 3, 7) -- 2 off: inside a track-2 zone
+  Turn.EndTurn(f)
+  ns.Balance.monsters.caster.bolt = nil
+  eq(hero(f).hp, 53)
+  eq(ns.AI.SpellStat({ kind = "caster" }, "bolt", "track"), 1, "back to the default")
 end)
 
 test("a Caster that can't see you moves to where it can, then locks next round", function()
@@ -165,7 +193,7 @@ test("one judgement: the intents always predict the enemy phase exactly", functi
     for _, e in ipairs(C.Living(f, "enemy")) do
       local i = e.intent
       if i.kind == "attack" then expected = expected + i.damage end
-      if i.kind == "bolt" and i.tile.x == 3 and i.tile.y == 5 then expected = expected + i.damage end
+      if i.kind == "bolt" and i.target == 1 then expected = expected + i.damage end
     end
     Turn.EndTurn(f)
     eq(60 - hero(f).hp, expected, "trial " .. trial)
