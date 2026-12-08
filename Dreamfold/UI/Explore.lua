@@ -6,6 +6,8 @@
 --   * Click a known tile to walk there (A*, one tile per WALK_STEP seconds); a new click
 --     changes course. Arrows and the numpad step one tile, repeating while held.
 --   * Walking stops at anything worth seeing: a fight room's threshold, the exit.
+--   * Crossing a fight room's threshold starts a real fight (M3); UI/Fight.lua takes the
+--     clicks and keys until it ends.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -40,7 +42,10 @@ end
 local function handle(events)
   local stop = false
   for _, e in ipairs(events) do
-    if e.type == "fightStub" then
+    if e.type == "fightStart" then
+      ns.Fight.Begin()
+      stop = true
+    elseif e.type == "fightStub" then
       UI.Log(L.logFightStub)
       stop = true
     elseif e.type == "exitLocked" then
@@ -108,6 +113,7 @@ end
 
 local function attach(g)
   game = g
+  if g then g.realFights = true end -- M3: fight rooms hold real fights
   GR.SetGame(g)
   updateLocation()
   updateEnterButton()
@@ -115,6 +121,7 @@ end
 
 function Explore.StartRun(seed)
   seed = seed or tostring(GetServerTime())
+  if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end
   ns.runDB.run = ns.State.NewRun(seed)
   attach(ns.State.Load(ns.runDB.run))
   UI.Log(L.logEnterFold)
@@ -131,6 +138,14 @@ local function resume()
     ns.Print(L.runUnreadable)
     ns.runDB.run = nil
   end
+end
+
+-- The hero died: the run is over (the waking screen comes in M4).
+function Explore.RunLost()
+  Explore.StopWalking()
+  ns.runDB.run = nil
+  attach(nil)
+  if UI.blocks then UI.blocks.grid.empty:SetText(L.gridFell) end
 end
 
 function Explore.Abandon()
@@ -163,10 +178,13 @@ end)
 table.insert(UI.hideHooks, function() Explore.StopWalking() end)
 
 GR.onClick = function(x, y, button)
+  if ns.Fight.Active() then ns.Fight.Click(x, y, button) return end
   if button == "LeftButton" then Explore.WalkTo(x, y) end
 end
 
-ns.Input.onMove = function(dx, dy) Explore.Step(dx, dy) end
+ns.Input.onMove = function(dx, dy)
+  if ns.Fight.Active() then ns.Fight.Step(dx, dy) else Explore.Step(dx, dy) end
+end
 
 -- Provisional until the Gate exists (M4): drop the current run.
 ns.commands.abandon = function()

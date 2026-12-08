@@ -5,10 +5,15 @@
 -- Per cell, bottom to top:
 --   BACKGROUND  ground   floor / corridor / wall texture, repeating every 4 tiles (D1)
 --   BORDER      grid     the soft dark grid at 60%
+--   ARTWORK -2  tele     fights: a tile-state wash (reachable, bolt mark, collapse, void...)
 --   ARTWORK     icon     a side-room door icon (D37) or the exit
+--   ARTWORK  2  mark     fights: a small shape on the tile (bolt, collapse, echo, end of a move),
+--                        so telegraphs never rely on color alone (D67)
 --   OVERLAY     fog      explored but out of sight: dimmed (D77); never-seen tiles aren't drawn
 -- Cells and units sit on one canvas frame; the camera glides by moving that frame (D79).
--- Units (portrait + ring) are pooled frames above the cells.
+-- Units (portrait + ring) are pooled frames above the cells. In fights they also carry an
+-- HP bar, an intent badge (icon, damage, acting order) on top and a Chill/Frozen badge at
+-- the bottom: D67's two badges.
 --
 -- The renderer only reads the game (Game/State.lua). Clicks are reported to GR.onClick.
 
@@ -51,7 +56,9 @@ local function makeCell()
   c.grid = canvas:CreateTexture(nil, "BORDER")
   c.grid:SetTexture(ns.Assets.Get("grid.soft"))
   c.grid:SetAlpha(GRID_ALPHA)
+  c.tele = canvas:CreateTexture(nil, "ARTWORK", nil, -2)
   c.icon = canvas:CreateTexture(nil, "ARTWORK")
+  c.mark = canvas:CreateTexture(nil, "ARTWORK", nil, 2)
   c.fog = canvas:CreateTexture(nil, "OVERLAY")
   c.fog:SetColorTexture(0, 0, 0, FOG_ALPHA)
   return c
@@ -59,7 +66,7 @@ end
 
 local function placeCell(c, col, row, size)
   local x, y = (col - 1) * size, -(row - 1) * size
-  for _, t in ipairs({ c.ground, c.grid, c.fog }) do
+  for _, t in ipairs({ c.ground, c.grid, c.tele, c.fog }) do
     t:ClearAllPoints()
     t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y)
     t:SetSize(size, size)
@@ -68,10 +75,14 @@ local function placeCell(c, col, row, size)
   c.icon:ClearAllPoints()
   c.icon:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + inset, y - inset)
   c.icon:SetSize(size - 2 * inset, size - 2 * inset)
+  local m = math.floor(size * 0.32)
+  c.mark:ClearAllPoints()
+  c.mark:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + m, y - m)
+  c.mark:SetSize(size - 2 * m, size - 2 * m)
 end
 
 local function hideCell(c)
-  c.ground:Hide(); c.grid:Hide(); c.icon:Hide(); c.fog:Hide()
+  c.ground:Hide(); c.grid:Hide(); c.icon:Hide(); c.fog:Hide(); c.tele:Hide(); c.mark:Hide()
 end
 
 local function getUnit(n)
@@ -83,6 +94,19 @@ local function getUnit(n)
     u.ring = u:CreateTexture(nil, "OVERLAY")
     u.ring:SetTexture(ns.Assets.Get("unit.ring"))
     u.ring:SetAllPoints()
+    -- Fight extras (hidden while exploring)
+    u.hpBg = u:CreateTexture(nil, "OVERLAY", nil, 1)
+    u.hpBg:SetColorTexture(0, 0, 0, 0.8)
+    u.hpFill = u:CreateTexture(nil, "OVERLAY", nil, 2)
+    u.badge = CreateFrame("Frame", nil, u)
+    u.badge:SetFrameLevel(u:GetFrameLevel() + 2)
+    u.badge.icon = u.badge:CreateTexture(nil, "ARTWORK")
+    u.badge.order = u.badge:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    u.badge.text = u.badge:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    u.pip = CreateFrame("Frame", nil, u)
+    u.pip:SetFrameLevel(u:GetFrameLevel() + 2)
+    u.pip.icon = u.pip:CreateTexture(nil, "ARTWORK")
+    u.pip.text = u.pip:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     units[n] = u
   end
   return u
@@ -192,7 +216,9 @@ function GR.IsGliding() return glide ~= nil end
 -- re-centers on them (D79); force snaps there at once (new floor, resize, first show).
 function GR.Follow(force)
   if not game then GR.Refresh() return end
-  local p, f = game.run.player, game.floor
+  local f = game.floor
+  local fight = game:Fight()
+  local p = fight and ns.Combat.Hero(fight) or game.run.player
   -- Measure against where the camera is heading, so steps during a glide don't restart it.
   local curX = glide and glide.toX or GR.posX
   local curY = glide and glide.toY or GR.posY
@@ -232,6 +258,11 @@ local function drawCell(c, x, y)
     hideCell(c)
     return
   end
+  if GR.marks and GR.marks.void[ns.Combat.Key(x, y)] then -- D81: collapsed into the void
+    hideCell(c)
+    c.tele:SetColorTexture(0, 0, 0, 1); c.tele:Show()
+    return
+  end
   -- Ground: one texture per tile, its slice of a 4x4-tile repeat.
   local key = GROUND_KEY[code]
   if c.groundKey ~= key then
@@ -267,9 +298,10 @@ local function drawCell(c, x, y)
   end
 
   c.fog:SetShown(not game:IsVisible(x, y))
+  GR.DrawFightCell(c, x, y)
 end
 
-local function drawUnit(n, x, y, ring, setPortrait)
+local function drawUnit(n, x, y, ring, setPortrait, info)
   local size = tileSize()
   local u = getUnit(n)
   u:ClearAllPoints()
@@ -284,6 +316,8 @@ local function drawUnit(n, x, y, ring, setPortrait)
     u.portraitKey = setPortrait.key
   end
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
+  u:SetAlpha(info and info.alpha or 1)
+  GR.DrawUnitExtras(u, size, info)
   u:Show()
 end
 
@@ -305,15 +339,22 @@ function GR.Refresh()
     for _, u in ipairs(units) do u:Hide() end
     return
   end
+  GR.marks = game:Fight() and GR.FightMarks(game:Fight()) or nil
   for i = 1, GR.cols * GR.rows do
     local col, row = (i - 1) % GR.cols, math.floor((i - 1) / GR.cols)
     drawCell(cells[i], GR.camX + col, GR.camY + row)
   end
 
+  local fight = game:Fight()
+  if fight then
+    GR.DrawFightUnits(fight, drawUnit, playerPortrait)
+    return
+  end
+
   -- Units: the player, then every enemy currently in sight (D52: seen from the doorway).
   local n = 1
   local p = game.run.player
-  drawUnit(n, p.x, p.y, RING.friendly, playerPortrait)
+  drawUnit(n, p.x, p.y, RING.friendly, playerPortrait, nil)
   local perRoom = {}
   for _, e in ipairs(game:Enemies()) do
     perRoom[e.room] = (perRoom[e.room] or 0) + 1
@@ -323,7 +364,7 @@ function GR.Refresh()
       drawUnit(n, e.x, e.y, RING.hostile, {
         key = id,
         fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
-      })
+      }, nil)
     end
   end
   for i = n + 1, #units do units[i]:Hide() end
@@ -344,4 +385,144 @@ function UI.SetTileSize(size)
   ns.db.settings.tileSize = size
   if UI.frame then UI.ApplyBounds() end
   GR.Rebuild()
+end
+
+---------------------------------------------------------------------------
+-- Fights (M3): tile marks, unit badges and HP bars. The renderer only reads the fight.
+---------------------------------------------------------------------------
+
+local key = function(x, y) return ns.Combat.Key(x, y) end
+
+-- Tile washes: r, g, b, a. Each mark also has a shape (GR.MARK_ICON), never color alone.
+GR.WASH = {
+  reach    = { 0.3, 0.55, 0.95, 0.16 },  -- where your Move can take you
+  bolt     = { 0.9, 0.15, 0.15, 0.38 },  -- a Caster's locked tile (D50)
+  ends     = { 0.95, 0.5, 0.15, 0.22 },  -- where a melee enemy will end its move
+  collapse = { 0.55, 0.2, 0.8, 0.4 },    -- an Unraveling collapse next round (D81)
+  echo     = { 0.55, 0.2, 0.8, 0.25 },   -- an Unraveling echo next round
+}
+GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo" }
+local PRIORITY = { "collapse", "bolt", "echo", "ends", "reach" }
+
+-- What every tile shows this frame: sets of tile keys per kind.
+function GR.FightMarks(fight)
+  local m = { void = fight.void, reach = {}, bolt = {}, ends = {}, collapse = {}, echo = {} }
+  local hero = ns.Combat.Hero(fight)
+  if fight.phase == "player" and hero and not hero.dead and hero.moveLeft > 0 then
+    for _, t in ipairs(ns.AI.Reachable(fight, hero, hero.moveLeft)) do
+      if t.steps > 0 then m.reach[key(t.x, t.y)] = true end
+    end
+  end
+  for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
+    local i = e.intent
+    if i and i.kind == "bolt" and i.tile then m.bolt[key(i.tile.x, i.tile.y)] = true end
+    if i and (i.kind == "attack" or i.kind == "move") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
+      m.ends[key(i.dest.x, i.dest.y)] = true
+    end
+  end
+  local p = fight.unravel and fight.unravel.pending
+  if p and p.kind == "collapse" then
+    for _, t in ipairs(p.tiles) do m.collapse[key(t.x, t.y)] = true end
+  elseif p and p.kind == "echo" then
+    m.echo[key(p.tile.x, p.tile.y)] = true
+  end
+  return m
+end
+
+function GR.DrawFightCell(c, x, y)
+  local m = GR.marks
+  if not m then c.tele:Hide(); c.mark:Hide(); return end
+  local k = key(x, y)
+  for _, kind in ipairs(PRIORITY) do
+    if m[kind][k] then
+      local w = GR.WASH[kind]
+      c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show()
+      local icon = GR.MARK_ICON[kind]
+      if icon then c.mark:SetTexture(ns.Assets.Get(icon)); c.mark:Show() else c.mark:Hide() end
+      c.markKind = kind
+      return
+    end
+  end
+  c.tele:Hide(); c.mark:Hide(); c.markKind = nil
+end
+
+-- The creature portrait for a fight unit: stable per unit and room.
+function GR.DisplayFor(fight, u)
+  local list = ns.CreatureData["creature.vault." .. u.kind] or ns.CreatureData["creature.vault.stub"]
+  return list[(u.id + (fight.room or 0)) % #list + 1]
+end
+
+local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle" }
+
+-- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
+function GR.DrawUnitExtras(u, size, info)
+  if not info then
+    u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide()
+    return
+  end
+  local barH = math.max(3, math.floor(size * 0.08))
+  local barW = size - 6
+  u.hpBg:ClearAllPoints(); u.hpBg:SetPoint("BOTTOMLEFT", 3, 1); u.hpBg:SetSize(barW, barH); u.hpBg:Show()
+  local frac = info.maxHp > 0 and math.max(0, info.hp / info.maxHp) or 0
+  u.hpFill:ClearAllPoints(); u.hpFill:SetPoint("BOTTOMLEFT", 3, 1)
+  u.hpFill:SetSize(math.max(1, barW * frac), barH)
+  local col = info.friendly and RING.friendly or RING.hostile
+  u.hpFill:SetColorTexture(col[1], col[2], col[3], 1)
+  u.hpFill:SetShown(frac > 0)
+
+  local b = u.badge
+  local iconSize = math.floor(size * 0.38)
+  if info.intent then
+    b:ClearAllPoints(); b:SetPoint("BOTTOM", u, "TOP", 0, -math.floor(size * 0.2))
+    b:SetSize(size, iconSize)
+    b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(iconSize, iconSize)
+    b.icon:SetTexture(ns.Assets.Get(INTENT_ICON[info.intent.kind] or "intent.idle"))
+    b.order:ClearAllPoints(); b.order:SetPoint("RIGHT", b.icon, "LEFT", -1, 0)
+    b.order:SetText(info.intent.order and tostring(info.intent.order) or "")
+    b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 1, 0)
+    b.text:SetText(info.intent.damage and tostring(info.intent.damage) or "")
+    b:Show()
+  else
+    b:Hide()
+  end
+
+  local p = u.pip
+  if info.frozen or (info.chill or 0) > 0 then
+    local ps = math.floor(size * 0.3)
+    p:ClearAllPoints(); p:SetPoint("BOTTOMLEFT", u, "BOTTOMLEFT", 0, barH + 1); p:SetSize(size, ps)
+    p.icon:ClearAllPoints(); p.icon:SetPoint("LEFT"); p.icon:SetSize(ps, ps)
+    p.icon:SetTexture(ns.Assets.Get(info.frozen and "status.frozen" or "status.chill"))
+    p.text:ClearAllPoints(); p.text:SetPoint("LEFT", p.icon, "RIGHT", 1, 0)
+    p.text:SetText(info.frozen and "" or (info.freezeAt and (info.chill .. "/" .. info.freezeAt) or tostring(info.chill)))
+    p:Show()
+  else
+    p:Hide()
+  end
+end
+
+-- Draws the hero and every living enemy (echoes are drawn faint).
+function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
+  local n = 0
+  for _, u in ipairs(fight.units) do
+    if not u.dead then
+      n = n + 1
+      local info = { hp = u.hp, maxHp = u.maxHp, friendly = u.side == "friend" }
+      local over = GR.positions and GR.positions[u.id] -- enemy-phase playback (CP5)
+      local x, y = over and over.x or u.x, over and over.y or u.y
+      if u.side == "friend" then
+        drawUnit(n, x, y, RING.friendly, playerPortrait, info)
+      else
+        info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
+        if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
+        info.alpha = u.echo and 0.65 or 1
+        local id = GR.DisplayFor(fight, u)
+        drawUnit(n, x, y, u.tier ~= "normal" and RING.elite or RING.hostile, {
+          key = id, fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
+        }, info)
+      end
+      units[n].unitId = u.id
+    end
+  end
+  for i = n + 1, #units do units[i]:Hide(); units[i].unitId = nil end
+  GR.unitsShown = n
 end

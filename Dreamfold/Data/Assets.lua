@@ -46,6 +46,20 @@ ns.AssetData = {
   ["door.event"]          = { "Interface\\ICONS\\INV_Misc_QuestionMark", "@Fallback" },
   ["floor.exit"]          = { "Interface\\ICONS\\Spell_Shadow_Teleport", "Interface\\ICONS\\Spell_Arcane_Blink", "@Fallback" },
 
+  -- Fights (UI/Fight.lua, UI/GridRenderer.lua): Frost abilities, intents, tile marks
+  ["ability.frostbolt"]   = { "Interface\\ICONS\\Spell_Frost_FrostBolt02", "Interface\\ICONS\\Spell_Frost_Frostbolt", "@Fallback" },
+  ["ability.icelance"]    = { "Interface\\ICONS\\Spell_Frost_IceShard", "@Fallback" },
+  ["ability.frostnova"]   = { "Interface\\ICONS\\Spell_Frost_FrostNova", "@Fallback" },
+  ["ability.blink"]       = { "Interface\\ICONS\\Spell_Arcane_Blink", "@Fallback" },
+  ["intent.attack"]       = { "Interface\\ICONS\\INV_Sword_04", "@Fallback" },
+  ["intent.bolt"]         = { "Interface\\ICONS\\Spell_Shadow_ShadowBolt", "@Fallback" },
+  ["intent.move"]         = { "Interface\\ICONS\\Ability_Rogue_Sprint", "@Fallback" },
+  ["intent.idle"]         = { "Interface\\ICONS\\Spell_Nature_Sleep", "@Fallback" },
+  ["status.chill"]        = { "Interface\\ICONS\\Spell_Frost_FrostArmor02", "@Fallback" },
+  ["status.frozen"]       = { "Interface\\ICONS\\Spell_Frost_FrozenCore", "@Fallback" },
+  ["mark.collapse"]       = { "Interface\\ICONS\\Spell_Shadow_Twilight", "@Fallback" },
+  ["mark.echo"]           = { "Interface\\ICONS\\Spell_Shadow_Teleport", "@Fallback" },
+
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },
   ["fallback.solid"]      = { "@Solid" },
@@ -56,4 +70,8 @@ ns.AssetData = {
 -- the inventory's displays. M2's stub fights draw a mix of Vault creatures.
 ns.CreatureData = {
   ["creature.vault.stub"] = { 1061, 7533, 3916, 202, 1245, 16279, 7919, 1141, 7550 },
+  -- Fight portraits per type (M3); a unit picks one by its id, so a fight looks stable.
+  ["creature.vault.brute"]   = { 1061, 7533 },
+  ["creature.vault.caster"]  = { 1245, 16279 },
+  ["creature.vault.swarmer"] = { 1141, 7550 },
 }

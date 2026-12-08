@@ -48,6 +48,40 @@ ns.L = {
   noRun          = "There's no run in progress.",
   runAbandoned   = "Run abandoned.",
 
+  -- Fights (UI/Fight.lua)
+  logFightStart  = "The echoes take shape. Your move.",
+  logRound       = "Round %d.",
+  logUse         = "You cast %s.",
+  logHitYou      = "%s hits you for %d.",
+  logHitEnemy    = "%s takes %d.",
+  logShatter     = "Shatter! %s takes %d.",
+  logChill       = "%s is Chilled (%d).",
+  logFrozen      = "%s is Frozen.",
+  logDies        = "%s fades.",
+  logBoltMiss    = "%s's bolt strikes an empty tile.",
+  logCollapse    = "The fold gives way beneath you.",
+  logEcho        = "An echo tears loose from the fold.",
+  logUnravel     = "The fold starts to unravel.",
+  logSurprised   = "The echoes are caught off guard.",
+  logWon         = "The echoes scatter. (%d rounds)",
+  logFell        = "You fell. The dream lets you go.",
+  logEndConfirm  = "Your Action is unused. End turn again to confirm.",
+  gridFell       = "You fell. The fold is quiet again.",
+  you            = "You",
+  fightRefused = {
+    phase = "Not now.", slot = "You've used that slot this turn.", cooldown = "That's still on cooldown.",
+    mana = "Not enough mana.", range = "Out of range.", los = "You can't see that.",
+    target = "Not a valid target.", far = "Too far for your Move.", blocked = "You can't get there.",
+    nothing = "Nothing to undo.", here = "You're already there.",
+  },
+  abilityNames = { frostbolt = "Frostbolt", icelance = "Ice Lance", frostnova = "Frost Nova", blink = "Blink" },
+  -- Creature names by portrait display ID (Data/Assets.lua ns.CreatureData)
+  creatureNames = {
+    [1061] = "Flesh Golem", [7533] = "Gargoyle", [1245] = "Skeletal Mage", [16279] = "Necromancer",
+    [1141] = "Vault Rat", [7550] = "Rattling Bones",
+  },
+  monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer" },
+
   -- Auto-pause (UI/Pause.lua)
   pausedCombat     = "Dreamfold — in combat",
   pausedResume     = "Dreamfold — Resume",
