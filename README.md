@@ -8,7 +8,7 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 ## Status
 
 - **Done:** M0 (asset probe), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights against three rank I enemy types, with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over.
-- **Next:** settle bolt tracking and the cast-time Move cost ([open-questions §7](docs/design/open-questions.md#7-bolt-tracking-and-cast-time-move-cost-open)), then the [run-level balance targets](docs/design/open-questions.md#6-run-level-balance-targets-open) (§6), the asset probe round 2 (M0b) and the one-act slice (M4).
+- **Next:** the [run-level balance targets](docs/design/open-questions.md#6-run-level-balance-targets-open) (§6), the asset probe round 2 (M0b) and the one-act slice (M4).
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation

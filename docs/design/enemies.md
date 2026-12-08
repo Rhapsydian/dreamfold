@@ -61,7 +61,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 |---|---|---|---|
 | **Brute** | A heavy melee hit | **Charge:** rushes 3 tiles in a telegraphed line and hits whatever it reaches | **Cleave:** its hit also strikes the tiles beside its target (your pet, too) |
 | **Skirmisher** | Hits, then steps back 2 tiles | **Pounce:** leaps up to 3 tiles to a marked tile, then hits | **Hamstring:** its hit roots you for your next turn |
-| **Caster** | A bolt at a marked tile | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
+| **Caster** | A bolt at you, tracked within 1 of the marked tile (D85) | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Pack Tactics:** +1 damage for each other Swarmer next to you | **Rally:** when one dies, the rest gain +1 Move next turn |
 | **Warden** | Guards a room or objective and won't chase past it | **Bulwark:** allies next to it take 3 less damage | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
 | **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your movement ability | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |

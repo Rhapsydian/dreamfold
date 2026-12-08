@@ -1,6 +1,6 @@
 # Open questions (from the design review, 2026-12-07)
 
-A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; sections 6 and 7 were raised on 2026-12-08 and are open. Mark items resolved as they're decided, with a link to the decision.
+A deep review of every design doc: an independent read plus a session read. The contradictions it found (stale text, room counts, rest and pity rules, log and Legendary sources, the rank II Caster's guessing, Darkness during fights, and the Frost example's maths) were **fixed on 2026-12-07**. Every section was then decided live: sections 1 and 3 as D49–D66, sections 4 and 5 as D67–D74. Sections 1–5 are all settled; sections 6 and 7 were raised on 2026-12-08. Section 7 was settled in session 06 (D85, D86); section 6 is open. Mark items resolved as they're decided, with a link to the decision.
 
 ## 1. Blocks building: all resolved 2026-12-07
 
@@ -56,7 +56,9 @@ To decide live once the full-run sim exists, against real numbers. Starting sugg
 - the Good bot clears act 1 about 90% of the time, using 1–2 rations;
 - what levers close the gap if the Good bot finds act 1 trivial (the Vault's furniture mechanic, the elite, group makeup, enemies that are harder to dodge: see §7).
 
-## 7. Bolt tracking and cast-time Move cost: open
+## 7. Bolt tracking and cast-time Move cost: resolved 2026-12-08
+
+**Resolved in session 06:** bolt tracking as [D85](../../DESIGN.md) (R per enemy spell with a per-type override; rank I Caster at 1; hits only its target) and the Move cost as [D86](../../DESIGN.md) (per-ability `moveCost`, Frostbolt 2, paid in full; previewed and explained in the UI). The original proposal follows.
 
 Raised on 2026-12-08, after playing the M3 fight UI; settle both **at the start of the next session, before the M4 balance pass** (§6), so the pass tunes the new rules rather than the old ones. Both make you weaker: Basic-bot win rates were already the worrying number (D83), so run the sim before and after.
 

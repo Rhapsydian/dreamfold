@@ -29,7 +29,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 - **You always act first.** An ambush from stealth or from unseen leaves the enemies **Surprised**, so they skip their first phase.
 - **Each turn has three slots:**
   - **Move:** up to 4 tiles, spent in any pieces before, between or after the other slots (D80). That's the base for **every spec**; specs differ through abilities and talents.
-  - **Action:** the main ability or attack.
+  - **Action:** the main ability or attack. **Spells with a cast time also cost Move** (D86), to stand for the cast: about the WoW cast in seconds (Frostbolt 2 Move; Ice Lance, Frost Nova and Blink free). It's paid in full or the spell can't be cast.
   - **Instant:** a second, smaller ability. Instants are what WoW players know as **off-GCD** abilities. Trinkets, belt consumables and spec abilities like Blink or Presence of Mind use this slot.
 - The turn tracker shows three pips: `Move ▸ Action ▸ Instant`. Every tooltip says which slot an ability uses.
 - **Every spec has at least one positioning Instant,** such as Blink, Charge or Shadowstep. With one hero, positioning carries the depth (the Hoplite lesson).
@@ -45,7 +45,8 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 - **Intent shows who and where,** not just a number.
 - **What an intent locks onto depends on its kind (D50):**
   - **Melee locks onto you.** On its turn the enemy moves toward you and hits if you're within its Move plus reach. Its reach zone is shown.
-  - **Casts and bolts lock onto tiles** when announced. Moving off a marked tile dodges them.
+  - **Casts lock onto tiles** when announced. Moving off a marked tile dodges them.
+  - **Bolts lock onto their target and its tile** (D85). The bolt hits the target anywhere within its **tracking radius** of the tile (1 for the rank I Caster, a 3×3 zone), so dodging takes 2 Move or Blink.
   - **Charges lock a marked line.**
   - **Buffs and shields lock onto the named ally.**
   - **A Move intent shows its destination.**
@@ -80,7 +81,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
   - **Collapse:** marked tiles near the hero become void (impassable, but see-through). A unit still on one takes 25% of its max HP and is shunted to the nearest free tile.
   - **Echo:** a Swarmer-strength enemy appears on a marked tile away from you.
   - The biome mechanic speeding up arrives with the biomes (M4).
-- **Casters' bolts hit whoever stands on the marked tile,** enemies included, so a bolt can be baited onto an ally (a call made while building M3).
+- **A Caster's bolt hits only its target** (D85), never another unit in the zone. (M3 briefly let bolts hit whoever stood on the tile; D85 reversed that.)
 
 ## Encounters
 
@@ -138,5 +139,6 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 ## Settled in M3, and still open
 
 - ~~Whether Move can be split around the Action~~ → yes (D80).
+- ~~Bolt tracking and a Move cost for cast times~~ → D85, D86.
 - ~~Reactions (opportunity attacks, counters)~~ → none in v1: moving past an enemy is always safe, which keeps intent the only thing to read.
 - **Still open:** fleeing, as a possible later spec tool.
