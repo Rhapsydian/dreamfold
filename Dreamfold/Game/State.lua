@@ -182,15 +182,79 @@ function State:onEnter()
   return events
 end
 
--- Enemies still waiting in uncleared fight rooms: { {x, y, room}, ... }.
+-- Enemies still waiting in uncleared fight rooms: { {x, y, room, kind, index}, ... }.
+-- They are the fight's own group, where the fight will start them (State:FightGroup), so
+-- nothing shifts or changes face when you cross the threshold.
 function State:Enemies()
   local list = {}
   for id, r in ipairs(self.floor.rooms) do
     if r.kind == "fight" and not self.run.cleared[id] then
-      for _, s in ipairs(r.spots) do list[#list + 1] = { x = s.x, y = s.y, room = id } end
+      if ns.Combat and ns.Encounters then
+        for i, e in ipairs(self:FightGroup(id)) do
+          list[#list + 1] = { x = e.x, y = e.y, room = id, kind = e.kind, index = i }
+        end
+      else -- exploration-only loads (no fight engine): the bare spots
+        for _, sp in ipairs(r.spots) do list[#list + 1] = { x = sp.x, y = sp.y, room = id } end
+      end
     end
   end
   return list
+end
+
+-- A Warden starts beside the ally it will guard (AI.lua's rule: a Caster first, else the
+-- nearest), on the first free tile in DIRS order that's inside the room and not next to a
+-- doorway. Stays on its spot if there's no ally or no such tile.
+local function placeWardens(floor, room, enemies)
+  local taken = {}
+  for _, e in ipairs(enemies) do taken[e.y * 1000 + e.x] = true end
+  local function nearDoor(x, y)
+    for ny = y - 2, y + 2 do
+      for nx = x - 2, x + 2 do
+        if nx >= 1 and ny >= 1 and nx <= floor.w and ny <= floor.h
+          and floor.tiles[floor.index(nx, ny)] == ns.MapGen.T.DOOR then return true end
+      end
+    end
+    return false
+  end
+  for _, w in ipairs(enemies) do
+    if ns.Monsters[w.kind].guard then
+      local ward, bestScore
+      for _, u in ipairs(enemies) do
+        if u ~= w and not ns.Monsters[u.kind].guard then
+          local d = math.max(math.abs(u.x - w.x), math.abs(u.y - w.y))
+          local score = (ns.Monsters[u.kind].archetype == "caster" and 0 or 1000) + d
+          if not bestScore or score < bestScore then ward, bestScore = u, score end
+        end
+      end
+      if ward and math.max(math.abs(ward.x - w.x), math.abs(ward.y - w.y)) > 1 then
+        for _, dir in ipairs(ns.Pathfinding.DIRS) do
+          local x, y = ward.x + dir[1], ward.y + dir[2]
+          if x >= room.x and y >= room.y and x < room.x + room.w and y < room.y + room.h
+            and not taken[y * 1000 + x] and not nearDoor(x, y) then
+            taken[w.y * 1000 + w.x] = nil
+            w.x, w.y = x, y
+            taken[y * 1000 + x] = true
+            break
+          end
+        end
+      end
+    end
+  end
+end
+
+-- The group a path fight room holds and where each starts: { {kind, x, y}, ... }. Drawn
+-- from the fight's own seed, on the room's spots (MapGen), cut to the spots it has.
+function State:FightGroup(roomId)
+  local run = self.run
+  local room = self.floor.rooms[roomId]
+  local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
+  local group = ns.RNG.new(seed .. "/group"):pick(ns.Encounters.normal)
+  local enemies = {}
+  for i = 1, math.min(#group, #room.spots) do
+    enemies[i] = { kind = group[i], x = room.spots[i].x, y = room.spots[i].y }
+  end
+  placeWardens(self.floor, room, enemies)
+  return enemies
 end
 
 ---------------------------------------------------------------------------
@@ -203,11 +267,7 @@ function State:StartFight(roomId)
   local run = self.run
   local room = self.floor.rooms[roomId]
   local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
-  local group = ns.RNG.new(seed .. "/group"):pick(ns.Encounters.normal)
-  local enemies = {}
-  for i = 1, math.min(#group, #room.spots) do
-    enemies[i] = { kind = group[i], x = room.spots[i].x, y = room.spots[i].y }
-  end
+  local enemies = self:FightGroup(roomId)
   local fight = ns.Combat.New({
     kind = "normal", seed = seed,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },

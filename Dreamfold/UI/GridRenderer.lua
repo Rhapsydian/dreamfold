@@ -101,7 +101,11 @@ local function getUnit(n)
       GameTooltip:Hide()
       if GR.onUnitLeave then GR.onUnitLeave(self, self.unitId) end
     end)
+    u:SetScript("OnMouseDown", function(self, button)
+      if button == "MiddleButton" then GR.StartPan() end
+    end)
     u:SetScript("OnMouseUp", function(self, button)
+      if button == "MiddleButton" then GR.StopPan() return end
       if GR.onClick and self.tileX then GR.onClick(self.tileX, self.tileY, button) end
     end)
     -- Fight extras (hidden while exploring)
@@ -167,7 +171,11 @@ function GR.Attach(block)
   canvas:SetPoint("TOPLEFT")
   canvas:SetSize(1, 1)
   viewport:SetScript("OnSizeChanged", function() GR.Rebuild() end)
+  viewport:SetScript("OnMouseDown", function(self, button)
+    if button == "MiddleButton" then GR.StartPan() end
+  end)
   viewport:SetScript("OnMouseUp", function(self, button)
+    if button == "MiddleButton" then GR.StopPan() return end
     if not game or not GR.onClick then return end
     local x, y = GR.TileAtCursor()
     if x then GR.onClick(x, y, button) end
@@ -231,10 +239,55 @@ end
 
 function GR.IsGliding() return glide ~= nil end
 
+-- Manual pan (session 09): hold the middle mouse button and drag. The view follows the
+-- cursor, kept within the floor; the next move, command or fight re-centers it (Follow).
+function GR.StartPan()
+  if not game then return end
+  local cx, cy = GetCursorPosition()
+  glide = nil
+  GR.panning = { cx = cx, cy = cy, x = GR.posX, y = GR.posY }
+  viewport:SetScript("OnUpdate", function() GR.UpdatePan() end)
+end
+
+function GR.UpdatePan(cx, cy)
+  local p = GR.panning
+  if not p then return end
+  if not cx then cx, cy = GetCursorPosition() end
+  local scale = viewport:GetEffectiveScale()
+  local size = tileSize()
+  local f = game.floor
+  local x = p.x - (cx - p.cx) / scale / size
+  local y = p.y + (cy - p.cy) / scale / size
+  local lo = function(view, len) return math.min(1, 1 - math.floor((view - len) / 2)) end
+  local hi = function(view, len) return math.max(lo(view, len), len - view + 1) end
+  GR.posX = math.max(lo(GR.viewCols, f.w) - 2, math.min(hi(GR.viewCols, f.w) + 2, x))
+  GR.posY = math.max(lo(GR.viewRows, f.h) - 2, math.min(hi(GR.viewRows, f.h) + 2, y))
+  applyPosition(false)
+end
+
+function GR.StopPan()
+  if not GR.panning then return end
+  viewport:SetScript("OnUpdate", nil)
+  GR.panning = nil -- the view stays where it was dragged
+end
+
+-- In a fight whose room (walls included) fits the view, the camera holds the room centered
+-- (session 09). Returns the camera's top-left tile, or nil if the room doesn't fit.
+function GR.RoomCamera(fight)
+  local a = fight and fight.arena
+  if not a then return nil end
+  local w, h = a.w + 2, a.h + 2 -- the wall ring
+  if w > GR.viewCols or h > GR.viewRows then return nil end
+  return (a.x - 1) - math.floor((GR.viewCols - w) / 2), (a.y - 1) - math.floor((GR.viewRows - h) / 2)
+end
+
 -- Keeps the player inside the middle third of the view. Leaving it starts a glide that
 -- re-centers on them (D79); force snaps there at once (new floor, resize, first show).
+-- In a fight that fits the view, it holds the room centered instead. Any of these ends a
+-- manual pan (middle-drag).
 function GR.Follow(force)
   if not game then GR.Refresh() return end
+  GR.panning = nil
   local f = game.floor
   local fight = game:Fight()
   local p = fight and ns.Combat.Hero(fight) or game.run.player
@@ -242,11 +295,16 @@ function GR.Follow(force)
   local curX = glide and glide.toX or GR.posX
   local curY = glide and glide.toY or GR.posY
   local toX, toY = curX, curY
-  local relX, relY = p.x - curX, p.y - curY
-  if force or relX < GR.viewCols / 3 or relX >= GR.viewCols * 2 / 3 then toX = p.x - math.floor(GR.viewCols / 2) end
-  if force or relY < GR.viewRows / 3 or relY >= GR.viewRows * 2 / 3 then toY = p.y - math.floor(GR.viewRows / 2) end
-  toX = clampAxis(toX, GR.viewCols, f.w)
-  toY = clampAxis(toY, GR.viewRows, f.h)
+  local roomX, roomY = GR.RoomCamera(fight)
+  if roomX then
+    toX, toY = roomX, roomY
+  else
+    local relX, relY = p.x - curX, p.y - curY
+    if force or relX < GR.viewCols / 3 or relX >= GR.viewCols * 2 / 3 then toX = p.x - math.floor(GR.viewCols / 2) end
+    if force or relY < GR.viewRows / 3 or relY >= GR.viewRows * 2 / 3 then toY = p.y - math.floor(GR.viewRows / 2) end
+    toX = clampAxis(toX, GR.viewCols, f.w)
+    toY = clampAxis(toY, GR.viewRows, f.h)
+  end
 
   if force then
     glide = nil
@@ -384,7 +442,9 @@ function GR.Refresh()
     perRoom[e.room] = (perRoom[e.room] or 0) + 1
     if game:IsVisible(e.x, e.y) then
       n = n + 1
-      local id = GR.StubDisplay(game.run.floorIndex, e.room, perRoom[e.room])
+      -- The portrait the fight will give it (GR.DisplayFor: unit id = 1 + its index).
+      local id = e.kind and GR.DisplayFor({ room = e.room }, { kind = e.kind, id = e.index + 1 })
+        or GR.StubDisplay(game.run.floorIndex, e.room, perRoom[e.room])
       drawUnit(n, e.x, e.y, RING.hostile, {
         key = id,
         fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,

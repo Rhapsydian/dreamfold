@@ -189,3 +189,58 @@ test("the grid's art all resolves through the registry", function()
   local ns = boot()
   eq(#ns.Assets.misses, 0)
 end)
+
+-- Session 09: pre-fight positions, Warden spawn, the fight camera --------------
+
+test("the room shows its fight group where the fight starts them", function()
+  local ns, GR, game = boot()
+  for id, r in ipairs(game.floor.rooms) do
+    if r.kind == "fight" then
+      local shown = {}
+      for _, e in ipairs(game:Enemies()) do
+        if e.room == id then shown[#shown + 1] = e end
+      end
+      local f = ns.Combat.New({ arena = { x = r.x, y = r.y, w = r.w, h = r.h }, seed = 1,
+        heroes = { { spec = "frost", x = r.x, y = r.y } }, enemies = game:FightGroup(id) })
+      local living = ns.Combat.Living(f, "enemy")
+      eq(#living, #shown, "room " .. id)
+      for i, u in ipairs(living) do
+        eq(u.kind, shown[i].kind); eq(u.x, shown[i].x); eq(u.y, shown[i].y)
+      end
+    end
+  end
+end)
+
+test("a Warden starts next to the ally it will guard", function()
+  local ns, GR, game = boot()
+  local saved = ns.Encounters.normal
+  ns.Encounters.normal = { { "swarmer", "warden", "caster" } }
+  local checked = 0
+  for id, r in ipairs(game.floor.rooms) do
+    if r.kind == "fight" and #r.spots >= 3 then
+      local g = game:FightGroup(id)
+      eq(g[2].kind, "warden")
+      eq(math.max(math.abs(g[2].x - g[3].x), math.abs(g[2].y - g[3].y)), 1, "beside the Caster")
+      checked = checked + 1
+    end
+  end
+  ns.Encounters.normal = saved
+  ok(checked > 0, "some room has 3 spots")
+end)
+
+test("a fight that fits the view holds its room centered; middle-drag pans", function()
+  local ns, GR, game = boot(nil, 900, 700)
+  local fight = { arena = { x = 10, y = 6, w = 9, h = 7 } }
+  local cx, cy = GR.RoomCamera(fight)
+  ok(cx, "fits")
+  eq((10 - 1) - cx, math.floor((GR.viewCols - 11) / 2), "equal margins left and right")
+  eq((6 - 1) - cy, math.floor((GR.viewRows - 9) / 2), "and top and bottom")
+  eq(GR.RoomCamera({ arena = { x = 1, y = 1, w = 200, h = 7 } }), nil, "too wide: follow the hero")
+  local x0 = GR.posX
+  GR.StartPan()
+  GR.UpdatePan(-80 * GR.viewport:GetEffectiveScale(), 0) -- the stub cursor starts at 0, 0
+  ok(GR.posX > x0, "dragging left moves the view right")
+  GR.StopPan()
+  GR.Follow(true)
+  eq(GR.panning, nil)
+end)
