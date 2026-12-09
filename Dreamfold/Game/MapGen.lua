@@ -12,7 +12,10 @@
 --   roomAt[i] = room id for a room's interior AND its wall ring (D77 reveals both)
 --   doors[i]  = { room = id }   (the room whose wall the doorway is cut in)
 --   rooms[id] = { id, kind = "entry"|"fight"|"exit"|"side", x, y, w, h (interior),
---                 icon (side rooms: D37 kind), spots = { {x,y}... } (fight rooms), path = bool }
+--                 icon (side rooms: D37 kind), spots = { {x,y}... } (fight rooms and elite
+--                 side rooms), corpses = { {x,y}... } (the same rooms: bone piles a
+--                 Necromancer raises from, used only if the room holds an elite fight),
+--                 path = bool }
 --   entry = {x,y}, exit = {x,y}
 -- }
 
@@ -221,13 +224,14 @@ end
 
 -- Enemy spots for a path fight: 2-4 interior tiles, none next to a doorway (D52: the group
 -- waits inside; crossing the threshold starts the fight).
-local function placeSpots(rng, floor, r)
+-- Interior tiles at least `gap` + 1 from every doorway.
+local function awayFromDoors(floor, r, gap)
   local candidates = {}
   for y = r.y, r.y + r.h - 1 do
     for x = r.x, r.x + r.w - 1 do
       local nearDoor = false
-      for ny = y - 2, y + 2 do
-        for nx = x - 2, x + 2 do
+      for ny = y - gap, y + gap do
+        for nx = x - gap, x + gap do
           if nx >= 1 and ny >= 1 and nx <= floor.w and ny <= floor.h and floor.tiles[floor.index(nx, ny)] == T.DOOR then
             nearDoor = true
           end
@@ -236,9 +240,38 @@ local function placeSpots(rng, floor, r)
       if not nearDoor then candidates[#candidates + 1] = { x = x, y = y } end
     end
   end
+  return candidates
+end
+
+local function placeSpots(rng, floor, r)
+  local candidates = awayFromDoors(floor, r, 2)
   rng:shuffle(candidates)
   r.spots = {}
   for i = 1, math.min(rng:int(2, 4), #candidates) do r.spots[i] = candidates[i] end
+end
+
+-- An elite side room (session 10, D107): 2 spots, relaxed to 1 tile from the doorway when
+-- the small room has too few tiles 2 away.
+local function placeEliteSpots(rng, floor, r)
+  local candidates = awayFromDoors(floor, r, 2)
+  if #candidates < 2 then candidates = awayFromDoors(floor, r, 1) end
+  rng:shuffle(candidates)
+  r.spots = {}
+  for i = 1, math.min(2, #candidates) do r.spots[i] = candidates[i] end
+end
+
+-- Bone piles for an elite fight (session 10): free of spots, not beside a doorway.
+local function placeCorpses(rng, floor, r)
+  local n = ns.Balance and ns.Balance.monsters.necromancer and ns.Balance.monsters.necromancer.corpses or 2
+  local spot = {}
+  for _, s in ipairs(r.spots or {}) do spot[s.y * 1000 + s.x] = true end
+  local candidates = {}
+  for _, c in ipairs(awayFromDoors(floor, r, 1)) do
+    if not spot[c.y * 1000 + c.x] then candidates[#candidates + 1] = c end
+  end
+  rng:shuffle(candidates)
+  r.corpses = {}
+  for i = 1, math.min(n, #candidates) do r.corpses[i] = candidates[i] end
 end
 
 ---------------------------------------------------------------------------
@@ -266,6 +299,13 @@ function MapGen.Generate(seedOrRng, opts)
       local floor = rasterize(rooms, corridors, doors)
       for _, r in ipairs(floor.rooms) do
         if r.kind == "fight" then placeSpots(rng, floor, r) end
+      end
+      -- Session 10 (D107), after the path's spots so path fights keep their layouts.
+      for _, r in ipairs(floor.rooms) do
+        if r.kind == "side" and r.icon == "elite" then placeEliteSpots(rng, floor, r) end
+      end
+      for _, r in ipairs(floor.rooms) do
+        if r.kind == "fight" or (r.kind == "side" and r.icon == "elite") then placeCorpses(rng, floor, r) end
       end
       local e, x = floor.rooms[1], floor.rooms[4]
       floor.entry = { x = e.x + math.floor(e.w / 2), y = e.y + math.floor(e.h / 2) }

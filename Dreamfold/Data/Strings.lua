@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon.",
+  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -47,6 +47,9 @@ ns.L = {
   runUnreadable  = "The saved run couldn't be read and was cleared.",
   noRun          = "There's no run in progress.",
   runAbandoned   = "Run abandoned.",
+  devSeed        = "New run from seed \"%s\".",
+  devFloor       = "Jumped to floor %d.",
+  devBadFloor    = "Floor must be 1 to %d, outside a fight.",
 
   -- Between fights (UI/Act.lua, M4 session 08)
   actStatus      = "Floor %d/%d  ·  Rations %d/%d",

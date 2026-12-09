@@ -38,19 +38,24 @@ function Sim.Fight(seed, hp)
   if hp then run.hp = hp end
   local game = ns.State.Load(run)
   game.realFights = true
+  return Sim.Enter(game, 2), game
+end
+
+-- Steps into room roomId from its first doorway; returns the fight that starts.
+function Sim.Enter(game, roomId)
   local f = game.floor
   local doors = {}
-  for i, d in pairs(f.doors) do if d.room == 2 then doors[#doors + 1] = i end end
+  for i, d in pairs(f.doors) do if d.room == roomId then doors[#doors + 1] = i end end
   table.sort(doors)
-  local r = f.rooms[2]
+  local r = f.rooms[roomId]
   for _, i in ipairs(doors) do
     local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
     for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
       local nx, ny = x + dir[1], y + dir[2]
       if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
-        run.player = { x = x, y = y }
+        game.run.player = { x = x, y = y }
         game:Step(dir[1], dir[2])
-        return game:Fight(), game
+        return game:Fight()
       end
     end
   end
@@ -268,49 +273,18 @@ end
 -- Playing and reporting
 ---------------------------------------------------------------------------
 
--- Plays one fight to the end. Returns a result table.
--- An elite fight (D107): the elite group on room 2's spots of a real floor, with the
--- Necromancer's bone piles on free interior tiles away from the doorways, entered from a
--- doorway at full HP. CP3 swaps this for the real elite side rooms.
+-- An elite fight (D107): the act's gatekeeper, room 3 on the last floor of the run seeded
+-- by `seed`, entered through its first doorway at full HP, exactly as State starts it.
 function Sim.EliteFight(seed, hp)
-  local f, game = Sim.Fight(seed, hp)
-  local room = game.floor.rooms[2]
-  local hero = C.Hero(f)
-  local group = ns.RNG.new(seed .. "/elite"):pick(ns.Encounters.elite)
-  local enemies = {}
-  for i, kind in ipairs(group) do
-    local sp = room.spots[i] or room.spots[1]
-    enemies[i] = { kind = kind, x = sp.x, y = sp.y }
-  end
-  -- The Warden starts beside the Necromancer, as State places Wardens.
-  for _, w in ipairs(enemies) do
-    if ns.Monsters[w.kind].guard and enemies[1] ~= w then
-      for _, d in ipairs(ns.Pathfinding.DIRS) do
-        local x, y = enemies[1].x + d[1], enemies[1].y + d[2]
-        if x >= room.x and y >= room.y and x < room.x + room.w and y < room.y + room.h
-          and C.Dist(x, y, hero.x, hero.y) > 2 then w.x, w.y = x, y; break end
-      end
-    end
-  end
-  local r = ns.RNG.new(seed .. "/corpses")
-  local taken, corpses = { [C.Key(hero.x, hero.y)] = true }, {}
-  for _, e in ipairs(enemies) do taken[C.Key(e.x, e.y)] = true end
-  local want = ns.Balance.monsters.necromancer.corpses
-  for _ = 1, 50 do
-    if #corpses >= want then break end
-    local x, y = r:int(room.x, room.x + room.w - 1), r:int(room.y, room.y + room.h - 1)
-    if not taken[C.Key(x, y)] and C.Dist(x, y, hero.x, hero.y) > 1 then
-      taken[C.Key(x, y)] = true
-      corpses[#corpses + 1] = { x = x, y = y }
-    end
-  end
-  return C.New({
-    kind = "elite", seed = seed .. "/elitefight", arena = f.arena,
-    heroes = { { spec = "frost", x = hero.x, y = hero.y, hp = hp } },
-    enemies = enemies, corpses = corpses,
-  })
+  local run = ns.State.NewRun(seed)
+  if hp then run.hp = hp end
+  run.floorIndex = ns.Balance.run.floorsPerAct
+  local game = ns.State.Load(run)
+  game.realFights = true
+  return Sim.Enter(game, 3), game
 end
 
+-- Plays one fight to the end. Returns a result table.
 function Sim.Play(f, botName)
   local startHp = C.Hero(f).hp
   local group = {}

@@ -206,3 +206,83 @@ test("an old saved run gains the act fields when loaded", function()
   local game = State.Load(run)
   eq(#game.run.rations, 2); eq(game.run.stage, "floor"); eq(game.run.shield, 0)
 end)
+
+-- Elite fights (session 10, D107) ----------------------------------------------
+
+local function eliteRoom(game)
+  for id, r in ipairs(game.floor.rooms) do
+    if r.kind == "side" and r.icon == "elite" then return id, r end
+  end
+end
+
+-- Puts the hero on a doorway of the room and steps inside.
+local function enter(game, roomId)
+  local f, r = game.floor, game.floor.rooms[roomId]
+  local doors = {}
+  for i, d in pairs(f.doors) do if d.room == roomId then doors[#doors + 1] = i end end
+  table.sort(doors)
+  for _, i in ipairs(doors) do
+    local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
+    for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      local nx, ny = x + dir[1], y + dir[2]
+      if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
+        game.run.player = { x = x, y = y }
+        return game:Step(dir[1], dir[2])
+      end
+    end
+  end
+end
+
+test("an elite side room has 2 spots and its bone piles; fight rooms have bone piles too", function()
+  local game = newGame("elite4")
+  local id, r = eliteRoom(game)
+  ok(id, "elite4 has an elite side room on floor 1")
+  eq(#r.spots, 2); eq(#r.corpses, B.monsters.necromancer.corpses)
+  ok(#game.floor.rooms[3].corpses >= 1, "path fight rooms carry bone piles for a gatekeeper")
+end)
+
+test("entering an elite side room starts an elite fight: Necromancer, Warden, bone piles", function()
+  local game = newGame("elite4")
+  game.realFights = true
+  local id, r = eliteRoom(game)
+  local _, ev = enter(game, id)
+  ok(has(ev, "fightStart"), "the fight starts on the threshold")
+  local f = game:Fight()
+  eq(f.kind, "elite")
+  local kinds = {}
+  for _, u in ipairs(C.Living(f, "enemy")) do kinds[u.kind] = u end
+  ok(kinds.necromancer and kinds.warden, "the elite group")
+  eq(kinds.necromancer.tier, "elite")
+  local n = 0
+  for _ in pairs(f.corpses) do n = n + 1 end
+  eq(n, #r.corpses)
+end)
+
+test("winning an elite gives +1 ration and the relic placeholder; the exit rule is unchanged", function()
+  local game = newGame("elite4")
+  game.realFights = true
+  local id = eliteRoom(game)
+  enter(game, id)
+  local before = #game.run.rations
+  local f = game:Fight()
+  local ev = {}
+  for _, u in ipairs(C.Living(f, "enemy")) do C.Damage(f, u, 999, ev) end
+  game:EndFight(ev)
+  ok(has(ev, "relicPlaceholder"), "relic placeholder")
+  ok(has(ev, "rationFound"), "ration event")
+  eq(#game.run.rations, before + 1)
+  ok(game.run.cleared[id], "the elite room is cleared")
+  ok(not game:ExitOpen(), "the exit still needs both path fights")
+end)
+
+test("the last floor's second path fight is the elite gatekeeper; earlier ones aren't", function()
+  local game = newGame("gate")
+  ok(not game:IsElite(3), "floor 1 room 3 is a normal fight")
+  ok(not game:IsElite(2), "room 2 is never the gatekeeper")
+  game.run.floorIndex = B.run.floorsPerAct
+  game:enterFloor(true)
+  ok(game:IsElite(3), "floor 3 room 3 is the gatekeeper")
+  local kinds = {}
+  for _, e in ipairs(game:FightGroup(3)) do kinds[e.kind] = true end
+  ok(kinds.necromancer, "it holds the elite group")
+end)

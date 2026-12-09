@@ -152,7 +152,7 @@ function State:onEnter()
   local room = roomId and self.floor.rooms[roomId]
 
   -- D52: crossing the threshold (onto the room's floor) starts the fight.
-  if room and room.kind == "fight" and code == T.FLOOR and not self.run.cleared[roomId] then
+  if room and self:IsFightRoom(roomId) and code == T.FLOOR and not self.run.cleared[roomId] then
     if self.realFights then
       self:StartFight(roomId)
       events[#events + 1] = { type = "fightStart", room = roomId }
@@ -182,13 +182,28 @@ function State:onEnter()
   return events
 end
 
+-- Elite fights (session 10, D107): a side room with the elite icon (optional, floors 1-2
+-- and any floor), and the act's gatekeeper, the last floor's second path fight (room 3).
+function State:IsElite(roomId)
+  local r = self.floor.rooms[roomId]
+  if not r then return false end
+  if r.kind == "side" then return r.icon == "elite" end
+  return r.kind == "fight" and roomId == 3 and self.run.floorIndex >= R().floorsPerAct
+end
+
+-- A room whose threshold starts a fight: the path fights and elite side rooms.
+function State:IsFightRoom(roomId)
+  local r = self.floor.rooms[roomId]
+  return r ~= nil and (r.kind == "fight" or (r.kind == "side" and r.icon == "elite"))
+end
+
 -- Enemies still waiting in uncleared fight rooms: { {x, y, room, kind, index}, ... }.
 -- They are the fight's own group, where the fight will start them (State:FightGroup), so
 -- nothing shifts or changes face when you cross the threshold.
 function State:Enemies()
   local list = {}
   for id, r in ipairs(self.floor.rooms) do
-    if r.kind == "fight" and not self.run.cleared[id] then
+    if self:IsFightRoom(id) and not self.run.cleared[id] then
       if ns.Combat and ns.Encounters then
         for i, e in ipairs(self:FightGroup(id)) do
           list[#list + 1] = { x = e.x, y = e.y, room = id, kind = e.kind, index = i }
@@ -248,7 +263,8 @@ function State:FightGroup(roomId)
   local run = self.run
   local room = self.floor.rooms[roomId]
   local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
-  local group = ns.RNG.new(seed .. "/group"):pick(ns.Encounters.normal)
+  local pool = self:IsElite(roomId) and ns.Encounters.elite or ns.Encounters.normal
+  local group = ns.RNG.new(seed .. "/group"):pick(pool)
   local enemies = {}
   for i = 1, math.min(#group, #room.spots) do
     enemies[i] = { kind = group[i], x = room.spots[i].x, y = room.spots[i].y }
@@ -268,8 +284,10 @@ function State:StartFight(roomId)
   local room = self.floor.rooms[roomId]
   local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
   local enemies = self:FightGroup(roomId)
+  local elite = self:IsElite(roomId)
   local fight = ns.Combat.New({
-    kind = "normal", seed = seed,
+    kind = elite and "elite" or "normal", seed = seed,
+    corpses = elite and (room.corpses or {}) or nil,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
                  maxHp = State.MaxHp(run), shield = run.shield } },
@@ -421,6 +439,16 @@ function State:EndFight(events)
     run.player = { x = hero.x, y = hero.y }
     self:updateSight()
     events[#events + 1] = { type = "fightWon", room = fight.room, rounds = fight.round }
+    -- An elite always pays out (D107): +1 ration now; its relic waits for M5.
+    if fight.kind == "elite" then
+      if #run.rations < R().ration.cap then
+        run.rations[#run.rations + 1] = "normal"
+        events[#events + 1] = { type = "rationFound", elite = true }
+      else
+        events[#events + 1] = { type = "rationFound", elite = true, full = true }
+      end
+      events[#events + 1] = { type = "relicPlaceholder" }
+    end
     -- A ration drop, rolled from the fight's own seed so a reload can't reroll it.
     local drop = R().rationDrop or 0
     if drop > 0 and ns.RNG.new(ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/loot"):chance(drop) then

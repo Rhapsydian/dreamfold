@@ -193,6 +193,28 @@ ns.Input.onMove = function(dx, dy)
   if ns.Fight.Active() then ns.Fight.Step(dx, dy) else Explore.Step(dx, dy) end
 end
 
+-- Dev only (session 10): start a run from a chosen seed, e.g. "elite4" has an elite side
+-- room on floor 1.
+ns.commands.seed = function(arg)
+  if not arg or arg == "" then ns.Print(L.help) return end
+  Explore.StopWalking()
+  Explore.StartRun(arg)
+  ns.Print(L.devSeed:format(arg))
+end
+
+-- Dev only (session 10): jump the current run to floor n (floor 3 holds the gatekeeper).
+ns.commands.floor = function(arg)
+  local n = tonumber(arg)
+  local max = ns.Balance.run.floorsPerAct
+  if not game or game:Fight() or not n or n < 1 or n > max then ns.Print(L.devBadFloor:format(max)) return end
+  Explore.StopWalking()
+  local run = game.run
+  run.floorIndex, run.explored, run.cleared, run.camped, run.player = n, {}, {}, false, nil
+  run.stage = "floor"
+  attach(ns.State.Load(run))
+  ns.Print(L.devFloor:format(n))
+end
+
 -- Provisional until the Gate exists (M4): drop the current run.
 ns.commands.abandon = function()
   if not ns.runDB.run then ns.Print(L.noRun) return end
