@@ -60,6 +60,8 @@ ns.AssetData = {
   ["mark.collapse"]       = { "Interface\\ICONS\\Spell_Shadow_Twilight", "@Fallback" },
   ["mark.kill"]           = { "Interface\\ICONS\\INV_Misc_Bone_HumanSkull_01", "@Fallback" },
   ["mark.echo"]           = { "Interface\\ICONS\\Spell_Shadow_Teleport", "@Fallback" },
+  ["mark.corpse"]         = { "Interface\\ICONS\\INV_Misc_Bone_01", "@Fallback" },      -- a bone pile (session 10)
+  ["intent.raise"]        = { "Interface\\ICONS\\Spell_Shadow_RaiseDead", "@Fallback" }, -- a Necromancer's raise
 
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },
@@ -78,4 +80,6 @@ ns.CreatureData = {
   ["creature.vault.skirmisher"] = { 3916, 202 }, -- darkhound, worgen
   ["creature.vault.warden"] = { 4629, 10433 }, -- shade, wight
   ["creature.vault.echo"] = { 146, 915 }, -- ghost, banshee
+  ["creature.vault.necromancer"] = { 16279 }, -- the Bone Choir Necromancer (elite, session 10)
+  ["creature.vault.raised"] = { 7550 },       -- its raised skeletons (Rattling Bones)
 }

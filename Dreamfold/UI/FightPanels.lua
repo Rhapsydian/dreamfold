@@ -80,6 +80,8 @@ function FP.IntentText(f, e)
     return L.intentBolt:format(i.damage, i.track or 0)
   elseif i.kind == "move" then
     return ns.Monsters[e.kind].archetype == "caster" and L.intentMoveCaster or L.intentMove
+  elseif i.kind == "raise" then
+    return (i.tile and C.UnitAt(f, i.tile.x, i.tile.y)) and L.intentRaiseBlocked or L.intentRaise
   end
   return L.intentIdle
 end
@@ -128,7 +130,11 @@ function FP.UnitTooltip(owner, unitId, full)
         GameTooltip:AddLine(L.unitChill:format(u.chill, C.MoveOf(u)), 0.5, 0.8, 1)
       end
     end
-    if u.summoned then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
+    if ns.Monsters[u.kind].raise then
+      GameTooltip:AddLine(L.unitRaiser:format(ns.Balance.monsters[u.kind].raiseCap or 0), 0.6, 0.85, 0.5, true)
+    end
+    if u.raisedBy then GameTooltip:AddLine(L.unitRaised, 0.6, 0.85, 0.5, true)
+    elseif u.summoned then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
     if (u.shield or 0) > 0 then GameTooltip:AddLine(L.unitShield:format(u.shield), 0.6, 0.8, 1, true) end
     if full then -- Alt inspect (D84)
       local s = ns.Balance.monsters[u.kind]

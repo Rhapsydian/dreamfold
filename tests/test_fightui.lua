@@ -742,3 +742,66 @@ test("entering a fight glides the camera over to the room, no snap", function()
     end
   end
 end)
+
+-- The Vault elite (session 10) -----------------------------------------------------
+
+local function intoRoom(ns, seed, roomId)
+  ns.Explore.StartRun(seed)
+  local game = ns.Explore.GetGame()
+  local f = game.floor
+  for i, d in pairs(f.doors) do
+    if d.room == roomId then
+      local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
+      local r = f.rooms[roomId]
+      for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        local nx, ny = x + dir[1], y + dir[2]
+        if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
+          game.run.player = { x = x, y = y }
+          game:updateSight()
+          ns.Explore.Step(dir[1], dir[2])
+          ns.GridRenderer.Advance(10)
+          return game, game:Fight()
+        end
+      end
+    end
+  end
+end
+
+local function eliteRoomId(game)
+  for id, r in ipairs(game.floor.rooms) do
+    if r.kind == "side" and r.icon == "elite" then return id end
+  end
+end
+
+test("an elite fight draws its bones, the raise mark and the Necromancer's name", function()
+  local ns = boot({})
+  ns.Explore.StartRun("elite4")
+  local id = eliteRoomId(ns.Explore.GetGame())
+  local game, fight = intoRoom(ns, "elite4", id)
+  ok(fight and fight.kind == "elite", "the elite fight started")
+  local necro
+  for _, u in ipairs(fight.units) do if u.kind == "necromancer" then necro = u end end
+  eq(ns.Fight.Name(fight, necro), "Bone Choir Necromancer")
+  local m = ns.GridRenderer.FightMarks(fight)
+  local bones = 0
+  for _ in pairs(m.corpse) do bones = bones + 1 end
+  ok(bones >= 1, "bone piles are marked")
+  local i = necro.intent
+  if i.kind == "raise" then
+    ok(m.raise[fight.units[1] and ns.Combat.Key(i.tile.x, i.tile.y)], "the raise tile is marked")
+    ok(ns.FightPanels.IntentText(fight, necro):find("raise", 1, true), "the intent says it will raise")
+  end
+end)
+
+test("a raise plays out: a skeleton rises with a log line, or the raise is blocked", function()
+  local ns = boot({})
+  ns.Explore.StartRun("elite4")
+  local id = eliteRoomId(ns.Explore.GetGame())
+  local game, fight = intoRoom(ns, "elite4", id)
+  local necro
+  for _, u in ipairs(fight.units) do if u.kind == "necromancer" then necro = u end end
+  ok(necro.intent.kind == "raise", "it opens with a raise")
+  press("SPACE"); press("SPACE") -- End Turn asks again while the Action is unused (D72)
+  settle(ns)
+  ok(logHas(ns, "raises the dead") or logHas(ns, "the bones are covered"), "the raise is in the log")
+end)

@@ -48,7 +48,7 @@ function Fight.Active() return Fight.Get() ~= nil end
 -- A unit's display name: "You", or the creature's name from its portrait.
 function Fight.Name(fight, u)
   if u.side == "friend" then return L.you end
-  return L.creatureNames[GR.DisplayFor(fight, u)] or L.monsterKinds[u.kind] or u.kind
+  return L.eliteNames[u.kind] or L.creatureNames[GR.DisplayFor(fight, u)] or L.monsterKinds[u.kind] or u.kind
 end
 
 ---------------------------------------------------------------------------
@@ -86,10 +86,14 @@ function Fight.Report(fight, events)
     elseif t == "surprised" then UI.Log(L.logSurprised)
     elseif t == "unravelMark" and fight.unravel and fight.unravel.step == 1 then UI.Log(L.logUnravel)
     elseif t == "collapse" then UI.Log(L.logCollapse)
+    elseif t == "summon" and e.raise then UI.Log(L.logRaise:format(name(e.source)))
     elseif t == "summon" then UI.Log(L.logEcho)
+    elseif t == "raiseBlocked" then UI.Log(L.logRaiseBlocked:format(name(e.unit)))
+    elseif t == "relicPlaceholder" then UI.Log(L.logRelicPlaceholder)
     elseif t == "round" then UI.Log(L.logRound:format(e.round))
     elseif t == "fightWon" then UI.Log(L.logWon:format(e.rounds))
     elseif t == "runLost" then UI.Log(L.logFell)
+    elseif t == "rationFound" and e.elite then UI.Log(e.full and L.logEliteRationFull or L.logEliteRation)
     elseif t == "rationFound" then UI.Log(e.full and L.logRationFull or L.logRationFound)
     end
   end
@@ -309,6 +313,7 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "summon" then
       local u = fight.units[e.unit]
       beat(Fight.BEAT_HIT, true)
+      if e.raise then add({ kind = "flash", tiles = { { x = u.x, y = u.y } } }) end
       add({ kind = "show", unit = e.unit, x = u.x, y = u.y, hp = u.maxHp })
       sim[e.unit] = { x = u.x, y = u.y, hp = u.maxHp }
     elseif t == "shunt" and sim[e.unit] then
@@ -341,6 +346,14 @@ function Fight.Beats(fight, events, before, own)
       add({ kind = "alpha", unit = e.unit, a = 1 })
       add({ kind = "flash", tiles = { e.to }, color = "frost" })
       sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif t == "raiseBlocked" then -- the raise fizzles on whoever covers the bones
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = { e.tile } })
+      for id, v in pairs(sim) do
+        if v.x == e.tile.x and v.y == e.tile.y and not v.dead then
+          add({ kind = "float", unit = id, text = L.floatBlocked, color = "frost" })
+        end
+      end
     elseif (t == "frozen" or t == "shatter") and sim[e.unit] then
       add({ kind = "float", unit = e.unit, text = t == "frozen" and L.floatFrozen or L.floatShatter, color = "frost" })
     end

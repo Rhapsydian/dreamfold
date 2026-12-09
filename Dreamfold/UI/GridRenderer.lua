@@ -496,22 +496,27 @@ GR.WASH = {
   ends     = { 0.95, 0.5, 0.15, 0.22 },  -- where a melee enemy will end its move
   collapse = { 0.55, 0.2, 0.8, 0.4 },    -- an Unraveling collapse next round (D81)
   echo     = { 0.55, 0.2, 0.8, 0.25 },   -- an Unraveling echo next round
+  raise    = { 0.45, 0.85, 0.35, 0.4 },  -- a Necromancer's marked bones: a skeleton next turn
+  raiseBlocked = { 0.6, 0.6, 0.6, 0.3 }, -- marked bones someone stands on: the raise fails
+  corpse   = { 0.85, 0.8, 0.65, 0.12 },  -- a bone pile it could raise later (session 10)
 }
 GR.WASH.target = { 0.35, 0.75, 1, 0.45 }  -- a valid target for the picked ability
 GR.WASH.area   = { 0.55, 0.85, 1, 0.35 }  -- the area a no-target ability hits (Frost Nova)
 GR.WASH.threat = { 0.95, 0.2, 0.2, 0.2 }  -- a hovered enemy's threat zone (D84)
 GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be hit
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
-                 danger = "intent.attack" }
+                 danger = "intent.attack", raise = "intent.raise", raiseBlocked = "intent.raise",
+                 corpse = "mark.corpse" }
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
-local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "boltZone", "echo", "ends", "threat",
-                   "reach" }
+local PRIORITY = { "flash", "target", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "boltZone",
+                   "echo", "ends", "threat", "corpse", "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
-              threat = {}, danger = {}, flash = GR.flash or {} }
+              threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
+              corpse = fight.corpses or {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -549,6 +554,10 @@ function GR.FightMarks(fight)
     if i and (i.kind == "attack" or i.kind == "move") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
       m.ends[key(i.dest.x, i.dest.y)] = true
     end
+    if i and i.kind == "raise" and i.tile then
+      local covered = ns.Combat.UnitAt(fight, i.tile.x, i.tile.y) ~= nil
+      m[covered and "raiseBlocked" or "raise"][key(i.tile.x, i.tile.y)] = true
+    end
   end
   local p = fight.unravel and fight.unravel.pending
   if p and p.kind == "collapse" then
@@ -582,11 +591,13 @@ end
 
 -- The creature portrait for a fight unit: stable per unit and room.
 function GR.DisplayFor(fight, u)
+  if u.raisedBy then return ns.CreatureData["creature.vault.raised"][1] end
   local list = ns.CreatureData["creature.vault." .. u.kind] or ns.CreatureData["creature.vault.stub"]
   return list[(u.id + (fight.room or 0)) % #list + 1]
 end
 
-local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle" }
+local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle",
+                      raise = "intent.raise" }
 
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
 function GR.DrawUnitExtras(u, size, info)
@@ -707,6 +718,7 @@ end
 GR.PATH_COLOR = { 0.95, 0.5, 0.15, 0.75 }
 GR.RETREAT_COLOR = { 0.95, 0.75, 0.4, 0.75 } -- a Skirmisher's step back after its hit
 GR.WARD_COLOR = { 0.45, 0.7, 1, 0.6 } -- a Warden's link to the ally it guards
+GR.RAISE_COLOR = { 0.45, 0.85, 0.35, 0.7 } -- a Necromancer's link to the bones it will raise
 GR.lines = {}
 function GR.DrawPaths(fight)
   local n = 0
@@ -748,6 +760,11 @@ function GR.DrawPaths(fight)
         local x1, y1 = at(d.x, d.y)
         local x2, y2 = at(w.x, w.y)
         for k = 0, 3 do seg(x1, y1, x2, y2, k * 0.25 + 0.05, k * 0.25 + 0.17, GR.WARD_COLOR) end
+      end
+      if i and i.kind == "raise" and i.tile then -- the bones it will raise: green dashes
+        local x1, y1 = at(e.x, e.y)
+        local x2, y2 = at(i.tile.x, i.tile.y)
+        for k = 0, 3 do seg(x1, y1, x2, y2, k * 0.25 + 0.05, k * 0.25 + 0.17, GR.RAISE_COLOR) end
       end
       if i and i.retreat then -- the Skirmisher's way back: dashed, two dashes a tile
         for _, st in ipairs(i.retreat) do
