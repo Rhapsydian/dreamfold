@@ -4,7 +4,7 @@
 local Sim = loadfile("Tools/sim.lua")("lib")
 
 test("the sim plays real fights to the end with both bots", function()
-  for _, bot in ipairs({ "basic", "good" }) do
+  for _, bot in ipairs({ "basic", "blind", "decent", "good" }) do
     local results = Sim.Batch(4, bot)
     eq(#results, 4)
     for i, r in ipairs(results) do
@@ -29,4 +29,52 @@ end)
 
 test("the Good bot wins its smoke batch", function()
   for _, r in ipairs(Sim.Batch(4, "good")) do ok(r.won, "won in " .. r.rounds .. " rounds") end
+end)
+
+-- The Decent bot (session 10, D105): the Good bot with intent blindness on a share of turns.
+test("the Decent bot at slip 0 plays exactly like the Good bot", function()
+  for i = 1, 3 do
+    local a = Sim.Play(Sim.Fight("sim" .. i), "good")
+    local saved = Sim.slip
+    Sim.slip = 0
+    local b = Sim.Play(Sim.Fight("sim" .. i), "decent")
+    Sim.slip = saved
+    eq(b.rounds, a.rounds); eq(b.hpLost, a.hpLost); eq(b.won, a.won)
+  end
+end)
+
+test("the Decent bot replays the same fight the same way", function()
+  local a = Sim.Play(Sim.Fight("sim7"), "decent")
+  local b = Sim.Play(Sim.Fight("sim7"), "decent")
+  eq(b.rounds, a.rounds); eq(b.hpLost, a.hpLost)
+end)
+
+test("a slip turn plans without the enemy it missed, and leaves the real fight alone", function()
+  local f = Sim.Fight("sim3")
+  local blind
+  for _ = 1, 10 do
+    if #Sim.Threats(f) > 0 then
+      local cmds
+      cmds, blind = Sim.Decent(f, 1)
+      ok(blind ~= nil, "slip 1 with a threat always slips")
+      for _, u in ipairs(f.units) do ok(not u.simIgnore, "the flag never reaches the real fight") end
+      local hit = false
+      for _, e in ipairs(Sim.Threats(f)) do if e.id == blind then hit = true end end
+      ok(hit, "the missed enemy is one that threatens you")
+      break
+    end
+    for _, cmd in ipairs(Sim.Good(f)) do if f.phase == "player" then Sim.ns.Combat.Do(f, cmd) end end
+    if f.phase == "player" then Sim.ns.Combat.Do(f, { op = "end" }) end
+  end
+  ok(blind, "found a turn with a threat")
+end)
+
+test("an ignored enemy sits out a cloned enemy phase", function()
+  local f = Sim.Fight("sim3")
+  local C = Sim.ns.Combat
+  local e = C.Living(f, "enemy")[1]
+  local view = C.Clone(f)
+  view.units[e.id].simIgnore = true
+  local plan = Sim.ns.AI.Act(view, view.units[e.id], {})
+  eq(plan.kind, "idle")
 end)

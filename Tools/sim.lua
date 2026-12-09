@@ -1,5 +1,5 @@
 -- Headless balance sim (D63). Plays seeded fights with no client, under the bundled Lua 5.1:
---   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|good]
+--   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5]
 -- Run from the repository root. Fights come from real generated floors (room 2 of floor 1
 -- for seeds sim1..simN), entered from a doorway at full HP, exactly as State starts them.
 --
@@ -10,6 +10,8 @@
 --          if it can. Never dodges.
 --   Good   searches every Move tile x every Action (move before or after it), scores each by
 --          previewing the whole enemy phase, then tries adding Blink.
+--   Decent the Good bot ignoring every intent on half its turns (D105, Sim.Decent).
+--   Blind  the Good bot ignoring every intent on every turn: tactics without reading.
 --
 -- Targets (D56, D62): the Good bot clears normal fights in 3-5 rounds, losing about 15-25%
 -- HP; the Basic bot should still clear act 1 fights.
@@ -212,6 +214,51 @@ function Sim.Good(f)
   return best or {}
 end
 
+-- Decent and Blind (session 10, D105): the Good bot with intent blindness. On a slip turn
+-- (chance slip) it plans as if enemies sat out the enemy phase (AI.Act honours u.simIgnore,
+-- set on a scoring clone only), then plays that plan for real. blind "all" misses every
+-- intent that turn; "one" misses one enemy that threatens you. The slip roll has its own RNG
+-- from the fight's state and round, so it never touches fight.rng and a seed still replays.
+--   Decent  slip 50%, blind all: reads the board every other turn (clears ~99%, D105)
+--   Blind   slip 100%, blind all: perfect tactics, never reads an intent (~37%)
+Sim.slip = 0.5
+Sim.blind = "all"
+
+function Sim.Threats(f)
+  local h, list = C.Hero(f), {}
+  for _, e in ipairs(C.Living(f, "enemy")) do
+    local i = e.intent
+    if i and (i.kind == "attack" or i.kind == "bolt") and i.target == h.id and (i.damage or 0) > 0 then
+      list[#list + 1] = e
+    end
+  end
+  return list
+end
+
+function Sim.Decent(f, slip, mode)
+  slip, mode = slip or Sim.slip, mode or Sim.blind
+  local r = ns.RNG.new(("%d/%d/%d/slip"):format(f.rng[1], f.rng[2], f.round))
+  if not r:chance(slip) then return Sim.Good(f), nil end
+  local threats = Sim.Threats(f)
+  if #threats == 0 then return Sim.Good(f), nil end
+  local blind = r:pick(threats)
+  local view = C.Clone(f)
+  if mode == "all" then
+    for _, e in ipairs(C.Living(view, "enemy")) do e.simIgnore = true end
+  else
+    view.units[blind.id].simIgnore = true
+  end
+  ns.AI.Refresh(view, {})
+  return Sim.Good(view), blind.id
+end
+
+-- One player phase's commands for the searching bots.
+function Sim.Commands(f, botName)
+  if botName == "decent" then return (Sim.Decent(f)) end
+  if botName == "blind" then return (Sim.Decent(f, 1, "all")) end
+  return Sim.Good(f)
+end
+
 ---------------------------------------------------------------------------
 -- Playing and reporting
 ---------------------------------------------------------------------------
@@ -228,7 +275,7 @@ function Sim.Play(f, botName)
       for _, cmd in ipairs(cmds) do C.Do(f, cmd) end
       if f.phase == "player" then for _, cmd in ipairs(after(f)) do C.Do(f, cmd) end end
     else
-      for _, cmd in ipairs(Sim.Good(f)) do
+      for _, cmd in ipairs(Sim.Commands(f, botName)) do
         if f.phase == "player" then C.Do(f, cmd) end
       end
     end
@@ -310,10 +357,18 @@ if mode == "lib" then return Sim end
 
 local n = tonumber(arg and arg[1]) or 200
 local which = arg and arg[2] or "both"
+Sim.slip = tonumber(arg and arg[3]) or Sim.slip
 local t0 = os.clock()
 local basic, good
-if which ~= "good" then basic = Sim.Report(Sim.Batch(n, "basic"), "Basic") end
-if which ~= "basic" then good = Sim.Report(Sim.Batch(n, "good"), "Good") end
+local function wants(bot)
+  if which == "all" then return true end
+  if which == "both" then return bot == "basic" or bot == "good" end
+  return which == bot
+end
+if wants("basic") then basic = Sim.Report(Sim.Batch(n, "basic"), "Basic") end
+if wants("blind") then Sim.Report(Sim.Batch(n, "blind"), "Blind") end
+if wants("decent") then Sim.Report(Sim.Batch(n, "decent"), ("Decent (slip %d%%)"):format(math.floor(Sim.slip * 100 + 0.5))) end
+if wants("good") then good = Sim.Report(Sim.Batch(n, "good"), "Good") end
 local failed = 0
 write("Targets\n")
 for _, c in ipairs(Sim.Targets(basic, good)) do

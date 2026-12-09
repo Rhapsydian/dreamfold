@@ -8,7 +8,8 @@
 --   Basic  conjures at once; camps before each floor's first fight; eats while HP <= 50%.
 --   Good   conjures at once; camps before each floor's first fight; eats while a whole
 --          ration's heal fits under max HP (nothing wasted).
---   Both   take whichever rest-site choice is worth more HP: Rest's heal vs a ration's.
+--   Blind, Decent  the Good bot's policy; they slip only inside fights (D105).
+--   All    take whichever rest-site choice is worth more HP: Rest's heal vs a ration's.
 -- "Clearing act 1" is reaching the boss door (session 08, decision 1). The report also gives
 -- HP at the door, raw and "effective" (HP plus every ration left, eaten up to max).
 -- Loaded with loadfile(...)("lib") it returns its helpers instead of running.
@@ -55,7 +56,7 @@ function Run.PlayFight(game, botName)
       for _, cmd in ipairs(cmds) do send(cmd) end
       if game:Fight() then for _, cmd in ipairs(after(game:Fight())) do send(cmd) end end
     else
-      for _, cmd in ipairs(Sim.Good(f)) do send(cmd) end
+      for _, cmd in ipairs(Sim.Commands(f, botName)) do send(cmd) end
     end
     send({ op = "end" })
   end
@@ -182,18 +183,23 @@ function Run.Report(results, label)
   return { n = n, door = door, eaten = eaten / n, lossPerFight = lossN > 0 and lossSum / lossN / maxHp or 0 }
 end
 
--- The run-level targets (D94), checked on the required path at 0% ration drops.
-function Run.Targets(basic, good)
+-- The run-level targets (D108, session 10; replaces D94's Basic band and D96's floor),
+-- checked on the required path at 0% ration drops. Reading intents is the skill (D105):
+-- a player who never reads should clear sometimes, one who reads every other turn reliably.
+-- Basic is a report line only.
+function Run.Targets(blind, decent, good)
   local checks = {}
   local function check(name, pass) checks[#checks + 1] = { name = name, pass = pass } end
-  if basic then
-    local rate = basic.door / basic.n
-    check("Basic bot reaches the boss door 20-35%", rate >= 0.20 and rate <= 0.35)
+  if blind then
+    local rate = blind.door / blind.n
+    check("Blind bot reaches the boss door 15-35%", rate >= 0.15 and rate <= 0.35)
+  end
+  if decent then
+    check("Decent bot reaches the boss door 90%+", decent.door / decent.n >= 0.90)
   end
   if good then
     check("Good bot reaches the boss door 90%+", good.door / good.n >= 0.90)
-    -- The Good bot is the perfect-play ceiling (session 09): it dodges anything telegraphed,
-    -- so its HP lost per fight is a guard, not a target.
+    -- The Good bot is the perfect-play ceiling (D104): its HP lost per fight is a guard.
     check("Good bot eats at least 1 ration per act", good.eaten >= 1)
     check("Good bot loses at most 25% HP per fight (guard)", good.lossPerFight <= 0.25)
   end
@@ -203,20 +209,41 @@ end
 if mode == "lib" then return Run end
 
 local n = tonumber(arg and arg[1]) or 100
-local which = arg and arg[2] or "both"
+local which = arg and arg[2] or "all"
 local dropArg = arg and arg[3] or "0"
 local drops = dropArg == "sweep" and { 0, 0.25, 0.5 } or { tonumber(dropArg) or 0 }
+local slipArg = arg and arg[4] or tostring(Sim.slip)
+local slips = { 0.15, 0.25, 0.35 }
+if slipArg ~= "sweep" then
+  slips = {}
+  for v in slipArg:gmatch("[^,]+") do slips[#slips + 1] = tonumber(v) end
+end
+Sim.blind = arg and arg[5] or Sim.blind
+local function wants(bot)
+  if which == "all" then return true end
+  if which == "both" then return bot == "basic" or bot == "good" end
+  return which == bot
+end
 local t0 = os.clock()
 local failed = 0
 for _, p in ipairs(drops) do
   B.run.rationDrop = p
   write(("== ration drop %d%% ==\n"):format(math.floor(p * 100 + 0.5)))
-  local basic, good
-  if which ~= "good" then basic = Run.Report(Run.Batch(n, "basic"), "Basic") end
-  if which ~= "basic" then good = Run.Report(Run.Batch(n, "good"), "Good") end
+  local basic, blind, decent, good
+  if wants("basic") then basic = Run.Report(Run.Batch(n, "basic"), "Basic") end
+  if wants("blind") then blind = Run.Report(Run.Batch(n, "blind"), "Blind"); io.flush() end
+  if wants("decent") then
+    for _, s in ipairs(slips) do
+      Sim.slip = s
+      local r = Run.Report(Run.Batch(n, "decent"), ("Decent (slip %d%%, blind %s)"):format(math.floor(s * 100 + 0.5), Sim.blind))
+      if #slips == 1 then decent = r end
+      io.flush()
+    end
+  end
+  if wants("good") then good = Run.Report(Run.Batch(n, "good"), "Good") end
   if p == 0 then -- the targets are set on the required path with no drops (D94)
-    write("Targets (D94)\n")
-    for _, c in ipairs(Run.Targets(basic, good)) do
+    write("Targets (D108)\n")
+    for _, c in ipairs(Run.Targets(blind, decent, good)) do
       write(("  %s  %s\n"):format(c.pass and "PASS" or "FAIL", c.name))
       if not c.pass then failed = failed + 1 end
     end

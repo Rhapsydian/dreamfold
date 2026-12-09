@@ -303,6 +303,9 @@ end
 
 -- Carries out enemy e's turn. Returns the plan it followed.
 function AI.Act(fight, e, events)
+  -- Sim-only (Tools/sim.lua's Decent bot, D105): on a bot's scoring clone, an enemy it
+  -- failed to notice sits the phase out. Never set on a real fight.
+  if e.simIgnore then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
   local plan = AI.Plan(fight, e)
   if plan.path and #plan.path > 0 then
     local at = plan.strike or plan.dest
