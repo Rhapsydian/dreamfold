@@ -75,6 +75,11 @@ function Fight.Report(fight, events)
       else
         UI.Log(L.logHitEnemy:format(name(e.unit), e.amount))
       end
+    elseif t == "slide" and e.hit then
+      local p = ns.Furnishings.PropById(fight, e.prop)
+      local what = L.propNames[p and p.kind] or ""
+      if fight.units[e.hit].side == "friend" then UI.Log(L.logSlideHitYou:format(what))
+      else UI.Log(L.logSlideHit:format(what, name(e.hit))) end
     elseif t == "frozen" and fight.units[e.unit].side == "friend" then UI.Log(L.logRootYou)
     elseif t == "chill" and fight.units[e.unit].side == "friend" then UI.Log(L.logChillYou)
     elseif t == "frozen" then UI.Log(L.logFrozen:format(name(e.unit)))
@@ -306,6 +311,16 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "collapse" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles })
+    elseif t == "slide" then -- a prop slides tile by tile; what it reaches is hit
+      for _, st in ipairs(e.path) do
+        beat(Fight.BEAT_STEP)
+        add({ kind = "prop", prop = e.prop, x = st.x, y = st.y })
+      end
+      local v = e.hit and sim[e.hit]
+      if v then
+        beat(Fight.BEAT_HIT, true)
+        add({ kind = "flash", tiles = { { x = v.x, y = v.y } } })
+      end
     elseif t == "summon" then
       local u = fight.units[e.unit]
       beat(Fight.BEAT_HIT, true)
@@ -364,6 +379,7 @@ local function applyBeat(b)
       GR.floats[fx.unit] = { text = (f and (f.text .. " ") or "") .. fx.text, color = fx.color }
     elseif fx.kind == "alpha" and v then v.alpha = fx.a
     elseif fx.kind == "missile" then GR.missile = fx
+    elseif fx.kind == "prop" then GR.propPositions[fx.prop] = { x = fx.x, y = fx.y }
     elseif fx.kind == "dead" and v then v.dead = true
     elseif fx.kind == "show" then view[fx.unit] = { x = fx.x, y = fx.y, hp = fx.hp }
     elseif fx.kind == "flash" then
@@ -377,6 +393,7 @@ local function stop()
   local p = play
   play, Fight.busy = nil, false
   GR.positions, GR.playing, GR.flash, GR.floats, GR.missile, GR.playFight = nil, false, nil, nil, nil, nil
+  GR.propPositions = nil
   GR.ShowMissile(nil)
   p.finish(true)
 end
@@ -409,6 +426,11 @@ function Fight.Play(fight, events, before, finish, own)
   end
   for _, u in ipairs(fight.units) do
     if not view[u.id] then view[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = true } end -- not yet echoed
+  end
+  -- Props start where they were before the command: a slide's first tile is its `from`.
+  GR.propPositions = {}
+  for _, e in ipairs(events) do
+    if e.type == "slide" then GR.propPositions[e.prop] = { x = e.from.x, y = e.from.y } end
   end
   play = { beats = beats, i = 0, view = view, fight = fight, finish = finish, own = own }
   Fight.busy = true

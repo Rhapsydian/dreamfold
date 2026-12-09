@@ -44,7 +44,7 @@ end
 -- Building a fight
 ---------------------------------------------------------------------------
 
--- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, seed, surprised, objective = {x,y},
+-- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, props = {{x,y,kind}...}, seed, surprised, objective = {x,y},
 --          heroes = { { spec = "frost", x, y, hp } ... },
 --          enemies = { { kind = "brute", x, y, tier } ... } }
 function Combat.New(spec)
@@ -57,6 +57,14 @@ function Combat.New(spec)
     objective = spec.objective, -- {x, y}: what a Warden guards first (session 09); none yet
   }
   for _, b in ipairs(spec.blocked or {}) do fight.blocked[key(b.x or b[1], b.y or b[2])] = true end
+  -- Props (Restless Furnishings): blocked tiles that can slide (Game/Furnishings.lua).
+  if spec.props and #spec.props > 0 then
+    fight.props = {}
+    for i, p in ipairs(spec.props) do
+      fight.props[i] = { id = i, x = p.x, y = p.y, kind = p.kind }
+      fight.blocked[key(p.x, p.y)] = true
+    end
+  end
   for _, h in ipairs(spec.heroes or {}) do Combat.AddHero(fight, h) end
   for _, e in ipairs(spec.enemies or {}) do Combat.AddEnemy(fight, e) end
   if ns.Turn then ns.Turn.StartPlayerPhase(fight, {}) end
@@ -199,7 +207,8 @@ function Combat.Damage(fight, u, amount, events, opts)
   dealt = math.min(dealt - absorbed, u.hp)
   u.hp = u.hp - dealt
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
-                          source = opts and opts.source or nil, absorbed = absorbed > 0 and absorbed or nil }
+                          source = opts and opts.source or nil, absorbed = absorbed > 0 and absorbed or nil,
+                          prop = opts and opts.prop or nil }
   if u.hp <= 0 then
     u.dead = true
     u.frozen, u.intent = false, nil

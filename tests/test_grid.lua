@@ -250,3 +250,16 @@ test("a fight that fits the view holds its room centered; right-drag pans", func
   eq(GR.posX, x1)
   eq(GR.StopPan(), false)
 end)
+
+test("Vault props draw on their tiles and can't be walked into", function()
+  local ns, GR, game = boot()
+  local r2 = game.floor.rooms[2]
+  game.run.player.x, game.run.player.y = r2.x, r2.y
+  for i = 1, game.floor.w * game.floor.h do game.run.explored[i] = true end
+  local p = r2.props[1]
+  ok(p, "the fight room has props")
+  ok(not game:IsWalkable(p.x, p.y))
+  GR.Follow(true); GR.Refresh()
+  local c = cellFor(GR, p.x, p.y)
+  if c then ok(c.prop:IsShown(), "drawn"); eq(c.propKey, "prop." .. p.kind) end
+end)

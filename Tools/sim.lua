@@ -21,7 +21,7 @@ local write = io.write
 local wow = require("wow_stub")
 local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/FrostMage.lua", "Data/Monsters.lua",
   "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/State.lua", "Game/Combat.lua", "Game/AI.lua",
-  "Game/Turn.lua", "Game/Unraveling.lua")
+  "Game/Furnishings.lua", "Game/Turn.lua", "Game/Unraveling.lua")
 local C = ns.Combat
 
 local Sim = { ns = ns }

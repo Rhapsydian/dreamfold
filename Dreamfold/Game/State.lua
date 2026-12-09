@@ -49,6 +49,7 @@ end
 --   shield    a pending Warm Glow for the next fight (D59), in HP
 --   stage     "floor" (exploring), "rest" (the rest site), "bossDoor" (the act's end for now)
 function State.FillRunDefaults(run)
+  run.props = run.props or {} -- [roomId] = props where a fight left them (Restless Furnishings)
   if run.rations == nil then
     run.rations = {}
     for i = 1, R().ration.start do run.rations[i] = "normal" end
@@ -76,6 +77,19 @@ end
 function State:enterFloor(placeAtEntry)
   local run = self.run
   self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex))
+  -- Props a fight slid stay where they stopped.
+  local T = ns.MapGen.T
+  for roomId, list in pairs(run.props or {}) do
+    local room = self.floor.rooms[roomId]
+    if room then
+      for _, p in ipairs(room.props or {}) do self.floor.tiles[self.floor.index(p.x, p.y)] = T.FLOOR end
+      room.props = {}
+      for i, p in ipairs(list) do
+        room.props[i] = { x = p.x, y = p.y, kind = p.kind }
+        self.floor.tiles[self.floor.index(p.x, p.y)] = T.PROP
+      end
+    end
+  end
   if placeAtEntry then
     run.player = { x = self.floor.entry.x, y = self.floor.entry.y }
   end
@@ -172,6 +186,7 @@ function State:onEnter()
       end
       self.run.floorIndex = self.run.floorIndex + 1
       self.run.explored, self.run.cleared = {}, {}
+      self.run.props = {}
       self.run.camped = false
       self:enterFloor(true)
       events[#events + 1] = { type = "floor", index = self.run.floorIndex }
@@ -269,7 +284,7 @@ function State:StartFight(roomId)
   local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
   local enemies = self:FightGroup(roomId)
   local fight = ns.Combat.New({
-    kind = "normal", seed = seed,
+    kind = "normal", seed = seed, props = room.props,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
                  maxHp = State.MaxHp(run), shield = run.shield } },
@@ -418,6 +433,18 @@ function State:EndFight(events)
   run.fight = nil
   if fight.phase == "won" then
     run.cleared[fight.room] = true
+    -- The room's props stay where the fight left them.
+    local room = self.floor.rooms[fight.room]
+    if room and fight.props then
+      local T, list = ns.MapGen.T, {}
+      for _, p in ipairs(room.props or {}) do self.floor.tiles[self.floor.index(p.x, p.y)] = T.FLOOR end
+      for i, p in ipairs(fight.props) do
+        list[i] = { x = p.x, y = p.y, kind = p.kind }
+        self.floor.tiles[self.floor.index(p.x, p.y)] = T.PROP
+      end
+      room.props = list
+      run.props[fight.room] = list
+    end
     run.player = { x = hero.x, y = hero.y }
     self:updateSight()
     events[#events + 1] = { type = "fightWon", room = fight.room, rounds = fight.round }

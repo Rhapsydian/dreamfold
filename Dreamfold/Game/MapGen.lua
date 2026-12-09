@@ -21,7 +21,9 @@ local ADDON, ns = ...
 local MapGen = {}
 ns.MapGen = MapGen
 
-local T = { VOID = 0, WALL = 1, FLOOR = 2, CORRIDOR = 3, DOOR = 4, EXIT = 5 }
+-- PROP: a Vault furnishing on a fight room's floor (Restless Furnishings, session 09):
+-- not walkable, blocks sight; in a fight it can slide (Game/Furnishings.lua).
+local T = { VOID = 0, WALL = 1, FLOOR = 2, CORRIDOR = 3, DOOR = 4, EXIT = 5, PROP = 6 }
 MapGen.T = T
 
 local function walkable(code)
@@ -244,6 +246,83 @@ end
 ---------------------------------------------------------------------------
 
 -- Generates a floor from a seed (a number or string) or an existing RNG.
+-- Restless Furnishings (enemies.md, session 09): 2-4 props in a fight room. Never on an
+-- enemy spot, never within 2 of a doorway, never touching another prop, and never cutting
+-- the room's floor in two (every free interior tile stays reachable from every other).
+-- Drawn from their own stream (seeded by the room's place), so no other layout shifts.
+MapGen.PROP_KINDS = { "bookcase", "chair", "candelabra" }
+
+local function nearDoor(floor, x, y)
+  for ny = y - 2, y + 2 do
+    for nx = x - 2, x + 2 do
+      if nx >= 1 and ny >= 1 and nx <= floor.w and ny <= floor.h and floor.tiles[floor.index(nx, ny)] == T.DOOR then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+-- Is every FLOOR tile of room r reachable from every other (8-way, no corner cutting)?
+local function roomConnected(floor, r)
+  local open = function(x, y)
+    return x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h and floor.tiles[floor.index(x, y)] == T.FLOOR
+  end
+  local start, total = nil, 0
+  for y = r.y, r.y + r.h - 1 do
+    for x = r.x, r.x + r.w - 1 do
+      if open(x, y) then total = total + 1; start = start or { x, y } end
+    end
+  end
+  if not start then return true end
+  local seen, queue, head = { [start[2] * 1000 + start[1]] = true }, { start }, 1
+  while head <= #queue do
+    local x, y = queue[head][1], queue[head][2]
+    head = head + 1
+    for dy = -1, 1 do for dx = -1, 1 do
+      local nx, ny = x + dx, y + dy
+      -- 8-way, but a diagonal never cuts a corner (as Game/Pathfinding.lua's CanStep)
+      local can = (dx ~= 0 or dy ~= 0) and open(nx, ny) and (dx == 0 or dy == 0 or (open(x + dx, y) and open(x, y + dy)))
+      if not seen[ny * 1000 + nx] and can then
+        seen[ny * 1000 + nx] = true
+        queue[#queue + 1] = { nx, ny }
+      end
+    end end
+  end
+  return #queue == total
+end
+
+local function placeProps(floor, r)
+  local rng = ns.RNG.new(("props/%d,%d/%dx%d"):format(r.x, r.y, floor.w, floor.h))
+  local spot = {}
+  for _, s in ipairs(r.spots or {}) do spot[s.y * 1000 + s.x] = true end
+  local candidates = {}
+  for y = r.y, r.y + r.h - 1 do
+    for x = r.x, r.x + r.w - 1 do
+      if not spot[y * 1000 + x] and not nearDoor(floor, x, y) then candidates[#candidates + 1] = { x = x, y = y } end
+    end
+  end
+  rng:shuffle(candidates)
+  r.props = {}
+  local want = rng:int(2, 4)
+  for _, c in ipairs(candidates) do
+    if #r.props >= want then break end
+    local touching = false
+    for _, p in ipairs(r.props) do
+      if math.max(math.abs(p.x - c.x), math.abs(p.y - c.y)) <= 1 then touching = true end
+    end
+    if not touching then
+      local i = floor.index(c.x, c.y)
+      floor.tiles[i] = T.PROP
+      if roomConnected(floor, r) then
+        r.props[#r.props + 1] = { x = c.x, y = c.y, kind = MapGen.PROP_KINDS[rng:int(1, #MapGen.PROP_KINDS)] }
+      else
+        floor.tiles[i] = T.FLOOR
+      end
+    end
+  end
+end
+
 function MapGen.Generate(seedOrRng, opts)
   opts = opts or {}
   local rng = type(seedOrRng) == "table" and seedOrRng or ns.RNG.new(seedOrRng)
@@ -266,6 +345,11 @@ function MapGen.Generate(seedOrRng, opts)
       local floor = rasterize(rooms, corridors, doors)
       for _, r in ipairs(floor.rooms) do
         if r.kind == "fight" then placeSpots(rng, floor, r) end
+      end
+      if opts.furnishings ~= false then
+        for _, r in ipairs(floor.rooms) do
+          if r.kind == "fight" then placeProps(floor, r) end
+        end
       end
       local e, x = floor.rooms[1], floor.rooms[4]
       floor.entry = { x = e.x + math.floor(e.w / 2), y = e.y + math.floor(e.h / 2) }

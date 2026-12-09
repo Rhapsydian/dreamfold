@@ -73,6 +73,10 @@ function H.Danger(cmd)
           if ev.source then
             if not result.from[ev.source] then result.hits[#result.hits + 1] = ev.source end
             result.from[ev.source] = (result.from[ev.source] or 0) + ev.amount
+          elseif ev.prop then -- Restless Furnishings
+            result.slide = (result.slide or 0) + ev.amount
+            local p = ns.Furnishings.PropById(after, ev.prop)
+            result.slideKind = p and p.kind
           else
             result.other = result.other + ev.amount
           end
@@ -249,6 +253,9 @@ function H.ShowTooltip()
     GameTooltip:AddLine(L.dangerTotal:format(d.total), 1, 0.4, 0.3, true)
     for _, id in ipairs(d.hits) do
       GameTooltip:AddLine(L.dangerFrom:format(ns.Fight.Name(f, f.units[id]), d.from[id]), 1, 0.82, 0)
+    end
+    if (d.slide or 0) > 0 then
+      GameTooltip:AddLine(L.dangerSlide:format(L.propNames[d.slideKind] or "", d.slide), 0.85, 0.6, 0.25)
     end
     if d.other > 0 then GameTooltip:AddLine(L.dangerOther:format(d.other), 0.8, 0.5, 1) end
     if d.dies then GameTooltip:AddLine(L.dangerDies, 1, 0.2, 0.2, true) end

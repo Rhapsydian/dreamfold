@@ -27,7 +27,16 @@ end
 -- A tile in the first fight room, and the first tile of the path there that's explored.
 local function fightRoomTile(game)
   local r = game.floor.rooms[2]
-  return r.x + math.floor(r.w / 2), r.y + math.floor(r.h / 2)
+  local x, y = r.x + math.floor(r.w / 2), r.y + math.floor(r.h / 2)
+  -- The middle tile may hold a prop (Restless Furnishings): take the nearest walkable one.
+  for d = 0, 3 do
+    for dy = -d, d do
+      for dx = -d, d do
+        if game:IsWalkable(x + dx, y + dy) then return x + dx, y + dy end
+      end
+    end
+  end
+  return x, y
 end
 
 test("with no run the grid offers 'Enter the fold'", function()
