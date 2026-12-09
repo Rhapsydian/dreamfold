@@ -102,10 +102,10 @@ local function getUnit(n)
       if GR.onUnitLeave then GR.onUnitLeave(self, self.unitId) end
     end)
     u:SetScript("OnMouseDown", function(self, button)
-      if button == "MiddleButton" then GR.StartPan() end
+      if button == "RightButton" then GR.StartPan() end
     end)
     u:SetScript("OnMouseUp", function(self, button)
-      if button == "MiddleButton" then GR.StopPan() return end
+      if button == "RightButton" and GR.StopPan() then return end
       if GR.onClick and self.tileX then GR.onClick(self.tileX, self.tileY, button) end
     end)
     -- Fight extras (hidden while exploring)
@@ -172,10 +172,10 @@ function GR.Attach(block)
   canvas:SetSize(1, 1)
   viewport:SetScript("OnSizeChanged", function() GR.Rebuild() end)
   viewport:SetScript("OnMouseDown", function(self, button)
-    if button == "MiddleButton" then GR.StartPan() end
+    if button == "RightButton" then GR.StartPan() end
   end)
   viewport:SetScript("OnMouseUp", function(self, button)
-    if button == "MiddleButton" then GR.StopPan() return end
+    if button == "RightButton" and GR.StopPan() then return end
     if not game or not GR.onClick then return end
     local x, y = GR.TileAtCursor()
     if x then GR.onClick(x, y, button) end
@@ -239,13 +239,15 @@ end
 
 function GR.IsGliding() return glide ~= nil end
 
--- Manual pan (session 09): hold the middle mouse button and drag. The view follows the
--- cursor, kept within the floor; the next move, command or fight re-centers it (Follow).
+-- Manual pan (session 09): right-drag. Pressing the right button arms a pan; once the
+-- cursor moves PAN_SLOP pixels it becomes a drag and the view follows the cursor, kept
+-- near the floor. Released without a drag, it's an ordinary right-click (cancel). The
+-- next move, command or fight re-centers the view (Follow).
+GR.PAN_SLOP = 6
 function GR.StartPan()
   if not game then return end
   local cx, cy = GetCursorPosition()
-  glide = nil
-  GR.panning = { cx = cx, cy = cy, x = GR.posX, y = GR.posY }
+  GR.panning = { cx = cx, cy = cy, x = GR.posX, y = GR.posY, dragged = false }
   viewport:SetScript("OnUpdate", function() GR.UpdatePan() end)
 end
 
@@ -254,6 +256,11 @@ function GR.UpdatePan(cx, cy)
   if not p then return end
   if not cx then cx, cy = GetCursorPosition() end
   local scale = viewport:GetEffectiveScale()
+  if not p.dragged then
+    if math.abs(cx - p.cx) / scale < GR.PAN_SLOP and math.abs(cy - p.cy) / scale < GR.PAN_SLOP then return end
+    p.dragged = true
+    glide = nil
+  end
   local size = tileSize()
   local f = game.floor
   local x = p.x - (cx - p.cx) / scale / size
@@ -265,10 +272,13 @@ function GR.UpdatePan(cx, cy)
   applyPosition(false)
 end
 
+-- Ends a right-button press. Returns true if it was a drag (so it isn't also a click).
 function GR.StopPan()
-  if not GR.panning then return end
+  local p = GR.panning
+  if not p then return false end
   viewport:SetScript("OnUpdate", nil)
   GR.panning = nil -- the view stays where it was dragged
+  return p.dragged
 end
 
 -- In a fight whose room (walls included) fits the view, the camera holds the room centered
@@ -284,7 +294,7 @@ end
 -- Keeps the player inside the middle third of the view. Leaving it starts a glide that
 -- re-centers on them (D79); force snaps there at once (new floor, resize, first show).
 -- In a fight that fits the view, it holds the room centered instead. Any of these ends a
--- manual pan (middle-drag).
+-- manual pan (right-drag).
 function GR.Follow(force)
   if not game then GR.Refresh() return end
   GR.panning = nil

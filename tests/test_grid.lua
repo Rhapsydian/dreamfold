@@ -228,7 +228,7 @@ test("a Warden starts next to the ally it will guard", function()
   ok(checked > 0, "some room has 3 spots")
 end)
 
-test("a fight that fits the view holds its room centered; middle-drag pans", function()
+test("a fight that fits the view holds its room centered; right-drag pans", function()
   local ns, GR, game = boot(nil, 900, 700)
   local fight = { arena = { x = 10, y = 6, w = 9, h = 7 } }
   local cx, cy = GR.RoomCamera(fight)
@@ -240,7 +240,13 @@ test("a fight that fits the view holds its room centered; middle-drag pans", fun
   GR.StartPan()
   GR.UpdatePan(-80 * GR.viewport:GetEffectiveScale(), 0) -- the stub cursor starts at 0, 0
   ok(GR.posX > x0, "dragging left moves the view right")
-  GR.StopPan()
+  eq(GR.StopPan(), true, "a drag, not a click")
   GR.Follow(true)
   eq(GR.panning, nil)
+  -- A right-click that barely moves stays a click (cancel), and doesn't pan.
+  local x1 = GR.posX
+  GR.StartPan()
+  GR.UpdatePan(2 * GR.viewport:GetEffectiveScale(), 0)
+  eq(GR.posX, x1)
+  eq(GR.StopPan(), false)
 end)

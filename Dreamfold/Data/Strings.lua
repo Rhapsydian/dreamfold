@@ -96,7 +96,7 @@ ns.L = {
   logHitYouShield = "%s hits you for %d (%d absorbed).",
 
   -- Fights (UI/Fight.lua)
-  logFightStart  = "The echoes take shape. Your move.",
+  logFightStart  = "The echoes take shape. Your move. (Right-drag to look around.)",
   logRound       = "Round %d.",
   logUse         = "You cast %s.",
   logHitYou      = "%s hits you for %d.",
