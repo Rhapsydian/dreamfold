@@ -253,8 +253,50 @@ local function planWarden(fight, e)
   return plan
 end
 
+-- Echo (session 09): repeats the last Action you used this fight, at `mimic` (50%) damage,
+-- with its frost effect on you: a copied Frostbolt Chills you 1, a copied Frost Nova roots
+-- you; a copied Ice Lance is just damage (no Shatter on the hero). It's announced at the
+-- start of your phase (AI.Announce) and fires on its turn:
+--   Frostbolt / Ice Lance  locked on your tile like a Caster's bolt, dodged beyond `track`
+--   Frost Nova             it walks up and novas; hits if you're beside it then
+-- Before you've used an Action it keeps its distance like a Caster.
+local function isEcho(u) return ns.Monsters[u.kind].mimic == true end
+
+function AI.MimicDamage(e, ability)
+  local d = ns.Balance.abilities[ability].damage or 0
+  return math.floor(d * (stats(e).mimic or 0.5) + 0.5)
+end
+
+local function planEcho(fight, e)
+  local lock = e.lock
+  if lock and lock.ability == "frostnova" then
+    local target = nearestFriend(fight, e)
+    if not target then return { kind = "idle" } end
+    local plan = planMelee(fight, e) -- reach 1 (Balance), so it closes to touch you
+    if plan.kind == "attack" then plan.damage, plan.ability = AI.MimicDamage(e, "frostnova"), "frostnova" end
+    plan.mimic = "frostnova"
+    return plan
+  elseif lock then
+    return { kind = "bolt", tile = { x = lock.x, y = lock.y }, target = lock.target, ability = lock.ability,
+             track = AI.SpellStat(e, "bolt", "track"), damage = AI.MimicDamage(e, lock.ability),
+             dest = { x = e.x, y = e.y }, path = {}, mimic = lock.ability }
+  end
+  return planCaster(fight, e)
+end
+
+-- An Echo's copied effect on whoever its copy hit.
+local function mimicEffect(fight, ability, t, events)
+  if t.dead then return end
+  if ability == "frostbolt" then
+    Combat.AddChill(fight, t, ns.Balance.abilities.frostbolt.chill or 1, events)
+  elseif ability == "frostnova" then
+    Combat.Freeze(fight, t, events)
+  end
+end
+
 function AI.Plan(fight, e)
   if isWarden(e) then return planWarden(fight, e) end
+  if isEcho(e) then return planEcho(fight, e) end
   if archetype(e) == "caster" then return planCaster(fight, e) end
   return planMelee(fight, e)
 end
@@ -269,14 +311,19 @@ function AI.Act(fight, e, events)
   end
   if plan.kind == "attack" then
     local t = fight.units[plan.target]
-    events[#events + 1] = { type = "attack", unit = e.id, target = t.id }
+    events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability }
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
+    if plan.ability then mimicEffect(fight, plan.ability, t, events) end
   elseif plan.kind == "bolt" then
     e.lock = nil
     local t = fight.units[plan.target]
     local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, plan.tile.x, plan.tile.y) <= plan.track
-    events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile, target = plan.target, hit = hit }
-    if hit then Combat.Damage(fight, t, plan.damage, events, { source = e.id }) end
+    events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile, target = plan.target, hit = hit,
+                            ability = plan.ability }
+    if hit then
+      Combat.Damage(fight, t, plan.damage, events, { source = e.id })
+      if plan.ability then mimicEffect(fight, plan.ability, t, events) end
+    end
   end
   if plan.shield and plan.ward then
     local w = fight.units[plan.ward]
@@ -301,7 +348,15 @@ end
 function AI.Announce(fight, events)
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
     e.lock = nil
-    if archetype(e) == "caster" then
+    if isEcho(e) then
+      local ability = fight.lastAction
+      local target = nearestFriend(fight, e)
+      if ability == "frostnova" then
+        e.lock = { ability = "frostnova" }
+      elseif ability and target and canMark(fight, e, e.x, e.y, target) then
+        e.lock = { x = target.x, y = target.y, target = target.id, ability = ability }
+      end
+    elseif archetype(e) == "caster" then
       local target = nearestFriend(fight, e)
       if target and canMark(fight, e, e.x, e.y, target) then
         e.lock = { x = target.x, y = target.y, target = target.id }
@@ -315,7 +370,7 @@ local function sameIntent(a, b)
   if a == nil or b == nil then return a == b end
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward
-    or a.shield ~= b.shield then return false end
+    or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic then return false end
   local ad, bd = a.dest or {}, b.dest or {}
   local at, bt = a.tile or {}, b.tile or {}
   return ad.x == bd.x and ad.y == bd.y and at.x == bt.x and at.y == bt.y
@@ -338,7 +393,8 @@ function AI.Refresh(fight, events)
       local intent = { kind = plan.kind, order = order, target = plan.target, damage = plan.damage,
                        dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
                        strike = plan.strike, retreat = plan.retreat,
-                       ward = plan.ward, guard = plan.guard, shield = plan.shield }
+                       ward = plan.ward, guard = plan.guard, shield = plan.shield,
+                       ability = plan.ability, mimic = plan.mimic }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then

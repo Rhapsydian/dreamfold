@@ -66,6 +66,11 @@ function Turn.Thaw(fight, events)
       u.frozen, u.frozenRound = false, nil
       events[#events + 1] = { type = "thaw", unit = u.id }
     end
+    -- The hero's Chill (an Echo's copy) lasts through one turn of theirs, then clears.
+    if not u.dead and u.side == "friend" and (u.chill or 0) > 0 and (u.chillRound or 0) < fight.round then
+      u.chill, u.chillRound = 0, nil
+      events[#events + 1] = { type = "chillEnd", unit = u.id }
+    end
   end
 end
 

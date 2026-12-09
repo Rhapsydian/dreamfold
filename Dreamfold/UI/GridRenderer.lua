@@ -632,7 +632,9 @@ function GR.DrawUnitExtras(u, size, info)
     b:ClearAllPoints(); b:SetPoint("BOTTOM", u, "TOP", 0, -math.floor(size * 0.2))
     b:SetSize(size, iconSize)
     b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(iconSize, iconSize)
-    b.icon:SetTexture(ns.Assets.Get(INTENT_ICON[info.intent.kind] or "intent.idle"))
+    -- An Echo's intent shows the ability of yours it will copy (D66).
+    local icon = info.intent.mimic and ("ability." .. info.intent.mimic) or INTENT_ICON[info.intent.kind] or "intent.idle"
+    b.icon:SetTexture(ns.Assets.Get(icon))
     b.order:ClearAllPoints(); b.order:SetPoint("RIGHT", b.icon, "LEFT", -1, 0)
     b.order:SetText(info.intent.order and tostring(info.intent.order) or "")
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 1, 0)
@@ -678,12 +680,13 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
       end
       if u.side == "friend" then
         if inspect then info.alpha = 0.35 end
+        info.chill, info.frozen = u.chill, u.frozen -- an Echo's Chill or root on you
         drawUnit(n, x, y, RING.friendly, playerPortrait, info)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
         if GR.playing then info.intent = nil end -- the new intents show once it's over
         if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
-        info.alpha = u.echo and 0.65 or 1
+        info.alpha = u.summoned and 0.65 or 1
         if hitters and not hitters[u.id] then info.badgeAlpha = 0.3 end -- not a threat there
         if inspect and inspect ~= u.id then info.alpha = info.alpha * 0.35 end -- Alt inspect
         local id = GR.DisplayFor(fight, u)

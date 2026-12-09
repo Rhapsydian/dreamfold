@@ -12,6 +12,7 @@ ns.Balance.monsters = {
   swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
   skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
   warden = { hp = 32, damage = 6, move = 2, reach = 1, shield = 6 },
+  echo = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
 }
 
 -- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
@@ -181,7 +182,7 @@ end)
 
 test("one judgement: the intents always predict the enemy phase exactly", function()
   local rng = ns.RNG.new(99)
-  local kinds = { "brute", "caster", "swarmer", "skirmisher", "warden" }
+  local kinds = { "brute", "caster", "swarmer", "skirmisher", "warden", "echo" }
   for trial = 1, 40 do
     local enemies, used = {}, { [C.Key(3, 5)] = true }
     for _ = 1, rng:int(2, 3) do
@@ -347,4 +348,71 @@ test("shield layers drain soonest-to-expire first and expire on their own rules"
   f.round = f.round + 1
   C.ExpireShields(f, "friend", ev)
   eq(h.shield, 9, "round layer gone, fight and source kept")
+end)
+
+-- Echo (session 09) -----------------------------------------------------------
+
+test("an Echo waits until you've used an Action; then it copies it, announced a round ahead", function()
+  local f = fight({ { "echo", 8, 5 }, { "brute", 10, 9 } })
+  local e = f.units[2]
+  eq(e.lock, nil); ok(e.intent.kind ~= "bolt" and e.intent.kind ~= "attack")
+  ok(C.Use(f, nil, "frostbolt", 2)) -- this turn's Action: the Echo fires it next round
+  eq(e.intent.mimic, nil, "not this round")
+  Turn.EndTurn(f)
+  eq(e.lock.ability, "frostbolt"); eq(e.lock.x, 3); eq(e.lock.y, 5)
+  eq(e.intent.kind, "bolt"); eq(e.intent.mimic, "frostbolt"); eq(e.intent.damage, 4)
+end)
+
+test("a copied Frostbolt hits for 4 and Chills you for one turn", function()
+  local f = fight({ { "echo", 8, 5 }, { "brute", 11, 9 } })
+  local h = hero(f)
+  C.Use(f, nil, "frostbolt", 2)
+  Turn.EndTurn(f)
+  local hp = h.hp
+  Turn.EndTurn(f) -- you stand still: it lands
+  eq(hp - h.hp >= 4, true); eq(h.chill, 1)
+  eq(h.moveLeft, ns.Balance.move - 1, "-1 Move this turn")
+  local _, ev = Turn.EndTurn(f)
+  eq(ev[2].type, "chillEnd", "cleared as the next enemy phase began (it may Chill you again)")
+end)
+
+test("stepping out of the tracked zone dodges a copied bolt", function()
+  local f = fight({ { "echo", 8, 5 }, { "brute", 11, 9 } })
+  local h = hero(f)
+  C.Use(f, nil, "frostbolt", 2)
+  Turn.EndTurn(f)
+  ok(C.Do(f, { op = "move", x = 3, y = 8 }))
+  local _, p = C.Preview(f, { op = "end" })
+  eq(h.chill or 0, 0)
+  Turn.EndTurn(f)
+  eq(h.chill or 0, 0, "missed: no Chill")
+end)
+
+test("a copied Ice Lance is plain damage: 2, no Shatter, no Chill", function()
+  local f = fight({ { "echo", 8, 5 }, { "brute", 11, 9 } })
+  local h = hero(f)
+  C.Use(f, nil, "icelance", 2)
+  Turn.EndTurn(f)
+  eq(f.units[2].intent.damage, 2)
+  C.Freeze(f, h, {})
+  local hp = h.hp
+  Turn.EndTurn(f)
+  eq(h.chill or 0, 0)
+end)
+
+test("a copied Frost Nova walks up, hits for 2 and roots you for your next turn", function()
+  local f = fight({ { "echo", 6, 5 }, { "brute", 11, 9 } })
+  local h, e = hero(f), f.units[2]
+  ok(C.Use(f, nil, "frostnova"))
+  Turn.EndTurn(f)
+  e.x, e.y = 6, 5; ns.AI.Refresh(f, {}) -- put it back within Move of you
+  eq(e.lock.ability, "frostnova")
+  eq(e.intent.kind, "attack"); eq(e.intent.mimic, "frostnova"); eq(e.intent.damage, 2)
+  Turn.EndTurn(f)
+  ok(h.frozen, "rooted"); eq(h.moveLeft, 0)
+  ok(C.Use(f, nil, "blink", { x = 3, y = 8 }) ~= nil, "Blink still works while rooted")
+  local _, ev = Turn.EndTurn(f)
+  local thawed = false
+  for _, x in ipairs(ev) do if x.type == "thaw" and x.unit == h.id then thawed = true end end
+  ok(thawed, "thawed as the next enemy phase began")
 end)

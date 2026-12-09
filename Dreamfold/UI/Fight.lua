@@ -75,6 +75,8 @@ function Fight.Report(fight, events)
       else
         UI.Log(L.logHitEnemy:format(name(e.unit), e.amount))
       end
+    elseif t == "frozen" and fight.units[e.unit].side == "friend" then UI.Log(L.logRootYou)
+    elseif t == "chill" and fight.units[e.unit].side == "friend" then UI.Log(L.logChillYou)
     elseif t == "frozen" then UI.Log(L.logFrozen:format(name(e.unit)))
     elseif t == "shield" then UI.Log(L.logShield:format(name(e.source), name(e.unit), e.amount))
     elseif t == "shieldLost" then UI.Log(L.logShieldLost:format(name(e.unit)))
@@ -84,7 +86,7 @@ function Fight.Report(fight, events)
     elseif t == "surprised" then UI.Log(L.logSurprised)
     elseif t == "unravelMark" and fight.unravel and fight.unravel.step == 1 then UI.Log(L.logUnravel)
     elseif t == "collapse" then UI.Log(L.logCollapse)
-    elseif t == "echo" then UI.Log(L.logEcho)
+    elseif t == "summon" then UI.Log(L.logEcho)
     elseif t == "round" then UI.Log(L.logRound:format(e.round))
     elseif t == "fightWon" then UI.Log(L.logWon:format(e.rounds))
     elseif t == "runLost" then UI.Log(L.logFell)
@@ -279,6 +281,12 @@ function Fight.Beats(fight, events, before, own)
         add({ kind = "pos", unit = e.unit, x = st.x, y = st.y })
         sim[e.unit].x, sim[e.unit].y = st.x, st.y
       end
+    elseif t == "attack" and e.ability == "frostnova" and sim[e.unit] then
+      local from = sim[e.unit] -- an Echo's copied Nova: the same ring of frost, round it
+      local tiles = {}
+      for _, d in ipairs(ns.Pathfinding.DIRS) do tiles[#tiles + 1] = { x = from.x + d[1], y = from.y + d[2] } end
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = tiles, color = "frost" })
     elseif t == "attack" then
       local v = sim[e.target]
       beat(Fight.BEAT_HIT, true)
@@ -290,14 +298,15 @@ function Fight.Beats(fight, events, before, own)
       local to = v and { x = v.x, y = v.y } or e.tile
       if from then
         beat(Fight.BEAT_CAST)
-        add({ kind = "missile", icon = "intent.bolt", from = { x = from.x, y = from.y }, to = to })
+        add({ kind = "missile", icon = e.ability and ("ability." .. e.ability) or "intent.bolt",
+              from = { x = from.x, y = from.y }, to = to })
       end
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = { to } })
     elseif t == "collapse" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles })
-    elseif t == "echo" then
+    elseif t == "summon" then
       local u = fight.units[e.unit]
       beat(Fight.BEAT_HIT, true)
       add({ kind = "show", unit = e.unit, x = u.x, y = u.y, hp = u.maxHp })

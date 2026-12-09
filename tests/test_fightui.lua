@@ -6,6 +6,12 @@ local function boot(runDB)
   wow.install()
   DreamfoldRunDB = runDB
   local ns = wow.loadAddon()
+  -- The M3 groups these UI tests were written against, so new enemy types and groups
+  -- (tested in test_ai.lua) don't change which fight a seed draws here.
+  ns.Encounters.normal = {
+    { "brute", "caster" }, { "brute", "swarmer", "swarmer" }, { "caster", "swarmer", "swarmer" },
+    { "brute", "caster", "swarmer" }, { "swarmer", "swarmer", "swarmer" },
+  }
   wow.fire("ADDON_LOADED", "Dreamfold")
   wow.slash("")
   ns.GridRenderer.viewport:SetSize(600, 440)

@@ -71,9 +71,9 @@ test("an echo is a Swarmer-strength enemy that appears on its marked tile", func
   ok(C.Dist(p.tile.x, p.tile.y, C.Hero(f).x, C.Hero(f).y) >= 3, "away from the hero")
   local before = #C.Living(f, "enemy")
   local ev = endTurns(f, 1)
-  ok(has(ev, "echo"))
+  ok(has(ev, "summon"))
   local e = f.units[#f.units]
-  eq(e.kind, "swarmer"); ok(e.echo); eq(#C.Living(f, "enemy"), before + 1)
+  eq(e.kind, "swarmer"); ok(e.summoned); eq(#C.Living(f, "enemy"), before + 1)
   ok(e.intent, "it gets an intent next round")
 end)
 

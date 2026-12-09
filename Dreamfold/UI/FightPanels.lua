@@ -60,6 +60,17 @@ function FP.IntentText(f, e)
   local i = e.intent
   if not i then return nil end
   if i.surprised then return L.intentSurprised end
+  if i.mimic then
+    local name = L.abilityNames[i.mimic] or i.mimic
+    if i.mimic == "frostnova" and i.kind ~= "attack" then
+      return L.intentMimicNovaMove:format(ns.AI.MimicDamage(e, "frostnova"))
+    end
+    local extra = i.mimic == "frostbolt" and L.mimicChill or i.mimic == "frostnova" and L.mimicRoot or ""
+    return L.intentMimic:format(name, i.damage or 0, extra)
+  end
+  if ns.Monsters[e.kind].mimic and i.kind ~= "bolt" and i.kind ~= "attack" and not f.lastAction then
+    return L.intentMimicWait
+  end
   if i.kind == "attack" then
     local steps = i.path and #i.path or 0
     local text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
@@ -117,11 +128,13 @@ function FP.UnitTooltip(owner, unitId, full)
         GameTooltip:AddLine(L.unitChill:format(u.chill, C.MoveOf(u)), 0.5, 0.8, 1)
       end
     end
-    if u.echo then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
+    if u.summoned then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
     if (u.shield or 0) > 0 then GameTooltip:AddLine(L.unitShield:format(u.shield), 0.6, 0.8, 1, true) end
     if full then -- Alt inspect (D84)
       local s = ns.Balance.monsters[u.kind]
-      if ns.Monsters[u.kind].archetype == "caster" then
+      if ns.Monsters[u.kind].mimic then
+        GameTooltip:AddLine(L.inspectEcho:format(C.MoveOf(u), math.floor((s.mimic or 0.5) * 100 + 0.5)), 0.9, 0.9, 0.9, true)
+      elseif ns.Monsters[u.kind].archetype == "caster" then
         GameTooltip:AddLine(L.inspectCaster:format(C.MoveOf(u), s.damage, s.range), 0.9, 0.9, 0.9, true)
       else
         GameTooltip:AddLine(L.inspectMelee:format(C.MoveOf(u), s.damage, s.reach), 0.9, 0.9, 0.9, true)
@@ -476,8 +489,11 @@ function FP.UpdatePanels()
     you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
     setBar(you.mana, h.mana, h.maxMana)
     local spend = FP.PendingMoveCost(f)
-    setPip(you.pipMove, spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
-      or L.pipMove:format(h.moveLeft), h.moveLeft > 0)
+    local moveText = spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
+      or L.pipMove:format(h.moveLeft)
+    if h.frozen then moveText = L.pipMoveRooted
+    elseif (h.chill or 0) > 0 and spend == 0 then moveText = L.pipMoveChill:format(h.moveLeft) end
+    setPip(you.pipMove, moveText, h.moveLeft > 0)
     setPip(you.pipAction, L.pipAction, not h.action)
     setPip(you.pipInstant, L.pipInstant, not h.instant)
   elseif g then

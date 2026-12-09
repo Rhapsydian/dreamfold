@@ -135,8 +135,8 @@ function Unraveling.OnRoundEnd(fight, events)
     local x, y = p.tile.x, p.tile.y
     if not Combat.Free(fight, x, y) then x, y = Unraveling.NearestFree(fight, x, y) end
     if x then
-      local e = Combat.AddEnemy(fight, { kind = Unraveling.ECHO_KIND, x = x, y = y, echo = true })
-      events[#events + 1] = { type = "echo", unit = e.id }
+      local e = Combat.AddEnemy(fight, { kind = Unraveling.ECHO_KIND, x = x, y = y, summoned = true })
+      events[#events + 1] = { type = "summon", unit = e.id }
     end
   end
 end

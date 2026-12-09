@@ -84,7 +84,7 @@ function Combat.AddEnemy(fight, e)
   local u = {
     id = #fight.units + 1, side = "enemy", kind = e.kind, tier = e.tier or "normal",
     x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
-    chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, echo = e.echo or nil,
+    chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, summoned = e.summoned or nil,
   }
   u.hp, u.ceiling = u.maxHp, u.maxHp
   fight.units[u.id] = u
@@ -307,10 +307,13 @@ function Combat.Freeze(fight, u, events)
 end
 
 -- Each stack is -1 Move; at the threshold the unit freezes and the stacks clear (D27).
+-- The hero can be Chilled too (an Echo's copied Frostbolt, session 09): their stacks last
+-- through their next turn and clear with the thaw (Turn.Thaw).
 function Combat.AddChill(fight, u, n, events)
-  if u.dead or u.side ~= "enemy" then return end
+  if u.dead then return end
   if u.frozen then return end -- Frozen already; stacks would only be cleared again
   u.chill = (u.chill or 0) + n
+  u.chillRound = fight.round
   events[#events + 1] = { type = "chill", unit = u.id, stacks = u.chill }
   if u.chill >= Combat.FreezeAt(u) then Combat.Freeze(fight, u, events) end
 end
@@ -447,6 +450,7 @@ function Combat.Use(fight, uid, id, target)
   u.mana = u.mana - (bal.cost or 0)
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   u[ab.slot] = true
+  if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
   if bal.cooldown then u.cd[id] = bal.cooldown end
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }

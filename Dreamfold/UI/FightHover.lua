@@ -98,6 +98,7 @@ function H.Threat(e)
   do
     local s = ns.Balance.monsters[e.kind]
     local caster = ns.Monsters[e.kind].archetype == "caster"
+    if e.lock and e.lock.ability == "frostnova" then caster = false end -- an Echo's Nova: up close
     local r = caster and s.range or s.reach
     local move = C.MoveOf(e)
     if C.WillThaw(f, e) then move = math.max(0, s.move - (e.chill or 0)) end
