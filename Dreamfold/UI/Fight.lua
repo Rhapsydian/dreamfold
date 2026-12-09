@@ -126,7 +126,7 @@ function Fight.Send(cmd)
       GR.Follow(false)
       GR.Refresh()
     else
-      GR.Follow(true) -- back to exploring: re-center on the player
+      GR.Follow(false) -- back to exploring: glide back toward the player
     end
     changed()
   end
@@ -137,7 +137,7 @@ end
 function Fight.Begin()
   armed, Fight.targeting = false, nil
   UI.Log(L.logFightStart)
-  GR.Follow(true)
+  GR.Follow(false) -- glides over to center the room (session 09), no snap
   changed()
 end
 

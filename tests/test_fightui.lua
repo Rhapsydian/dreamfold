@@ -49,6 +49,7 @@ local function intoFight(ns, seed)
           game.run.player = { x = x, y = y }
           game:updateSight()
           ns.Explore.Step(dir[1], dir[2])
+          ns.GridRenderer.Advance(10) -- finish the camera's glide over to the room
           return game, game:Fight()
         end
       end
@@ -703,4 +704,35 @@ test("clicking an enemy with too little Move left refuses the Frostbolt", functi
   ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
   eq(e.hp, hp)
   ok(logHas(ns, ns.L.fightRefused.move))
+end)
+
+test("entering a fight glides the camera over to the room, no snap", function()
+  local ns = boot()
+  local GR = ns.GridRenderer
+  ns.Explore.StartRun("fightui")
+  local game = ns.Explore.GetGame()
+  local f = game.floor
+  for i, d in pairs(f.doors) do
+    if d.room == 2 then
+      local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
+      local r = f.rooms[2]
+      for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        local nx, ny = x + dir[1], y + dir[2]
+        if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
+          game.run.player = { x = x, y = y }
+          game:updateSight()
+          GR.Follow(true)
+          local x0, y0 = GR.posX, GR.posY
+          ns.Explore.Step(dir[1], dir[2])
+          local tx, ty = GR.RoomCamera(game:Fight())
+          if tx and (tx ~= x0 or ty ~= y0) then
+            ok(GR.IsGliding(), "gliding"); eq(GR.posX, x0); eq(GR.posY, y0)
+            GR.Advance(10)
+            eq(GR.posX, tx); eq(GR.posY, ty)
+          end
+          return
+        end
+      end
+    end
+  end
 end)
