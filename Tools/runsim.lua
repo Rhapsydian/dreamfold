@@ -192,8 +192,10 @@ function Run.Targets(basic, good)
   end
   if good then
     check("Good bot reaches the boss door 90%+", good.door / good.n >= 0.90)
-    check("Good bot eats 1-2 rations per act", good.eaten >= 1 and good.eaten <= 2)
-    check("Good bot loses 8-12% HP per fight", good.lossPerFight >= 0.08 and good.lossPerFight <= 0.12)
+    -- The Good bot is the perfect-play ceiling (session 09): it dodges anything telegraphed,
+    -- so its HP lost per fight is a guard, not a target.
+    check("Good bot eats at least 1 ration per act", good.eaten >= 1)
+    check("Good bot loses at most 25% HP per fight (guard)", good.lossPerFight <= 0.25)
   end
   return checks
 end

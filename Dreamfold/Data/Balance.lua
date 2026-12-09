@@ -47,7 +47,7 @@ ns.Balance = {
     -- retreat: tiles it steps back after a hit (less Chill; none while Frozen), session 09.
     skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
     -- shield: tops its ward's shield up to this on its turn, if beside it; gone when it dies.
-    warden     = { hp = 32, damage = 6, move = 2, reach = 1, shield = 6 },
+    warden     = { hp = 24, damage = 6, move = 2, reach = 1, shield = 6 }, -- 32 -> 24 (session 09 runsim)
     -- mimic: share of your ability's damage its copy deals; reach is for its copied Nova.
     echo       = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
   },

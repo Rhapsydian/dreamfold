@@ -43,13 +43,13 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 | Type | Act 1 HP (main hits) | Hit (% of your HP) | Move |
 |---|---|---|---|
 | Brute | 2 (D82) | ~20% (D83) | 3 |
-| Skirmisher | 2 | ~8% | 4 |
+| Skirmisher | 2 | ~8% (5, D97) | 4 |
 | Caster | 2 | ~15% (bolt, D83) | 3 |
 | Swarmer | 1 | ~7% (D83) | 4 |
-| Warden | 4 | ~10% | 2 |
-| Echo | 2 | mirrors your action | 3 |
+| Warden | 3 (24 HP, D98) | ~10% (6) + a 6 shield on its ally | 2 |
+| Echo | 2 | 50% of your last Action, plus its frost effect on you (D101) | 3 |
 
-- **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 16 HP / 12 damage, Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. The other three types are still the review's first guesses.
+- **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 16 HP / 12 damage, Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. Session 09 built the other three at rank I (D97, D98, D101) and tuned the Warden with runsim.
 - **A normal act 1 fight** (2–3 enemies) takes about 4–5 hits to clear and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
 - **Each act adds about 25%** to HP and damage, plus the next rank's trick.
 - **2×2 units** path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. Boss rooms are built with corridors at least 2 tiles wide (D66).
@@ -76,7 +76,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
   - Swarmer: rat / skeleton
   - Warden: wight / shade
   - Echo: ghost / banshee
-- **Mechanic, Restless Furnishings:** marked props (bookcases, chairs, candelabras) **slide 2 tiles in a telegraphed line**, hitting whatever they reach and stopping as walls. Clever players line enemies up in front of them.
+- **Mechanic, Restless Furnishings** *(pulled, D102: item icons didn't read as furniture; the Vault has no mechanic for now)*: marked props (bookcases, chairs, candelabras) **slide 2 tiles in a telegraphed line**, hitting whatever they reach and stopping as walls. Clever players line enemies up in front of them.
 - **Signature enemies:**
   - **Spectral Servant** (ghost): a Skirmisher that **moves through props and walls.** Its intent shows the path it will take.
   - **Fallen Delver** (ghost): **the echo of a hero from your own run history** who died in a Vault. It uses that spec's starting kit, at low stats. (This is the original draft's "echoes of past runs" idea.)

@@ -13,7 +13,7 @@ Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gi
 - **Every frost hit adds a Chill stack** to the enemy, shown on its token.
 - **Each Chill stack is −1 Move** for that enemy.
 - **At 3 stacks the enemy becomes Frozen** and its stacks clear.
-- **Frozen means rooted, not stunned,** as in WoW. A Frozen enemy can't move, but it still attacks or casts if you're in range. It lasts until the end of the enemy's next turn.
+- **Frozen means rooted, not stunned,** as in WoW. A Frozen enemy can't move, but it still attacks or casts if you're in range. It lasts through your next turn and thaws as the following enemy phase begins (D100), so a freeze is always followed by a Shatter window.
 - **Frost Nova freezes instantly,** whatever the stack count.
 - **Ice Lance against a Frozen target Shatters:** it deals ×4 damage and consumes Frozen.
 - **Fingers of Frost** is a talent (T3) that speeds this up.
