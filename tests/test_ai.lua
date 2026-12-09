@@ -13,6 +13,7 @@ ns.Balance.monsters = {
   skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
   warden = { hp = 32, damage = 6, move = 2, reach = 1, shield = 6 },
   echo = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
+  necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
 }
 
 -- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
@@ -22,6 +23,7 @@ local function fight(enemies, opts)
   for _, e in ipairs(enemies or {}) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3], tier = e[4] } end
   return C.New({
     arena = { x = 2, y = 2, w = 10, h = 8 }, blocked = opts.blocked, seed = 7,
+    kind = opts.kind, corpses = opts.corpses,
     heroes = { { spec = "frost", x = opts.hx or 3, y = opts.hy or 5 } },
     enemies = list,
   })
@@ -415,4 +417,77 @@ test("a copied Frost Nova walks up, hits for 2 and roots you for your next turn"
   local thawed = false
   for _, x in ipairs(ev) do if x.type == "thaw" and x.unit == h.id then thawed = true end end
   ok(thawed, "thawed as the next enemy phase began")
+end)
+
+-- Bone Choir Necromancer (session 10) ------------------------------------------
+
+local function raisedCount(f)
+  local n = 0
+  for _, u in ipairs(f.units) do if not u.dead and u.raisedBy then n = n + 1 end end
+  return n
+end
+
+test("the Necromancer is an elite: Resolve 4 to freeze, from its type", function()
+  local f = fight({ { "necromancer", 10, 5 } }, { kind = "elite", corpses = {} })
+  eq(f.units[2].tier, "elite")
+  eq(C.FreezeAt(f.units[2]), 4)
+end)
+
+test("it marks the free corpse nearest you a round ahead; a skeleton rises there", function()
+  local f = fight({ { "necromancer", 10, 5 } }, { kind = "elite", corpses = { { 9, 8 }, { 5, 5 } } })
+  local i = f.units[2].intent
+  eq(i.kind, "raise"); eq(i.tile.x, 5); eq(i.tile.y, 5)
+  local _, ev = Turn.EndTurn(f)
+  eq(count(ev, "summon"), 1)
+  local s = C.UnitAt(f, 5, 5)
+  ok(s and s.kind == "swarmer" and s.summoned and s.raisedBy == 2, "a raised Swarmer-stat skeleton")
+  ok(not f.corpses[C.Key(5, 5)], "the corpse is used up")
+end)
+
+test("its turns alternate: after a raise it casts, then raises again", function()
+  local f = fight({ { "necromancer", 10, 5 } }, { kind = "elite", corpses = { { 9, 8 }, { 6, 7 } } })
+  eq(f.units[2].intent.kind, "raise")
+  Turn.EndTurn(f)
+  ok(f.units[2].intent.kind ~= "raise", "the turn after a raise is not a raise")
+  Turn.EndTurn(f)
+  eq(f.units[2].intent.kind, "raise")
+end)
+
+test("standing on the marked corpse blocks the raise; the corpse stays", function()
+  local f = fight({ { "necromancer", 10, 5 } }, { kind = "elite", corpses = { { 4, 5 } } })
+  eq(f.units[2].intent.kind, "raise")
+  ok(C.Do(f, { op = "move", x = 4, y = 5 }))
+  local _, ev = Turn.EndTurn(f)
+  eq(count(ev, "raiseBlocked"), 1); eq(count(ev, "summon"), 0)
+  ok(f.corpses[C.Key(4, 5)], "the corpse is still there")
+  eq(raisedCount(f), 0)
+end)
+
+test("no free corpse, or its cap reached: it casts instead", function()
+  local f = fight({ { "necromancer", 10, 5 } }, { kind = "elite", corpses = {} })
+  ok(f.units[2].intent.kind ~= "raise", "nothing to raise")
+  local g = fight({ { "necromancer", 10, 5 }, { "swarmer", 10, 3 }, { "swarmer", 10, 7 } },
+    { kind = "elite", corpses = { { 6, 6 } } })
+  g.units[3].raisedBy, g.units[4].raisedBy = 2, 2
+  C.Do(g, { op = "move", x = 4, y = 5 }) -- any command refreshes intents
+  ns.AI.Announce(g, {})
+  ok(g.units[2].intent.kind ~= "raise", "two raised skeletons alive is the cap")
+end)
+
+test("a fallen enemy leaves a corpse where a Necromancer fights; a raised one doesn't", function()
+  local f = fight({ { "necromancer", 10, 5 }, { "swarmer", 5, 5 } }, { kind = "elite", corpses = {} })
+  local ev = {}
+  C.Damage(f, f.units[3], 99, ev)
+  ok(f.corpses[C.Key(5, 5)], "a corpse where it fell"); eq(count(ev, "corpse"), 1)
+  local s = C.AddEnemy(f, { kind = "swarmer", x = 6, y = 6, summoned = true, raisedBy = 2 })
+  C.Damage(f, s, 99, {})
+  ok(not f.corpses[C.Key(6, 6)], "summoned dead leave nothing")
+  local n = fight({ { "swarmer", 5, 5 } })
+  C.Damage(n, n.units[2], 99, {})
+  ok(n.corpses == nil, "normal fights keep no corpses")
+end)
+
+test("a Warden guards the Necromancer, a Caster", function()
+  local f = fight({ { "warden", 8, 5 }, { "necromancer", 10, 5 } }, { kind = "elite", corpses = {} })
+  eq(f.units[2].intent.ward, 3)
 end)

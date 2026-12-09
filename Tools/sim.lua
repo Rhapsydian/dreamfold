@@ -1,5 +1,5 @@
 -- Headless balance sim (D63). Plays seeded fights with no client, under the bundled Lua 5.1:
---   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5]
+--   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite]
 -- Run from the repository root. Fights come from real generated floors (room 2 of floor 1
 -- for seeds sim1..simN), entered from a doorway at full HP, exactly as State starts them.
 --
@@ -119,6 +119,11 @@ local function score(before, after)
     end
   end
   s = s - (h0.hp - h1.hp) * 14
+  -- Enemies that joined this round (a Necromancer's raise, an Unraveling echo) count
+  -- against the plan, so standing on a marked corpse to block a raise is worth something.
+  for id = #before.units + 1, #after.units do
+    if not after.units[id].dead then s = s - 40 end
+  end
   -- Next round's threat, from the intents the enemies just announced.
   for _, e in ipairs(C.Living(after, "enemy")) do
     local i = e.intent
@@ -264,6 +269,48 @@ end
 ---------------------------------------------------------------------------
 
 -- Plays one fight to the end. Returns a result table.
+-- An elite fight (D107): the elite group on room 2's spots of a real floor, with the
+-- Necromancer's bone piles on free interior tiles away from the doorways, entered from a
+-- doorway at full HP. CP3 swaps this for the real elite side rooms.
+function Sim.EliteFight(seed, hp)
+  local f, game = Sim.Fight(seed, hp)
+  local room = game.floor.rooms[2]
+  local hero = C.Hero(f)
+  local group = ns.RNG.new(seed .. "/elite"):pick(ns.Encounters.elite)
+  local enemies = {}
+  for i, kind in ipairs(group) do
+    local sp = room.spots[i] or room.spots[1]
+    enemies[i] = { kind = kind, x = sp.x, y = sp.y }
+  end
+  -- The Warden starts beside the Necromancer, as State places Wardens.
+  for _, w in ipairs(enemies) do
+    if ns.Monsters[w.kind].guard and enemies[1] ~= w then
+      for _, d in ipairs(ns.Pathfinding.DIRS) do
+        local x, y = enemies[1].x + d[1], enemies[1].y + d[2]
+        if x >= room.x and y >= room.y and x < room.x + room.w and y < room.y + room.h
+          and C.Dist(x, y, hero.x, hero.y) > 2 then w.x, w.y = x, y; break end
+      end
+    end
+  end
+  local r = ns.RNG.new(seed .. "/corpses")
+  local taken, corpses = { [C.Key(hero.x, hero.y)] = true }, {}
+  for _, e in ipairs(enemies) do taken[C.Key(e.x, e.y)] = true end
+  local want = ns.Balance.monsters.necromancer.corpses
+  for _ = 1, 50 do
+    if #corpses >= want then break end
+    local x, y = r:int(room.x, room.x + room.w - 1), r:int(room.y, room.y + room.h - 1)
+    if not taken[C.Key(x, y)] and C.Dist(x, y, hero.x, hero.y) > 1 then
+      taken[C.Key(x, y)] = true
+      corpses[#corpses + 1] = { x = x, y = y }
+    end
+  end
+  return C.New({
+    kind = "elite", seed = seed .. "/elitefight", arena = f.arena,
+    heroes = { { spec = "frost", x = hero.x, y = hero.y, hp = hp } },
+    enemies = enemies, corpses = corpses,
+  })
+end
+
 function Sim.Play(f, botName)
   local startHp = C.Hero(f).hp
   local group = {}
@@ -288,6 +335,8 @@ end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
 
+Sim.band = { 3, 5 } -- the rounds target (D56): normal 3-5, elite 5-7
+
 function Sim.Report(results, label)
   local n, wins, rounds, lost, unrav, inTarget = #results, 0, {}, 0, 0, 0
   local groups = {}
@@ -296,7 +345,7 @@ function Sim.Report(results, label)
       wins = wins + 1
       rounds[#rounds + 1] = r.rounds
       lost = lost + r.hpLost / r.maxHp
-      if r.rounds >= 3 and r.rounds <= 5 then inTarget = inTarget + 1 end
+      if r.rounds >= Sim.band[1] and r.rounds <= Sim.band[2] then inTarget = inTarget + 1 end
     end
     if r.unravel > 0 then unrav = unrav + 1 end
     local g = groups[r.group] or { n = 0, rounds = 0, lost = 0, wins = 0 }
@@ -311,8 +360,9 @@ function Sim.Report(results, label)
   write(("%s bot, %d fights\n"):format(label, n))
   write(("  win rate        %d%%\n"):format(pct(wins, n)))
   if #rounds > 0 then
-    write(("  rounds          mean %.1f, median %d, p90 %d  (in 3-5: %d%%)\n"):format(mean,
-      rounds[math.ceil(#rounds / 2)], rounds[math.ceil(#rounds * 0.9)], pct(inTarget, wins)))
+    write(("  rounds          mean %.1f, median %d, p90 %d  (in %d-%d: %d%%)\n"):format(mean,
+      rounds[math.ceil(#rounds / 2)], rounds[math.ceil(#rounds * 0.9)], Sim.band[1], Sim.band[2],
+      pct(inTarget, wins)))
     write(("  HP lost (wins)  mean %d%% of max\n"):format(pct(lost, wins)))
   end
   write(("  Unraveling      fired in %d%% of fights\n"):format(pct(unrav, n)))
@@ -327,10 +377,10 @@ function Sim.Report(results, label)
   return { wins = wins, n = n, mean = mean, lost = wins > 0 and lost / wins or 0, inTarget = inTarget }
 end
 
-function Sim.Batch(n, botName)
+function Sim.Batch(n, botName, elite)
   local results = {}
   for i = 1, n do
-    local f = Sim.Fight("sim" .. i)
+    local f = elite and Sim.EliteFight("sim" .. i) or Sim.Fight("sim" .. i)
     results[#results + 1] = Sim.Play(f, botName)
   end
   return results
@@ -358,6 +408,8 @@ if mode == "lib" then return Sim end
 local n = tonumber(arg and arg[1]) or 200
 local which = arg and arg[2] or "both"
 Sim.slip = tonumber(arg and arg[3]) or Sim.slip
+local elite = arg and arg[4] == "elite"
+if elite then Sim.band = { 5, 7 } end
 local t0 = os.clock()
 local basic, good
 local function wants(bot)
@@ -365,10 +417,16 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
-if wants("basic") then basic = Sim.Report(Sim.Batch(n, "basic"), "Basic") end
-if wants("blind") then Sim.Report(Sim.Batch(n, "blind"), "Blind") end
-if wants("decent") then Sim.Report(Sim.Batch(n, "decent"), ("Decent (slip %d%%)"):format(math.floor(Sim.slip * 100 + 0.5))) end
-if wants("good") then good = Sim.Report(Sim.Batch(n, "good"), "Good") end
+if wants("basic") then basic = Sim.Report(Sim.Batch(n, "basic", elite), "Basic") end
+if wants("blind") then Sim.Report(Sim.Batch(n, "blind", elite), "Blind") end
+if wants("decent") then
+  Sim.Report(Sim.Batch(n, "decent", elite), ("Decent (slip %d%%)"):format(math.floor(Sim.slip * 100 + 0.5)))
+end
+if wants("good") then good = Sim.Report(Sim.Batch(n, "good", elite), "Good") end
+if elite then -- elite numbers are a report until the session 10 difficulty pass (CP5)
+  write(("(%.1f s)\n"):format(os.clock() - t0))
+  os.exit(0)
+end
 local failed = 0
 write("Targets\n")
 for _, c in ipairs(Sim.Targets(basic, good)) do

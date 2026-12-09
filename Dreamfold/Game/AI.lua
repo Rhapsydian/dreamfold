@@ -294,9 +294,69 @@ local function mimicEffect(fight, ability, t, events)
   end
 end
 
+---------------------------------------------------------------------------
+-- Bone Choir Necromancer (session 10): its turns alternate raise and bolt. On a raise turn
+-- it marks a corpse a round ahead (the free one nearest you) and a skeleton rises there in
+-- its turn, unless a unit stands on it. With no free corpse, or its raised skeletons at the
+-- cap, it casts instead. Any non-raise turn sets up the next raise.
+---------------------------------------------------------------------------
+
+local function isRaiser(u) return ns.Monsters[u.kind].raise == true end
+AI.IsRaiser = isRaiser
+
+-- How many of e's raised skeletons are alive.
+function AI.Raised(fight, e)
+  local n = 0
+  for _, u in ipairs(fight.units) do
+    if not u.dead and u.raisedBy == e.id then n = n + 1 end
+  end
+  return n
+end
+
+-- The corpse e would mark now: free, nearest the nearest friend, ties by tile key. Or nil.
+function AI.RaiseTile(fight, e)
+  if not fight.corpses or AI.Raised(fight, e) >= (stats(e).raiseCap or 0) then return nil end
+  local target = nearestFriend(fight, e)
+  if not target then return nil end
+  local best, bestD, bestK
+  for k in pairs(fight.corpses) do
+    local x, y = k % 1000, math.floor(k / 1000)
+    if Combat.Free(fight, x, y) then
+      local d = Combat.Dist(x, y, target.x, target.y)
+      if not best or d < bestD or (d == bestD and k < bestK) then best, bestD, bestK = { x = x, y = y }, d, k end
+    end
+  end
+  return best
+end
+
+local function planNecromancer(fight, e)
+  local lock = e.lock
+  if lock and lock.raise then
+    return { kind = "raise", tile = { x = lock.raise.x, y = lock.raise.y },
+             dest = { x = e.x, y = e.y }, path = {} }
+  end
+  return planCaster(fight, e)
+end
+
+-- Carries out a raise: a skeleton on the corpse, or blocked by whoever stands there.
+local function raise(fight, e, plan, events)
+  local t = plan.tile
+  local k = key(t.x, t.y)
+  if not (fight.corpses and fight.corpses[k]) then return end
+  if not Combat.Free(fight, t.x, t.y) then
+    events[#events + 1] = { type = "raiseBlocked", unit = e.id, tile = { x = t.x, y = t.y } }
+    return
+  end
+  fight.corpses[k] = nil
+  local s = Combat.AddEnemy(fight, { kind = stats(e).skeleton or "swarmer", x = t.x, y = t.y,
+                                     summoned = true, raisedBy = e.id })
+  events[#events + 1] = { type = "summon", unit = s.id, source = e.id, raise = true }
+end
+
 function AI.Plan(fight, e)
   if isWarden(e) then return planWarden(fight, e) end
   if isEcho(e) then return planEcho(fight, e) end
+  if isRaiser(e) then return planNecromancer(fight, e) end
   if archetype(e) == "caster" then return planCaster(fight, e) end
   return planMelee(fight, e)
 end
@@ -312,7 +372,13 @@ function AI.Act(fight, e, events)
     e.x, e.y = at.x, at.y
     events[#events + 1] = { type = "move", unit = e.id, path = plan.path }
   end
-  if plan.kind == "attack" then
+  if isRaiser(e) then
+    e.lock = nil
+    e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
+  end
+  if plan.kind == "raise" then
+    raise(fight, e, plan, events)
+  elseif plan.kind == "attack" then
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability }
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
@@ -359,6 +425,8 @@ function AI.Announce(fight, events)
       elseif ability and target and canMark(fight, e, e.x, e.y, target) then
         e.lock = { x = target.x, y = target.y, target = target.id, ability = ability }
       end
+    elseif isRaiser(e) and not e.boltNext and AI.RaiseTile(fight, e) then
+      e.lock = { raise = AI.RaiseTile(fight, e) }
     elseif archetype(e) == "caster" then
       local target = nearestFriend(fight, e)
       if target and canMark(fight, e, e.x, e.y, target) then

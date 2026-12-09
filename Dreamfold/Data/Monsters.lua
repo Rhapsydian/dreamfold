@@ -10,6 +10,9 @@ ns.Monsters = {
   skirmisher = { id = "skirmisher", archetype = "melee" }, -- melee with a retreat leg (Balance)
   warden  = { id = "warden",  archetype = "melee", guard = true }, -- guards (Game/AI.lua planWarden)
   echo    = { id = "echo",    archetype = "caster", mimic = true }, -- copies your last Action (planEcho)
+  -- The Vault elite (session 10, D107+): a Caster that alternates raising a skeleton from a
+  -- marked corpse tile and bolting (Game/AI.lua planNecromancer).
+  necromancer = { id = "necromancer", archetype = "caster", raise = true, tier = "elite" },
 }
 
 -- Group compositions for path fights (combat.md: normal fights hold 2-3 enemies; Swarmers
@@ -30,5 +33,9 @@ ns.Encounters = {
     { "echo", "brute" },
     { "echo", "swarmer", "swarmer" },
     { "echo", "skirmisher" },
+  },
+  -- Elite fights (D107): side-room elites on floors 1-2, the gatekeeper on floor 3.
+  elite = {
+    { "necromancer", "warden" },
   },
 }

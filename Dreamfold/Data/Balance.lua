@@ -50,6 +50,9 @@ ns.Balance = {
     warden     = { hp = 24, damage = 6, move = 2, reach = 1, shield = 6 }, -- 32 -> 24 (session 09 runsim)
     -- mimic: share of your ability's damage its copy deals; reach is for its copied Nova.
     echo       = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
+    -- The Vault elite (session 10). raiseCap: its raised skeletons alive at once; corpses:
+    -- bone piles seeded in its room; skeleton: the type it raises (Swarmer stats).
+    necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
   },
 
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the

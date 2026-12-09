@@ -9,6 +9,9 @@
 --   arena   { x, y, w, h }      the room interior, in floor coordinates
 --   blocked { [key] = true }    props and pillars: impassable, block sight
 --   void    { [key] = true }    collapsed tiles (D81): impassable, don't block sight
+--   corpses { [key] = true }    bone piles a Necromancer can raise from (session 10); only in
+--                               fights that start with the table, where enemies that die
+--                               (not summoned ones) leave one. Walkable; a unit on one blocks it
 --   rng     { s1, s2 }          the fight's own RNG state (per-fight seed)
 --   surprised  true while enemies skip their first phase (D51)
 --   quiet      set on the sim bots' search clones: skips the live intent refresh, which only
@@ -45,6 +48,7 @@ end
 ---------------------------------------------------------------------------
 
 -- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, seed, surprised, objective = {x,y},
+--          corpses = {{x,y}...} (a fight with a Necromancer; may be empty),
 --          heroes = { { spec = "frost", x, y, hp } ... },
 --          enemies = { { kind = "brute", x, y, tier } ... } }
 function Combat.New(spec)
@@ -57,6 +61,10 @@ function Combat.New(spec)
     objective = spec.objective, -- {x, y}: what a Warden guards first (session 09); none yet
   }
   for _, b in ipairs(spec.blocked or {}) do fight.blocked[key(b.x or b[1], b.y or b[2])] = true end
+  if spec.corpses then
+    fight.corpses = {}
+    for _, c in ipairs(spec.corpses) do fight.corpses[key(c.x or c[1], c.y or c[2])] = true end
+  end
   for _, h in ipairs(spec.heroes or {}) do Combat.AddHero(fight, h) end
   for _, e in ipairs(spec.enemies or {}) do Combat.AddEnemy(fight, e) end
   if ns.Turn then ns.Turn.StartPlayerPhase(fight, {}) end
@@ -82,9 +90,11 @@ end
 function Combat.AddEnemy(fight, e)
   local stats = B().monsters[e.kind]
   local u = {
-    id = #fight.units + 1, side = "enemy", kind = e.kind, tier = e.tier or "normal",
+    id = #fight.units + 1, side = "enemy", kind = e.kind,
+    tier = e.tier or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].tier) or "normal",
     x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
     chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, summoned = e.summoned or nil,
+    raisedBy = e.raisedBy,
   }
   u.hp, u.ceiling = u.maxHp, u.maxHp
   fight.units[u.id] = u
@@ -204,6 +214,11 @@ function Combat.Damage(fight, u, amount, events, opts)
     u.dead = true
     u.frozen, u.intent = false, nil
     events[#events + 1] = { type = "death", unit = u.id }
+    -- A fallen enemy leaves a corpse where a Necromancer fights (session 10).
+    if fight.corpses and u.side == "enemy" and not u.summoned then
+      fight.corpses[key(u.x, u.y)] = true
+      events[#events + 1] = { type = "corpse", x = u.x, y = u.y }
+    end
     -- Shields this unit was holding up on others go with it (lifetime "source").
     for _, o in ipairs(fight.units) do
       if not o.dead and Combat.DropShields(o, function(l) return l.source == u.id end) > 0 then
