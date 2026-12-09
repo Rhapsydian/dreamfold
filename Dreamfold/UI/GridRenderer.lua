@@ -632,6 +632,7 @@ end
 -- Each moving enemy's route, a thin line from its tile to where it will stop (D84), so
 -- it's clear who is going where. Follows the path round walls. Hidden during playback.
 GR.PATH_COLOR = { 0.95, 0.5, 0.15, 0.75 }
+GR.RETREAT_COLOR = { 0.95, 0.75, 0.4, 0.75 } -- a Skirmisher's step back after its hit
 GR.lines = {}
 function GR.DrawPaths(fight)
   local n = 0
@@ -642,24 +643,36 @@ function GR.DrawPaths(fight)
     for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
       local pv = H and H.UnitPreview(e.id)
       local i = (pv and pv.intent) or e.intent
-      if i and i.path and #i.path > 0 then
-        local px, py = e.x, e.y
+      -- One segment from (x1, y1) to (x2, y2), as a share [a, b] of its length.
+      local function seg(x1, y1, x2, y2, a, b, c)
+        n = n + 1
+        local l = GR.lines[n]
+        if not l then
+          l = canvas:CreateLine(nil, "ARTWORK", nil, 3)
+          l:SetThickness(3)
+          GR.lines[n] = l
+        end
+        l:SetColorTexture(c[1], c[2], c[3], c[4])
+        l:SetStartPoint("TOPLEFT", canvas, x1 + (x2 - x1) * a, y1 + (y2 - y1) * a)
+        l:SetEndPoint("TOPLEFT", canvas, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b)
+        l.unitId = e.id
+        l:Show()
+      end
+      local px, py = e.x, e.y
+      if i and i.path then
         for _, st in ipairs(i.path) do
-          n = n + 1
-          local l = GR.lines[n]
-          if not l then
-            l = canvas:CreateLine(nil, "ARTWORK", nil, 3)
-            l:SetThickness(3)
-            GR.lines[n] = l
-          end
-          local c = GR.PATH_COLOR
-          l:SetColorTexture(c[1], c[2], c[3], c[4])
           local x1, y1 = at(px, py)
           local x2, y2 = at(st.x, st.y)
-          l:SetStartPoint("TOPLEFT", canvas, x1, y1)
-          l:SetEndPoint("TOPLEFT", canvas, x2, y2)
-          l.unitId = e.id
-          l:Show()
+          seg(x1, y1, x2, y2, 0, 1, GR.PATH_COLOR)
+          px, py = st.x, st.y
+        end
+      end
+      if i and i.retreat then -- the Skirmisher's way back: dashed, two dashes a tile
+        for _, st in ipairs(i.retreat) do
+          local x1, y1 = at(px, py)
+          local x2, y2 = at(st.x, st.y)
+          seg(x1, y1, x2, y2, 0.1, 0.4, GR.RETREAT_COLOR)
+          seg(x1, y1, x2, y2, 0.6, 0.9, GR.RETREAT_COLOR)
           px, py = st.x, st.y
         end
       end

@@ -62,8 +62,9 @@ function FP.IntentText(f, e)
   if i.surprised then return L.intentSurprised end
   if i.kind == "attack" then
     local steps = i.path and #i.path or 0
-    if steps > 0 then return L.intentAttackMove:format(steps, i.damage) end
-    return L.intentAttack:format(i.damage)
+    local text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
+    if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
+    return text
   elseif i.kind == "bolt" then
     return L.intentBolt:format(i.damage, i.track or 0)
   elseif i.kind == "move" then

@@ -44,6 +44,8 @@ ns.Balance = {
     brute   = { hp = 16, damage = 12, move = 3, reach = 1 },
     caster  = { hp = 16, damage = 9,  move = 3, range = 6 },
     swarmer = { hp = 8,  damage = 4,  move = 4, reach = 1 },
+    -- retreat: tiles it steps back after a hit (less Chill; none while Frozen), session 09.
+    skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
   },
 
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the

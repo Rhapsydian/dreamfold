@@ -75,4 +75,5 @@ ns.CreatureData = {
   ["creature.vault.brute"]   = { 1061, 7533 },
   ["creature.vault.caster"]  = { 1245, 16279 },
   ["creature.vault.swarmer"] = { 1141, 7550 },
+  ["creature.vault.skirmisher"] = { 3916, 202 }, -- darkhound, worgen
 }

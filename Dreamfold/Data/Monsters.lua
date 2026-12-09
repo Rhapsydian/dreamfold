@@ -7,6 +7,7 @@ ns.Monsters = {
   brute   = { id = "brute",   archetype = "melee" },
   caster  = { id = "caster",  archetype = "caster" },
   swarmer = { id = "swarmer", archetype = "melee" },
+  skirmisher = { id = "skirmisher", archetype = "melee" }, -- melee with a retreat leg (Balance)
 }
 
 -- Group compositions for path fights (combat.md: normal fights hold 2-3 enemies; Swarmers
@@ -18,5 +19,8 @@ ns.Encounters = {
     { "caster", "swarmer", "swarmer" },
     { "brute", "caster", "swarmer" },
     { "swarmer", "swarmer", "swarmer" },
+    { "skirmisher", "caster" },
+    { "skirmisher", "brute" },
+    { "skirmisher", "swarmer", "swarmer" },
   },
 }

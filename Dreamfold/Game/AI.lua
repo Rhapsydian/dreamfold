@@ -15,7 +15,8 @@
 --
 -- unit.intent = { kind = "attack"|"move"|"bolt"|"idle", order, target (unit id),
 --                 damage, dest = {x,y} (where it ends up), tile = {x,y} (bolt),
---                 track (bolt radius), path }
+--                 track (bolt radius), path, strike = {x,y} and retreat (Skirmisher:
+--                 hits from strike, then walks retreat to dest) }
 
 local ADDON, ns = ...
 
@@ -97,13 +98,38 @@ end
 -- Plans: what an enemy will do right now. Pure; AI.Act carries one out.
 ---------------------------------------------------------------------------
 
--- Melee (Brute, Swarmer): stay if already in reach; otherwise walk to the reachable tile
+-- Skirmisher (enemies.md, session 09): after its hit it steps back up to `retreat` tiles
+-- (less 1 per Chill; none while Frozen) to the tile farthest from its target on foot, so it
+-- never waits next to you for a Frost Nova. The plan hits from `strike`, then walks `retreat`
+-- to `dest`; no hit, no retreat.
+local function withRetreat(fight, e, target, best, s)
+  local plan = { kind = "attack", target = target.id, damage = s.damage, path = best.path,
+                 strike = { x = best.x, y = best.y }, dest = { x = best.x, y = best.y } }
+  local steps = e.frozen and 0 or math.max(0, s.retreat - (e.chill or 0))
+  if steps == 0 then return plan end
+  local field = distanceField(fight, target.x, target.y)
+  local ox, oy = e.x, e.y
+  e.x, e.y = best.x, best.y -- look from the strike tile; its old tile is free by then
+  local back, backScore
+  for _, t in ipairs(AI.Reachable(fight, e, steps)) do
+    local score = -(field[key(t.x, t.y)] or 0) * 10000 - Combat.Dist(t.x, t.y, target.x, target.y) * 100 + t.steps
+    if not backScore or score < backScore then back, backScore = t, score end
+  end
+  e.x, e.y = ox, oy
+  if back.steps > 0 then
+    plan.dest, plan.retreat = { x = back.x, y = back.y }, back.path
+  end
+  return plan
+end
+
+-- Melee (Brute, Swarmer, Skirmisher): stay if already in reach; otherwise walk to the reachable tile
 -- that's closest to the target on foot, and hit if that puts the target in reach.
 local function planMelee(fight, e)
   local target = nearestFriend(fight, e)
   if not target then return { kind = "idle" } end
   local s = stats(e)
   if Combat.Dist(e.x, e.y, target.x, target.y) <= s.reach then
+    if s.retreat then return withRetreat(fight, e, target, { x = e.x, y = e.y, steps = 0, path = {} }, s) end
     return { kind = "attack", target = target.id, damage = s.damage, dest = { x = e.x, y = e.y }, path = {} }
   end
   local field = distanceField(fight, target.x, target.y)
@@ -117,6 +143,7 @@ local function planMelee(fight, e)
   if best.steps == 0 and not inReach then -- rooted or boxed in, nothing in reach
     return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {} }
   end
+  if inReach and s.retreat then return withRetreat(fight, e, target, best, s) end
   return { kind = inReach and "attack" or "move", target = target.id, damage = inReach and s.damage or nil,
            dest = { x = best.x, y = best.y }, path = best.path }
 end
@@ -162,7 +189,8 @@ end
 function AI.Act(fight, e, events)
   local plan = AI.Plan(fight, e)
   if plan.path and #plan.path > 0 then
-    e.x, e.y = plan.dest.x, plan.dest.y
+    local at = plan.strike or plan.dest
+    e.x, e.y = at.x, at.y
     events[#events + 1] = { type = "move", unit = e.id, path = plan.path }
   end
   if plan.kind == "attack" then
@@ -175,6 +203,10 @@ function AI.Act(fight, e, events)
     local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, plan.tile.x, plan.tile.y) <= plan.track
     events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile, target = plan.target, hit = hit }
     if hit then Combat.Damage(fight, t, plan.damage, events, { source = e.id }) end
+  end
+  if plan.retreat and not e.dead then
+    e.x, e.y = plan.dest.x, plan.dest.y
+    events[#events + 1] = { type = "move", unit = e.id, path = plan.retreat, retreat = true }
   end
   return plan
 end
@@ -221,7 +253,8 @@ function AI.Refresh(fight, events)
       order = order + 1
       local plan = AI.Act(sim, se, {})
       local intent = { kind = plan.kind, order = order, target = plan.target, damage = plan.damage,
-                       dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path }
+                       dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
+                       strike = plan.strike, retreat = plan.retreat }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then

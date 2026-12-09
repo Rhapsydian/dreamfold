@@ -10,6 +10,7 @@ ns.Balance.monsters = {
   brute   = { hp = 24, damage = 9, move = 3, reach = 1 },
   caster  = { hp = 16, damage = 7, move = 3, range = 6 },
   swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
+  skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
 }
 
 -- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
@@ -179,7 +180,7 @@ end)
 
 test("one judgement: the intents always predict the enemy phase exactly", function()
   local rng = ns.RNG.new(99)
-  local kinds = { "brute", "caster", "swarmer" }
+  local kinds = { "brute", "caster", "swarmer", "skirmisher" }
   for trial = 1, 40 do
     local enemies, used = {}, { [C.Key(3, 5)] = true }
     for _ = 1, rng:int(2, 3) do
@@ -195,7 +196,50 @@ test("one judgement: the intents always predict the enemy phase exactly", functi
       if i.kind == "attack" then expected = expected + i.damage end
       if i.kind == "bolt" and i.target == 1 then expected = expected + i.damage end
     end
+    local dests = {}
+    for _, e in ipairs(C.Living(f, "enemy")) do dests[e.id] = e.intent.dest end
     Turn.EndTurn(f)
     eq(60 - hero(f).hp, expected, "trial " .. trial)
+    for id, d in pairs(dests) do
+      local e = f.units[id]
+      if d and not e.dead then eq(e.x * 1000 + e.y, d.x * 1000 + d.y, "trial " .. trial .. " dest") end
+    end
   end
+end)
+
+-- Skirmisher (session 09) ----------------------------------------------------
+
+test("a Skirmisher closes, hits, then steps back 2 tiles away from you", function()
+  local f = fight({ { "skirmisher", 7, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); eq(i.damage, 5)
+  eq(C.Dist(i.strike.x, i.strike.y, 3, 5), 1)
+  eq(#i.retreat, 2)
+  eq(C.Dist(i.dest.x, i.dest.y, 3, 5), 3, "ends 3 away")
+  local events = Turn.EndTurn(f) or {}
+  local e = f.units[2]
+  eq(e.x, i.dest.x); eq(e.y, i.dest.y); eq(hero(f).hp, 55)
+end)
+
+test("a Skirmisher already next to you hits in place, then retreats", function()
+  local f = fight({ { "skirmisher", 4, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); eq(#i.path, 0); eq(i.strike.x, 4)
+  ok(C.Dist(i.dest.x, i.dest.y, 3, 5) >= 2, "never ends adjacent")
+end)
+
+test("Chill shortens a Skirmisher's retreat; Frozen stops it", function()
+  local f = fight({ { "skirmisher", 4, 5 } })
+  local e = f.units[2]
+  e.chill = 1; ns.AI.Refresh(f, {})
+  eq(#e.intent.retreat, 1)
+  e.chill, e.frozen = 0, true; ns.AI.Refresh(f, {})
+  eq(e.intent.kind, "attack"); eq(e.intent.retreat, nil)
+  eq(e.intent.dest.x, 4); eq(e.intent.dest.y, 5)
+end)
+
+test("a Skirmisher out of reach just advances: no hit, no retreat", function()
+  local f = fight({ { "skirmisher", 11, 9 } })
+  local i = f.units[2].intent
+  eq(i.kind, "move"); eq(i.retreat, nil)
 end)

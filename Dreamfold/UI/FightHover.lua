@@ -88,13 +88,14 @@ end
 
 -- Every tile enemy e could hit in the next enemy phase (D84): melee, where its Move can
 -- take it plus its reach; a caster, every tile it could mark from where it can move (its
--- bolt then lands a round later). A Frozen enemy loses its turn: no zone.
+-- bolt then lands a round later). A Frozen enemy is rooted but still acts (D27), so its zone
+-- is its reach or range from where it stands.
 function H.Threat(e)
   local k = "t:" .. e.id
   if cache[k] then return cache[k] end
   local f = fight()
   local zone = {}
-  if not e.frozen then
+  do
     local s = ns.Balance.monsters[e.kind]
     local caster = ns.Monsters[e.kind].archetype == "caster"
     local r = caster and s.range or s.reach

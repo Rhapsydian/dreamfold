@@ -118,6 +118,7 @@ test("clicking an enemy Frostbolts it; a refusal is logged", function()
   local game, fight = intoFight(ns)
   crowd(ns, fight)
   local e = ns.Combat.Living(fight, "enemy")[1]
+  e.hp = 20 -- survives the bolt, whatever group this seed draws
   local hp = e.hp
   ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
   eq(e.hp, hp - 8); eq(ns.Combat.Hero(fight).mana, 90)

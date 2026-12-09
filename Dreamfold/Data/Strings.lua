@@ -147,6 +147,7 @@ ns.L = {
   targetSelf     = "%s: press its key again, or click yourself, to cast.",
   intentAttack   = "Will hit you for %d.",
   intentAttackMove = "Will move %d and hit you for %d.",
+  intentRetreat  = "Then steps back %d.",
   intentMove     = "Will move toward you; can't reach you this turn.",
   intentMoveCaster = "Will move to get a clear shot at you.",
   intentBolt     = "Will bolt you for %d if you're within %d of the marked tile.",
@@ -208,7 +209,7 @@ ns.L = {
     [1061] = "Flesh Golem", [7533] = "Gargoyle", [1245] = "Skeletal Mage", [16279] = "Necromancer",
     [1141] = "Vault Rat", [7550] = "Rattling Bones",
   },
-  monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer" },
+  monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer", skirmisher = "Skirmisher" },
 
   -- Auto-pause (UI/Pause.lua)
   pausedCombat     = "Dreamfold — in combat",
