@@ -44,7 +44,7 @@ end
 -- Building a fight
 ---------------------------------------------------------------------------
 
--- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, seed, surprised,
+-- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, seed, surprised, objective = {x,y},
 --          heroes = { { spec = "frost", x, y, hp } ... },
 --          enemies = { { kind = "brute", x, y, tier } ... } }
 function Combat.New(spec)
@@ -54,6 +54,7 @@ function Combat.New(spec)
     blocked = {}, void = {}, units = {},
     rng = ns.RNG.new(spec.seed or 1):state(),
     surprised = spec.surprised or nil,
+    objective = spec.objective, -- {x, y}: what a Warden guards first (session 09); none yet
   }
   for _, b in ipairs(spec.blocked or {}) do fight.blocked[key(b.x or b[1], b.y or b[2])] = true end
   for _, h in ipairs(spec.heroes or {}) do Combat.AddHero(fight, h) end
@@ -72,7 +73,8 @@ function Combat.AddHero(fight, h)
   }
   u.hp = h.hp or u.maxHp
   u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
-  u.shield = h.shield or 0 -- Warm Glow (D59): soaks damage before HP; ends with the fight
+  u.shields, u.shield = {}, 0
+  if (h.shield or 0) > 0 then Combat.AddShield(nil, u, h.shield, "fight") end -- Warm Glow (D59)
   fight.units[u.id] = u
   return u
 end
@@ -82,7 +84,7 @@ function Combat.AddEnemy(fight, e)
   local u = {
     id = #fight.units + 1, side = "enemy", kind = e.kind, tier = e.tier or "normal",
     x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
-    chill = 0, frozen = false, resolveAdd = 0, echo = e.echo or nil,
+    chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, echo = e.echo or nil,
   }
   u.hp, u.ceiling = u.maxHp, u.maxHp
   fight.units[u.id] = u
@@ -151,6 +153,11 @@ function Combat.FreezeAt(u)
   return B().freezeAt
 end
 
+-- Will a Frozen unit thaw before the coming enemy phase acts (frozen in an earlier round)?
+function Combat.WillThaw(fight, u)
+  return u.frozen and (u.frozenRound or 0) < fight.round
+end
+
 -- A unit's Move this turn: the base, less 1 per Chill stack; 0 while Frozen (D27).
 function Combat.MoveOf(u)
   if u.frozen then return 0 end
@@ -188,8 +195,7 @@ Combat.CheckEnd = checkEnd
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead then return 0 end
   local dealt = math.max(0, amount - (u.armor or 0))
-  local absorbed = math.min(dealt, u.shield or 0)
-  if absorbed > 0 then u.shield = u.shield - absorbed end
+  local absorbed = Combat.DrainShields(u, dealt)
   dealt = math.min(dealt - absorbed, u.hp)
   u.hp = u.hp - dealt
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
@@ -198,9 +204,88 @@ function Combat.Damage(fight, u, amount, events, opts)
     u.dead = true
     u.frozen, u.intent = false, nil
     events[#events + 1] = { type = "death", unit = u.id }
+    -- Shields this unit was holding up on others go with it (lifetime "source").
+    for _, o in ipairs(fight.units) do
+      if not o.dead and Combat.DropShields(o, function(l) return l.source == u.id end) > 0 then
+        events[#events + 1] = { type = "shieldLost", unit = o.id }
+      end
+    end
     checkEnd(fight, events)
   end
   return dealt
+end
+
+---------------------------------------------------------------------------
+-- Shields (session 09): separate layers on a unit, each { amount, lifetime, source, round }.
+--   lifetime "fight"   until spent or the fight ends (Warm Glow, D59)
+--            "source"  while its giver lives; a giver tops its own layer up, never stacks
+--                      (the Warden's shield on its ward)
+--            "round"   until that unit's side's next phase begins (single-turn effects)
+-- Damage drains the soonest-to-expire layer first: round, then source, then fight.
+-- u.shield mirrors the total for display.
+---------------------------------------------------------------------------
+
+local DRAIN_ORDER = { round = 1, source = 2, fight = 3 }
+
+local function syncShield(u)
+  local total = 0
+  for _, l in ipairs(u.shields) do total = total + l.amount end
+  u.shield = total
+end
+
+-- Adds a layer; a "source" layer from the same giver is topped up to `amount` instead.
+-- Returns the shield actually gained.
+function Combat.AddShield(fight, u, amount, lifetime, source)
+  u.shields = u.shields or {}
+  if lifetime == "source" then
+    for _, l in ipairs(u.shields) do
+      if l.lifetime == "source" and l.source == source then
+        local gain = math.max(0, amount - l.amount)
+        l.amount = l.amount + gain
+        syncShield(u)
+        return gain
+      end
+    end
+  end
+  table.insert(u.shields, { amount = amount, lifetime = lifetime, source = source,
+                            round = fight and fight.round or nil })
+  table.sort(u.shields, function(a, b) return DRAIN_ORDER[a.lifetime] < DRAIN_ORDER[b.lifetime] end)
+  syncShield(u)
+  return amount
+end
+
+-- Soaks up to `amount` from the layers in drain order; spent layers go. Returns the soak.
+function Combat.DrainShields(u, amount)
+  local soaked = 0
+  local kept = {}
+  for _, l in ipairs(u.shields or {}) do
+    local take = math.min(l.amount, amount - soaked)
+    l.amount, soaked = l.amount - take, soaked + take
+    if l.amount > 0 then kept[#kept + 1] = l end
+  end
+  u.shields = kept
+  syncShield(u)
+  return soaked
+end
+
+-- Removes the layers `pred` matches. Returns the shield removed.
+function Combat.DropShields(u, pred)
+  local lost, kept = 0, {}
+  for _, l in ipairs(u.shields or {}) do
+    if pred(l) then lost = lost + l.amount else kept[#kept + 1] = l end
+  end
+  u.shields = kept
+  syncShield(u)
+  return lost
+end
+
+-- A side's phase begins: its units' "round" layers from earlier rounds expire.
+function Combat.ExpireShields(fight, side, events)
+  for _, u in ipairs(Combat.Living(fight, side)) do
+    if Combat.DropShields(u, function(l) return l.lifetime == "round" and (l.round or 0) < fight.round end) > 0 then
+      events[#events + 1] = { type = "shieldLost", unit = u.id }
+    end
+  end
 end
 
 -- Ability heals stop at the fight's ceiling (D54).
@@ -216,6 +301,7 @@ end
 function Combat.Freeze(fight, u, events)
   if u.dead then return end
   u.frozen, u.chill = true, 0
+  u.frozenRound = fight.round -- thaws as the next round's enemy phase begins (Turn.Thaw)
   if B().resolve[u.tier] then u.resolveAdd = (u.resolveAdd or 0) + 1 end -- D53
   events[#events + 1] = { type = "frozen", unit = u.id }
 end

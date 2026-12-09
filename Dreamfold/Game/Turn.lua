@@ -11,6 +11,7 @@ local Combat = ns.Combat
 -- Resets every friendly unit's slots; from round 2 on, regen Mana and tick cooldowns.
 function Turn.StartPlayerPhase(fight, events)
   fight.phase = "player"
+  Combat.ExpireShields(fight, "friend", events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
     u.moveLeft = Combat.MoveOf(u)
     u.action, u.instant, u.undo = false, false, nil
@@ -38,15 +39,12 @@ function Turn.EndTurn(fight)
     fight.surprised = nil -- D51: Surprised enemies skip their first phase
     events[#events + 1] = { type = "surprised" }
   else
+    Combat.ExpireShields(fight, "enemy", events)
+    Turn.Thaw(fight, events)
     for _, e in ipairs(Turn.EnemyOrder(fight)) do
       if fight.phase ~= "enemy" then break end
       if not e.dead then
         if ns.AI then ns.AI.Act(fight, e, events) end
-        -- Frozen lasts until the end of the enemy's next turn (D27).
-        if e.frozen then
-          e.frozen = false
-          events[#events + 1] = { type = "thaw", unit = e.id }
-        end
       end
     end
   end
@@ -57,6 +55,18 @@ function Turn.EndTurn(fight)
     Turn.StartPlayerPhase(fight, events)
   end
   return true, events
+end
+
+-- Frozen lasts through the round after it lands (session 09, fixing D27's window): an enemy
+-- you freeze is rooted for its next turn and still Frozen on your following turn, the
+-- Shatter window; it thaws here, as the enemy phase after that begins. Any side.
+function Turn.Thaw(fight, events)
+  for _, u in ipairs(fight.units) do
+    if not u.dead and Combat.WillThaw(fight, u) then
+      u.frozen, u.frozenRound = false, nil
+      events[#events + 1] = { type = "thaw", unit = u.id }
+    end
+  end
 end
 
 -- The enemies' fixed acting order, shown as numbers on their intents (D51): unit id order.

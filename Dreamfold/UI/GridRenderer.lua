@@ -633,6 +633,7 @@ end
 -- it's clear who is going where. Follows the path round walls. Hidden during playback.
 GR.PATH_COLOR = { 0.95, 0.5, 0.15, 0.75 }
 GR.RETREAT_COLOR = { 0.95, 0.75, 0.4, 0.75 } -- a Skirmisher's step back after its hit
+GR.WARD_COLOR = { 0.45, 0.7, 1, 0.6 } -- a Warden's link to the ally it guards
 GR.lines = {}
 function GR.DrawPaths(fight)
   local n = 0
@@ -666,6 +667,14 @@ function GR.DrawPaths(fight)
           seg(x1, y1, x2, y2, 0, 1, GR.PATH_COLOR)
           px, py = st.x, st.y
         end
+      end
+      if i and i.ward and fight.units[i.ward] and not fight.units[i.ward].dead then
+        -- A Warden's link to its ward, from where it will stand: short dashes, in blue.
+        local w = fight.units[i.ward]
+        local d = i.dest or e
+        local x1, y1 = at(d.x, d.y)
+        local x2, y2 = at(w.x, w.y)
+        for k = 0, 3 do seg(x1, y1, x2, y2, k * 0.25 + 0.05, k * 0.25 + 0.17, GR.WARD_COLOR) end
       end
       if i and i.retreat then -- the Skirmisher's way back: dashed, two dashes a tile
         for _, st in ipairs(i.retreat) do

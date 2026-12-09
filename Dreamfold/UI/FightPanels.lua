@@ -89,11 +89,27 @@ function FP.UnitTooltip(owner, unitId, full)
   else
     local text = FP.IntentText(f, u)
     if text then GameTooltip:AddLine(text, 1, 0.82, 0, true) end
+    local i = u.intent
+    if i and i.ward and f.units[i.ward] then
+      local w = f.units[i.ward]
+      local wname = L.monsterKinds[w.kind] or w.kind
+      GameTooltip:AddLine(L.intentWard:format(wname), 0.6, 0.8, 1, true)
+      if i.shield then
+        local have = 0
+        for _, l in ipairs(w.shields or {}) do
+          if l.lifetime == "source" and l.source == u.id then have = l.amount end
+        end
+        local gain = math.max(0, i.shield - have)
+        GameTooltip:AddLine(L.intentShield:format(wname, gain, i.shield), 0.6, 0.8, 1, true)
+      end
+    elseif i and i.guard then
+      GameTooltip:AddLine(L.intentGuard, 0.6, 0.8, 1, true)
+    end
     if u.intent and u.intent.order and not u.intent.surprised then
       GameTooltip:AddLine(L.intentOrder:format(L.ordinals[u.intent.order] or tostring(u.intent.order)), 0.8, 0.8, 0.8)
     end
     if u.frozen then
-      GameTooltip:AddLine(L.unitFrozen, 0.5, 0.8, 1, true)
+      GameTooltip:AddLine(C.WillThaw(f, u) and L.unitFrozenThaws or L.unitFrozen, 0.5, 0.8, 1, true)
     elseif (u.chill or 0) > 0 then
       if u.tier ~= "normal" then
         GameTooltip:AddLine(L.unitChillResolve:format(u.chill, C.FreezeAt(u)), 0.5, 0.8, 1)
@@ -102,6 +118,7 @@ function FP.UnitTooltip(owner, unitId, full)
       end
     end
     if u.echo then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
+    if (u.shield or 0) > 0 then GameTooltip:AddLine(L.unitShield:format(u.shield), 0.6, 0.8, 1, true) end
     if full then -- Alt inspect (D84)
       local s = ns.Balance.monsters[u.kind]
       if ns.Monsters[u.kind].archetype == "caster" then

@@ -11,6 +11,7 @@ ns.Balance.monsters = {
   caster  = { hp = 16, damage = 7, move = 3, range = 6 },
   swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
   skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
+  warden = { hp = 32, damage = 6, move = 2, reach = 1, shield = 6 },
 }
 
 -- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
@@ -180,7 +181,7 @@ end)
 
 test("one judgement: the intents always predict the enemy phase exactly", function()
   local rng = ns.RNG.new(99)
-  local kinds = { "brute", "caster", "swarmer", "skirmisher" }
+  local kinds = { "brute", "caster", "swarmer", "skirmisher", "warden" }
   for trial = 1, 40 do
     local enemies, used = {}, { [C.Key(3, 5)] = true }
     for _ = 1, rng:int(2, 3) do
@@ -233,7 +234,7 @@ test("Chill shortens a Skirmisher's retreat; Frozen stops it", function()
   local e = f.units[2]
   e.chill = 1; ns.AI.Refresh(f, {})
   eq(#e.intent.retreat, 1)
-  e.chill, e.frozen = 0, true; ns.AI.Refresh(f, {})
+  e.chill = 0; C.Freeze(f, e, {}); ns.AI.Refresh(f, {})
   eq(e.intent.kind, "attack"); eq(e.intent.retreat, nil)
   eq(e.intent.dest.x, 4); eq(e.intent.dest.y, 5)
 end)
@@ -242,4 +243,108 @@ test("a Skirmisher out of reach just advances: no hit, no retreat", function()
   local f = fight({ { "skirmisher", 11, 9 } })
   local i = f.units[2].intent
   eq(i.kind, "move"); eq(i.retreat, nil)
+end)
+
+test("a Frozen enemy is rooted on its next turn and thaws the round after (Shatter window)", function()
+  local f = fight({ { "brute", 7, 5 } })
+  local e = f.units[2]
+  C.Freeze(f, e, {}); ns.AI.Refresh(f, {})
+  eq(e.intent.kind, "idle", "rooted, you out of reach")
+  Turn.EndTurn(f)
+  eq(e.x, 7); ok(e.frozen, "still Frozen on your turn")
+  ok(e.intent.kind == "attack", "its intent already counts the thaw")
+  Turn.EndTurn(f)
+  ok(not e.frozen); ok(e.x < 7)
+end)
+
+-- Warden (session 09) --------------------------------------------------------
+
+test("a Warden guards a Caster before anyone nearer", function()
+  local f = fight({ { "warden", 8, 5 }, { "brute", 9, 5 }, { "caster", 11, 8 } })
+  local i = f.units[2].intent
+  eq(i.ward, 4)
+  ok(C.Dist(i.dest.x, i.dest.y, 11, 8) <= 1, "stays by its ward")
+end)
+
+test("a Warden without a Caster guards the nearest ally and stays within 1", function()
+  local f = fight({ { "warden", 8, 5 }, { "swarmer", 11, 9 }, { "brute", 9, 6 } })
+  local w = f.units[2]
+  eq(w.intent.ward, 4)
+  ok(C.Dist(w.intent.dest.x, w.intent.dest.y, 9, 6) <= 1)
+end)
+
+test("a Warden hits you only from beside its ward", function()
+  -- Ward Caster at (5, 5); you at (3, 5): the Warden can stand at (4, 5) and hit.
+  local f = fight({ { "warden", 6, 6 }, { "caster", 5, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); eq(i.damage, 6)
+  ok(C.Dist(i.dest.x, i.dest.y, 5, 5) <= 1)
+  -- Far from the ward, it won't chase you.
+  local g = fight({ { "warden", 10, 8 }, { "caster", 11, 9 } }, { hx = 3, hy = 3 })
+  eq(g.units[2].intent.kind == "attack", false)
+end)
+
+test("a Warden keeps its ward until it dies, then re-picks", function()
+  local f = fight({ { "warden", 8, 5 }, { "caster", 9, 5 }, { "caster", 6, 8 } })
+  local w = f.units[2]
+  local first = w.intent.ward
+  f.units[first].hp, f.units[first].dead = 0, true
+  ns.AI.Refresh(f, {})
+  ok(w.intent.ward ~= nil and w.intent.ward ~= first)
+end)
+
+test("the last enemy standing, a Warden fights like a Brute", function()
+  local f = fight({ { "warden", 6, 5 } })
+  local i = f.units[2].intent
+  eq(i.ward, nil); eq(i.kind, "attack")
+end)
+
+test("with an objective, a Warden never leaves 2 tiles of it", function()
+  local f = C.New({ arena = { x = 2, y = 2, w = 10, h = 8 }, seed = 7, objective = { x = 10, y = 5 },
+    heroes = { { spec = "frost", x = 3, y = 5 } },
+    enemies = { { kind = "warden", x = 10, y = 6 }, { kind = "caster", x = 4, y = 8 } } })
+  for _ = 1, 4 do
+    local i = f.units[2].intent
+    ok(i.guard); eq(i.ward, nil)
+    ok(C.Dist(i.dest.x, i.dest.y, 10, 5) <= 2)
+    Turn.EndTurn(f)
+  end
+end)
+
+test("a Warden beside its ward tops its shield up to 6; it fades when the Warden dies", function()
+  local f = fight({ { "warden", 9, 6 }, { "caster", 10, 6 } }, { hx = 3, hy = 3 })
+  local w, c = f.units[2], f.units[3]
+  eq(w.intent.shield, 6)
+  Turn.EndTurn(f)
+  eq(c.shield, 6)
+  C.Damage(f, c, 4, {})
+  eq(c.shield, 2); eq(c.hp, 16)
+  Turn.EndTurn(f)
+  eq(c.shield, 6, "topped up, not stacked")
+  Turn.EndTurn(f)
+  eq(c.shield, 6)
+  local ev = {}
+  C.Damage(f, w, 99, ev)
+  eq(c.shield, 0)
+  local lost = false
+  for _, e in ipairs(ev) do if e.type == "shieldLost" and e.unit == c.id then lost = true end end
+  ok(lost, "shieldLost event")
+end)
+
+test("shield layers drain soonest-to-expire first and expire on their own rules", function()
+  local f = fight({ { "brute", 10, 9 } })
+  local h = hero(f)
+  C.AddShield(f, h, 5, "fight")
+  C.AddShield(f, h, 4, "source", 2)
+  C.AddShield(f, h, 3, "round")
+  eq(h.shield, 12)
+  C.DrainShields(h, 4)
+  eq(h.shield, 8)
+  eq(h.shields[1].lifetime, "source"); eq(h.shields[1].amount, 3)
+  eq(C.AddShield(f, h, 4, "source", 2), 1, "a giver tops its own layer up")
+  C.AddShield(f, h, 2, "round")
+  local ev = {}
+  f.round = f.round + 1
+  C.ExpireShields(f, "friend", ev)
+  eq(h.shield, 9, "round layer gone, fight and source kept")
 end)

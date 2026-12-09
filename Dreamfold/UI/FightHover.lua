@@ -99,7 +99,9 @@ function H.Threat(e)
     local s = ns.Balance.monsters[e.kind]
     local caster = ns.Monsters[e.kind].archetype == "caster"
     local r = caster and s.range or s.reach
-    for _, t in ipairs(ns.AI.Reachable(f, e, C.MoveOf(e))) do
+    local move = C.MoveOf(e)
+    if C.WillThaw(f, e) then move = math.max(0, s.move - (e.chill or 0)) end
+    for _, t in ipairs(ns.AI.Reachable(f, e, move)) do
       for y = t.y - r, t.y + r do
         for x = t.x - r, t.x + r do
           local tk = key(x, y)

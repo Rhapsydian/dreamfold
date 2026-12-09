@@ -470,7 +470,7 @@ test("the enemy phase plays back step by step, with input locked", function()
   local game, fight = intoFight(ns)
   local mover, path
   for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
-    if e.intent and e.intent.path and #e.intent.path >= 2 then mover, path = e, e.intent.path break end
+    if e.intent and e.intent.path and #e.intent.path >= 2 and not e.intent.retreat then mover, path = e, e.intent.path break end
   end
   ok(mover, "some enemy walks more than one tile")
   local start = { x = mover.x, y = mover.y }
@@ -631,7 +631,7 @@ test("each moving enemy's route is drawn from its tile to where it stops", funct
   local GR = ns.GridRenderer
   local mover
   for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
-    if e.intent and e.intent.path and #e.intent.path > 0 then mover = e break end
+    if e.intent and e.intent.path and #e.intent.path > 0 and not e.intent.retreat and not e.intent.ward then mover = e break end
   end
   ok(mover, "an enemy on the move")
   local size = ns.db.settings.tileSize

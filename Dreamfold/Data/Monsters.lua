@@ -8,6 +8,7 @@ ns.Monsters = {
   caster  = { id = "caster",  archetype = "caster" },
   swarmer = { id = "swarmer", archetype = "melee" },
   skirmisher = { id = "skirmisher", archetype = "melee" }, -- melee with a retreat leg (Balance)
+  warden  = { id = "warden",  archetype = "melee", guard = true }, -- guards (Game/AI.lua planWarden)
 }
 
 -- Group compositions for path fights (combat.md: normal fights hold 2-3 enemies; Swarmers
@@ -22,5 +23,8 @@ ns.Encounters = {
     { "skirmisher", "caster" },
     { "skirmisher", "brute" },
     { "skirmisher", "swarmer", "swarmer" },
+    { "warden", "caster" },
+    { "warden", "caster", "swarmer" },
+    { "warden", "skirmisher" },
   },
 }

@@ -180,7 +180,81 @@ local function planCaster(fight, e)
   return { kind = "move", dest = { x = best.x, y = best.y }, path = best.path }
 end
 
+-- Warden (session 09, the user's rule), in priority order:
+--   1. the fight has an objective: guard it, never leaving GUARD_RADIUS of it;
+--   2. otherwise bodyguard a ward (a living Caster first, else the nearest other enemy;
+--      kept until it dies): stay within 1 of it, between it and you, hitting you in reach;
+--   3. no one left to guard: fight like a Brute.
+AI.GUARD_RADIUS = 2
+
+local function isWarden(u) return ns.Monsters[u.kind].guard == true end
+
+-- The ward a Warden keeps, re-picked when it dies. Wardens never guard each other.
+local function pickWard(fight, e)
+  local cur = e.ward and fight.units[e.ward]
+  if cur and not cur.dead then return cur end
+  local best, bestScore
+  for _, u in ipairs(Combat.Living(fight, "enemy")) do
+    if u.id ~= e.id and not isWarden(u) then
+      local score = (archetype(u) == "caster" and 0 or 1000) + Combat.Dist(e.x, e.y, u.x, u.y) * 10 + u.id * 0.001
+      if not bestScore or score < bestScore then best, bestScore = u, score end
+    end
+  end
+  e.ward = best and best.id or nil
+  return best
+end
+
+-- Best tile among those `allowed`: hit the target if any allowed tile has it in reach
+-- (fewest steps), else get as close to it as allowed.
+local function planHeld(fight, e, target, allowed)
+  local s = stats(e)
+  local best, bestScore
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    if allowed(t.x, t.y) then
+      local d = Combat.Dist(t.x, t.y, target.x, target.y)
+      local score = (d <= s.reach and 0 or 100000 + d * 100) + t.steps
+      if not bestScore or score < bestScore then best, bestScore = t, score end
+    end
+  end
+  return best
+end
+
+local function planWarden(fight, e)
+  local target = nearestFriend(fight, e)
+  if not target then return { kind = "idle" } end
+  local s = stats(e)
+  local anchor, radius, ward
+  if fight.objective then
+    anchor, radius = fight.objective, AI.GUARD_RADIUS
+  else
+    ward = pickWard(fight, e)
+    if not ward then return planMelee(fight, e) end
+    anchor, radius = ward, 1
+  end
+  local function inZone(x, y) return Combat.Dist(x, y, anchor.x, anchor.y) <= radius end
+  local best = planHeld(fight, e, target, inZone)
+  if not best then -- outside its zone (the ward wandered off): head back toward it
+    local d0
+    for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+      local d = Combat.Dist(t.x, t.y, anchor.x, anchor.y) * 100 + t.steps
+      if not d0 or d < d0 then best, d0 = t, d end
+    end
+  end
+  local inReach = Combat.Dist(best.x, best.y, target.x, target.y) <= s.reach
+  local plan = { target = target.id, ward = ward and ward.id or nil, guard = fight.objective and true or nil,
+                 dest = { x = best.x, y = best.y }, path = best.path }
+  if inReach then plan.kind, plan.damage = "attack", s.damage
+  elseif best.steps > 0 then plan.kind = "move"
+  else plan.kind = "idle" end
+  -- Ends beside its ward: tops the ward's shield up to `shield` (never stacks above it).
+  if ward and s.shield and Combat.Dist(best.x, best.y, ward.x, ward.y) <= 1 then
+    plan.shield = s.shield
+  end
+  return plan
+end
+
 function AI.Plan(fight, e)
+  if isWarden(e) then return planWarden(fight, e) end
   if archetype(e) == "caster" then return planCaster(fight, e) end
   return planMelee(fight, e)
 end
@@ -203,6 +277,13 @@ function AI.Act(fight, e, events)
     local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, plan.tile.x, plan.tile.y) <= plan.track
     events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile, target = plan.target, hit = hit }
     if hit then Combat.Damage(fight, t, plan.damage, events, { source = e.id }) end
+  end
+  if plan.shield and plan.ward then
+    local w = fight.units[plan.ward]
+    if w and not w.dead and Combat.Dist(e.x, e.y, w.x, w.y) <= 1 then
+      local gain = Combat.AddShield(fight, w, plan.shield, "source", e.id)
+      if gain > 0 then events[#events + 1] = { type = "shield", unit = w.id, source = e.id, amount = gain } end
+    end
   end
   if plan.retreat and not e.dead then
     e.x, e.y = plan.dest.x, plan.dest.y
@@ -233,7 +314,8 @@ end
 local function sameIntent(a, b)
   if a == nil or b == nil then return a == b end
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
-    or a.track ~= b.track then return false end
+    or a.track ~= b.track or a.ward ~= b.ward
+    or a.shield ~= b.shield then return false end
   local ad, bd = a.dest or {}, b.dest or {}
   local at, bt = a.tile or {}, b.tile or {}
   return ad.x == bd.x and ad.y == bd.y and at.x == bt.x and at.y == bt.y
@@ -247,6 +329,7 @@ function AI.Refresh(fight, events)
     if u.side == "friend" and not u.dead then u.hp = 1e9 end
   end
   sim.phase = "enemy"
+  if not sim.surprised then ns.Turn.Thaw(sim, {}) end
   local order = 0
   for _, se in ipairs(ns.Turn.EnemyOrder(sim)) do
     if not se.dead then
@@ -254,7 +337,8 @@ function AI.Refresh(fight, events)
       local plan = AI.Act(sim, se, {})
       local intent = { kind = plan.kind, order = order, target = plan.target, damage = plan.damage,
                        dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
-                       strike = plan.strike, retreat = plan.retreat }
+                       strike = plan.strike, retreat = plan.retreat,
+                       ward = plan.ward, guard = plan.guard, shield = plan.shield }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then
