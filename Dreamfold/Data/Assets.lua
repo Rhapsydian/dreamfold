@@ -60,12 +60,6 @@ ns.AssetData = {
   ["mark.collapse"]       = { "Interface\\ICONS\\Spell_Shadow_Twilight", "@Fallback" },
   ["mark.kill"]           = { "Interface\\ICONS\\INV_Misc_Bone_HumanSkull_01", "@Fallback" },
   ["mark.echo"]           = { "Interface\\ICONS\\Spell_Shadow_Teleport", "@Fallback" },
-  ["mark.slide"]          = { "Interface\\ICONS\\Ability_Warrior_Charge", "@Fallback" },
-
-  -- Vault furnishings (Restless Furnishings): flat icons for now, a tile-sized art pass later
-  ["prop.bookcase"]       = { "Interface\\ICONS\\INV_Misc_Book_09", "@Fallback" },
-  ["prop.chair"]          = { "Interface\\ICONS\\INV_Box_01", "@Fallback" },
-  ["prop.candelabra"]     = { "Interface\\ICONS\\INV_Misc_Candle_01", "Interface\\ICONS\\INV_Torch_Lit", "@Fallback" },
 
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },

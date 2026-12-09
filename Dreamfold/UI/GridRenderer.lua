@@ -57,7 +57,6 @@ local function makeCell()
   c.grid:SetTexture(ns.Assets.Get("grid.soft"))
   c.grid:SetAlpha(GRID_ALPHA)
   c.tele = canvas:CreateTexture(nil, "ARTWORK", nil, -2)
-  c.prop = canvas:CreateTexture(nil, "ARTWORK", nil, -1) -- a Vault furnishing (flat icon: cheap)
   c.icon = canvas:CreateTexture(nil, "ARTWORK")
   c.mark = canvas:CreateTexture(nil, "ARTWORK", nil, 2)
   c.fog = canvas:CreateTexture(nil, "OVERLAY")
@@ -72,10 +71,6 @@ local function placeCell(c, col, row, size)
     t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y)
     t:SetSize(size, size)
   end
-  local pi = math.floor(size * 0.06)
-  c.prop:ClearAllPoints()
-  c.prop:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + pi, y - pi)
-  c.prop:SetSize(size - 2 * pi, size - 2 * pi)
   local inset = math.floor(size * 0.2)
   c.icon:ClearAllPoints()
   c.icon:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + inset, y - inset)
@@ -87,7 +82,7 @@ local function placeCell(c, col, row, size)
 end
 
 local function hideCell(c)
-  c.ground:Hide(); c.grid:Hide(); c.icon:Hide(); c.fog:Hide(); c.tele:Hide(); c.mark:Hide(); c.prop:Hide()
+  c.ground:Hide(); c.grid:Hide(); c.icon:Hide(); c.fog:Hide(); c.tele:Hide(); c.mark:Hide()
 end
 
 local function getUnit(n)
@@ -342,7 +337,6 @@ local GROUND_KEY = {
   [T.CORRIDOR] = "ground.vault.path",
   [T.DOOR] = "ground.vault.path",
   [T.WALL] = "ground.vault.wall",
-  [T.PROP] = "ground.vault.floor", -- the prop itself draws on top (c.prop)
 }
 
 local function drawCell(c, x, y)
@@ -371,16 +365,6 @@ local function drawCell(c, x, y)
   end
   c.ground:Show()
   c.grid:SetShown(code ~= T.WALL)
-
-  -- Props: where the fight has them (mid-slide during playback), else the floor's own.
-  local prop = GR.propAt and GR.propAt[ns.Combat.Key(x, y)]
-  if prop then
-    local pk = "prop." .. prop.kind
-    if c.propKey ~= pk then c.prop:SetTexture(ns.Assets.Get(pk)); c.propKey = pk end
-    c.prop:Show()
-  else
-    c.prop:Hide()
-  end
 
   -- Icons: side-room doors show what's behind them (D37); the exit is grey until it opens.
   local iconKey, grey
@@ -430,25 +414,6 @@ local playerPortrait = {
   fn = function(tex) SetPortraitTexture(tex, "player") end,
 }
 
--- Where every prop stands, by tile key: a fight's (GR.propPositions overrides them while
--- a slide plays back), or the floor's rooms' while exploring.
-function GR.PropMap(fight)
-  local map = {}
-  local Ckey = ns.Combat.Key
-  if fight and fight.props then
-    for _, p in ipairs(fight.props) do
-      local at = GR.propPositions and GR.propPositions[p.id] or p
-      map[Ckey(at.x, at.y)] = p
-    end
-  end
-  for id, r in ipairs(game.floor.rooms) do
-    if r.props and not (fight and fight.room == id) then
-      for _, p in ipairs(r.props) do map[Ckey(p.x, p.y)] = p end
-    end
-  end
-  return map
-end
-
 -- The creature drawn at an enemy spot: stable per floor, room and spot.
 function GR.StubDisplay(floorIndex, room, spot)
   local list = ns.CreatureData["creature.vault.stub"]
@@ -466,7 +431,6 @@ function GR.Refresh()
   -- A blow that ends the fight still plays out on the fight's board (GR.playFight).
   local fight = game:Fight() or (GR.playing and GR.playFight) or nil
   GR.marks = fight and GR.FightMarks(fight) or nil
-  GR.propAt = GR.PropMap(fight)
   for i = 1, GR.cols * GR.rows do
     local col, row = (i - 1) % GR.cols, math.floor((i - 1) / GR.cols)
     drawCell(cells[i], GR.camX + col, GR.camY + row)
@@ -532,31 +496,23 @@ GR.WASH = {
   ends     = { 0.95, 0.5, 0.15, 0.22 },  -- where a melee enemy will end its move
   collapse = { 0.55, 0.2, 0.8, 0.4 },    -- an Unraveling collapse next round (D81)
   echo     = { 0.55, 0.2, 0.8, 0.25 },   -- an Unraveling echo next round
-  slide    = { 0.85, 0.6, 0.25, 0.4 },   -- the marked prop's slide line (Restless Furnishings)
-  slideProp = { 0.85, 0.6, 0.25, 0.55 }, -- the marked prop itself
 }
 GR.WASH.target = { 0.35, 0.75, 1, 0.45 }  -- a valid target for the picked ability
 GR.WASH.area   = { 0.55, 0.85, 1, 0.35 }  -- the area a no-target ability hits (Frost Nova)
 GR.WASH.threat = { 0.95, 0.2, 0.2, 0.2 }  -- a hovered enemy's threat zone (D84)
 GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be hit
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
-                 danger = "intent.attack", slide = "mark.slide" }
+                 danger = "intent.attack" }
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
-local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "boltZone", "slide", "slideProp", "echo",
-                   "ends", "threat", "reach" }
+local PRIORITY = { "flash", "target", "area", "danger", "collapse", "bolt", "boltZone", "echo", "ends", "threat",
+                   "reach" }
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
-              threat = {}, danger = {}, flash = GR.flash or {}, slide = {}, slideProp = {} }
+              threat = {}, danger = {}, flash = GR.flash or {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
-  -- Restless Furnishings: the marked prop and the line it will slide along.
-  if fight.slide and ns.Furnishings then
-    local p = ns.Furnishings.PropById(fight, fight.slide.prop)
-    if p then m.slideProp[key(p.x, p.y)] = true end
-    for _, t in ipairs(fight.slide.line) do m.slide[key(t.x, t.y)] = true end
-  end
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
   if picked and hero and fight.phase == "player" then

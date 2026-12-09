@@ -24,7 +24,6 @@ function Turn.StartPlayerPhase(fight, events)
     end
   end
   if ns.Unraveling then ns.Unraveling.OnPlayerPhase(fight, events) end
-  if ns.Furnishings and fight.phase == "player" then ns.Furnishings.Mark(fight, events) end
   if ns.AI then ns.AI.Announce(fight, events) end
   events[#events + 1] = { type = "round", round = fight.round }
 end
@@ -50,8 +49,6 @@ function Turn.EndTurn(fight)
     end
   end
 
-  -- The marked prop slides once the enemies have moved (Restless Furnishings).
-  if ns.Furnishings and fight.phase == "enemy" then ns.Furnishings.Resolve(fight, events) end
   if ns.Unraveling and fight.phase == "enemy" then ns.Unraveling.OnRoundEnd(fight, events) end
   if fight.phase == "enemy" then
     fight.round = fight.round + 1

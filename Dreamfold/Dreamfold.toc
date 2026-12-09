@@ -20,7 +20,6 @@ Game\FOV.lua
 Game\State.lua
 Game\Combat.lua
 Game\AI.lua
-Game\Furnishings.lua
 Game\Turn.lua
 Game\Unraveling.lua
 UI\Input.lua

@@ -52,10 +52,6 @@ ns.Balance = {
     echo       = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
   },
 
-  -- Restless Furnishings (Vault, session 09): the marked prop slides `length` tiles at the
-  -- end of the round and deals `damage` to the unit it reaches.
-  furnishings = { damage = 6, length = 2 },
-
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the
   -- same name (e.g. caster = { ..., bolt = { track = 2 } }), read through AI.SpellStat (D85).
   enemySpells = {
