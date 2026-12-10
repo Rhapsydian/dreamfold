@@ -47,7 +47,9 @@ end
 --   rations   list of "normal" / "conjured" (D57), at most R().ration.cap
 --   conjured  Conjure used this act;  camped  Camped on this floor
 --   shield    a pending Warm Glow for the next fight (D59), in HP
---   stage     "floor" (exploring), "rest" (the rest site), "bossDoor" (the act's end for now)
+--   stage     "floor" (exploring), "rest" (the rest site), "bossDoor", "boss" (his antechamber
+--             and hall, MapGen.BossFloor), "won" (act 1 cleared: the run's end for now)
+--   bossRounds  how many rounds the boss took, once he's beaten
 function State.FillRunDefaults(run)
   if run.rations == nil then
     run.rations = {}
@@ -75,7 +77,11 @@ end
 
 function State:enterFloor(placeAtEntry)
   local run = self.run
-  self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex))
+  if run.stage == "boss" or run.stage == "won" then
+    self.floor = ns.MapGen.BossFloor()
+  else
+    self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex))
+  end
   if placeAtEntry then
     run.player = { x = self.floor.entry.x, y = self.floor.entry.y }
   end
@@ -128,7 +134,8 @@ end
 --   "exitLocked"        stood on the exit before both path fights were cleared
 --   "floor" (index)     took the open exit; a new floor was entered
 function State:Step(dx, dy)
-  if self.run.fight or self.run.dead or self.run.stage ~= "floor" then return false, {} end
+  local stage = self.run.stage
+  if self.run.fight or self.run.dead or (stage ~= "floor" and stage ~= "boss") then return false, {} end
   local p = self.run.player
   local function passable(x, y) return self:IsWalkable(x, y) end
   if not ns.Pathfinding.CanStep(passable, p.x, p.y, dx, dy) then return false, {} end
@@ -191,10 +198,22 @@ function State:IsElite(roomId)
   return r.kind == "fight" and roomId == 3 and self.run.floorIndex >= R().floorsPerAct
 end
 
--- A room whose threshold starts a fight: the path fights and elite side rooms.
+function State:IsBoss(roomId)
+  local r = self.floor.rooms[roomId]
+  return r ~= nil and r.kind == "boss"
+end
+
+-- A room whose threshold starts a fight: the path fights, elite side rooms and the boss's hall.
 function State:IsFightRoom(roomId)
   local r = self.floor.rooms[roomId]
-  return r ~= nil and (r.kind == "fight" or (r.kind == "side" and r.icon == "elite"))
+  return r ~= nil and (r.kind == "fight" or r.kind == "boss" or (r.kind == "side" and r.icon == "elite"))
+end
+
+-- A room's fight seed. The boss floor shares its floorIndex and room ids with the act's last
+-- floor, so it gets a seed of its own.
+function State:FightSeed(roomId)
+  local run = self.run
+  return ns.Combat.FightSeed(run.seed, self:IsBoss(roomId) and "boss" or run.floorIndex, roomId)
 end
 
 -- Enemies still waiting in uncleared fight rooms: { {x, y, room, kind, index}, ... }.
@@ -275,8 +294,9 @@ end
 function State:FightGroup(roomId)
   local run = self.run
   local room = self.floor.rooms[roomId]
-  local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
-  local pool = self:IsElite(roomId) and ns.Encounters.elite or State.Groups(run.floorIndex)
+  local seed = self:FightSeed(roomId)
+  local pool = self:IsBoss(roomId) and ns.Encounters.boss or self:IsElite(roomId) and ns.Encounters.elite
+    or State.Groups(run.floorIndex)
   local group = ns.RNG.new(seed .. "/group"):pick(pool)
   local enemies = {}
   for i = 1, math.min(#group, #room.spots) do
@@ -295,11 +315,11 @@ end
 function State:StartFight(roomId)
   local run = self.run
   local room = self.floor.rooms[roomId]
-  local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
+  local seed = self:FightSeed(roomId)
   local enemies = self:FightGroup(roomId)
   local elite = self:IsElite(roomId)
   local fight = ns.Combat.New({
-    kind = elite and "elite" or "normal", seed = seed,
+    kind = self:IsBoss(roomId) and "boss" or elite and "elite" or "normal", seed = seed,
     corpses = elite and (room.corpses or {}) or nil,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
@@ -419,7 +439,7 @@ function State:Camp()
 end
 
 -- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap). Temper
--- waits for gear (M5). Then the boss door; act 1 stops there until the boss exists.
+-- waits for gear (M5). Then the boss door (State:EnterBoss).
 -- Conjured rations stay until the act really ends (after the boss), so they're kept here.
 function State:RestChoice(choice)
   local run = self.run
@@ -441,6 +461,16 @@ function State:RestChoice(choice)
   return true, events
 end
 
+-- Through the boss door, into his antechamber. Rations still work there; Camp doesn't.
+function State:EnterBoss()
+  local run = self.run
+  if not self:idle() or run.stage ~= "bossDoor" then return false, "stage" end
+  run.stage = "boss"
+  run.explored, run.cleared = {}, {}
+  self:enterFloor(true)
+  return true, { { type = "bossFloor" } }
+end
+
 -- HP carries over (D20); the hero stays where the fight left them.
 function State:EndFight(events)
   local run, fight = self.run, self.run.fight
@@ -452,6 +482,11 @@ function State:EndFight(events)
     run.player = { x = hero.x, y = hero.y }
     self:updateSight()
     events[#events + 1] = { type = "fightWon", room = fight.room, rounds = fight.round }
+    if fight.kind == "boss" then -- the act is cleared; its rewards and act 2 come later
+      run.stage, run.bossRounds = "won", fight.round
+      events[#events + 1] = { type = "actWon", rounds = fight.round, hp = run.hp }
+      return
+    end
     -- An elite always pays out (D107): +1 ration now; its relic waits for M5.
     if fight.kind == "elite" then
       if #run.rations < R().ration.cap then

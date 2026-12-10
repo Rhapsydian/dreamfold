@@ -18,6 +18,7 @@
 --                 path = bool }
 --   entry = {x,y}, exit = {x,y}
 -- }
+-- The act boss has a floor of its own (MapGen.BossFloor): kinds "entry" and "boss", no exit.
 
 local ADDON, ns = ...
 
@@ -316,4 +317,20 @@ function MapGen.Generate(seedOrRng, opts)
     end
   end
   error("MapGen: no floor after 50 attempts")
+end
+
+-- The act boss's floor (session 11): a small antechamber, a short corridor and a bare 13x9
+-- hall, the same every time. Room 2 is the hall (kind "boss"); its one spot is the top-left
+-- tile of the 2x2 boss, across from the doorway. No exit: winning ends the act.
+function MapGen.BossFloor()
+  local rooms = {
+    { kind = "entry", path = true, x = 0, y = 2, w = 5, h = 5 },
+    { kind = "boss", path = true, x = 10, y = 0, w = 13, h = 9 },
+  }
+  local doors = { { x = 5, y = 4, room = 1 }, { x = 9, y = 4, room = 2 } }
+  local floor = rasterize(rooms, { { 6, 4, 8, 4 } }, doors)
+  local e, b = floor.rooms[1], floor.rooms[2]
+  b.spots = { { x = b.x + 9, y = b.y + 3 } }
+  floor.entry = { x = e.x + 2, y = e.y + 2 }
+  return floor
 end

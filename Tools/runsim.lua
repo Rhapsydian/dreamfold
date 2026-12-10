@@ -10,8 +10,9 @@
 --          ration's heal fits under max HP (nothing wasted).
 --   Blind, Decent  the Good bot's policy; they slip only inside fights (D105).
 --   All    take whichever rest-site choice is worth more HP: Rest's heal vs a ration's.
--- "Clearing act 1" is reaching the boss door (session 08, decision 1). The report also gives
--- HP at the door, raw and "effective" (HP plus every ration left, eaten up to max).
+-- The path targets are about reaching the boss door (session 08, decision 1). The report also
+-- gives HP at the door, raw and "effective" (HP plus every ration left, eaten up to max).
+-- Then every bot eats what still heals and fights the boss (session 11, D121).
 -- Loaded with loadfile(...)("lib") it returns its helpers instead of running.
 
 local mode = ...
@@ -124,6 +125,15 @@ function Run.Play(seed, botName)
   res.eaten = res.eaten + Run.EatPolicy(game, botName)
   res.door, res.outcome = true, "door"
   res.hp, res.effective, res.unused = run.hp, Run.EffectiveHp(run), #run.rations
+  -- The boss (D121). It's the act's last fight, so every bot eats whatever still heals first;
+  -- those rations aren't in res.eaten, which measures the path (D104).
+  assert(game:EnterBoss())
+  while game:CanEat() do game:Eat() end
+  res.bossHp = run.hp
+  local f = Run.EnterRoom(game, 2)
+  local outcome = Run.PlayFight(game, botName)
+  res.boss = { won = outcome == "won", stalled = outcome == "stalled", rounds = f.round,
+               phase = f.units[2].phase, hp = run.hp }
   return res
 end
 
@@ -138,6 +148,26 @@ local function quantile(list, q)
   if #list == 0 then return 0 end
   table.sort(list)
   return list[math.max(1, math.ceil(#list * q))]
+end
+
+-- The boss fights among these runs.
+function Run.BossStats(results)
+  local b = { n = 0, wins = 0, stalled = 0, inBand = 0, rounds = {}, hpIn = {}, hpOut = {}, died = { 0, 0, 0 } }
+  for _, r in ipairs(results) do
+    if r.boss then
+      b.n = b.n + 1
+      b.hpIn[#b.hpIn + 1] = r.bossHp
+      if r.boss.won then
+        b.wins = b.wins + 1
+        b.rounds[#b.rounds + 1], b.hpOut[#b.hpOut + 1] = r.boss.rounds, r.boss.hp
+        if r.boss.rounds >= 8 and r.boss.rounds <= 12 then b.inBand = b.inBand + 1 end
+      else
+        b.died[r.boss.phase] = b.died[r.boss.phase] + 1
+        if r.boss.stalled then b.stalled = b.stalled + 1 end
+      end
+    end
+  end
+  return b
 end
 
 function Run.Report(results, label)
@@ -178,9 +208,21 @@ function Run.Report(results, label)
       quantile(hp, 0.5), quantile(hp, 0.1), quantile(eff, 0.5), quantile(eff, 0.1), unused / door))
     write(("  rest site: Rest %d%%, Forage %d%%\n"):format(pct(rest, door), pct(door - rest, door)))
   end
+  local boss = Run.BossStats(results)
+  if boss.n > 0 then
+    write(("  boss: won %d%% of %d (act cleared in %d%% of runs)%s\n"):format(pct(boss.wins, boss.n), boss.n,
+      pct(boss.wins, n), boss.stalled > 0 and ("  (%d stalled)"):format(boss.stalled) or ""))
+    write(("    HP going in: median %d, p10 %d; losses by phase 1:%d 2:%d 3:%d\n"):format(
+      quantile(boss.hpIn, 0.5), quantile(boss.hpIn, 0.1), boss.died[1], boss.died[2], boss.died[3]))
+    if boss.wins > 0 then
+      write(("    wins: rounds median %d, p10 %d, p90 %d (in 8-12: %d%%); HP left median %d\n"):format(
+        quantile(boss.rounds, 0.5), quantile(boss.rounds, 0.1), quantile(boss.rounds, 0.9),
+        pct(boss.inBand, boss.wins), quantile(boss.hpOut, 0.5)))
+    end
+  end
   local lossSum, lossN = 0, 0
   for i = 1, 6 do lossSum, lossN = lossSum + lossByFight[i].sum, lossN + lossByFight[i].n end
-  return { n = n, door = door, eaten = eaten / n, lossPerFight = lossN > 0 and lossSum / lossN / maxHp or 0 }
+  return { n = n, door = door, boss = boss, eaten = eaten / n, lossPerFight = lossN > 0 and lossSum / lossN / maxHp or 0 }
 end
 
 -- The run-level targets (D108, session 10; replaces D94's Basic band and D96's floor),
@@ -196,12 +238,17 @@ function Run.Targets(blind, decent, good)
   end
   if decent then
     check("Decent bot reaches the boss door 90%+", decent.door / decent.n >= 0.90)
+    local won = decent.boss.n > 0 and decent.boss.wins / decent.boss.n or 0
+    check("Decent bot beats the boss 70-80% of the time it reaches him (D121)", won >= 0.70 and won <= 0.80)
   end
   if good then
     check("Good bot reaches the boss door 90%+", good.door / good.n >= 0.90)
     -- The Good bot is the perfect-play ceiling (D104): its HP lost per fight is a guard.
     check("Good bot eats at least 1 ration per act", good.eaten >= 1)
     check("Good bot loses at most 25% HP per fight (guard)", good.lossPerFight <= 0.25)
+    -- D95's stricter form starts every fight from the p10 HP going in: sim.lua ... boss <HP>.
+    check("Good bot beats the boss 90%+", good.boss.n > 0 and good.boss.wins / good.boss.n >= 0.90)
+    check("Good bot: most boss wins take 8-12 rounds (D56)", good.boss.inBand * 2 > good.boss.wins)
   end
   return checks
 end

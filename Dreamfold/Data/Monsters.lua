@@ -45,4 +45,5 @@ ns.Encounters = {
   elite = {
     { "necromancer", "skirmisher" }, -- the Skirmisher keeps the pressure on (D116)
   },
+  boss = { { "moroes" } }, -- his guests arrive mid-fight (Game/Boss.lua)
 }

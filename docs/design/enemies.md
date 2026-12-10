@@ -97,6 +97,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
   - **Phase 2** (2/3 HP): calls **two dinner guests**, once (D120): one melee, one caster, 8 HP each, on marked tiles.
   - **Phase 3** (1/3 HP): the **midnight chimes** (D118). Each round 2 marked rows or columns are struck, one of them through you. They hit the guests too, but not him.
   - **Phase changes** are announced a turn ahead, clear his crowd control and take his turn (D122).
+  - **Where:** through the boss door after the rest site, a small antechamber (you can eat there, but not Camp) and a bare 13×9 hall. Crossing into the hall starts the fight. Beating him clears act 1, which ends the run until act 2 and boss rewards exist.
 
 ## Verdant Hush (act 2 · Dream)
 

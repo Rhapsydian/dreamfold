@@ -1,5 +1,5 @@
 -- Headless balance sim (D63). Plays seeded fights with no client, under the bundled Lua 5.1:
---   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite]
+--   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite|boss] [boss: starting HP]
 -- Run from the repository root. Fights come from real generated floors (room 2 of floors 1-3 in turn
 -- for seeds sim1..simN), entered from a doorway at full HP, exactly as State starts them.
 --
@@ -106,18 +106,18 @@ function Sim.Basic(f)
   if not target then
     local h, near = C.Hero(f), nil
     for _, e in ipairs(C.Living(f, "enemy")) do
-      if not near or C.Dist(h.x, h.y, e.x, e.y) < C.Dist(h.x, h.y, near.x, near.y) then near = e end
+      if not near or C.DistTo(e, h.x, h.y) < C.DistTo(near, h.x, h.y) then near = e end
     end
     local fb = ns.Balance.abilities.frostbolt
     local spare = h.moveLeft - (fb.moveCost or 0)
     local best, bestCast
     for _, t in ipairs(ns.AI.Reachable(f, h, h.moveLeft)) do
-      local d = C.Dist(t.x, t.y, near.x, near.y)
+      local d = C.DistTo(near, t.x, t.y)
       if not best or d < best.d then best = { x = t.x, y = t.y, d = d } end
       -- Closest tile that still leaves Move to Frostbolt someone from it.
       if t.steps <= spare then
         for _, e in ipairs(C.Living(f, "enemy")) do
-          if C.Dist(t.x, t.y, e.x, e.y) <= fb.range and C.LOS(f, t.x, t.y, e.x, e.y)
+          if C.CanReach(f, t.x, t.y, e, fb.range)
             and (not bestCast or d < bestCast.d) then bestCast = { x = t.x, y = t.y, d = d } end
         end
       end
@@ -158,8 +158,9 @@ local function score(before, after)
     local i = e.intent
     if i and i.kind == "attack" then s = s - i.damage * 6 end
     -- Tracked bolts (D85) cost about 2 Move to dodge, which competes with Frostbolt (D86).
-    if i and i.kind == "bolt" then s = s - i.damage * 3 end
-    s = s - C.Dist(e.x, e.y, h1.x, h1.y) * 0.5 -- fights end faster up close
+    -- So does walking clear of a Vanish (D119).
+    if i and (i.kind == "bolt" or i.kind == "vanish") then s = s - i.damage * 3 end
+    s = s - C.DistTo(e, h1.x, h1.y) * 0.5 -- fights end faster up close
   end
   s = s + (h1.mana or 0) * 0.1
   return s
@@ -180,7 +181,7 @@ local function actions(f)
   local h = C.Hero(f)
   if C.CanUse(f, nil, "frostnova") then
     for _, e in ipairs(C.Living(f, "enemy")) do
-      if C.Dist(h.x, h.y, e.x, e.y) == 1 then list[#list + 1] = { op = "use", ability = "frostnova" }; break end
+      if C.DistTo(e, h.x, h.y) == 1 then list[#list + 1] = { op = "use", ability = "frostnova" }; break end
     end
   end
   for _, e in ipairs(C.Living(f, "enemy")) do
@@ -262,7 +263,7 @@ function Sim.Threats(f)
   local h, list = C.Hero(f), {}
   for _, e in ipairs(C.Living(f, "enemy")) do
     local i = e.intent
-    if i and (i.kind == "attack" or i.kind == "bolt") and i.target == h.id and (i.damage or 0) > 0 then
+    if i and (i.kind == "attack" or i.kind == "bolt" or i.kind == "vanish") and i.target == h.id and (i.damage or 0) > 0 then
       list[#list + 1] = e
     end
   end
@@ -274,11 +275,13 @@ function Sim.Decent(f, slip, mode)
   local r = ns.RNG.new(("%d/%d/%d/slip"):format(f.rng[1], f.rng[2], f.round))
   if not r:chance(slip) then return Sim.Good(f), nil end
   local threats = Sim.Threats(f)
-  if #threats == 0 then return Sim.Good(f), nil end
-  local blind = r:pick(threats)
+  local missesChimes = mode == "all" and f.chimes ~= nil -- the boss's marked lanes (D118)
+  if #threats == 0 and not missesChimes then return Sim.Good(f), nil end
+  local blind = #threats > 0 and r:pick(threats) or ns.Boss.Find(f)
   local view = C.Clone(f)
   if mode == "all" then
     for _, e in ipairs(C.Living(view, "enemy")) do e.simIgnore = true end
+    view.chimes = nil
   else
     view.units[blind.id].simIgnore = true
   end
@@ -306,6 +309,17 @@ function Sim.EliteFight(seed, hp)
   local game = ns.State.Load(run)
   game.realFights = true
   return Sim.Enter(game, 3), game
+end
+
+-- The act boss (D121), entered from his antechamber with `hp` (full HP if not given).
+function Sim.BossFight(seed, hp)
+  local run = ns.State.NewRun(seed)
+  if hp then run.hp = hp end
+  run.floorIndex, run.stage = ns.Balance.run.floorsPerAct, "bossDoor"
+  local game = ns.State.Load(run)
+  game.realFights = true
+  assert(game:EnterBoss())
+  return Sim.Enter(game, 2), game
 end
 
 -- Plays one fight to the end. Returns a result table.
@@ -340,8 +354,9 @@ function Sim.Play(f, botName)
     end
     if f.phase == "player" then C.Do(f, { op = "end" }) end
   end
-  local h = C.Hero(f)
-  return { won = f.phase == "won", rounds = f.round, hpLost = startHp - h.hp, maxHp = h.maxHp,
+  local h, bossPhase = C.Hero(f), nil
+  for _, u in ipairs(f.units) do if ns.Boss.Is(u) then bossPhase = u.phase end end
+  return { won = f.phase == "won", rounds = f.round, hpLost = startHp - h.hp, maxHp = h.maxHp, bossPhase = bossPhase,
            unravel = f.unravel and f.unravel.fired or 0, combo = combo, cost = cost, group = table.concat(group, "+") }
 end
 
@@ -380,6 +395,11 @@ function Sim.Report(results, label)
       pct(inTarget, wins)))
     write(("  HP lost (wins)  mean %d%% of max\n"):format(pct(lost, wins)))
   end
+  if results[1] and results[1].bossPhase then
+    local died = { 0, 0, 0 }
+    for _, r in ipairs(results) do if not r.won then died[r.bossPhase] = died[r.bossPhase] + 1 end end
+    write(("  losses by phase 1:%d 2:%d 3:%d\n"):format(died[1], died[2], died[3]))
+  end
   write(("  Unraveling      fired in %d%% of fights\n"):format(pct(unrav, n)))
   write(("  Frost combo     per fight: %.2f Chill freezes, %.2f Nova freezes, %.2f Shatters  (Shatter in %d%% of fights)\n")
     :format(chill / n, nova / n, shatter / n, pct(shattered, n)))
@@ -394,10 +414,14 @@ function Sim.Report(results, label)
   return { wins = wins, n = n, mean = mean, lost = wins > 0 and lost / wins or 0, inTarget = inTarget }
 end
 
-function Sim.Batch(n, botName, elite)
+-- kind: nil for normal fights, "elite" or "boss"; hp: the hero's HP going in (boss only).
+function Sim.Batch(n, botName, kind, hp)
   local results = {}
   for i = 1, n do
-    local f = elite and Sim.EliteFight("sim" .. i) or Sim.Fight("sim" .. i, nil, (i - 1) % ns.Balance.run.floorsPerAct + 1)
+    local f
+    if kind == "boss" then f = Sim.BossFight("sim" .. i, hp)
+    elseif kind == "elite" then f = Sim.EliteFight("sim" .. i)
+    else f = Sim.Fight("sim" .. i, nil, (i - 1) % ns.Balance.run.floorsPerAct + 1) end
     results[#results + 1] = Sim.Play(f, botName)
   end
   return results
@@ -425,8 +449,10 @@ if mode == "lib" then return Sim end
 local n = tonumber(arg and arg[1]) or 200
 local which = arg and arg[2] or "both"
 Sim.slip = tonumber(arg and arg[3]) or Sim.slip
-local elite = arg and arg[4] == "elite"
-if elite then Sim.band = { 6, 8 } end -- D116
+local kind = arg and (arg[4] == "elite" or arg[4] == "boss") and arg[4] or nil
+local hp = tonumber(arg and arg[5])
+if kind == "elite" then Sim.band = { 6, 8 } end -- D116
+if kind == "boss" then Sim.band = { 8, 12 } end -- D56
 local t0 = os.clock()
 local basic, good
 local function wants(bot)
@@ -434,13 +460,13 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
-if wants("basic") then basic = Sim.Report(Sim.Batch(n, "basic", elite), "Basic") end
-if wants("blind") then Sim.Report(Sim.Batch(n, "blind", elite), "Blind") end
+if wants("basic") then basic = Sim.Report(Sim.Batch(n, "basic", kind, hp), "Basic") end
+if wants("blind") then Sim.Report(Sim.Batch(n, "blind", kind, hp), "Blind") end
 if wants("decent") then
-  Sim.Report(Sim.Batch(n, "decent", elite), ("Decent (slip %d%%)"):format(math.floor(Sim.slip * 100 + 0.5)))
+  Sim.Report(Sim.Batch(n, "decent", kind, hp), ("Decent (slip %d%%)"):format(math.floor(Sim.slip * 100 + 0.5)))
 end
-if wants("good") then good = Sim.Report(Sim.Batch(n, "good", elite), "Good") end
-if elite then -- elite numbers are a report; the run targets (runsim) are the pass or fail
+if wants("good") then good = Sim.Report(Sim.Batch(n, "good", kind, hp), "Good") end
+if kind then -- elite and boss numbers are a report; the run targets (runsim) are the pass or fail
   write(("(%.1f s)\n"):format(os.clock() - t0))
   os.exit(0)
 end
