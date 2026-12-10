@@ -22,6 +22,7 @@ Game\Combat.lua
 Game\AI.lua
 Game\Turn.lua
 Game\Unraveling.lua
+Game\Boss.lua
 UI\Input.lua
 UI\Panels.lua
 UI\GridRenderer.lua

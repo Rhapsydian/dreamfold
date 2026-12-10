@@ -17,6 +17,8 @@
 --                 damage, dest = {x,y} (where it ends up), tile = {x,y} (bolt),
 --                 track (bolt radius), path, strike = {x,y} and retreat (Skirmisher:
 --                 hits from strike, then walks retreat to dest) }
+-- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
+-- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
 
 local ADDON, ns = ...
 
@@ -46,6 +48,8 @@ local function nearestFriend(fight, e)
   end
   return best
 end
+
+AI.NearestFriend = nearestFriend
 
 -- Walking distance from (tx, ty) to every open tile, ignoring units (BFS, D49 steps). For a
 -- big walker (optional), tiles are its top-left tile and all of it has to fit: the field
@@ -172,6 +176,8 @@ local function planMelee(fight, e)
   return { kind = inReach and "attack" or "move", target = target.id, damage = inReach and s.damage or nil,
            dest = { x = best.x, y = best.y }, path = best.path }
 end
+
+AI.PlanMelee = planMelee
 
 -- Can a caster at (x, y) mark the target's tile: within range and in sight, from any tile it
 -- would stand on?
@@ -386,7 +392,11 @@ local function raise(fight, e, plan, events)
   events[#events + 1] = { type = "summon", unit = s.id, source = e.id, raise = true }
 end
 
+-- The act boss has its own plans (Game/Boss.lua).
+local function isBoss(u) return ns.Boss ~= nil and ns.Boss.Is(u) end
+
 function AI.Plan(fight, e)
+  if isBoss(e) then return ns.Boss.Plan(fight, e) end
   if isWarden(e) then return planWarden(fight, e) end
   if isEcho(e) then return planEcho(fight, e) end
   if isRaiser(e) then return planNecromancer(fight, e) end
@@ -409,6 +419,7 @@ function AI.Act(fight, e, events)
     e.lock = nil
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
   end
+  if isBoss(e) then ns.Boss.Act(fight, e, plan, events) end
   if plan.kind == "raise" then
     raise(fight, e, plan, events)
   elseif plan.kind == "attack" then
@@ -450,7 +461,9 @@ end
 function AI.Announce(fight, events)
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
     e.lock = nil
-    if isEcho(e) then
+    if isBoss(e) then
+      ns.Boss.Announce(fight, e, events)
+    elseif isEcho(e) then
       local ability = fight.lastAction
       local target = nearestFriend(fight, e)
       if ability == "frostnova" then
@@ -473,7 +486,7 @@ end
 local function sameIntent(a, b)
   if a == nil or b == nil then return a == b end
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
-    or a.track ~= b.track or a.ward ~= b.ward
+    or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic then return false end
   local ad, bd = a.dest or {}, b.dest or {}
   local at, bt = a.tile or {}, b.tile or {}
@@ -498,7 +511,8 @@ function AI.Refresh(fight, events)
                        dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
                        strike = plan.strike, retreat = plan.retreat,
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
-                       ability = plan.ability, mimic = plan.mimic }
+                       ability = plan.ability, mimic = plan.mimic,
+                       phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then

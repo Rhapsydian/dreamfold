@@ -64,6 +64,13 @@ ns.Balance = {
     -- The Vault elite (session 10; tuned in D116: 40 HP is 3 Frostbolts and a Shatter). raiseCap: its raised skeletons alive at once; corpses:
     -- bone piles seeded in its room; skeleton: the type it raises (Swarmer stats).
     necromancer = { hp = 40, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 1, skeleton = "swarmer" },
+    -- The act 1 boss (session 11, Game/Boss.lua). STARTING NUMBERS, tuned with the sims next.
+    -- damage is the cane; vanish strikes within 1 of its marked 2x2; chime lanes are marked
+    -- each round in phase 3. New phases at 2/3 and 1/3 HP. guests arrive once, in phase 2.
+    moroes      = { hp = 72, damage = 10, move = 3, reach = 1, vanish = { damage = 15 },
+                    chime = { damage = 10, lanes = 2 }, guests = { "guest", "guestCaster" } },
+    guest       = { hp = 8, damage = 4, move = 4, reach = 1 },
+    guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
   },
 
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the

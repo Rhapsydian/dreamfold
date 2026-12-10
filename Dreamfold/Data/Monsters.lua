@@ -13,6 +13,10 @@ ns.Monsters = {
   -- The Vault elite (session 10, D107+): a Caster that alternates raising a skeleton from a
   -- marked corpse tile and bolting (Game/AI.lua planNecromancer).
   necromancer = { id = "necromancer", archetype = "caster", raise = true, tier = "elite" },
+  -- The act 1 boss, Echo of Moroes (session 11; Game/Boss.lua), and his two dinner guests.
+  moroes      = { id = "moroes", archetype = "melee", boss = true, tier = "boss", size = 2 },
+  guest       = { id = "guest", archetype = "melee" },
+  guestCaster = { id = "guestCaster", archetype = "caster" },
 }
 
 -- Group compositions for path fights: handpicked, 3 enemies as the norm (D106) with a few

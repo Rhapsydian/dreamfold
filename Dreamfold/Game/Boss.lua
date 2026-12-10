@@ -1,0 +1,215 @@
+-- Echo of Moroes, Heart of the Vault: the act 1 boss (enemies.md, D34, D53, D118-D120). Pure Lua.
+--
+-- A 2x2 boss with three phases, at full, 2/3 and 1/3 HP. Each phase keeps the last one's moves
+-- and adds one. His turns alternate the cane and Vanish:
+--   cane     walks up and hits, like a Brute (AI.PlanMelee)
+--   Vanish   at the start of your phase he marks a 2x2 landing spot over you. On his turn he
+--            appears there and strikes everything on it or within 1 tile of it. The mark never
+--            moves, and he can be targeted the whole time. If he's Frozen on his turn it's
+--            cancelled: he's rooted, so he only canes you if you're in reach.
+--   guests   phase 2, once: 2 frail guests arrive on marked tiles
+--   chimes   phase 3, every round: marked rows and columns are struck at the round's end. They
+--            hit you and the guests, never him
+-- Crossing a threshold announces the next phase at the start of your next phase (clearing his
+-- Chill, Frozen and Resolve, D53) and spends his turn on it. One phase at a time, so a big hit
+-- can't skip one, and freezing him doesn't stop it.
+--
+-- unit.phase       1, 2 or 3
+-- unit.vanishNext  his next ordinary turn is a Vanish
+-- unit.lock        { vanish = {x, y} } | { phase = 2, guests = { {kind, x, y}... } } | { phase = 3 }
+-- fight.chimes     this round's marked lanes: { { axis = "row"|"col", at = y or x }... }
+-- Random picks use the fight's own RNG, so fights still replay from seed + commands.
+
+local ADDON, ns = ...
+
+local Boss = {}
+ns.Boss = Boss
+
+local Combat, AI = ns.Combat, ns.AI
+local key = Combat.Key
+
+Boss.PHASES = 3
+
+local function stats(e) return ns.Balance.monsters[e.kind] end
+
+function Boss.Is(u)
+  local m = u.side == "enemy" and ns.Monsters[u.kind]
+  return m and m.boss == true or false
+end
+
+-- The living boss, or nil.
+function Boss.Find(fight)
+  for _, u in ipairs(fight.units) do
+    if not u.dead and Boss.Is(u) then return u end
+  end
+end
+
+-- Has e lost enough HP for its next phase? Thirds, in whole numbers.
+function Boss.PhaseDue(e)
+  local phase = e.phase or 1
+  return phase < Boss.PHASES and e.hp * Boss.PHASES <= e.maxHp * (Boss.PHASES - phase)
+end
+
+---------------------------------------------------------------------------
+-- Announcing (the start of your phase)
+---------------------------------------------------------------------------
+
+-- Where a Vanish will land: the spot covering the target that's nearest to him, so the way out
+-- is away from him. Ties go to the lower tile key. Only the ground has to fit.
+function Boss.VanishSpot(fight, e, target)
+  local best, bestScore
+  local far = (e.size or 1) - 1
+  for y = target.y - far, target.y do
+    for x = target.x - far, target.x do
+      if Combat.OpenFor(fight, e, x, y) then
+        local score = (math.abs(x - e.x) + math.abs(y - e.y)) * 1e6 + key(x, y)
+        if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
+      end
+    end
+  end
+  return best
+end
+
+-- Tiles for the arriving guests: free, 3 or more from the hero if there's room.
+local function guestSpots(fight, e)
+  local h = Combat.Hero(fight)
+  local a = fight.arena
+  local far, any = {}, {}
+  for y = a.y, a.y + a.h - 1 do
+    for x = a.x, a.x + a.w - 1 do
+      if Combat.Free(fight, x, y) then
+        any[#any + 1] = { x = x, y = y }
+        if Combat.Dist(x, y, h.x, h.y) >= 3 then far[#far + 1] = { x = x, y = y } end
+      end
+    end
+  end
+  local kinds = stats(e).guests
+  local pool = #far >= #kinds and far or any
+  local r = ns.RNG.fromState(fight.rng)
+  r:shuffle(pool)
+  fight.rng = r:state()
+  local list = {}
+  for i, kind in ipairs(kinds) do
+    if pool[i] then list[i] = { kind = kind, x = pool[i].x, y = pool[i].y } end
+  end
+  return list
+end
+
+-- Sets his lock for the coming enemy phase (called from AI.Announce, which cleared the old one).
+function Boss.Announce(fight, e, events)
+  e.phase = e.phase or 1
+  if Boss.PhaseDue(e) then
+    e.chill, e.frozen, e.frozenRound, e.resolveAdd = 0, false, nil, 0
+    e.lock = { phase = e.phase + 1, guests = e.phase == 1 and guestSpots(fight, e) or nil }
+    events[#events + 1] = { type = "phaseMark", unit = e.id, phase = e.lock.phase }
+  elseif e.vanishNext then
+    local target = AI.NearestFriend(fight, e)
+    local spot = target and Boss.VanishSpot(fight, e, target)
+    if spot then e.lock = { vanish = spot, target = target.id } end
+  end
+end
+
+-- Marks this round's chimes: one lane through the hero, the rest anywhere else.
+function Boss.OnPlayerPhase(fight, events)
+  fight.chimes = nil
+  local e, h = Boss.Find(fight), Combat.Hero(fight)
+  if not e or (e.phase or 1) < 3 or not h or h.dead then return end
+  local a = fight.arena
+  local r = ns.RNG.fromState(fight.rng)
+  local onRow = r:chance(0.5)
+  local first = onRow and { axis = "row", at = h.y } or { axis = "col", at = h.x }
+  local lanes, others = { first }, {}
+  for y = a.y, a.y + a.h - 1 do if y ~= h.y then others[#others + 1] = { axis = "row", at = y } end end
+  for x = a.x, a.x + a.w - 1 do if x ~= h.x then others[#others + 1] = { axis = "col", at = x } end end
+  r:shuffle(others)
+  for i = 2, stats(e).chime.lanes do lanes[i] = others[i - 1] end
+  fight.rng = r:state()
+  fight.chimes = lanes
+  events[#events + 1] = { type = "chimeMark", lanes = lanes }
+end
+
+-- Will this round's chimes strike (x, y)?
+function Boss.ChimeHits(fight, x, y)
+  for _, l in ipairs(fight.chimes or {}) do
+    if (l.axis == "row" and l.at == y) or (l.axis == "col" and l.at == x) then return true end
+  end
+  return false
+end
+
+---------------------------------------------------------------------------
+-- His turn
+---------------------------------------------------------------------------
+
+-- Does a Vanish marked at `spot` strike (x, y)?
+function Boss.VanishHits(e, spot, x, y)
+  return Combat.DistAt(e, spot.x, spot.y, x, y) <= 1
+end
+
+-- The nearest place to `spot` where he fits. He stays put if there's none.
+local function landing(fight, e, spot)
+  local best, bestScore
+  local a = fight.arena
+  for y = a.y, a.y + a.h - 1 do
+    for x = a.x, a.x + a.w - 1 do
+      local score = Combat.Dist(x, y, spot.x, spot.y) * 1e6 + key(x, y)
+      if (not bestScore or score < bestScore) and Combat.FreeFor(fight, e, x, y) then
+        best, bestScore = { x = x, y = y }, score
+      end
+    end
+  end
+  return best or { x = e.x, y = e.y }
+end
+
+function Boss.Plan(fight, e)
+  local lock = e.lock
+  if lock and lock.phase then
+    return { kind = "phase", phase = lock.phase, guests = lock.guests, dest = { x = e.x, y = e.y }, path = {} }
+  elseif lock and lock.vanish and not e.frozen then
+    return { kind = "vanish", tile = { x = lock.vanish.x, y = lock.vanish.y }, target = lock.target,
+             damage = stats(e).vanish.damage, dest = landing(fight, e, lock.vanish), path = {} }
+  end
+  local plan = AI.PlanMelee(fight, e)
+  if lock and lock.vanish then plan.cancelled = true end -- Frozen: the Vanish is lost
+  return plan
+end
+
+-- Carries out the plans only he has; AI.Act does the cane.
+function Boss.Act(fight, e, plan, events)
+  e.lock = nil
+  if plan.kind == "phase" then
+    e.phase = plan.phase
+    events[#events + 1] = { type = "phase", unit = e.id, phase = e.phase }
+    for _, g in ipairs(plan.guests or {}) do
+      local x, y = g.x, g.y
+      if not Combat.Free(fight, x, y) then x, y = ns.Unraveling.NearestFree(fight, x, y) end
+      if x then
+        local u = Combat.AddEnemy(fight, { kind = g.kind, x = x, y = y, summoned = true })
+        events[#events + 1] = { type = "summon", unit = u.id, source = e.id, guest = true }
+      end
+    end
+    return
+  end
+  e.vanishNext = not e.vanishNext or nil -- cane and Vanish in turn; a cancelled Vanish is spent
+  if plan.cancelled then events[#events + 1] = { type = "vanishCancelled", unit = e.id } end
+  if plan.kind ~= "vanish" then return end
+  events[#events + 1] = { type = "vanish", unit = e.id, from = { x = e.x, y = e.y }, to = plan.dest, tile = plan.tile }
+  e.x, e.y = plan.dest.x, plan.dest.y
+  for _, u in ipairs(Combat.Living(fight)) do
+    if u ~= e and not u.dead and Boss.VanishHits(e, plan.tile, u.x, u.y) then
+      Combat.Damage(fight, u, plan.damage, events, { source = e.id })
+    end
+  end
+end
+
+-- The end of the round: the marked lanes are struck. A unit on two lanes is hit once.
+function Boss.OnRoundEnd(fight, events)
+  local e = Boss.Find(fight)
+  if not fight.chimes or not e then return end
+  events[#events + 1] = { type = "chime", lanes = fight.chimes }
+  for _, u in ipairs(Combat.Living(fight)) do
+    if u ~= e and not u.dead and Boss.ChimeHits(fight, u.x, u.y) then
+      Combat.Damage(fight, u, stats(e).chime.damage, events, { chime = true })
+    end
+  end
+  fight.chimes = nil
+end

@@ -241,8 +241,8 @@ ns.L = {
     [1141] = "Vault Rat", [7550] = "Rattling Bones",
   },
   monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer", skirmisher = "Skirmisher", warden = "Warden", echo = "Echo",
-                   necromancer = "Elite Caster" },
-  eliteNames   = { necromancer = "Bone Choir Necromancer" },
+                   necromancer = "Elite Caster", moroes = "Boss", guest = "Dinner Guest", guestCaster = "Dinner Guest, Caster" },
+  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes" },
 
   -- Auto-pause (UI/Pause.lua)
   pausedCombat     = "Dreamfold — in combat",

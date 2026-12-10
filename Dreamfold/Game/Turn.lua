@@ -24,6 +24,7 @@ function Turn.StartPlayerPhase(fight, events)
     end
   end
   if ns.Unraveling then ns.Unraveling.OnPlayerPhase(fight, events) end
+  if ns.Boss then ns.Boss.OnPlayerPhase(fight, events) end
   if ns.AI then ns.AI.Announce(fight, events) end
   events[#events + 1] = { type = "round", round = fight.round }
 end
@@ -50,6 +51,7 @@ function Turn.EndTurn(fight)
   end
 
   if ns.Unraveling and fight.phase == "enemy" then ns.Unraveling.OnRoundEnd(fight, events) end
+  if ns.Boss and fight.phase == "enemy" then ns.Boss.OnRoundEnd(fight, events) end
   if fight.phase == "enemy" then
     fight.round = fight.round + 1
     Turn.StartPlayerPhase(fight, events)

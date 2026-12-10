@@ -92,9 +92,11 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
     - **Where:** optional side rooms on floors 1–2, and floor 3's required second fight (D107). It drops +1 ration, and a relic once relics exist.
 - **Boss: *Echo of Moroes, Heart of the Vault*** (portrait: a human noble stand-in, D89; Forever lacks Karazhan's NPC models).
   - **Fallback:** the original *Steward's Echo*, a wight portrait.
-  - **Phase 1:** cane strikes, and **Vanish** (it reappears on a marked tile).
-  - **Phase 2:** summons **dinner guests**, 2 echo adds with their own simple patterns.
-  - **Phase 3:** the furniture storm. Every prop slides each round, on telegraphed lines.
+  - *(Rules built in session 11; numbers not tuned yet.)*
+  - **Phase 1:** alternates **cane** strikes and **Vanish** (D119). He marks a 2×2 landing spot over you a turn ahead, stays targetable, then appears there and strikes everything within 1 tile. **Freeze him that turn to cancel it.**
+  - **Phase 2** (2/3 HP): calls **two dinner guests**, once (D120): one melee, one caster, 8 HP each, on marked tiles.
+  - **Phase 3** (1/3 HP): the **midnight chimes** (D118). Each round 2 marked rows or columns are struck, one of them through you. They hit the guests too, but not him.
+  - **Phase changes** are announced a turn ahead, clear his crowd control and take his turn (D122).
 
 ## Verdant Hush (act 2 · Dream)
 
