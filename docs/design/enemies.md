@@ -52,7 +52,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 - **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 27 HP / 12 damage (16 HP until D113, 28 until D117), Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. Session 09 built the other three at rank I (D97, D98, D101) and tuned the Warden with runsim.
 - **A normal act 1 fight** (usually 3 enemies) takes 3–5 Actions to clear, by floor (D111), and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
 - **Each act adds about 25% to damage**, plus the next rank's trick. **HP keeps pace with the hero's damage**, so turns to kill stays on target (D110). Real numbers wait for equipment and player growth.
-- **2×2 units** path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. Boss rooms are built with corridors at least 2 tiles wide (D66).
+- **2×2 units** (engine support built in session 11) path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. You can target one if any of its tiles is in range and in sight. It blocks sight to whatever is behind it, for you and for enemies (D49). Boss rooms are built with corridors at least 2 tiles wide (D66).
 - **Echoes and the Fallen Delver** use the same single `Game/` judgement as every other enemy. When an Echo copies one of your abilities, its intent shows *your* ability's icon (D66).
 
 ## The six shared types, ranks I–III

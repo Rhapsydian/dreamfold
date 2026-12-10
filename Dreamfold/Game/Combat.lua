@@ -21,6 +21,8 @@
 -- unit = {
 --   id, side = "friend" | "enemy", kind (spec id or monster id), tier "normal"|"elite"|"boss"
 --   x, y, hp, maxHp, ceiling (D54), armor, dead
+--   size    nil = 1 tile; 2 = a 2x2 boss (D34), with x, y its top-left tile. Measure to a unit
+--           with DistTo / DistAt and find it with UnitAt or Covers, never by comparing x and y
 --   friends: mana, maxMana (nil for a spec with no resource, D114), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua)
@@ -41,6 +43,23 @@ local key = Combat.Key
 
 function Combat.Dist(ax, ay, bx, by)
   return math.max(math.abs(ax - bx), math.abs(ay - by))
+end
+
+-- Distance from unit u to tile (tx, ty), counted from the nearest tile it occupies (D66).
+-- DistAt measures as if u stood at (x, y); 0 means u covers the tile.
+function Combat.DistAt(u, x, y, tx, ty)
+  local far = (u.size or 1) - 1
+  return math.max(x - tx, tx - x - far, y - ty, ty - y - far, 0)
+end
+
+function Combat.DistTo(u, tx, ty)
+  return Combat.DistAt(u, u.x, u.y, tx, ty)
+end
+
+-- Does unit u stand on (x, y)?
+function Combat.Covers(u, x, y)
+  local n = u.size or 1
+  return x >= u.x and y >= u.y and x < u.x + n and y < u.y + n
 end
 
 ---------------------------------------------------------------------------
@@ -94,7 +113,7 @@ function Combat.AddEnemy(fight, e)
     tier = e.tier or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].tier) or "normal",
     x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
     chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, summoned = e.summoned or nil,
-    raisedBy = e.raisedBy,
+    raisedBy = e.raisedBy, size = e.size or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].size),
   }
   u.hp, u.ceiling = u.maxHp, u.maxHp
   fight.units[u.id] = u
@@ -129,7 +148,7 @@ end
 
 function Combat.UnitAt(fight, x, y)
   for _, u in ipairs(fight.units) do
-    if not u.dead and u.x == x and u.y == y then return u end
+    if not u.dead and Combat.Covers(u, x, y) then return u end
   end
 end
 
@@ -149,11 +168,60 @@ function Combat.Free(fight, x, y)
   return Combat.Open(fight, x, y) and Combat.UnitAt(fight, x, y) == nil
 end
 
--- Line of sight (D49): center to center; props block, units and void don't.
-function Combat.LOS(fight, x0, y0, x1, y1)
+-- The same two questions for all of unit u's tiles, with u at (x, y). u never blocks itself.
+function Combat.OpenFor(fight, u, x, y)
+  local far = (u.size or 1) - 1
+  for ty = y, y + far do
+    for tx = x, x + far do
+      if not Combat.Open(fight, tx, ty) then return false end
+    end
+  end
+  return true
+end
+
+function Combat.FreeFor(fight, u, x, y)
+  if not Combat.OpenFor(fight, u, x, y) then return false end
+  local far = (u.size or 1) - 1
+  for _, o in ipairs(fight.units) do
+    if o ~= u and not o.dead then
+      local n = o.size or 1
+      if o.x <= x + far and x < o.x + n and o.y <= y + far and y < o.y + n then return false end
+    end
+  end
+  return true
+end
+
+-- Line of sight (D49): center to center. Props and living 2x2 units block it; other units and
+-- void don't. A big unit never blocks a line that starts or ends on it, or when it's `ignore`.
+function Combat.LOS(fight, x0, y0, x1, y1, ignore)
+  local big
+  for _, u in ipairs(fight.units) do
+    if (u.size or 1) > 1 and not u.dead and u ~= ignore
+      and not Combat.Covers(u, x0, y0) and not Combat.Covers(u, x1, y1) then
+      big = big or {}
+      big[#big + 1] = u
+    end
+  end
   return ns.FOV.LineOfSightWith(function(x, y)
-    return not Combat.InArena(fight, x, y) or fight.blocked[key(x, y)] == true
+    if not Combat.InArena(fight, x, y) or fight.blocked[key(x, y)] == true then return true end
+    if big then
+      for _, u in ipairs(big) do if Combat.Covers(u, x, y) then return true end end
+    end
+    return false
   end, x0, y0, x1, y1)
+end
+
+-- Can a spell from (x, y) reach unit t: is one of t's tiles both in range and in sight?
+-- Returns true, or false and "range" or "los".
+function Combat.CanReach(fight, x, y, t, range)
+  if Combat.DistTo(t, x, y) > range then return false, "range" end
+  local far = (t.size or 1) - 1
+  for ty = t.y, t.y + far do
+    for tx = t.x, t.x + far do
+      if Combat.Dist(x, y, tx, ty) <= range and Combat.LOS(fight, x, y, tx, ty) then return true end
+    end
+  end
+  return false, "los"
 end
 
 -- Chill needed to freeze this unit (D27, D53).
@@ -422,8 +490,8 @@ function Combat.CanUse(fight, uid, id, target)
   if ab.target == "enemy" then
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end
-    if Combat.Dist(u.x, u.y, t.x, t.y) > bal.range then return false, "range" end
-    if not Combat.LOS(fight, u.x, u.y, t.x, t.y) then return false, "los" end
+    local reach, whyNot = Combat.CanReach(fight, u.x, u.y, t, bal.range)
+    if not reach then return false, whyNot end
   elseif ab.target == "tile" then
     if type(target) ~= "table" then return false, "target" end
     if not Combat.Free(fight, target.x, target.y) then return false, "target" end
@@ -456,7 +524,7 @@ end
 -- Freezes every adjacent enemy outright; elites and bosses take Chill instead (D53).
 handlers.frostnova = function(fight, u, bal, target, events)
   for _, t in ipairs(Combat.Living(fight, "enemy")) do
-    if Combat.Dist(u.x, u.y, t.x, t.y) == 1 then
+    if Combat.DistTo(t, u.x, u.y) == 1 then
       Combat.Damage(fight, t, bal.damage, events, { source = u.id })
       if not t.dead then
         if B().resolve[t.tier] then

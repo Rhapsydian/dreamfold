@@ -41,17 +41,36 @@ end
 local function nearestFriend(fight, e)
   local best, bestD
   for _, u in ipairs(Combat.Living(fight, "friend")) do
-    local d = Combat.Dist(e.x, e.y, u.x, u.y)
+    local d = Combat.DistTo(e, u.x, u.y)
     if not bestD or d < bestD then best, bestD = u, d end
   end
   return best
 end
 
--- Walking distance from (tx, ty) to every open tile, ignoring units (BFS, D49 steps).
-local function distanceField(fight, tx, ty)
-  local field = { [key(tx, ty)] = 0 }
-  local queue, head = { { tx, ty } }, 1
+-- Walking distance from (tx, ty) to every open tile, ignoring units (BFS, D49 steps). For a
+-- big walker (optional), tiles are its top-left tile and all of it has to fit: the field
+-- starts from every spot where it would cover (tx, ty), or the nearest spots to that.
+local function distanceField(fight, tx, ty, walker)
+  local field, queue, head = {}, {}, 1
   local open = function(x, y) return Combat.Open(fight, x, y) end
+  if walker and (walker.size or 1) > 1 then
+    open = function(x, y) return Combat.OpenFor(fight, walker, x, y) end
+    local a, nearest = fight.arena, nil
+    for y = a.y, a.y + a.h - 1 do
+      for x = a.x, a.x + a.w - 1 do
+        if open(x, y) then
+          local d = Combat.DistAt(walker, x, y, tx, ty)
+          if not nearest or d < nearest then nearest, field, queue = d, {}, {} end
+          if d == nearest then
+            field[key(x, y)] = d
+            queue[#queue + 1] = { x, y }
+          end
+        end
+      end
+    end
+  else
+    field[key(tx, ty)], queue[1] = 0, { tx, ty }
+  end
   while head <= #queue do
     local x, y = queue[head][1], queue[head][2]
     head = head + 1
@@ -69,12 +88,17 @@ end
 AI.DistanceField = distanceField
 
 -- Every tile unit u can reach this turn over free tiles: list of { x, y, steps, path }.
--- Deterministic order (BFS over DIRS), so ties always break the same way.
+-- Deterministic order (BFS over DIRS), so ties always break the same way. A big unit's tiles
+-- are its top-left tile; all of it has to fit, and no part of it may clip a corner (D109).
 function AI.Reachable(fight, u, maxSteps)
   local start = { x = u.x, y = u.y, steps = 0, path = {} }
   local list, seen = { start }, { [key(u.x, u.y)] = true }
   local free = function(x, y) return Combat.Free(fight, x, y) end
   local open = function(x, y) return Combat.Open(fight, x, y) end
+  if (u.size or 1) > 1 then
+    free = function(x, y) return Combat.FreeFor(fight, u, x, y) end
+    open = function(x, y) return Combat.OpenFor(fight, u, x, y) end
+  end
   local head = 1
   while head <= #list do
     local t = list[head]
@@ -108,12 +132,12 @@ local function withRetreat(fight, e, target, best, s)
                  strike = { x = best.x, y = best.y }, dest = { x = best.x, y = best.y } }
   local steps = e.frozen and 0 or math.max(0, s.retreat - (e.chill or 0))
   if steps == 0 then return plan end
-  local field = distanceField(fight, target.x, target.y)
+  local field = distanceField(fight, target.x, target.y, e)
   local ox, oy = e.x, e.y
   e.x, e.y = best.x, best.y -- look from the strike tile; its old tile is free by then
   local back, backScore
   for _, t in ipairs(AI.Reachable(fight, e, steps)) do
-    local score = -(field[key(t.x, t.y)] or 0) * 10000 - Combat.Dist(t.x, t.y, target.x, target.y) * 100 + t.steps
+    local score = -(field[key(t.x, t.y)] or 0) * 10000 - Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100 + t.steps
     if not backScore or score < backScore then back, backScore = t, score end
   end
   e.x, e.y = ox, oy
@@ -129,18 +153,18 @@ local function planMelee(fight, e)
   local target = nearestFriend(fight, e)
   if not target then return { kind = "idle" } end
   local s = stats(e)
-  if Combat.Dist(e.x, e.y, target.x, target.y) <= s.reach then
+  if Combat.DistTo(e, target.x, target.y) <= s.reach then
     if s.retreat then return withRetreat(fight, e, target, { x = e.x, y = e.y, steps = 0, path = {} }, s) end
     return { kind = "attack", target = target.id, damage = s.damage, dest = { x = e.x, y = e.y }, path = {} }
   end
-  local field = distanceField(fight, target.x, target.y)
+  local field = distanceField(fight, target.x, target.y, e)
   local best, bestScore
   for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
     local walk = field[key(t.x, t.y)] or 999
-    local score = walk * 10000 + Combat.Dist(t.x, t.y, target.x, target.y) * 100 + t.steps
+    local score = walk * 10000 + Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100 + t.steps
     if not bestScore or score < bestScore then best, bestScore = t, score end
   end
-  local inReach = Combat.Dist(best.x, best.y, target.x, target.y) <= s.reach
+  local inReach = Combat.DistAt(e, best.x, best.y, target.x, target.y) <= s.reach
   if best.steps == 0 and not inReach then -- rooted or boxed in, nothing in reach
     return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {} }
   end
@@ -149,9 +173,17 @@ local function planMelee(fight, e)
            dest = { x = best.x, y = best.y }, path = best.path }
 end
 
--- Can a caster at (x, y) mark the target's tile: within range and in sight?
+-- Can a caster at (x, y) mark the target's tile: within range and in sight, from any tile it
+-- would stand on?
 local function canMark(fight, e, x, y, target)
-  return Combat.Dist(x, y, target.x, target.y) <= stats(e).range and Combat.LOS(fight, x, y, target.x, target.y)
+  local range, far = stats(e).range, (e.size or 1) - 1
+  for cy = y, y + far do
+    for cx = x, x + far do
+      if Combat.Dist(cx, cy, target.x, target.y) <= range
+        and Combat.LOS(fight, cx, cy, target.x, target.y, e) then return true end
+    end
+  end
+  return false
 end
 
 -- Caster: a locked bolt fires at its tile. Without a lock it moves to a reachable tile from
@@ -170,9 +202,9 @@ local function planCaster(fight, e)
     local score
     if canMark(fight, e, t.x, t.y, target) then
       -- In position: farther from the target is better, then fewer steps.
-      score = -Combat.Dist(t.x, t.y, target.x, target.y) * 100 + t.steps
+      score = -Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100 + t.steps
     else
-      field = field or distanceField(fight, target.x, target.y)
+      field = field or distanceField(fight, target.x, target.y, e)
       score = 100000 + (field[key(t.x, t.y)] or 999) * 100 + t.steps
     end
     if not bestScore or score < bestScore then best, bestScore = t, score end
