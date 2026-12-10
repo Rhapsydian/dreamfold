@@ -65,7 +65,10 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 
 - **Experiment Logs:** the circle's records. They're found mostly through dream-echo events (the Circle Arcanist), some vendors (the circle's quartermaster), and boss rewards. Some carry the hints about Merrow.
 - **Guardian's Notes:** Medivh's fragments. They're much rarer, each tied to a milestone (D64), and they drive the true ending.
-- **Bestiary:** fills in as you meet enemies. A Heart's entry unlocks when you defeat it.
+- **Bestiary:** fills in as you meet enemies. **Mechanics show once you've met an enemy or boss, lore once you've defeated it** (the user, session 11). A boss counts as met when its fight starts, and all its phases show at once.
+  - **As a dungeon journal (the user's idea, session 11; to design in M6):** like WoW's, it lists the enemies, elites and bosses you've **encountered** and explains the mechanics each one uses: its abilities, a boss's phases and where they begin, and what stops each ability (root, interrupt, stun).
+  - Numbers and "stopped by" should come from the same data as the fight (`Data/Balance.lua`, `Data/Monsters.lua`), so entries can't go stale when something is tuned.
+  - **Where it opens (the working plan; confirm in M6):** anywhere, including mid-fight, but not while enemy actions play out. From a book button by the settings cog and a key; from an enemy in a fight, straight to its entry; and from the Archive at the Gate.
 - **The circle stays unnamed** for now. Its name could be revealed in a log later.
 
 ## Names (D46)

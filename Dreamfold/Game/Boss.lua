@@ -1,11 +1,11 @@
 -- Echo of Moroes, Heart of the Vault: the act 1 boss (enemies.md, D34, D53, D118-D120). Pure Lua.
 --
--- A 2x2 boss with three phases, at full, 2/3 and 1/3 HP. Each phase keeps the last one's moves
+-- A 2x2 boss with three phases (Balance phaseAt sets where 2 and 3 begin). Each phase keeps the last one's moves
 -- and adds one. His turns alternate the cane and Vanish:
 --   cane     walks up and hits, like a Brute (AI.PlanMelee)
 --   Vanish   at the start of your phase he marks a 2x2 landing spot over you. On his turn he
 --            appears there and strikes everything on it or within 1 tile of it. The mark never
---            moves, and he can be targeted the whole time. If he's Frozen on his turn it's
+--            moves, and he can be targeted the whole time. If he's rooted (Frozen) on his turn it's
 --            cancelled: he's rooted, so he only canes you if you're in reach.
 --   guests   phase 2, once: 2 frail guests arrive on marked tiles
 --   chimes   phase 3, every round: marked rows and columns are struck at the round's end. They
@@ -44,10 +44,15 @@ function Boss.Find(fight)
   end
 end
 
--- Has e lost enough HP for its next phase? Thirds, in whole numbers.
+-- The HP at which phase n (2 or 3) begins.
+function Boss.PhaseHp(e, n)
+  return math.floor(e.maxHp * stats(e).phaseAt[n] + 1e-6)
+end
+
+-- Has e lost enough HP for its next phase?
 function Boss.PhaseDue(e)
   local phase = e.phase or 1
-  return phase < Boss.PHASES and e.hp * Boss.PHASES <= e.maxHp * (Boss.PHASES - phase)
+  return phase < Boss.PHASES and e.hp <= Boss.PhaseHp(e, phase + 1)
 end
 
 ---------------------------------------------------------------------------
@@ -164,12 +169,12 @@ function Boss.Plan(fight, e)
   local lock = e.lock
   if lock and lock.phase then
     return { kind = "phase", phase = lock.phase, guests = lock.guests, dest = { x = e.x, y = e.y }, path = {} }
-  elseif lock and lock.vanish and not e.frozen then
+  elseif lock and lock.vanish and not Combat.Stopped(e, "vanish") then
     return { kind = "vanish", tile = { x = lock.vanish.x, y = lock.vanish.y }, target = lock.target,
              damage = stats(e).vanish.damage, dest = landing(fight, e, lock.vanish), path = {} }
   end
   local plan = AI.PlanMelee(fight, e)
-  if lock and lock.vanish then plan.cancelled = true end -- Frozen: the Vanish is lost
+  if lock and lock.vanish then plan.cancelled = true end -- stopped: the Vanish is lost
   return plan
 end
 

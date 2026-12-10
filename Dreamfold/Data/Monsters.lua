@@ -19,6 +19,21 @@ ns.Monsters = {
   guestCaster = { id = "guestCaster", archetype = "caster", guest = true },
 }
 
+-- Which kinds of control stop each enemy ability, by intent kind (D125). Rules and tooltips both
+-- read this, so a new ability only needs its line here and a new spec only its own `control`.
+--   slow       less Move; stops nothing by itself
+--   root       can't move, still acts (Frozen is a root that can also be Shattered)
+--   interrupt  stops a cast
+--   stun       loses its turn (a Stagger on elites and bosses, D53)
+-- Only slow and root exist in play so far. Frost brings both.
+ns.EnemyAbilities = {
+  attack = { stoppedBy = { stun = true } }, -- a root only helps if you're out of its reach
+  bolt   = { stoppedBy = { interrupt = true, stun = true } },
+  raise  = { stoppedBy = { interrupt = true, stun = true } },
+  vanish = { stoppedBy = { root = true, stun = true } },
+  phase  = { stoppedBy = {} }, -- a boss's phase change: nothing
+}
+
 -- Group compositions for path fights: handpicked, 3 enemies as the norm (D106) with a few
 -- strong pairs. Each floor draws from the groups whose cost in Actions fits its budget
 -- (State:Groups, Balance.encounters). tests/test_encounters.lua fails if one fits no floor.

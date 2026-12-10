@@ -120,7 +120,7 @@ test("a Vanish marks its 2x2 landing and the ring it strikes; text and threat zo
   eq(e.intent.kind, "vanish")
   local m = ns.GridRenderer.FightMarks(f)
   eq(count(m.vanish), 4); eq(count(m.vanishZone), 16)
-  eq(ns.FightPanels.IntentText(f, e), ns.L.intentVanish:format(ns.Balance.monsters.moroes.vanish.damage) .. " " .. ns.L.intentVanishFreeze)
+  eq(ns.FightPanels.IntentText(f, e), ns.L.intentVanish:format(ns.Balance.monsters.moroes.vanish.damage) .. " " .. ns.FightPanels.StopText(f, "vanish"))
   local zone = ns.FightHover.Threat(e)
   eq(count(zone), 16)
   for k in pairs(m.vanishZone) do ok(zone[k]) end
@@ -148,7 +148,7 @@ test("phase 2 marks the guests' tiles; then they arrive, at full strength on the
   local ns, _, f, e = intoBoss()
   arrange(ns, f, e, { 1, 3 }, { 9, 4 }, { hp = 48 })
   eq(e.intent.kind, "phase"); eq(count(ns.GridRenderer.FightMarks(f).guest), 2)
-  eq(ns.FightPanels.IntentText(f, e), ns.L.intentPhase[2] .. " " .. ns.L.intentPhaseFreeze)
+  eq(ns.FightPanels.IntentText(f, e), ns.L.intentPhase[2] .. " " .. ns.L.controlNothing)
   eq(count(ns.FightHover.Threat(e)), 0)
   ns.Combat.Hero(f).action = true
   ns.Fight.EndTurn()
@@ -217,14 +217,18 @@ test("the last blow plays out, then the victory panel; End the run goes back to 
   eq(DreamfoldRunDB.run, nil); eq(DreamfoldEnterButton:IsShown(), true); eq(ns.Act.wonPanel:IsShown(), false)
 end)
 
-test("advice about freezing shows only for a spec that can freeze", function()
+test("what stops an ability is named only for the control your spec has", function()
   local ns, _, f, e = intoBoss()
   local FP, L = ns.FightPanels, ns.L
   local status = ns.UI.blocks.target.status
   arrange(ns, f, e, { 1, 3 }, { 7, 4 }, { vanishNext = true })
-  ok(FP.IntentText(f, e):find(L.intentVanishFreeze, 1, true))
+  ok(FP.IntentText(f, e):find("Stopped by: root (Frozen).", 1, true))
+  eq(FP.StopText(f, "bolt"), nil, "Frost has no interrupt")
   eq(status:GetText(), L.unitChillResolve:format(0, 4))
-  ns.Specs.frost.freezes = nil
+  ns.Specs.frost.control = { interrupt = true, stun = true }
+  eq(FP.StopText(f, "bolt"), "Stopped by: interrupt, stun."); eq(FP.StopText(f, "vanish"), "Stopped by: stun.")
+  eq(FP.StopText(f, "phase"), L.controlNothing)
+  ns.Specs.frost.freezes, ns.Specs.frost.control = nil, {}
   FP.UpdatePanels()
   eq(FP.IntentText(f, e), L.intentVanish:format(e.intent.damage)); eq(status:GetText(), "")
   arrange(ns, f, e, { 1, 3 }, { 7, 4 }, { hp = 48 })

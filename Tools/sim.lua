@@ -36,6 +36,7 @@ function Sim.Set(spec)
   for path, value in spec:gmatch("([^=,%s]+)=([^,%s]+)") do
     local t, key = ns.Balance, nil
     for part in path:gmatch("[^.]+") do
+      part = tonumber(part) or part -- phaseAt.2
       if key then t = t[key] end
       key = part
       assert(type(t) == "table" and t[key] ~= nil, "no Balance number: " .. path)

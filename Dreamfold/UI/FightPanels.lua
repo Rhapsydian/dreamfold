@@ -63,18 +63,37 @@ function FP.CanFreeze(f)
   return spec ~= nil and spec.freezes == true
 end
 
--- What an enemy's intent means, in words. plain: without the note that a Vanish was cancelled.
-function FP.IntentText(f, e, plain)
+-- Which of your kinds of control stop an ability (an intent kind), in words (D125). nil when
+-- none of yours do, or your spec has none worth naming.
+function FP.StopText(f, ability)
+  local h, def = C.Hero(f), ns.EnemyAbilities[ability]
+  local mine = h and ns.Specs[h.kind] and ns.Specs[h.kind].control or {}
+  if not def then return nil end
+  local via, names, any = L.controlVia[h and h.kind] or {}, {}, false
+  for _, kind in ipairs({ "root", "interrupt", "stun" }) do
+    any = any or mine[kind] == true
+    if mine[kind] and def.stoppedBy[kind] then names[#names + 1] = via[kind] or L.controlNames[kind] end
+  end
+  if any and next(def.stoppedBy) == nil then return L.controlNothing end
+  return #names > 0 and L.controlStops:format(table.concat(names, ", ")) or nil
+end
+
+-- What an enemy's intent means, in words, with what stops it.
+function FP.IntentText(f, e)
+  local i = e.intent
+  local text = FP.IntentBody(f, e)
+  if not text or i.surprised then return text end
+  if i.cancelled then text = L.intentVanishCancelled .. " " .. text end
+  local stop = FP.StopText(f, i.kind)
+  return stop and (text .. " " .. stop) or text
+end
+
+function FP.IntentBody(f, e)
   local i = e.intent
   if not i then return nil end
   if i.surprised then return L.intentSurprised end
-  if i.kind == "phase" or i.kind == "vanish" then
-    local phase = i.kind == "phase"
-    local text = phase and L.intentPhase[i.phase] or L.intentVanish:format(i.damage)
-    if not FP.CanFreeze(f) then return text end
-    return text .. " " .. (phase and L.intentPhaseFreeze or L.intentVanishFreeze)
-  end
-  if i.cancelled and not plain then return L.intentVanishCancelled .. " " .. FP.IntentText(f, e, true) end
+  if i.kind == "phase" then return L.intentPhase[i.phase] end
+  if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
     local name = L.abilityNames[i.mimic] or i.mimic
     if i.mimic == "frostnova" and i.kind ~= "attack" then
@@ -146,7 +165,7 @@ function FP.UnitTooltip(owner, unitId, full)
       end
     end
     if ns.Boss.Is(u) then
-      GameTooltip:AddLine(L.unitBoss, 1, 0.8, 0.2, true)
+      GameTooltip:AddLine(L.unitBoss:format(ns.Boss.PhaseHp(u, 2), ns.Boss.PhaseHp(u, 3)), 1, 0.8, 0.2, true)
       if FP.CanFreeze(f) then GameTooltip:AddLine(L.unitBossFreeze, 1, 0.8, 0.2, true) end
       if (u.phase or 1) >= 3 then
         GameTooltip:AddLine(L.unitBossChimes:format(ns.Balance.monsters[u.kind].chime.damage), 1, 0.8, 0.2, true)
@@ -432,13 +451,12 @@ function FP.BuildPanels()
   bf:SetSize(BOSS_W, 28); bf:SetPoint("RIGHT", s, "RIGHT", -56, 0)
   bf.phase = bf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   bf.phase:SetPoint("TOP", 0, -1)
-  bf.hp = makeBar(bf, 12, 0.85, 0.2, 0.2, function() return { L.unitBoss, L.bossTip } end, BOSS_W)
+  bf.hp = makeBar(bf, 12, 0.85, 0.2, 0.2, function() return { L.bossTip } end, BOSS_W)
   bf.hp:SetPoint("BOTTOM", 0, 1)
   bf.marks = {}
   for i = 1, ns.Boss.PHASES - 1 do
     local m = bf.hp:CreateTexture(nil, "OVERLAY")
     m:SetColorTexture(1, 0.8, 0.2, 1); m:SetSize(2, 12)
-    m:SetPoint("CENTER", bf.hp, "LEFT", BOSS_W * i / ns.Boss.PHASES, 0)
     bf.marks[i] = m
   end
   bf:Hide()
@@ -621,6 +639,10 @@ function FP.UpdatePanels()
   if boss then
     local seen = ns.GridRenderer.positions and ns.GridRenderer.positions[boss.id] or boss
     bf.phase:SetText(L.bossPhase:format(seen.phase or 1, ns.Boss.PHASES))
+    for i, m in ipairs(bf.marks) do -- mark i is where phase i + 1 begins
+      m:ClearAllPoints()
+      m:SetPoint("CENTER", bf.hp, "LEFT", BOSS_W * ns.Boss.PhaseHp(boss, i + 1) / boss.maxHp, 0)
+    end
     setBar(bf.hp, seen.hp, boss.maxHp)
   end
 end

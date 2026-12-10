@@ -8,7 +8,7 @@ local C, Boss = ns.Combat, ns.Boss
 
 -- Fixed numbers, so tuning Data/Balance.lua never breaks these.
 ns.Balance.monsters = {
-  moroes = { hp = 90, damage = 10, move = 3, reach = 1, vanish = { damage = 15 },
+  moroes = { hp = 90, phaseAt = { [2] = 2 / 3, [3] = 1 / 3 }, damage = 10, move = 3, reach = 1, vanish = { damage = 15 },
              chime = { damage = 10, lanes = 2 }, guests = { "guest", "guestCaster" } },
   guest = { hp = 8, damage = 4, move = 4, reach = 1 },
   guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
@@ -293,4 +293,27 @@ test("a boss fight replays exactly from its seed and commands", function()
   end
   local a, b = play(), play()
   eq(a.phase, "won"); deepEq(b, a)
+end)
+
+test("control types decide what stops an ability; every announced ability says what does", function()
+  local f = vanishing()
+  local m = f.units[2]
+  m.chill = 3
+  eq(C.Stopped(m, "vanish"), false, "a slow stops nothing")
+  C.Freeze(f, m, {})
+  eq(C.Stopped(m, "vanish"), true); eq(C.Stopped(m, "bolt"), false); eq(C.Stopped(m, "phase"), false)
+  ns.AI.Refresh(f, {})
+  eq(m.intent.cancelled, true)
+  ns.EnemyAbilities.vanish.stoppedBy.root = nil -- the rule reads the list, not the freeze
+  ns.AI.Refresh(f, {})
+  eq(m.intent.kind, "vanish")
+  ns.EnemyAbilities.vanish.stoppedBy.root = true
+  for _, kind in ipairs({ "attack", "bolt", "raise", "vanish", "phase" }) do ok(ns.EnemyAbilities[kind], kind) end
+end)
+
+test("phaseAt sets the HP where each phase begins", function()
+  local m = fight().units[2]
+  eq(Boss.PhaseHp(m, 2), 60); eq(Boss.PhaseHp(m, 3), 30)
+  m.hp = 61; eq(Boss.PhaseDue(m), false)
+  m.hp = 60; eq(Boss.PhaseDue(m), true)
 end)

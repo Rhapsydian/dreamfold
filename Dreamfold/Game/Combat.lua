@@ -236,6 +236,21 @@ function Combat.WillThaw(fight, u)
   return u.frozen and (u.frozenRound or 0) < fight.round
 end
 
+-- The kinds of control on unit u right now (Data/Monsters.lua, D125). Interrupts and stuns
+-- join here when a spec brings them.
+function Combat.ControlOn(u)
+  return { slow = (u.chill or 0) > 0, root = u.frozen == true }
+end
+
+-- Does the control on u stop this ability of its (an intent kind)?
+function Combat.Stopped(u, ability)
+  local on = Combat.ControlOn(u)
+  for kind in pairs(ns.EnemyAbilities[ability].stoppedBy) do
+    if on[kind] then return true end
+  end
+  return false
+end
+
 -- A unit's Move this turn: the base, less 1 per Chill stack; 0 while Frozen (D27).
 function Combat.MoveOf(u)
   if u.frozen then return 0 end

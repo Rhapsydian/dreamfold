@@ -172,7 +172,7 @@ ns.L = {
   abilityDesc = {
     frostbolt = "Deals %d damage and adds %d Chill. Each Chill is -1 Move; %d Chill freezes a normal enemy.",
     icelance  = "Deals %d damage. Against a Frozen target it Shatters for x%d and ends Frozen.",
-    frostnova = "Freezes every adjacent enemy and deals %d damage. Elites and bosses gain %d Chill instead.",
+    frostnova = "Roots every adjacent enemy, leaving it Frozen, and deals %d damage. Elites and bosses gain %d Chill instead.",
     blink     = "Teleport to a free tile you can see, up to %d tiles away.",
   },
   targetPick     = "%s: pick a target. Right-click to cancel.",
@@ -202,13 +202,16 @@ ns.L = {
   intentRaise    = "Will raise a skeleton from the marked bones. Stand on them to stop it.",
   intentRaiseBlocked = "Will try to raise the marked bones, but they're covered: it fails.",
   intentVanish   = "Vanish: strikes around the marked tiles for %d.",
-  intentVanishFreeze = "Freeze him to stop it.", -- these three: only for a spec that can freeze
-  intentPhaseFreeze = "Freezing him won't stop it.",
+  -- What stops an ability (D125): only the kinds of control your spec has are named.
+  controlStops   = "Stopped by: %s.",
+  controlNothing = "No control effect stops it.",
+  controlNames   = { root = "root", interrupt = "interrupt", stun = "stun" },
+  controlVia     = { frost = { root = "root (Frozen)" } }, -- how your spec does it
   unitBossFreeze = "Announcing a new phase also clears his Chill and Frozen.",
   intentVanishCancelled = "Frozen: his Vanish is cancelled.",
   intentPhase    = { [2] = "Calls his dinner guests: two arrive on the marked tiles.",
                      [3] = "The clock strikes midnight: marked rows and columns are hit each round." },
-  unitBoss       = "Alternates his cane and Vanish. A new phase starts at 2/3 and 1/3 HP.",
+  unitBoss       = "Alternates his cane and Vanish. New phases start at %d and %d HP.",
   unitBossChimes = "Midnight chimes: marked rows and columns are hit for %d at the end of each round.",
   unitGuest      = "One of Moroes's guests: falls when he does.",
   unitRaiser     = "Alternates raising the dead and casting. Up to %d of its skeletons at once.",

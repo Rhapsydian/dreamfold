@@ -119,6 +119,17 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 - **Crits come from mechanics,** not from chance: shatter, attacks from stealth.
 - **Status effects:** slow, root, freeze, stun, bleed, damage over time, corruption, dream-sleep.
 
+### Control types (D125)
+
+| Type | What it does | What it stops |
+|---|---|---|
+| **Slow** (Chill) | Less Move | Nothing by itself |
+| **Root** (Frozen) | Can't move, still acts | Vanish, later leaps and charges |
+| **Interrupt** | Stops a cast | Bolts, the Necromancer's raise |
+| **Stun** | Loses its turn (a Stagger on elites and bosses) | All of these, and melee hits |
+
+Each enemy ability lists what stops it in `Data/Monsters.lua`, and each spec lists the types it has. A boss's phase change and the midnight chimes can't be stopped.
+
 ### Resolve: crowd control on elites and bosses (D53)
 
 - **Elites need 3 Chill to freeze, bosses 4 (D113).** Each freeze or stun that lands raises the threshold by 1 for the rest of the fight. The threshold shows as pips on the token.

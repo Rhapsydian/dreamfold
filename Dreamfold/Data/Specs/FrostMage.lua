@@ -14,7 +14,8 @@ ns.Specs = ns.Specs or {}
 ns.Specs.frost = {
   id = "frost",
   abilities = { "frostbolt", "icelance", "frostnova", "blink" }, -- bar order (keys 1-4)
-  freezes = true, -- can freeze enemies: the UI shows Chill thresholds and what a freeze stops
+  control = { slow = true, root = true }, -- the kinds it has (Data/Monsters.lua, D125)
+  freezes = true, -- its root is Frozen, built up with Chill: the UI shows Chill thresholds
 }
 
 ns.Abilities = ns.Abilities or {}
