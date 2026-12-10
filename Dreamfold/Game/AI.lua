@@ -296,7 +296,7 @@ end
 -- with its frost effect on you: a copied Frostbolt Chills you 1, a copied Frost Nova roots
 -- you; a copied Ice Lance is just damage (no Shatter on the hero). It's announced at the
 -- start of your phase (AI.Announce) and fires on its turn:
---   Frostbolt / Ice Lance  locked on your tile like a Caster's bolt, dodged beyond `track`
+--   Frostbolt / Ice Lance / Cone of Cold  locked on your tile (a copied Cone lands like a bolt) like a Caster's bolt, dodged beyond `track`
 --   Frost Nova             it walks up and novas; hits if you're beside it then
 -- Before you've used an Action it keeps its distance like a Caster.
 local function isEcho(u) return ns.Monsters[u.kind].mimic == true end
@@ -326,7 +326,7 @@ end
 -- An Echo's copied effect on whoever its copy hit.
 local function mimicEffect(fight, ability, t, events)
   if t.dead then return end
-  if ability == "frostbolt" then
+  if ability == "frostbolt" or ability == "coneofcold" then -- a copied Cone lands like a bolt
     Combat.AddChill(fight, t, ns.Balance.abilities.frostbolt.chill or 1, events)
   elseif ability == "frostnova" then
     Combat.Freeze(fight, t, events)

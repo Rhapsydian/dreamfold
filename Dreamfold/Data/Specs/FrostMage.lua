@@ -6,6 +6,7 @@
 --   target  "enemy"  a living enemy in range and line of sight
 --           "self"   no target (Frost Nova hits everything adjacent)
 --           "tile"   an empty, passable tile in range and line of sight (Blink)
+--           "dir"    one of the 4 tiles orthogonally beside the caster: the aim (Cone of Cold)
 
 local ADDON, ns = ...
 
@@ -16,7 +17,24 @@ ns.Specs.frost = {
   abilities = { "frostbolt", "icelance", "frostnova", "blink" }, -- bar order (keys 1-4)
   control = { slow = true, root = true }, -- the kinds it has (Data/Monsters.lua, D125)
   freezes = true, -- its root is Frozen, built up with Chill: the UI shows Chill thresholds
+  -- Talent tiers (D30, session 12): ids in card order. Only `star` options are offered until
+  -- the mastery track exists (M6); unbuilt ones show as locked cards.
+  talents = {
+    { kind = "modify", options = { "iceshards", "arcticreach", "winterschill" } },
+    { kind = "learn",  options = { "coneofcold", "icebarrier", "frostfirebolt" } },
+  },
 }
+
+-- Talents, by id. modify: the abilities whose numbers it changes (Combat.Stat). learn: the
+-- ability it adds to the bar.
+ns.Talents = ns.Talents or {}
+local T = ns.Talents
+T.iceshards     = { id = "iceshards",     tier = 1, star = true,  modifies = { frostbolt = true } }
+T.arcticreach   = { id = "arcticreach",   tier = 1, star = true,  modifies = { frostbolt = true, icelance = true } }
+T.winterschill  = { id = "winterschill",  tier = 1, star = false } -- quest talent: the mastery track (M6)
+T.coneofcold    = { id = "coneofcold",    tier = 2, star = true,  learns = "coneofcold" }
+T.icebarrier    = { id = "icebarrier",    tier = 2, star = true,  learns = "icebarrier" }
+T.frostfirebolt = { id = "frostfirebolt", tier = 2, star = false } -- needs damage over time (later)
 
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities
@@ -25,3 +43,5 @@ A.frostbolt = { id = "frostbolt", slot = "action",  target = "enemy", frost = tr
 A.icelance  = { id = "icelance",  slot = "action",  target = "enemy", frost = true }
 A.frostnova = { id = "frostnova", slot = "action",  target = "self",  frost = true }
 A.blink     = { id = "blink",     slot = "instant", target = "tile" }
+A.coneofcold = { id = "coneofcold", slot = "action",  target = "dir",  frost = true }
+A.icebarrier = { id = "icebarrier", slot = "instant", target = "self" }

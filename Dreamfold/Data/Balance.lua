@@ -46,6 +46,15 @@ ns.Balance = {
     icelance  = { range = 6, damage = 4, shatter = 4 },
     frostnova = { damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
+    -- Learned at T2 (session 12; D114 took their Mana costs, cooldowns stand in).
+    coneofcold = { damage = 5, chill = 1, cooldown = 3 }, -- 7 tiles: 1, then 3, then 3 (Combat.ConeTiles)
+    icebarrier = { shield = 15, cooldown = 5 },           -- a "fight" shield layer
+  },
+
+  -- Talents that modify an ability (session 12; frost-mage.md). Learned ones are abilities above.
+  talents = {
+    iceshards   = { share = 0.5, chill = 1 },     -- Frostbolt's splash on one adjacent enemy
+    arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon waits for gear (M5)
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

@@ -23,7 +23,8 @@
 --   x, y, hp, maxHp, ceiling (D54), armor, dead
 --   size    nil = 1 tile; 2 = a 2x2 boss (D34), with x, y its top-left tile. Measure to a unit
 --           with DistTo / DistAt and find it with UnitAt or Covers, never by comparing x and y
---   friends: mana, maxMana (nil for a spec with no resource, D114), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
+--   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
+--            mana, maxMana (nil for a spec with no resource, D114), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua)
 -- }
@@ -68,7 +69,7 @@ end
 
 -- spec = { kind, arena = {x,y,w,h}, blocked = {{x,y}...}, seed, surprised, objective = {x,y},
 --          corpses = {{x,y}...} (a fight with a Necromancer; may be empty),
---          heroes = { { spec = "frost", x, y, hp } ... },
+--          heroes = { { spec = "frost", x, y, hp, talents = { id... } } ... },
 --          enemies = { { kind = "brute", x, y, tier } ... } }
 function Combat.New(spec)
   local fight = {
@@ -98,6 +99,15 @@ function Combat.AddHero(fight, h)
     mana = stats.mana, maxMana = stats.mana, cd = {},
     moveLeft = B().move, action = false, instant = false,
   }
+  -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
+  u.talents, u.abilities = {}, {}
+  for _, id in ipairs(h.talents or {}) do u.talents[#u.talents + 1] = id end
+  local kit = ns.Specs and ns.Specs[h.spec]
+  for _, id in ipairs(kit and kit.abilities or {}) do u.abilities[#u.abilities + 1] = id end
+  for _, id in ipairs(u.talents) do
+    local t = ns.Talents and ns.Talents[id]
+    if t and t.learns then u.abilities[#u.abilities + 1] = t.learns end
+  end
   u.hp = h.hp or u.maxHp
   u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
   u.shields, u.shield = {}, 0
@@ -484,11 +494,100 @@ function Combat.UndoMove(fight, uid)
 end
 
 -- Could unit uid use ability id now, before picking a target? (slot, cooldown, Mana)
+---------------------------------------------------------------------------
+-- Talents (session 12, frost-mage.md)
+---------------------------------------------------------------------------
+
+function Combat.HasTalent(u, id)
+  for _, t in ipairs(u.talents or {}) do if t == id then return true end end
+  return false
+end
+
+-- Is ability id on unit u's bar? A unit without a list (an old save) has the whole kit.
+function Combat.HasAbility(u, id)
+  if not u.abilities or #u.abilities == 0 then return true end
+  for _, a in ipairs(u.abilities) do if a == id then return true end end
+  return false
+end
+
+-- Unit u's numbers for ability id: Data/Balance.lua with its talents applied. A copy only
+-- when a talent changes something, so read it, never write it.
+function Combat.Stat(u, id)
+  local bal = B().abilities[id]
+  if not bal or not u or not u.talents or #u.talents == 0 then return bal end
+  local out
+  for _, tid in ipairs(u.talents) do
+    local t = ns.Talents and ns.Talents[tid]
+    if t and t.modifies and t.modifies[id] and tid == "arcticreach" then
+      -- rangeWeapon (a staff or wand) waits for gear, M5.
+      out = out or Combat.Clone(bal)
+      out.range = (out.range or 0) + B().talents.arcticreach.range
+    end
+  end
+  return out or bal
+end
+
+-- Units' Chebyshev gap, counting every tile each covers (1 = adjacent).
+function Combat.UnitGap(a, b)
+  local an, bn = a.size or 1, b.size or 1
+  local gx = math.max(a.x - (b.x + bn - 1), b.x - (a.x + an - 1), 0)
+  local gy = math.max(a.y - (b.y + bn - 1), b.y - (a.y + an - 1), 0)
+  return math.max(gx, gy)
+end
+
+-- Ice Shards' splash target: the living enemy beside t with the least HP (ties: lower id).
+function Combat.ShardsTarget(fight, t)
+  local best
+  for _, o in ipairs(Combat.Living(fight, "enemy")) do
+    if o ~= t and Combat.UnitGap(o, t) == 1 and (not best or o.hp < best.hp) then best = o end
+  end
+  return best
+end
+
+-- An aim for a "dir" ability is a tile orthogonally beside u. Returns dx, dy or nil.
+local function aimOf(u, target)
+  if type(target) ~= "table" or not target.x or not target.y then return nil end
+  local dx, dy = target.x - u.x, target.y - u.y
+  if math.abs(dx) + math.abs(dy) ~= 1 then return nil end
+  return dx, dy
+end
+
+-- Cone of Cold's tiles aimed at `aim`: 1 tile, then 3, then 3 (the user's shape, cardinal
+-- aims only), each in the arena, not a prop, and in sight of the caster.
+function Combat.ConeTiles(fight, u, aim)
+  local dx, dy = aimOf(u, aim)
+  if not dx then return {} end
+  local px, py = dy, dx -- perpendicular
+  local tiles = {}
+  local function add(x, y)
+    if Combat.InArena(fight, x, y) and not fight.blocked[key(x, y)]
+      and Combat.LOS(fight, u.x, u.y, x, y) then tiles[#tiles + 1] = { x = x, y = y } end
+  end
+  add(u.x + dx, u.y + dy)
+  for depth = 2, 3 do
+    local cx, cy = u.x + dx * depth, u.y + dy * depth
+    add(cx - px, cy - py); add(cx, cy); add(cx + px, cy + py)
+  end
+  return tiles
+end
+
+-- The living enemies a cone hits, by id (a 2x2 unit once).
+function Combat.ConeVictims(fight, u, aim)
+  local hit, list = {}, {}
+  for _, t in ipairs(Combat.ConeTiles(fight, u, aim)) do
+    local o = Combat.UnitAt(fight, t.x, t.y)
+    if o and not o.dead and o.side ~= u.side and not hit[o.id] then hit[o.id] = true; list[#list + 1] = o end
+  end
+  table.sort(list, function(a, b) return a.id < b.id end)
+  return list
+end
+
 function Combat.Ready(fight, uid, id)
   local u, why = actor(fight, uid)
   if not u then return false, why end
-  local ab, bal = ns.Abilities[id], B().abilities[id]
+  local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
   if not ab or not bal then return false, "ability" end
+  if u.side == "friend" and not Combat.HasAbility(u, id) then return false, "ability" end
   if u[ab.slot] then return false, "slot" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
   if u.mana and u.mana < (bal.cost or 0) then return false, "mana" end
@@ -501,8 +600,10 @@ function Combat.CanUse(fight, uid, id, target)
   local okReady, why = Combat.Ready(fight, uid, id)
   if not okReady then return false, why end
   local u = uid and fight.units[uid] or Combat.Hero(fight)
-  local ab, bal = ns.Abilities[id], B().abilities[id]
-  if ab.target == "enemy" then
+  local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
+  if ab.target == "dir" then
+    if not aimOf(u, target) then return false, "target" end
+  elseif ab.target == "enemy" then
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end
     local reach, whyNot = Combat.CanReach(fight, u.x, u.y, t, bal.range)
@@ -520,8 +621,16 @@ local handlers = {}
 
 handlers.frostbolt = function(fight, u, bal, target, events)
   local t = fight.units[target]
+  -- Ice Shards (T1): chosen before the bolt lands, so a kill doesn't change who it splashes.
+  local splash = Combat.HasTalent(u, "iceshards") and Combat.ShardsTarget(fight, t)
   Combat.Damage(fight, t, bal.damage, events, { source = u.id })
   Combat.AddChill(fight, t, bal.chill, events)
+  if splash and not splash.dead then
+    local ts = B().talents.iceshards
+    events[#events + 1] = { type = "shards", unit = splash.id, from = t.id }
+    Combat.Damage(fight, splash, math.floor(bal.damage * ts.share + 0.5), events, { source = u.id })
+    Combat.AddChill(fight, splash, ts.chill, events)
+  end
 end
 
 -- Against a Frozen target: Shatter for xN, consuming Frozen (D27).
@@ -552,6 +661,20 @@ handlers.frostnova = function(fight, u, bal, target, events)
   end
 end
 
+-- Cone of Cold (T2): damage and Chill to every enemy in the 7-tile cone.
+handlers.coneofcold = function(fight, u, bal, target, events)
+  for _, t in ipairs(Combat.ConeVictims(fight, u, target)) do
+    Combat.Damage(fight, t, bal.damage, events, { source = u.id })
+    Combat.AddChill(fight, t, bal.chill, events)
+  end
+end
+
+-- Ice Barrier (T2): a shield until it's spent or the fight ends.
+handlers.icebarrier = function(fight, u, bal, target, events)
+  local gain = Combat.AddShield(fight, u, bal.shield, "fight")
+  events[#events + 1] = { type = "shield", unit = u.id, amount = gain }
+end
+
 handlers.blink = function(fight, u, bal, target, events)
   events[#events + 1] = { type = "blink", unit = u.id, from = { x = u.x, y = u.y }, to = { x = target.x, y = target.y } }
   u.x, u.y = target.x, target.y
@@ -561,7 +684,7 @@ function Combat.Use(fight, uid, id, target)
   local okUse, why = Combat.CanUse(fight, uid, id, target)
   if not okUse then return false, why end
   local u = uid and fight.units[uid] or Combat.Hero(fight)
-  local ab, bal = ns.Abilities[id], B().abilities[id]
+  local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
   if u.mana then u.mana = u.mana - (bal.cost or 0) end
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   u[ab.slot] = true

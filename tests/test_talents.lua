@@ -1,0 +1,189 @@
+-- Frost's talents T1-T2 in the fight engine (session 12, frost-mage.md): Combat.Stat, Ice
+-- Shards, Arctic Reach, Cone of Cold and Ice Barrier.
+
+local wow = require("wow_stub")
+local ns = wow.loadAddon()
+local C, Turn = ns.Combat, ns.Turn
+
+-- Rules tests use fixed numbers, so tuning Data/Balance.lua never breaks them.
+local real = ns.Balance.monsters
+local function fixedMonsters()
+  ns.Balance.monsters = setmetatable({
+    brute   = { hp = 24, damage = 9, move = 3, reach = 1 },
+    caster  = { hp = 16, damage = 7, move = 3, range = 6 },
+    swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
+  }, { __index = real })
+end
+fixedMonsters()
+local AB = ns.Balance.abilities
+
+-- A 12x9 arena at (2, 2), the hero at (4, 6) unless opts say otherwise.
+local function fight(enemies, talents, opts)
+  opts = opts or {}
+  local list = {}
+  for _, e in ipairs(enemies or {}) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3], tier = e[4] } end
+  return C.New({
+    arena = { x = 2, y = 2, w = 12, h = 9 }, blocked = opts.blocked, seed = 11,
+    heroes = { { spec = "frost", x = opts.hx or 4, y = opts.hy or 6, talents = talents } },
+    enemies = list,
+  })
+end
+local function has(events, typ)
+  for _, e in ipairs(events) do if e.type == typ then return e end end
+end
+
+-- The bar and Stat ----------------------------------------------------------
+
+test("without talents the bar is the starting kit and Stat is Balance itself", function()
+  local h = C.Hero(fight({ { "brute", 10, 6 } }))
+  eq(#h.abilities, 4); eq(h.abilities[4], "blink")
+  eq(C.Stat(h, "frostbolt"), AB.frostbolt)
+  local okUse, why = C.Ready(fight({ { "brute", 10, 6 } }), nil, "coneofcold")
+  eq(okUse, false); eq(why, "ability", "not learned")
+end)
+
+test("a learn talent adds its ability to the end of the bar", function()
+  local h = C.Hero(fight({ { "brute", 10, 6 } }, { "iceshards", "coneofcold" }))
+  eq(#h.abilities, 5); eq(h.abilities[5], "coneofcold")
+  ok(C.Ready(fight({}, { "icebarrier" }), nil, "icebarrier"))
+end)
+
+test("Arctic Reach adds 1 range to Frostbolt and Ice Lance only, without touching Balance", function()
+  local h = C.Hero(fight({}, { "arcticreach" }))
+  eq(C.Stat(h, "frostbolt").range, AB.frostbolt.range + 1)
+  eq(C.Stat(h, "icelance").range, AB.icelance.range + 1)
+  eq(C.Stat(h, "blink"), AB.blink)
+  eq(AB.frostbolt.range, 6, "Balance unchanged")
+end)
+
+test("Arctic Reach lets Frostbolt hit a target one tile beyond the base range", function()
+  local far = 4 + AB.frostbolt.range + 1
+  local plain = fight({ { "caster", far, 6 } })
+  eq(select(2, C.CanUse(plain, nil, "frostbolt", 2)), "range")
+  ok(C.CanUse(fight({ { "caster", far, 6 } }, { "arcticreach" }), nil, "frostbolt", 2))
+end)
+
+-- Ice Shards ------------------------------------------------------------------
+
+test("Ice Shards splashes the weakest enemy beside the target for half damage and +1 Chill", function()
+  local f = fight({ { "brute", 8, 6 }, { "brute", 9, 6 }, { "swarmer", 8, 7 } }, { "iceshards" })
+  local okUse, ev = C.Use(f, nil, "frostbolt", 2)
+  ok(okUse)
+  local s = has(ev, "shards")
+  eq(s.unit, 4, "the swarmer: least HP"); eq(s.from, 2)
+  eq(f.units[4].hp, 8 - math.floor(AB.frostbolt.damage * 0.5 + 0.5))
+  eq(f.units[4].chill, 1)
+  eq(f.units[3].hp, 24, "the other neighbour untouched")
+end)
+
+test("Ice Shards: ties go to the lower id; no neighbour, no splash", function()
+  local f = fight({ { "brute", 8, 6 }, { "swarmer", 9, 6 }, { "swarmer", 9, 7 } }, { "iceshards" })
+  eq(C.ShardsTarget(f, f.units[2]).id, 3)
+  local _, ev = C.Use(fight({ { "brute", 8, 6 } }, { "iceshards" }), nil, "frostbolt", 2)
+  eq(has(ev, "shards"), nil)
+end)
+
+test("Ice Shards still splashes when the bolt kills its target", function()
+  local f = fight({ { "swarmer", 8, 6 }, { "brute", 9, 6 } }, { "iceshards" })
+  local _, ev = C.Use(f, nil, "frostbolt", 2)
+  ok(f.units[2].dead); ok(has(ev, "shards"))
+  eq(f.units[3].hp, 24 - math.floor(AB.frostbolt.damage * 0.5 + 0.5))
+end)
+
+-- Cone of Cold ----------------------------------------------------------------
+
+test("Cone of Cold aimed east covers 1, then 3, then 3 tiles", function()
+  local f = fight({}, { "coneofcold" })
+  local tiles = C.ConeTiles(f, C.Hero(f), { x = 5, y = 6 })
+  eq(#tiles, 7)
+  local set = {}
+  for _, t in ipairs(tiles) do set[t.x .. "," .. t.y] = true end
+  for _, k in ipairs({ "5,6", "6,5", "6,6", "6,7", "7,5", "7,6", "7,7" }) do ok(set[k], k) end
+end)
+
+test("Cone of Cold aims only at the 4 orthogonal neighbours", function()
+  local f = fight({ { "brute", 6, 6 } }, { "coneofcold" })
+  eq(select(2, C.CanUse(f, nil, "coneofcold", { x = 5, y = 7 })), "target", "diagonal")
+  eq(select(2, C.CanUse(f, nil, "coneofcold", { x = 6, y = 6 })), "target", "too far")
+  ok(C.CanUse(f, nil, "coneofcold", { x = 4, y = 5 }), "north, even with nobody there")
+end)
+
+test("the cone stops at the arena edge and at props, and needs line of sight", function()
+  local edge = fight({}, { "coneofcold" }, { hx = 3, hy = 2 }) -- on the arena's top row
+  local n = #C.ConeTiles(edge, C.Hero(edge), { x = 3, y = 1 }) -- aimed north, out of the arena
+  eq(n, 0)
+  local f = fight({}, { "coneofcold" }, { blocked = { { 6, 6 } } })
+  local set = {}
+  for _, t in ipairs(C.ConeTiles(f, C.Hero(f), { x = 5, y = 6 })) do set[t.x .. "," .. t.y] = true end
+  ok(not set["6,6"], "a prop"); ok(not set["7,6"], "behind the prop: out of sight")
+end)
+
+test("Cone of Cold damages and Chills every enemy in it, and goes on cooldown", function()
+  local f = fight({ { "brute", 5, 6 }, { "swarmer", 6, 7 }, { "caster", 7, 5 }, { "caster", 9, 6 } },
+    { "coneofcold" })
+  local okUse, ev = C.Use(f, nil, "coneofcold", { x = 5, y = 6 })
+  ok(okUse)
+  eq(f.units[2].hp, 24 - AB.coneofcold.damage); eq(f.units[2].chill, 1)
+  eq(f.units[3].hp, 8 - AB.coneofcold.damage)
+  eq(f.units[4].hp, 16 - AB.coneofcold.damage)
+  eq(f.units[5].hp, 16, "depth 5: outside"); ok(has(ev, "damage"))
+  eq(C.Hero(f).cd.coneofcold, AB.coneofcold.cooldown); eq(C.Hero(f).action, true)
+end)
+
+test("the cone hits a 2x2 unit once", function()
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 3,
+    heroes = { { spec = "frost", x = 4, y = 6, talents = { "coneofcold" } } },
+    enemies = { { kind = "brute", x = 6, y = 6 } } })
+  -- Make the brute 2x2 in place: covers (6..7, 6..7), four cone tiles.
+  f.units[2].size = 2
+  local list = C.ConeVictims(f, C.Hero(f), { x = 5, y = 6 })
+  eq(#list, 1)
+end)
+
+-- Ice Barrier -----------------------------------------------------------------
+
+test("Ice Barrier is an Instant shield of 15 that lasts the fight", function()
+  local f = fight({ { "brute", 5, 6 } }, { "icebarrier" })
+  local h = C.Hero(f)
+  local okUse, ev = C.Use(f, nil, "icebarrier")
+  ok(okUse); eq(h.shield, AB.icebarrier.shield); eq(h.instant, true); eq(h.action, false)
+  eq(has(ev, "shield").amount, AB.icebarrier.shield)
+  eq(select(2, C.CanUse(f, nil, "blink", { x = 4, y = 8 })), "slot", "shares the Instant with Blink")
+  Turn.EndTurn(f) -- the brute hits for 9: all absorbed
+  eq(h.hp, 60); eq(h.shield, AB.icebarrier.shield - 9)
+  eq(h.cd.icebarrier, AB.icebarrier.cooldown - 1)
+end)
+
+-- The Echo copies Cone of Cold ------------------------------------------------
+
+test("an Echo copies Cone of Cold as a bolt on your tile, with its Chill", function()
+  ns.Balance.monsters = real
+  local f = fight({ { "echo", 9, 6 }, { "brute", 5, 6 } }, { "coneofcold" })
+  local h = C.Hero(f)
+  ok(C.Use(f, nil, "coneofcold", { x = 5, y = 6 }))
+  Turn.EndTurn(f)
+  local e = f.units[2]
+  eq(e.intent.mimic, "coneofcold"); eq(e.intent.kind, "bolt")
+  eq(e.intent.damage, ns.AI.MimicDamage(e, "coneofcold"))
+  fixedMonsters()
+end)
+
+-- Replays with talents --------------------------------------------------------
+
+test("a fight with talents replays from its seed and command log", function()
+  local function new()
+    return C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 5,
+      heroes = { { spec = "frost", x = 4, y = 6, talents = { "iceshards", "coneofcold" } } },
+      enemies = { { kind = "brute", x = 8, y = 6 }, { kind = "swarmer", x = 9, y = 6 }, { kind = "caster", x = 12, y = 4 } } })
+  end
+  local log = {
+    { op = "use", ability = "frostbolt", target = 2 }, { op = "end" },
+    { op = "use", ability = "coneofcold", target = { x = 5, y = 6 } }, { op = "step", dx = -1, dy = 0 }, { op = "end" },
+    { op = "use", ability = "frostbolt", target = 4 }, { op = "end" },
+  }
+  local a, b = new(), new()
+  for _, cmd in ipairs(log) do C.Do(a, cmd) end
+  for _, cmd in ipairs(log) do C.Do(b, cmd) end
+  for i, u in ipairs(a.units) do eq(u.hp, b.units[i].hp, "unit " .. i) end
+  eq(a.round, b.round)
+end)
