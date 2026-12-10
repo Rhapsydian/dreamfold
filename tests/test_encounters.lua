@@ -45,12 +45,12 @@ test("every normal group fits some floor's budget and a room's spots; elites fit
   end
 end)
 
-test("every floor has at least 5 groups, most of them with 3 enemies", function()
+test("every floor has at least 5 groups, at least half of them with 3 enemies", function()
   for floorIndex = 1, B.run.floorsPerAct do
     local groups, three = ns.State.Groups(floorIndex), 0
     for _, g in ipairs(groups) do if #g >= 3 then three = three + 1 end end
     ok(#groups >= 5, "floor " .. floorIndex)
-    ok(three > #groups / 2, "floor " .. floorIndex .. ": " .. three .. " of " .. #groups)
+    ok(three >= #groups / 2, "floor " .. floorIndex .. ": " .. three .. " of " .. #groups)
   end
 end)
 

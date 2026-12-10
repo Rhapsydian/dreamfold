@@ -86,7 +86,8 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 
 ## Encounters
 
-- **Normal fights:** usually 2–3 enemies against the hero (plus the pet).
+- **Normal fights:** usually 3 enemies, sometimes a strong pair, against the hero (plus the pet).
+- **Groups are built on a budget of Actions to kill (D111).** You have one Action a turn, so a group's cost is about how many rounds it lasts: 3–4 on floor 1, 4–5 on floor 2, 5 on floor 3, and 6–7 for elites. Damage and enemy mix then set the difficulty (D110).
 - **Elites:** 1 strong enemy with 1–2 adds. Elites always drop a relic.
 - **Act bosses:** a single big enemy with phases and its own pattern of telegraphed attacks.
 - **Length targets (D56):**
@@ -94,7 +95,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
   | Fight | Rounds | Unraveling calm |
   |---|---|---|
   | Normal | 3–5 | 6 rounds |
-  | Elite | 5–7 | 8 rounds |
+  | Elite | 6–8 (D116) | 8 rounds |
   | Boss | 8–12 | none (phases) |
 
   At about 20–30 seconds a round, a normal fight takes about 2 minutes, which keeps a run at 30–45 minutes. The targets are checked by the headless balance sim (D63) and then on real flight paths.
@@ -120,7 +121,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 
 ### Resolve: crowd control on elites and bosses (D53)
 
-- **Elites need 4 Chill to freeze, bosses 5.** Each freeze or stun that lands raises the threshold by 1 for the rest of the fight. The threshold shows as pips on the token.
+- **Elites need 3 Chill to freeze, bosses 4 (D113).** Each freeze or stun that lands raises the threshold by 1 for the rest of the fight. The threshold shows as pips on the token.
 - **A Frozen boss is rooted but still acts** within its reach. That's the Shatter window.
 - **Stuns on elites and bosses become a Stagger:** the enemy loses its next move, or its next intent is delayed a round. It never skips a whole phase.
 - **A boss phase change clears crowd control and resets Resolve.**

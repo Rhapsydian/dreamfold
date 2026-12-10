@@ -347,7 +347,7 @@ end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
 
-Sim.band = { 3, 5 } -- the rounds target (D56): normal 3-5, elite 5-7
+Sim.band = { 3, 5 } -- the rounds target (D56): normal 3-5, elite 6-8 (D116)
 
 function Sim.Report(results, label)
   local n, wins, rounds, lost, unrav, inTarget = #results, 0, {}, 0, 0, 0
@@ -426,7 +426,7 @@ local n = tonumber(arg and arg[1]) or 200
 local which = arg and arg[2] or "both"
 Sim.slip = tonumber(arg and arg[3]) or Sim.slip
 local elite = arg and arg[4] == "elite"
-if elite then Sim.band = { 5, 7 } end
+if elite then Sim.band = { 6, 8 } end -- D116
 local t0 = os.clock()
 local basic, good
 local function wants(bot)
@@ -440,7 +440,7 @@ if wants("decent") then
   Sim.Report(Sim.Batch(n, "decent", elite), ("Decent (slip %d%%)"):format(math.floor(Sim.slip * 100 + 0.5)))
 end
 if wants("good") then good = Sim.Report(Sim.Batch(n, "good", elite), "Good") end
-if elite then -- elite numbers are a report until the session 10 difficulty pass (CP5)
+if elite then -- elite numbers are a report; the run targets (runsim) are the pass or fail
   write(("(%.1f s)\n"):format(os.clock() - t0))
   os.exit(0)
 end

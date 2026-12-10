@@ -30,15 +30,15 @@ ns.Encounters = {
     -- 5 Actions
     { "brute", "swarmer", "swarmer" },
     { "caster", "skirmisher", "swarmer" },
-    { "caster", "caster", "swarmer" },
+    { "skirmisher", "skirmisher", "swarmer" },
     { "echo", "skirmisher", "swarmer" },
-    { "echo", "caster", "swarmer" },
     { "brute", "caster" },
     { "brute", "echo" },
+    { "brute", "skirmisher" },
     { "warden", "caster" },
   },
   -- Elite fights (D107): side-room elites on floors 1-2, the gatekeeper on floor 3.
   elite = {
-    { "necromancer", "warden" },
+    { "necromancer", "skirmisher" }, -- the Skirmisher keeps the pressure on (D116)
   },
 }

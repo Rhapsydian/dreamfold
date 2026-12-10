@@ -233,7 +233,7 @@ local function enter(game, roomId)
   end
 end
 
-test("an elite side room has 2 spots and its bone piles; fight rooms have bone piles too", function()
+test("an elite side room has 2 spots and its bone pile; fight rooms have bone piles too", function()
   local game = newGame("elite4")
   local id, r = eliteRoom(game)
   ok(id, "elite4 has an elite side room on floor 1")
@@ -241,7 +241,7 @@ test("an elite side room has 2 spots and its bone piles; fight rooms have bone p
   ok(#game.floor.rooms[3].corpses >= 1, "path fight rooms carry bone piles for a gatekeeper")
 end)
 
-test("entering an elite side room starts an elite fight: Necromancer, Warden, bone piles", function()
+test("entering an elite side room starts an elite fight: Necromancer, Skirmisher, a bone pile", function()
   local game = newGame("elite4")
   game.realFights = true
   local id, r = eliteRoom(game)
@@ -251,7 +251,7 @@ test("entering an elite side room starts an elite fight: Necromancer, Warden, bo
   eq(f.kind, "elite")
   local kinds = {}
   for _, u in ipairs(C.Living(f, "enemy")) do kinds[u.kind] = u end
-  ok(kinds.necromancer and kinds.warden, "the elite group")
+  ok(kinds.necromancer and kinds.skirmisher, "the elite group")
   eq(kinds.necromancer.tier, "elite")
   local n = 0
   for _ in pairs(f.corpses) do n = n + 1 end
