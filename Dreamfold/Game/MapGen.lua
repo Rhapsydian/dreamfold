@@ -247,7 +247,8 @@ local function placeSpots(rng, floor, r)
   local candidates = awayFromDoors(floor, r, 2)
   rng:shuffle(candidates)
   r.spots = {}
-  for i = 1, math.min(rng:int(2, 4), #candidates) do r.spots[i] = candidates[i] end
+  local n = ns.Balance and ns.Balance.encounters.spots or 4
+  for i = 1, math.min(n, #candidates) do r.spots[i] = candidates[i] end
 end
 
 -- An elite side room (session 10, D107): 2 spots, relaxed to 1 tile from the doorway when

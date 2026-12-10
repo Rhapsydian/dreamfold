@@ -52,6 +52,11 @@ Each shrine offers **2 blessings, and you take 1.** A blessing lasts the rest of
 
 **Fight rooms are at most 15×11 tiles** (D67), so a whole fight fits on screen at 40 px.
 
+**Possible later: interior walls** (the user's idea, session 10; not scheduled). Some of the larger fight rooms get walls inside them, such as +-shaped pillars. Only an occasional room has them, for variety.
+
+- They'd block line of sight (D49) and diagonal steps past their corners (D109), so they change how fights play, not just how rooms look. Run the sims before and after.
+- Placement must keep every tile reachable and leave room for enemy spots, bone piles and doorways.
+
 ## Rest sites (D40)
 
 There's a rest site **before every act boss**, and one can also appear as a door reward. **Choose one:**

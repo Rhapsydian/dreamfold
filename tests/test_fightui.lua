@@ -439,8 +439,10 @@ end)
 test("the danger on a Move tile matches what the enemy phase really does there", function()
   local ns = boot()
   local game, fight = intoFight(ns)
+  local hero, a = ns.Combat.Hero(fight), fight.arena
+  -- Mid-room, so a crowd of 3 can't box the hero into a corner with nowhere to step.
+  hero.x, hero.y = ns.Unraveling.NearestFree(fight, a.x + math.floor(a.w / 2), a.y + math.floor(a.h / 2))
   crowd(ns, fight)
-  local hero = ns.Combat.Hero(fight)
   local tx, ty
   for k in pairs(ns.GridRenderer.marks.reach) do
     tx, ty = k % 1000, math.floor(k / 1000) -- Combat.Key: y * 1000 + x

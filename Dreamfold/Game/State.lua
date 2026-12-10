@@ -257,13 +257,26 @@ local function placeWardens(floor, room, enemies)
   end
 end
 
+-- The normal groups whose cost fits this floor's budget (session 10). If a retune leaves none,
+-- every group: a fight that's off budget beats a room with no enemies.
+function State.Groups(floorIndex)
+  local budget = ns.Balance.encounters.budget
+  local band = budget[math.min(floorIndex, #budget)]
+  local fits = {}
+  for _, g in ipairs(ns.Encounters.normal) do
+    local cost = ns.Combat.GroupCost(g)
+    if cost >= band[1] and cost <= band[2] then fits[#fits + 1] = g end
+  end
+  return #fits > 0 and fits or ns.Encounters.normal
+end
+
 -- The group a path fight room holds and where each starts: { {kind, x, y}, ... }. Drawn
--- from the fight's own seed, on the room's spots (MapGen), cut to the spots it has.
+-- from the fight's own seed, on the room's spots (MapGen).
 function State:FightGroup(roomId)
   local run = self.run
   local room = self.floor.rooms[roomId]
   local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, roomId)
-  local pool = self:IsElite(roomId) and ns.Encounters.elite or ns.Encounters.normal
+  local pool = self:IsElite(roomId) and ns.Encounters.elite or State.Groups(run.floorIndex)
   local group = ns.RNG.new(seed .. "/group"):pick(pool)
   local enemies = {}
   for i = 1, math.min(#group, #room.spots) do

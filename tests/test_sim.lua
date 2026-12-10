@@ -78,3 +78,13 @@ test("an ignored enemy sits out a cloned enemy phase", function()
   local plan = Sim.ns.AI.Act(view, view.units[e.id], {})
   eq(plan.kind, "idle")
 end)
+
+test("sweep overrides change a Balance number and refuse an unknown one", function()
+  local b = Sim.ns.Balance
+  local hp = b.monsters.brute.hp
+  Sim.Set("monsters.brute.hp=99")
+  eq(b.monsters.brute.hp, 99)
+  Sim.Set("monsters.brute.hp=" .. hp)
+  ok(not pcall(Sim.Set, "monsters.brut.hp=20"))
+  ok(not pcall(Sim.Set, "monsters.brute.hpp=20"))
+end)

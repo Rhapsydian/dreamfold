@@ -9,10 +9,20 @@ local ADDON, ns = ...
 ns.Balance = {
   -- Shared rules
   move = 4,                 -- every spec's Move (combat.md)
-  freezeAt = 3,             -- Chill stacks that freeze a normal enemy (D27)
-  resolve = { elite = 4, boss = 5 }, -- Chill to freeze elites and bosses; +1 per freeze (D53)
+  freezeAt = 2,             -- Chill stacks that freeze a normal enemy (D27; 3 -> 2, session 10)
+  heroFreezeAt = 3,         -- Chill stacks that root the hero (an Echo's copied Frostbolt)
+  resolve = { elite = 3, boss = 4 }, -- Chill to freeze elites and bosses; +1 per freeze (D53)
   novaResolveChill = 2,     -- Frost Nova adds this much Chill to elites and bosses instead
   calm = { normal = 6, elite = 8 }, -- Unraveling calm rounds (D56); bosses have none
+
+  -- Fight budgets in Actions to kill (session 10): the hero has one Action a turn, so a group's
+  -- cost is about how many rounds it lasts (Combat.GroupCost). { least, most }, by floor.
+  encounters = {
+    budget = { { 3, 4 }, { 4, 5 }, { 5, 5 } },
+    elite = { 6, 7 },
+    guardMelee = 1,         -- extra Actions a Warden's shield costs when its ward is a melee enemy
+    spots = 4,              -- enemy spots in every fight room, so no group is ever cut short
+  },
 
   -- The run between fights (core-loop.md; M4, session 08). Shares are of max HP.
   run = {
@@ -38,10 +48,10 @@ ns.Balance = {
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):
-  -- the Brute is a 2-hit enemy so normal fights land in 3-5 rounds; hits are about
-  -- 20% / 15% / 7% of the hero's HP.
+  -- hits are about 20% / 15% / 7% of the hero's HP. The Brute dies to 2 Frostbolts and a
+  -- Shatter but takes 4 plain Frostbolts, so the combo pays off on it (D113).
   monsters = {
-    brute   = { hp = 16, damage = 12, move = 3, reach = 1 },
+    brute   = { hp = 28, damage = 12, move = 3, reach = 1 }, -- 16 -> 28 (D113)
     caster  = { hp = 16, damage = 9,  move = 3, range = 6 },
     swarmer = { hp = 8,  damage = 4,  move = 4, reach = 1 },
     -- retreat: tiles it steps back after a hit (less Chill; none while Frozen), session 09.

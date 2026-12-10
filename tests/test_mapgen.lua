@@ -103,11 +103,11 @@ local function checkFloor(seed)
     ok(f.rooms[i].icon, "side room has an icon" .. where)
   end
 
-  -- Fight rooms fit the 15x11 cap (D67), and have 2-4 enemy spots on their floor.
+  -- Fight rooms fit the 15x11 cap (D67), and have 4 enemy spots on their floor.
   for _, r in ipairs(f.rooms) do
     if r.kind == "fight" then
       ok(r.w <= 15 and r.h <= 11, "fight room within 15x11" .. where)
-      ok(#r.spots >= 2 and #r.spots <= 4, "2-4 spots" .. where)
+      eq(#r.spots, 4, "4 spots" .. where)
       for _, s in ipairs(r.spots) do eq(f.tiles[f.index(s.x, s.y)], T.FLOOR, "spot on floor" .. where) end
     end
   end

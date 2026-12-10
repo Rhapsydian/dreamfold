@@ -1,6 +1,6 @@
 -- Headless balance sim (D63). Plays seeded fights with no client, under the bundled Lua 5.1:
 --   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite]
--- Run from the repository root. Fights come from real generated floors (room 2 of floor 1
+-- Run from the repository root. Fights come from real generated floors (room 2 of floors 1-3 in turn
 -- for seeds sim1..simN), entered from a doorway at full HP, exactly as State starts them.
 --
 -- Two bots, both playing only through Combat.Do and judging only through the game's own
@@ -15,6 +15,8 @@
 --
 -- Targets (D56, D62): the Good bot clears normal fights in 3-5 rounds, losing about 15-25%
 -- HP; the Basic bot should still clear act 1 fights.
+-- Sweeps: the DREAMFOLD_SET environment variable overrides Balance numbers for one process
+-- (both sims), e.g. DREAMFOLD_SET="freezeAt=3,monsters.brute.hp=28".
 -- Loaded with loadfile(...)("lib") it returns the bots and helpers instead of running.
 
 local mode = ...
@@ -28,14 +30,36 @@ local C = ns.Combat
 
 local Sim = { ns = ns }
 
+-- Overrides existing Balance numbers from "path.to.key=number,..."; an unknown path is an error,
+-- so a typo can't pass as a sweep result.
+function Sim.Set(spec)
+  for path, value in spec:gmatch("([^=,%s]+)=([^,%s]+)") do
+    local t, key = ns.Balance, nil
+    for part in path:gmatch("[^.]+") do
+      if key then t = t[key] end
+      key = part
+      assert(type(t) == "table" and t[key] ~= nil, "no Balance number: " .. path)
+    end
+    assert(type(t[key]) == "number" and tonumber(value), "not a number: " .. path .. "=" .. value)
+    t[key] = tonumber(value)
+  end
+end
+local overrides = os.getenv("DREAMFOLD_SET")
+if overrides then
+  Sim.Set(overrides)
+  write("Balance overrides: " .. overrides .. "\n")
+end
+
 ---------------------------------------------------------------------------
 -- Fights
 ---------------------------------------------------------------------------
 
--- A fight from a real floor: the run's seed, room 2, entered through its first doorway.
-function Sim.Fight(seed, hp)
+-- A fight from a real floor (1 by default): the run's seed, room 2, entered through its first
+-- doorway.
+function Sim.Fight(seed, hp, floorIndex)
   local run = ns.State.NewRun(seed)
   if hp then run.hp = hp end
+  run.floorIndex = floorIndex or run.floorIndex
   local game = ns.State.Load(run)
   game.realFights = true
   return Sim.Enter(game, 2), game
@@ -287,24 +311,38 @@ end
 -- Plays one fight to the end. Returns a result table.
 function Sim.Play(f, botName)
   local startHp = C.Hero(f).hp
-  local group = {}
+  local group, cost = {}, nil
   for _, e in ipairs(C.Living(f, "enemy")) do group[#group + 1] = e.kind end
   table.sort(group)
+  cost = C.GroupCost(group)
+  -- The Frost combo: enemies frozen by Chill and by Frost Nova, and Shatters.
+  local combo = { chill = 0, nova = 0, shatter = 0 }
+  local function send(cmd)
+    local done, events = C.Do(f, cmd)
+    if not done or cmd.op ~= "use" then return end
+    for _, e in ipairs(events) do
+      if e.type == "shatter" then combo.shatter = combo.shatter + 1
+      elseif e.type == "frozen" then
+        local by = cmd.ability == "frostnova" and "nova" or "chill"
+        combo[by] = combo[by] + 1
+      end
+    end
+  end
   while f.phase == "player" and f.round <= 30 do
     if botName == "basic" then
       local cmds, after = Sim.Basic(f)
-      for _, cmd in ipairs(cmds) do C.Do(f, cmd) end
-      if f.phase == "player" then for _, cmd in ipairs(after(f)) do C.Do(f, cmd) end end
+      for _, cmd in ipairs(cmds) do send(cmd) end
+      if f.phase == "player" then for _, cmd in ipairs(after(f)) do send(cmd) end end
     else
       for _, cmd in ipairs(Sim.Commands(f, botName)) do
-        if f.phase == "player" then C.Do(f, cmd) end
+        if f.phase == "player" then send(cmd) end
       end
     end
     if f.phase == "player" then C.Do(f, { op = "end" }) end
   end
   local h = C.Hero(f)
   return { won = f.phase == "won", rounds = f.round, hpLost = startHp - h.hp, maxHp = h.maxHp,
-           unravel = f.unravel and f.unravel.fired or 0, mana = h.mana, group = table.concat(group, "+") }
+           unravel = f.unravel and f.unravel.fired or 0, mana = h.mana, combo = combo, cost = cost, group = table.concat(group, "+") }
 end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
@@ -314,7 +352,10 @@ Sim.band = { 3, 5 } -- the rounds target (D56): normal 3-5, elite 5-7
 function Sim.Report(results, label)
   local n, wins, rounds, lost, unrav, inTarget = #results, 0, {}, 0, 0, 0
   local groups = {}
+  local chill, nova, shatter, shattered = 0, 0, 0, 0
   for _, r in ipairs(results) do
+    chill, nova, shatter = chill + r.combo.chill, nova + r.combo.nova, shatter + r.combo.shatter
+    if r.combo.shatter > 0 then shattered = shattered + 1 end
     if r.won then
       wins = wins + 1
       rounds[#rounds + 1] = r.rounds
@@ -322,7 +363,7 @@ function Sim.Report(results, label)
       if r.rounds >= Sim.band[1] and r.rounds <= Sim.band[2] then inTarget = inTarget + 1 end
     end
     if r.unravel > 0 then unrav = unrav + 1 end
-    local g = groups[r.group] or { n = 0, rounds = 0, lost = 0, wins = 0 }
+    local g = groups[r.group] or { cost = r.cost, n = 0, rounds = 0, lost = 0, wins = 0 }
     groups[r.group] = g
     g.n = g.n + 1
     if r.won then g.wins = g.wins + 1; g.rounds = g.rounds + r.rounds; g.lost = g.lost + r.hpLost / r.maxHp end
@@ -340,12 +381,14 @@ function Sim.Report(results, label)
     write(("  HP lost (wins)  mean %d%% of max\n"):format(pct(lost, wins)))
   end
   write(("  Unraveling      fired in %d%% of fights\n"):format(pct(unrav, n)))
+  write(("  Frost combo     per fight: %.2f Chill freezes, %.2f Nova freezes, %.2f Shatters  (Shatter in %d%% of fights)\n")
+    :format(chill / n, nova / n, shatter / n, pct(shattered, n)))
   local names = {}
   for k in pairs(groups) do names[#names + 1] = k end
   table.sort(names)
   for _, k in ipairs(names) do
     local g = groups[k]
-    write(("    %-26s n=%-3d win %3d%%  rounds %.1f  HP lost %d%%\n"):format(k, g.n, pct(g.wins, g.n),
+    write(("    %-26s cost %d  n=%-3d win %3d%%  rounds %.1f  HP lost %d%%\n"):format(k, g.cost, g.n, pct(g.wins, g.n),
       g.wins > 0 and g.rounds / g.wins or 0, g.wins > 0 and pct(g.lost, g.wins) or 0))
   end
   return { wins = wins, n = n, mean = mean, lost = wins > 0 and lost / wins or 0, inTarget = inTarget }
@@ -354,7 +397,7 @@ end
 function Sim.Batch(n, botName, elite)
   local results = {}
   for i = 1, n do
-    local f = elite and Sim.EliteFight("sim" .. i) or Sim.Fight("sim" .. i)
+    local f = elite and Sim.EliteFight("sim" .. i) or Sim.Fight("sim" .. i, nil, (i - 1) % ns.Balance.run.floorsPerAct + 1)
     results[#results + 1] = Sim.Play(f, botName)
   end
   return results

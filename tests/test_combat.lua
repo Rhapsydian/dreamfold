@@ -171,12 +171,11 @@ end)
 
 -- Chill, Frozen, Shatter (D27) ------------------------------------------------
 
-test("each Chill stack is -1 Move; 3 stacks freeze and clear", function()
+test("each Chill stack is -1 Move; 2 stacks freeze and clear", function()
   local f = fight({ { "brute", 8, 5 } })
   local b = f.units[2]
   eq(C.MoveOf(b), 3)
   C.AddChill(f, b, 1, {}); eq(C.MoveOf(b), 2)
-  C.AddChill(f, b, 1, {}); eq(C.MoveOf(b), 1)
   local ev = {}
   C.AddChill(f, b, 1, ev)
   ok(b.frozen); eq(b.chill, 0); eq(C.MoveOf(b), 0)
@@ -243,16 +242,23 @@ test("Blink: a free tile within 4 and in sight; Instant slot, 15 Mana, cooldown 
   ok(C.Use(f, nil, "blink", { x = 6, y = 6 }))
 end)
 
+test("the hero's own Chill threshold stays at 3", function()
+  local f = fight({ { "brute", 8, 5 } })
+  local h = hero(f)
+  C.AddChill(f, h, 2, {}); ok(not h.frozen); eq(h.chill, 2)
+  C.AddChill(f, h, 1, {}); ok(h.frozen)
+end)
+
 -- Resolve (D53) ------------------------------------------------------------
 
-test("Resolve: an elite freezes at 4 Chill, then 5; Nova gives it +2 Chill", function()
+test("Resolve: an elite freezes at 3 Chill, then 4; Nova gives it +2 Chill", function()
   local f = fight({ { "brute", 4, 5, "elite" } })
   local e = f.units[2]
-  eq(C.FreezeAt(e), 4)
+  eq(C.FreezeAt(e), 3)
   C.Use(f, nil, "frostnova")
   ok(not e.frozen); eq(e.chill, 2)
-  C.AddChill(f, e, 2, {})
-  ok(e.frozen); eq(C.FreezeAt(e), 5, "each freeze adds a pip")
+  C.AddChill(f, e, 1, {})
+  ok(e.frozen); eq(C.FreezeAt(e), 4, "each freeze adds a pip")
 end)
 
 -- Damage, death, the end of a fight -------------------------------------------

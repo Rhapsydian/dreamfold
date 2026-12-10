@@ -38,7 +38,7 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
   GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8)
   local desc = L.abilityDesc[id]
-  if id == "frostbolt" then desc = desc:format(bal.damage, bal.chill)
+  if id == "frostbolt" then desc = desc:format(bal.damage, bal.chill, ns.Balance.freezeAt)
   elseif id == "icelance" then desc = desc:format(bal.damage, bal.shatter)
   elseif id == "frostnova" then desc = desc:format(bal.damage, ns.Balance.novaResolveChill)
   elseif id == "blink" then desc = desc:format(bal.range) end

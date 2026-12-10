@@ -430,10 +430,10 @@ local function raisedCount(f)
   return n
 end
 
-test("the Necromancer is an elite: Resolve 4 to freeze, from its type", function()
+test("the Necromancer is an elite: Resolve 3 to freeze, from its type", function()
   local f = fight({ { "necromancer", 10, 5 } }, { kind = "elite", corpses = {} })
   eq(f.units[2].tier, "elite")
-  eq(C.FreezeAt(f.units[2]), 4)
+  eq(C.FreezeAt(f.units[2]), 3)
 end)
 
 test("it marks the free corpse nearest you a round ahead; a skeleton rises there", function()

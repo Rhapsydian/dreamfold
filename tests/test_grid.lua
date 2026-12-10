@@ -142,7 +142,9 @@ test("enemy portraits use verified Vault displays", function()
   GR.Follow(true)
   ok(GR.unitsShown >= 3, "player plus 2-4 enemies")
   local allowed = {}
-  for _, id in ipairs(ns.CreatureData["creature.vault.stub"]) do allowed[id] = true end
+  for key, ids in pairs(ns.CreatureData) do
+    if key:find("^creature%.vault%.") then for _, id in ipairs(ids) do allowed[id] = true end end
+  end
   for i = 2, GR.unitsShown do
     ok(allowed[GR.units[i].portrait._portrait], "display from the registry")
     eq(GR.units[i].ring._color[1] > GR.units[i].ring._color[2], true, "red ring")

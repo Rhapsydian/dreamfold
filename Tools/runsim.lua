@@ -185,14 +185,14 @@ end
 
 -- The run-level targets (D108, session 10; replaces D94's Basic band and D96's floor),
 -- checked on the required path at 0% ration drops. Reading intents is the skill (D105):
--- a player who never reads should clear sometimes, one who reads every other turn reliably.
+-- one who reads every other turn should clear reliably. Blind is a check that not reading is
+-- punished, so it has a ceiling and no floor (D112): the game isn't tuned to let it through.
 -- Basic is a report line only.
 function Run.Targets(blind, decent, good)
   local checks = {}
   local function check(name, pass) checks[#checks + 1] = { name = name, pass = pass } end
   if blind then
-    local rate = blind.door / blind.n
-    check("Blind bot reaches the boss door 15-35%", rate >= 0.15 and rate <= 0.35)
+    check("Blind bot reaches the boss door at most 35% (not reading is punished)", blind.door / blind.n <= 0.35)
   end
   if decent then
     check("Decent bot reaches the boss door 90%+", decent.door / decent.n >= 0.90)

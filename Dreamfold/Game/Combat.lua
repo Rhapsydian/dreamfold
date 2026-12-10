@@ -160,7 +160,7 @@ end
 function Combat.FreezeAt(u)
   local r = B().resolve[u.tier]
   if r then return r + (u.resolveAdd or 0) end
-  return B().freezeAt
+  return u.side == "friend" and B().heroFreezeAt or B().freezeAt
 end
 
 -- Will a Frozen unit thaw before the coming enemy phase acts (frozen in an earlier round)?
@@ -512,6 +512,42 @@ function Combat.Preview(fight, cmd)
     end
   end
   return true, p
+end
+
+-- Fewest Actions to kill one enemy of this type at full HP (session 10): Frostbolts, with a
+-- Shatter whenever it's Frozen. Frost is the only spec so far, so it's the yardstick.
+function Combat.KillCost(kind)
+  local ab = B().abilities
+  local u = { side = "enemy", tier = ns.Monsters[kind].tier, chill = 0, resolveAdd = 0 }
+  local hp, actions, frozen = B().monsters[kind].hp, 0, false
+  local shatter = ab.icelance.damage * ab.icelance.shatter
+  while hp > 0 do
+    actions = actions + 1
+    if frozen and shatter > ab.frostbolt.damage then
+      hp, frozen = hp - shatter, false
+    else
+      hp, u.chill = hp - ab.frostbolt.damage, u.chill + ab.frostbolt.chill
+      if u.chill >= Combat.FreezeAt(u) then
+        frozen, u.chill, u.resolveAdd = true, 0, u.resolveAdd + 1
+      end
+    end
+  end
+  return actions
+end
+
+-- A group's cost in Actions: its enemies' kill costs, plus the Actions a Warden's shield eats
+-- when it has no Caster to guard. Enemies raised or summoned mid-fight aren't counted.
+function Combat.GroupCost(group)
+  local cost, casters, others, guards = 0, 0, 0, 0
+  for _, kind in ipairs(group) do
+    local m = ns.Monsters[kind]
+    cost = cost + Combat.KillCost(kind)
+    if m.guard then guards = guards + 1
+    elseif m.archetype == "caster" then casters = casters + 1
+    else others = others + 1 end
+  end
+  if casters == 0 and others > 0 then cost = cost + guards * B().encounters.guardMelee end
+  return cost
 end
 
 -- Each fight has its own seed, from the run seed, floor and room (§11.3).

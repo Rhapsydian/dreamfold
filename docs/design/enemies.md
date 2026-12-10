@@ -19,7 +19,7 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - **1 biome mechanic**;
   - **1–2 elites**;
   - **1 boss**.
-- **Scaling** (D33): each type has **ranks I, II and III**, one per act, and each rank adds one new trick that can be telegraphed. Stats grow about 25% per act. Fights mix more types as the run goes on.
+- **Scaling** (D33): each type has **ranks I, II and III**, one per act, and each rank adds one new trick that can be telegraphed. Damage grows about 25% per act; HP grows only as fast as the hero's damage (D110). Fights mix more types as the run goes on.
 - **Elites:**
   - handcrafted per biome, fighting one rank above the current act;
   - **in act 3 they cap at rank III** (D62). Their edge becomes **+1 helper and +1 Resolve pip**, so no rank IV is needed;
@@ -51,7 +51,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 
 - **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 16 HP / 12 damage, Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. Session 09 built the other three at rank I (D97, D98, D101) and tuned the Warden with runsim.
 - **A normal act 1 fight** (2–3 enemies) takes about 4–5 hits to clear and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
-- **Each act adds about 25%** to HP and damage, plus the next rank's trick.
+- **Each act adds about 25% to damage**, plus the next rank's trick. **HP keeps pace with the hero's damage**, so turns to kill stays on target (D110). Real numbers wait for equipment and player growth.
 - **2×2 units** path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. Boss rooms are built with corridors at least 2 tiles wide (D66).
 - **Echoes and the Fallen Delver** use the same single `Game/` judgement as every other enemy. When an Echo copies one of your abilities, its intent shows *your* ability's icon (D66).
 
@@ -65,6 +65,8 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Pack Tactics:** +1 damage for each other Swarmer next to you | **Rally:** when one dies, the rest gain +1 Move next turn |
 | **Warden** | Guards a room or objective and won't chase past it | **Bulwark:** allies next to it take 3 less damage | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
 | **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your movement ability | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |
+
+**Possible later: Warden variety** (the user's idea, session 10; not scheduled). At rank I the Warden mostly delays the kill on the ally it shields, which is fine for act 1. Later tiers could still shield but fight differently: a **ranged attack**, or **Skirmisher-style movement** (hit, then step back). These could replace or sit beside Bulwark and Taunting Roar above; decide when rank II is built.
 
 ## Vault of Echoes (act 1 · Memories)
 

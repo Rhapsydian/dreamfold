@@ -15,24 +15,27 @@ ns.Monsters = {
   necromancer = { id = "necromancer", archetype = "caster", raise = true, tier = "elite" },
 }
 
--- Group compositions for path fights (combat.md: normal fights hold 2-3 enemies; Swarmers
--- come in packs). A room uses at most as many as it has spots (MapGen gives 2-4).
+-- Group compositions for path fights: handpicked, 3 enemies as the norm (D106) with a few
+-- strong pairs. Each floor draws from the groups whose cost in Actions fits its budget
+-- (State:Groups, Balance.encounters). tests/test_encounters.lua fails if one fits no floor.
 ns.Encounters = {
   normal = {
-    { "brute", "caster" },
-    { "brute", "swarmer", "swarmer" },
-    { "caster", "swarmer", "swarmer" },
-    { "brute", "caster", "swarmer" },
+    -- 3-4 Actions
     { "swarmer", "swarmer", "swarmer" },
-    { "skirmisher", "caster" },
-    { "skirmisher", "brute" },
+    { "caster", "swarmer", "swarmer" },
     { "skirmisher", "swarmer", "swarmer" },
-    { "warden", "caster" },
-    { "warden", "caster", "swarmer" },
-    { "warden", "skirmisher" },
-    { "echo", "brute" },
     { "echo", "swarmer", "swarmer" },
-    { "echo", "skirmisher" },
+    { "brute", "swarmer" },
+    { "skirmisher", "caster" },
+    -- 5 Actions
+    { "brute", "swarmer", "swarmer" },
+    { "caster", "skirmisher", "swarmer" },
+    { "caster", "caster", "swarmer" },
+    { "echo", "skirmisher", "swarmer" },
+    { "echo", "caster", "swarmer" },
+    { "brute", "caster" },
+    { "brute", "echo" },
+    { "warden", "caster" },
   },
   -- Elite fights (D107): side-room elites on floors 1-2, the gatekeeper on floor 3.
   elite = {
