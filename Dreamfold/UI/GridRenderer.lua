@@ -521,10 +521,11 @@ GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink'
 GR.WASH.vanish     = { 0.9, 0.15, 0.15, 0.42 } -- the 2x2 spot where his Vanish lands
 GR.WASH.vanishZone = { 0.9, 0.15, 0.15, 0.22 } -- the rest of what it strikes
 GR.WASH.guest      = { 0.75, 0.45, 0.9, 0.4 }  -- a dinner guest arrives here
-GR.WASH.chime      = { 1, 0.8, 0.2, 0.28 }     -- a row or column the midnight chimes will strike
+GR.WASH.chime      = { 1, 0.8, 0.2, 0.34 }     -- the middle of a lane the midnight chimes will strike
+GR.WASH.chimeZone  = { 1, 0.8, 0.2, 0.22 }     -- the rest of the lane; the bells run down its middle
 GR.MARK_ICON.vanish, GR.MARK_ICON.guest, GR.MARK_ICON.chime = "intent.vanish", "mark.guest", "mark.chime"
 local PRIORITY = { "flash", "target", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "vanish", "guest",
-                   "boltZone", "vanishZone", "chime", "echo", "ends", "threat", "corpse", "reach" }
+                   "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "threat", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -561,7 +562,7 @@ end
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
-              corpse = fight.corpses or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {} }
+              corpse = fight.corpses or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -612,7 +613,12 @@ function GR.FightMarks(fight)
     end
   end
   if fight.chimes then
-    for _, t in ipairs(GR.ChimeTiles(fight, fight.chimes)) do m.chime[key(t.x, t.y)] = true end
+    for _, t in ipairs(GR.ChimeTiles(fight, fight.chimes)) do
+      m.chimeZone[key(t.x, t.y)] = true
+      for _, l in ipairs(fight.chimes) do
+        if l.at == (l.axis == "row" and t.y or t.x) then m.chime[key(t.x, t.y)] = true end
+      end
+    end
   end
   local p = fight.unravel and fight.unravel.pending
   if p and p.kind == "collapse" then
@@ -640,7 +646,7 @@ function GR.DrawFightCell(c, x, y)
       -- targets keep the icon of whatever will hit that tile.
       local blink = kind == "target" and ns.Abilities[ns.Fight.targeting].target == "tile"
       if blink and m.vanishZone[k] then icon = "intent.vanish"
-      elseif (blink or kind == "vanishZone") and m.chime[k] then icon = "mark.chime" end
+      elseif (blink or kind == "vanishZone") and m.chimeZone[k] then icon = "mark.chime" end
       if icon then c.mark:SetTexture(ns.Assets.Get(icon)); c.mark:Show() else c.mark:Hide() end
       c.markKind = kind
       return

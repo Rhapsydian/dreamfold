@@ -17,7 +17,8 @@
 -- unit.phase       1, 2 or 3
 -- unit.vanishNext  his next ordinary turn is a Vanish
 -- unit.lock        { vanish = {x, y} } | { phase = 2, guests = { {kind, x, y}... } } | { phase = 3 }
--- fight.chimes     this round's marked lanes: { { axis = "row"|"col", at = y or x }... }
+-- fight.chimes     this round's marked lanes: { { axis = "row"|"col", at = y or x, half = n }... }; a lane
+--                  also covers n rows or columns either side of `at` (nil = 0)
 -- Random picks use the fight's own RNG, so fights still replay from seed + commands.
 
 local ADDON, ns = ...
@@ -114,7 +115,8 @@ function Boss.Announce(fight, e, events)
   end
 end
 
--- Marks this round's chimes: one lane through the hero, the rest anywhere else.
+-- Marks this round's chimes: one lane through the hero, the rest anywhere else except beside
+-- it: a parallel lane leaves at least one row or column clear between them, so there's a way out.
 function Boss.OnPlayerPhase(fight, events)
   fight.chimes = nil
   local e, h = Boss.Find(fight), Combat.Hero(fight)
@@ -124,10 +126,13 @@ function Boss.OnPlayerPhase(fight, events)
   local onRow = r:chance(0.5)
   local first = onRow and { axis = "row", at = h.y } or { axis = "col", at = h.x }
   local lanes, others = { first }, {}
-  for y = a.y, a.y + a.h - 1 do if y ~= h.y then others[#others + 1] = { axis = "row", at = y } end end
-  for x = a.x, a.x + a.w - 1 do if x ~= h.x then others[#others + 1] = { axis = "col", at = x } end end
+  local gap = stats(e).chime.width -- centres at least this far apart, plus one
+  local function clear(axis, at) return axis ~= first.axis or math.abs(at - first.at) > gap end
+  for y = a.y, a.y + a.h - 1 do if clear("row", y) then others[#others + 1] = { axis = "row", at = y } end end
+  for x = a.x, a.x + a.w - 1 do if clear("col", x) then others[#others + 1] = { axis = "col", at = x } end end
   r:shuffle(others)
   for i = 2, stats(e).chime.lanes do lanes[i] = others[i - 1] end
+  for _, l in ipairs(lanes) do l.half = (stats(e).chime.width - 1) / 2 end
   fight.rng = r:state()
   fight.chimes = lanes
   events[#events + 1] = { type = "chimeMark", lanes = lanes }
@@ -136,7 +141,7 @@ end
 -- Will this round's chimes strike (x, y)?
 function Boss.ChimeHits(fight, x, y)
   for _, l in ipairs(fight.chimes or {}) do
-    if (l.axis == "row" and l.at == y) or (l.axis == "col" and l.at == x) then return true end
+    if math.abs(l.at - (l.axis == "row" and y or x)) <= (l.half or 0) then return true end
   end
   return false
 end

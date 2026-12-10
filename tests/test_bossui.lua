@@ -171,6 +171,10 @@ test("phase 3's lanes are marked, and hovering one names the chimes", function()
   f.chimes = { { axis = "row", at = h.y }, { axis = "col", at = f.arena.x + 5 } }
   ns.AI.Refresh(f, {}); ns.FightHover.Invalidate(); ns.GridRenderer.Refresh()
   eq(count(ns.GridRenderer.FightMarks(f).chime), 13 + 9 - 1)
+  for _, l in ipairs(f.chimes) do l.half = 1 end -- 3 wide: bells down the middle, the band washed
+  local m = ns.GridRenderer.FightMarks(f)
+  eq(count(m.chime), 13 + 9 - 1); eq(count(m.chimeZone), 3 * 13 + 3 * 9 - 9)
+  for _, l in ipairs(f.chimes) do l.half = nil end
   local d = ns.FightHover.Danger({ op = "move", x = h.x - 1, y = h.y })
   eq(d.chimes, ns.Balance.monsters.moroes.chime.damage); eq(d.other, 0)
 end)

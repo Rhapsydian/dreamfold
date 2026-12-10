@@ -9,7 +9,7 @@ local C, Boss = ns.Combat, ns.Boss
 -- Fixed numbers, so tuning Data/Balance.lua never breaks these.
 ns.Balance.monsters = {
   moroes = { hp = 90, phaseAt = { [2] = 2 / 3, [3] = 1 / 3 }, damage = 10, move = 3, reach = 1, vanish = { damage = 15 },
-             chime = { damage = 10, lanes = 2 }, guests = { "guest", "guestCaster" } },
+             chime = { damage = 10, lanes = 2, width = 1 }, guests = { "guest", "guestCaster" } },
   guest = { hp = 8, damage = 4, move = 4, reach = 1 },
   guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
 }
@@ -242,7 +242,9 @@ test("chimes hit you and the guests once each, never him", function()
   ok(find(events, "chime")); eq(f.chimes, nil)
 end)
 
-test("from anywhere, some tile within 4 steps is safe from that round's marks", function()
+for _, width in ipairs({ 1, 3 }) do
+test(("from anywhere, some tile within 4 steps is safe from that round's marks (lanes %d wide)"):format(width), function()
+  ns.Balance.monsters.moroes.chime.width = width
   local marked = 0
   for seed = 1, 60 do
     local f = inPhase(3, { seed = seed, hp = 100000 })
@@ -262,7 +264,9 @@ test("from anywhere, some tile within 4 steps is safe from that round's marks", 
     end
   end
   ok(marked > 100, "Vanish and chimes were marked together")
+  ns.Balance.monsters.moroes.chime.width = 1
 end)
+end
 
 test("what his intent shows is what he does, in every phase", function()
   for seed = 1, 15 do
@@ -316,4 +320,20 @@ test("phaseAt sets the HP where each phase begins", function()
   eq(Boss.PhaseHp(m, 2), 60); eq(Boss.PhaseHp(m, 3), 30)
   m.hp = 61; eq(Boss.PhaseDue(m), false)
   m.hp = 60; eq(Boss.PhaseDue(m), true)
+end)
+
+test("3-wide lanes cover a band, and a parallel lane leaves a clear line between", function()
+  ns.Balance.monsters.moroes.chime.width = 3
+  local f = inPhase(3, { seed = 5 })
+  for _ = 1, 12 do
+    local h, a, b = C.Hero(f), f.chimes[1], f.chimes[2]
+    eq(a.half, 1)
+    local hx, hy = h.x, h.y
+    ok(Boss.ChimeHits(f, hx, hy))
+    if a.axis == "row" then ok(Boss.ChimeHits(f, 13 - hx + 1, hy + (hy > 1 and -1 or 1)) or b.axis == "col", "a row band")
+    else ok(Boss.ChimeHits(f, hx + (hx > 1 and -1 or 1), 9 - hy + 1) or b.axis == "row", "a column band") end
+    if a.axis == b.axis then ok(math.abs(a.at - b.at) > 3, "a clear line between") end
+    endTurn(f)
+  end
+  ns.Balance.monsters.moroes.chime.width = 1
 end)
