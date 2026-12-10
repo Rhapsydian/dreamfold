@@ -52,7 +52,7 @@ ns.Balance = {
   -- hits are about 20% / 15% / 7% of the hero's HP. The Brute dies to 2 Frostbolts and a
   -- Shatter but takes 4 plain Frostbolts, so the combo pays off on it (D113).
   monsters = {
-    brute   = { hp = 28, damage = 12, move = 3, reach = 1 }, -- 16 -> 28 (D113)
+    brute   = { hp = 27, damage = 12, move = 3, reach = 1 }, -- Nova + Shatter + Frostbolt is exactly 27 (D117)
     caster  = { hp = 16, damage = 9,  move = 3, range = 6 },
     swarmer = { hp = 8,  damage = 4,  move = 4, reach = 1 },
     -- retreat: tiles it steps back after a hit (less Chill; none while Frozen), session 09.

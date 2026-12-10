@@ -23,6 +23,19 @@ test("a kill cost counts the Shatter, at the enemy's own freeze threshold", func
   eq(C.KillCost("necromancer"), 4, "freezes at 3: 8 + 8 + 8 + Shatter")
 end)
 
+test("Frost Nova, Shatter, Frostbolt kills a Brute exactly; plain Frostbolts take 4 (D117)", function()
+  local f = C.New({ arena = { x = 1, y = 1, w = 12, h = 9 }, seed = 1,
+    heroes = { { spec = "frost", x = 5, y = 5 } }, enemies = { { kind = "brute", x = 6, y = 5 } } })
+  ok(C.Do(f, { op = "use", ability = "frostnova" }))
+  ok(C.Do(f, { op = "end" }))
+  ok(C.Do(f, { op = "use", ability = "icelance", target = 2 }))
+  eq(f.units[2].hp, B.abilities.frostbolt.damage, "exactly one Frostbolt left")
+  ok(C.Do(f, { op = "end" }))
+  ok(C.Do(f, { op = "use", ability = "frostbolt", target = 2 }))
+  eq(f.phase, "won")
+  eq(math.ceil(B.monsters.brute.hp / B.abilities.frostbolt.damage), 4)
+end)
+
 test("a Warden guarding a melee enemy costs 1 more; guarding a Caster doesn't", function()
   eq(C.GroupCost({ "warden", "caster" }), 5)
   eq(C.GroupCost({ "warden", "skirmisher" }), 6)

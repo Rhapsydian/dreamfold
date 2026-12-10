@@ -42,14 +42,14 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 
 | Type | Act 1 HP (main hits) | Hit (% of your HP) | Move |
 |---|---|---|---|
-| Brute | 3 with a Shatter, 4 without (28 HP, D113) | ~20% (D83) | 3 |
+| Brute | 3 with a Shatter, 4 without (27 HP, D117) | ~20% (D83) | 3 |
 | Skirmisher | 2 | ~8% (5, D97) | 4 |
 | Caster | 2 | ~15% (bolt, D83) | 3 |
 | Swarmer | 1 | ~7% (D83) | 4 |
 | Warden | 3 (24 HP, D98) | ~10% (6) + a 6 shield on its ally | 2 |
 | Echo | 2 | 50% of your last Action, plus its frost effect on you (D101) | 3 |
 
-- **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 28 HP / 12 damage (16 HP until D113), Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. Session 09 built the other three at rank I (D97, D98, D101) and tuned the Warden with runsim.
+- **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 27 HP / 12 damage (16 HP until D113, 28 until D117), Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. Session 09 built the other three at rank I (D97, D98, D101) and tuned the Warden with runsim.
 - **A normal act 1 fight** (usually 3 enemies) takes 3–5 Actions to clear, by floor (D111), and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
 - **Each act adds about 25% to damage**, plus the next rank's trick. **HP keeps pace with the hero's damage**, so turns to kill stays on target (D110). Real numbers wait for equipment and player growth.
 - **2×2 units** path only where all 4 tiles are passable, and distance is counted from the nearest tile they occupy. Boss rooms are built with corridors at least 2 tiles wide (D66).
