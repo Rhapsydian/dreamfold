@@ -80,7 +80,7 @@ function Fight.Report(fight, events)
     elseif t == "frozen" then UI.Log(L.logFrozen:format(name(e.unit)))
     elseif t == "shield" then UI.Log(L.logShield:format(name(e.source), name(e.unit), e.amount))
     elseif t == "shieldLost" then UI.Log(L.logShieldLost:format(name(e.unit)))
-    elseif t == "death" and fight.units[e.unit].side == "enemy" then UI.Log(L.logDies:format(name(e.unit)))
+    elseif t == "death" and fight.units[e.unit].side == "enemy" then UI.Log((e.crumble and L.logCrumbles or L.logDies):format(name(e.unit)))
     elseif t == "bolt" and not e.hit then
       UI.Log(L.logBoltMiss:format(name(e.unit)))
     elseif t == "surprised" then UI.Log(L.logSurprised)

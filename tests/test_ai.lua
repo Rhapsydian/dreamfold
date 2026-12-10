@@ -171,7 +171,7 @@ test("Preview shows hits, kills and intent changes without touching the fight", 
   local f = fight({ { "swarmer", 8, 5 }, { "brute", 7, 5 } })
   local okP, p = C.Preview(f, { op = "use", ability = "frostbolt", target = 2 })
   ok(okP); ok(p.kills[2]); eq(p.damage[2], 8)
-  ok(not f.units[2].dead); eq(hero(f).mana, 100)
+  ok(not f.units[2].dead); eq(hero(f).action, false)
   okP, p = C.Preview(f, { op = "use", ability = "frostbolt", target = 3 })
   ok(p.intents[3], "the Brute's intent changes"); eq(p.fight.units[3].intent.kind, "move")
   local okBad, why = C.Preview(f, { op = "use", ability = "icelance", target = 99 })

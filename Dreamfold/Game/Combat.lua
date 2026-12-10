@@ -21,7 +21,7 @@
 -- unit = {
 --   id, side = "friend" | "enemy", kind (spec id or monster id), tier "normal"|"elite"|"boss"
 --   x, y, hp, maxHp, ceiling (D54), armor, dead
---   friends: mana, maxMana, cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
+--   friends: mana, maxMana (nil for a spec with no resource, D114), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua)
 -- }
@@ -202,6 +202,20 @@ local function checkEnd(fight, events)
 end
 Combat.CheckEnd = checkEnd
 
+-- Summoned enemies fall with the real ones (D115): a Necromancer's skeletons when it dies, and
+-- every summoned enemy once no real one is left. So a fight is over when its real enemies are,
+-- and the Unraveling's echoes can't keep a won fight going.
+local function crumble(fight, dead, events)
+  local real = false
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do real = real or not e.summoned end
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do
+    if e.summoned and (not real or e.raisedBy == dead.id) then
+      e.hp, e.dead, e.frozen, e.intent = 0, true, false, nil
+      events[#events + 1] = { type = "death", unit = e.id, crumble = true }
+    end
+  end
+end
+
 -- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log.
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead then return 0 end
@@ -226,6 +240,7 @@ function Combat.Damage(fight, u, amount, events, opts)
         events[#events + 1] = { type = "shieldLost", unit = o.id }
       end
     end
+    if u.side == "enemy" and not u.summoned then crumble(fight, u, events) end
     checkEnd(fight, events)
   end
   return dealt
@@ -393,7 +408,7 @@ function Combat.Ready(fight, uid, id)
   if not ab or not bal then return false, "ability" end
   if u[ab.slot] then return false, "slot" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
-  if u.mana < (bal.cost or 0) then return false, "mana" end
+  if u.mana and u.mana < (bal.cost or 0) then return false, "mana" end
   if (u.moveLeft or 0) < (bal.moveCost or 0) then return false, "move" end -- D86
   return true
 end
@@ -464,7 +479,7 @@ function Combat.Use(fight, uid, id, target)
   if not okUse then return false, why end
   local u = uid and fight.units[uid] or Combat.Hero(fight)
   local ab, bal = ns.Abilities[id], B().abilities[id]
-  u.mana = u.mana - (bal.cost or 0)
+  if u.mana then u.mana = u.mana - (bal.cost or 0) end
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   u[ab.slot] = true
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it

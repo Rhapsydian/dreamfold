@@ -8,7 +8,7 @@ ns.Turn = Turn
 
 local Combat = ns.Combat
 
--- Resets every friendly unit's slots; from round 2 on, regen Mana and tick cooldowns.
+-- Resets every friendly unit's slots; from round 2 on, regen Mana (if the spec has it) and tick cooldowns.
 function Turn.StartPlayerPhase(fight, events)
   fight.phase = "player"
   Combat.ExpireShields(fight, "friend", events)
@@ -17,7 +17,7 @@ function Turn.StartPlayerPhase(fight, events)
     u.action, u.instant, u.undo = false, false, nil
     if fight.round > 1 then
       local stats = ns.Balance.heroes[u.kind]
-      u.mana = math.min(u.maxMana, u.mana + (stats and stats.regen or 0))
+      if u.mana then u.mana = math.min(u.maxMana, u.mana + (stats and stats.regen or 0)) end
       for id, n in pairs(u.cd) do
         u.cd[id] = n > 1 and n - 1 or nil
       end

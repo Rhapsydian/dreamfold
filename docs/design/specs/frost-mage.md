@@ -12,39 +12,35 @@ Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gi
 
 - **Every frost hit adds a Chill stack** to the enemy, shown on its token.
 - **Each Chill stack is −1 Move** for that enemy.
-- **At 3 stacks the enemy becomes Frozen** and its stacks clear.
+- **At 2 stacks (D113) the enemy becomes Frozen** and its stacks clear.
 - **Frozen means rooted, not stunned,** as in WoW. A Frozen enemy can't move, but it still attacks or casts if you're in range. It lasts through your next turn and thaws as the following enemy phase begins (D100), so a freeze is always followed by a Shatter window.
 - **Frost Nova freezes instantly,** whatever the stack count.
 - **Ice Lance against a Frozen target Shatters:** it deals ×4 damage and consumes Frozen.
 - **Fingers of Frost** is a talent (T3) that speeds this up.
-- **Elites and bosses resist through Resolve** ([combat.md](../combat.md#resolve-crowd-control-on-elites-and-bosses-d53), D53): an elite needs 4 Chill to freeze and a boss 5, and each freeze raises that by 1 for the rest of the fight. Frost Nova adds 2 Chill to them instead of freezing outright (a call made while writing this up). A Frozen boss is rooted but still acts within reach, which is Frost's Shatter window.
+- **Elites and bosses resist through Resolve** ([combat.md](../combat.md#resolve-crowd-control-on-elites-and-bosses-d53), D53): an elite needs 3 Chill to freeze and a boss 4 (D113), and each freeze raises that by 1 for the rest of the fight. Frost Nova adds 2 Chill to them instead of freezing outright (a call made while writing this up). A Frozen boss is rooted but still acts within reach, which is Frost's Shatter window.
 
-## Resource: Mana (D28)
+## No resource (D114)
 
-- A **fight budget with slow regen:** 100 Mana, +5 per turn, refilled at the start of each fight (D20).
-- **Frostbolt is cheap,** so there's always something worth doing.
-- **Evocation** (a T2 learn option) refills a lot of mana over a 2-turn channel.
-- The resources tell the specs apart:
-  - **Rage** builds up during the fight.
-  - **Energy** refills every turn.
-  - **Mana** is a slowly refilling budget.
+- **Frost has no Mana.** What limits it is the Action and Instant slots, cooldowns, and the 2 Move a Frostbolt costs (D86).
+- **Mana stays in the engine** for a spec that's built around managing it, most likely Arcane Mage. Rage (builds up in the fight) and Energy (refills every turn) still tell other specs apart.
+- **Talents below that need a new effect or cost before they're built:** Cone of Cold and Ice Barrier (their Mana costs), Evocation (only refills Mana), and Icy Veins ("Frost spells cost half").
 
 ## Stats (placeholders)
 
-| HP | Mana | Regen | Move |
-|---|---|---|---|
-| 60 | 100 | +5 per turn | 4 (the same for every spec) |
+| HP | Move |
+|---|---|
+| 60 | 4 (the same for every spec) |
 
 ## Starting kit (D29)
 
 Every spec starts with **4 abilities: 3 core and 1 movement.**
 
-| Ability | Slot | Mana | Effect |
-|---|---|---|---|
-| **Frostbolt** | Action | 10 | Range 6, 8 damage, +1 Chill |
-| **Ice Lance** | Action | 8 | Range 6, 4 damage. Against Frozen: **Shatter** for ×4 (16 damage), consumes Frozen |
-| **Frost Nova** | Action | 20 | Freezes all adjacent enemies, 3 damage, cooldown 4 turns |
-| **Blink** | Instant | 15 | Teleport up to 4 tiles, cooldown 3 turns |
+| Ability | Slot | Effect |
+|---|---|---|
+| **Frostbolt** | Action | Costs 2 Move. Range 6, 8 damage, +1 Chill |
+| **Ice Lance** | Action | Range 6, 4 damage. Against Frozen: **Shatter** for ×4 (16 damage), consumes Frozen |
+| **Frost Nova** | Action | Freezes all adjacent enemies, 3 damage, cooldown 4 turns |
+| **Blink** | Instant | Teleport up to 4 tiles, cooldown 3 turns |
 
 ## Talent tree (D30)
 
@@ -95,6 +91,8 @@ T6 shows **2 upgrades for the capstone you took, plus 1 shared option.**
 The mastery tier is the one designed exception to the "no talent requires a talent from another tier" rule. Frost has **22 talents**: 5 tiers × 3, plus 7 in the mastery tier.
 
 ## Example fight (act 1, floor 2)
+
+*Written before Frost lost its Mana (D114) and Chill's threshold dropped to 2 (D113). Kept as the record of how the tuning target was found.*
 
 The hero enters at 48/60 HP. There are four enemies:
 - a **Brute** with 30 HP, melee 9, 5 tiles away;

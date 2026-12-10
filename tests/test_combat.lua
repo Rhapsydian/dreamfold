@@ -32,11 +32,11 @@ end
 
 -- Starting state -------------------------------------------------------------
 
-test("a new fight: round 1, your phase, full Mana, fresh slots, a ceiling at your HP", function()
+test("a new fight: round 1, your phase, no Mana for Frost, fresh slots, a ceiling at your HP", function()
   local f = fight({ { "brute", 9, 5 } }, { hp = 48 })
   local h = hero(f)
   eq(f.round, 1); eq(f.phase, "player")
-  eq(h.mana, 100); eq(h.moveLeft, 4); eq(h.action, false); eq(h.instant, false)
+  eq(h.mana, nil); eq(h.moveLeft, 4); eq(h.action, false); eq(h.instant, false)
   eq(h.hp, 48); eq(h.maxHp, 60); eq(h.ceiling, 48)
 end)
 
@@ -97,12 +97,12 @@ end)
 
 -- Slots, Mana, range and sight ----------------------------------------------
 
-test("Frostbolt: 8 damage, +1 Chill, 10 Mana, and the Action slot is spent", function()
+test("Frostbolt: 8 damage, +1 Chill, and the Action slot is spent", function()
   local f = fight({ { "brute", 8, 5 } })
   local okUse, ev = C.Use(f, nil, "frostbolt", 2)
   ok(okUse)
   local b = f.units[2]
-  eq(b.hp, 16); eq(b.chill, 1); eq(hero(f).mana, 90)
+  eq(b.hp, 16); eq(b.chill, 1)
   ok(has(ev, "damage") and has(ev, "chill"))
   local again, why = C.Use(f, nil, "icelance", 2)
   ok(not again); eq(why, "slot")
@@ -118,12 +118,21 @@ test("range and line of sight gate targeted abilities", function()
   ok(not okUse); eq(why, "los")
 end)
 
-test("not enough Mana refuses the ability", function()
+-- Frost has no resource (D114); the engine keeps Mana for specs that set it.
+local function withMana(fn)
+  local hs, ab = ns.Balance.heroes.frost, ns.Balance.abilities
+  hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost = 100, 5, 10, 20
+  local okRun, err = pcall(fn)
+  hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost = nil, nil, nil, nil
+  if not okRun then error(err, 0) end
+end
+
+test("a spec with Mana: not enough refuses the ability", function() withMana(function()
   local f = fight({ { "brute", 8, 5 } })
   hero(f).mana = 9
   local okUse, why = C.Use(f, nil, "frostbolt", 2)
   ok(not okUse); eq(why, "mana")
-end)
+end) end)
 
 -- Cast-time Move cost (D86) ----------------------------------------------------
 
@@ -160,14 +169,14 @@ test("a cast locks in the steps before it, and its Move cost can't be undone", f
   eq(hero(f).moveLeft, 0)
 end)
 
-test("Mana regenerates 5 a round, capped at the maximum", function()
+test("a spec with Mana regenerates it each round, capped at the maximum", function() withMana(function()
   local f = fight({ { "brute", 11, 9 } })
   C.Use(f, nil, "frostnova") -- nothing adjacent; still costs 20
   eq(hero(f).mana, 80)
   Turn.EndTurn(f); eq(hero(f).mana, 85)
   hero(f).mana = 98
   Turn.EndTurn(f); eq(hero(f).mana, 100)
-end)
+end) end)
 
 -- Chill, Frozen, Shatter (D27) ------------------------------------------------
 
@@ -226,7 +235,7 @@ test("Frost Nova freezes adjacent enemies, 3 damage, cooldown 4 turns", function
   ok(C.Use(f, nil, "frostnova"), "usable again in round 5")
 end)
 
-test("Blink: a free tile within 4 and in sight; Instant slot, 15 Mana, cooldown 3", function()
+test("Blink: a free tile within 4 and in sight; Instant slot, cooldown 3", function()
   local f = fight({ { "brute", 7, 5 } })
   local okUse, why = C.Use(f, nil, "blink", { x = 7, y = 5 })
   ok(not okUse); eq(why, "target")
@@ -234,7 +243,7 @@ test("Blink: a free tile within 4 and in sight; Instant slot, 15 Mana, cooldown 
   ok(not okUse); eq(why, "range")
   ok(C.Use(f, nil, "blink", { x = 6, y = 8 }))
   local h = hero(f)
-  eq(h.x, 6); eq(h.y, 8); eq(h.mana, 85); eq(h.instant, true); eq(h.action, false)
+  eq(h.x, 6); eq(h.y, 8); eq(h.instant, true); eq(h.action, false)
   Turn.EndTurn(f); Turn.EndTurn(f)
   okUse, why = C.Use(f, nil, "blink", { x = 6, y = 6 })
   ok(not okUse); eq(why, "cooldown")
@@ -259,6 +268,30 @@ test("Resolve: an elite freezes at 3 Chill, then 4; Nova gives it +2 Chill", fun
   ok(not e.frozen); eq(e.chill, 2)
   C.AddChill(f, e, 1, {})
   ok(e.frozen); eq(C.FreezeAt(e), 4, "each freeze adds a pip")
+end)
+
+-- Summoned enemies fall with the real ones (D115) -----------------------------
+
+test("a Necromancer's skeletons crumble when it dies; other enemies stay", function()
+  local f = fight({ { "brute", 8, 5 }, { "brute", 8, 8 } })
+  local s = C.AddEnemy(f, { kind = "swarmer", x = 6, y = 6, summoned = true, raisedBy = 2 })
+  local echo = C.AddEnemy(f, { kind = "swarmer", x = 6, y = 8, summoned = true })
+  local ev = {}
+  C.Damage(f, f.units[2], 99, ev)
+  ok(s.dead, "its skeleton falls"); ok(not echo.dead, "an echo stays while a real enemy lives")
+  eq(f.phase, "player")
+  local crumbled
+  for _, e in ipairs(ev) do if e.type == "death" and e.crumble then crumbled = e.unit end end
+  eq(crumbled, s.id)
+end)
+
+test("the fight is won once only summoned enemies are left", function()
+  local f = fight({ { "brute", 8, 5 } })
+  local echo = C.AddEnemy(f, { kind = "swarmer", x = 6, y = 8, summoned = true })
+  C.Damage(f, echo, 99, {}); eq(f.phase, "player", "killing an echo decides nothing")
+  echo = C.AddEnemy(f, { kind = "swarmer", x = 6, y = 8, summoned = true })
+  C.Damage(f, f.units[2], 99, {})
+  ok(echo.dead); eq(f.phase, "won")
 end)
 
 -- Damage, death, the end of a fight -------------------------------------------

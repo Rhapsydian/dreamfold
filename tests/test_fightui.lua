@@ -128,7 +128,7 @@ test("clicking an enemy Frostbolts it; a refusal is logged", function()
   e.hp = 20 -- survives the bolt, whatever group this seed draws
   local hp = e.hp
   ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
-  eq(e.hp, hp - 8); eq(ns.Combat.Hero(fight).mana, 90)
+  eq(e.hp, hp - 8); eq(ns.Combat.Hero(fight).action, true)
   ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
   ok(logHas(ns, ns.L.fightRefused.slot))
 end)
@@ -247,7 +247,7 @@ test("Frost Nova: key 3 shows its area, key 3 again casts it", function()
   press("3")
   eq(cellFor(ns.GridRenderer, h.x + 1, h.y + 1).markKind, "area")
   press("3")
-  eq(h.mana, 80)
+  eq(h.action, true)
   local frozen = 0
   for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do if e.frozen then frozen = frozen + 1 end end
   ok(frozen >= 1, "adjacent enemies frozen")
@@ -314,14 +314,13 @@ test("fight keys listen for key-down clicks, as bindings send them (regression)"
   end
 end)
 
-test("YOU shows HP, Mana, the ceiling marker and spent pips", function()
+test("YOU shows HP, no Mana bar for Frost, the ceiling marker and spent pips", function()
   local ns = boot()
   local game, fight = intoFight(ns)
   local you = ns.UI.blocks.you
   local h = ns.Combat.Hero(fight)
-  ok(you.hp:IsShown() and you.mana:IsShown() and you.pips:IsShown())
+  ok(you.hp:IsShown() and you.pips:IsShown()); ok(not you.mana:IsShown(), "Frost has no Mana (D114)")
   eq(you.hp.text:GetText(), ("%d / %d"):format(h.hp, h.maxHp))
-  eq(you.mana.text:GetText(), ("%d / %d"):format(h.mana, h.maxMana))
   eq(you.pipMove:GetText(), "Move " .. h.moveLeft)
   h.ceiling = h.maxHp - 10; h.hp = h.ceiling - 5
   ns.FightPanels.Update()

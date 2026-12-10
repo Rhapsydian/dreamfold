@@ -33,18 +33,19 @@ ns.Balance = {
     rest = 0.40,            -- the rest site's Rest (D40)
   },
 
-  -- Heroes, by spec id
+  -- Heroes, by spec id. A spec that manages a resource sets mana and regen, and its abilities
+  -- a cost; Frost has none (D114): slots and cooldowns are its economy.
   heroes = {
-    frost = { hp = 60, mana = 100, regen = 5 },
+    frost = { hp = 60 },
   },
 
   -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a
   -- cast time, about the WoW cast in seconds; paid in full or not castable (D86). Unset = 0.
   abilities = {
-    frostbolt = { cost = 10, moveCost = 2, range = 6, damage = 8, chill = 1 },
-    icelance  = { cost = 8, range = 6, damage = 4, shatter = 4 },
-    frostnova = { cost = 20, damage = 3, cooldown = 4 },
-    blink     = { cost = 15, range = 4, cooldown = 3 },
+    frostbolt = { moveCost = 2, range = 6, damage = 8, chill = 1 },
+    icelance  = { range = 6, damage = 4, shatter = 4 },
+    frostnova = { damage = 3, cooldown = 4 },
+    blink     = { range = 4, cooldown = 3 },
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

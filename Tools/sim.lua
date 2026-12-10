@@ -161,7 +161,7 @@ local function score(before, after)
     if i and i.kind == "bolt" then s = s - i.damage * 3 end
     s = s - C.Dist(e.x, e.y, h1.x, h1.y) * 0.5 -- fights end faster up close
   end
-  s = s + h1.mana * 0.1
+  s = s + (h1.mana or 0) * 0.1
   return s
 end
 
@@ -342,7 +342,7 @@ function Sim.Play(f, botName)
   end
   local h = C.Hero(f)
   return { won = f.phase == "won", rounds = f.round, hpLost = startHp - h.hp, maxHp = h.maxHp,
-           unravel = f.unravel and f.unravel.fired or 0, mana = h.mana, combo = combo, cost = cost, group = table.concat(group, "+") }
+           unravel = f.unravel and f.unravel.fired or 0, combo = combo, cost = cost, group = table.concat(group, "+") }
 end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end

@@ -73,13 +73,14 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
     - the biome's mechanic speeds up (furniture slides, corruption spreads, surges come faster).
   - Every effect is announced a round ahead, so it follows the full-intent rule.
 - **Display and reset:** a bar in the top strip (D55) shows the calm rounds running out, and **it resets every fight.**
-- **Why it exists:** to stop stalling. Mana regen, slows and Blink would otherwise let a careful player kite one slow enemy forever.
+- **Why it exists:** to stop stalling. Slows and Blink would otherwise let a careful player kite one slow enemy forever.
 - **Bosses have no calm timer.** Their three phases are their escalation.
 - **It should rarely fire in a fight played well.** It's there for stalling and slow play, so fight tuning aims to finish before the calm runs out (see Encounters).
 - Twists and ascension tiers can shorten the calm stretch.
 - **As built in M3 (D81):** each effect is announced at the start of your phase and fires at the end of that round. They alternate and grow: collapse 1 tile, echo, collapse 2, echo, collapse 3, and so on.
   - **Collapse:** marked tiles near the hero become void (impassable, but see-through). A unit still on one takes 25% of its max HP and is shunted to the nearest free tile.
   - **Echo:** a Swarmer-strength enemy appears on a marked tile away from you.
+  - **Summoned enemies fall with the real ones (D115):** once every real enemy is dead, the echoes fade and the fight is won.
   - The biome mechanic speeding up arrives with the biomes (M4).
 - **A Caster's bolt hits only its target** (D85), never another unit in the zone. (M3 briefly let bolts hit whoever stood on the tile; D85 reversed that.)
 
@@ -106,6 +107,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
   - Only rations, Camping and Rest raise HP above the ceiling.
   - Absorbs and shields need no rule: they vanish when the fight ends.
   - Pets follow the same rule on their own health bar (Mend Pet).
+- **Not every spec has a resource.** Frost has none (D114).
 - **Resources** (Mana, Rage, Energy) **reset at the start of each fight.** Each fight is about playing well, not about saving mana for later.
 - **WoW: Forever Hunters use Mana,** not Focus. Our Beast Mastery spec follows Forever.
 

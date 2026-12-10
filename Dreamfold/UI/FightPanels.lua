@@ -32,11 +32,12 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
   GameTooltip:AddLine(L.abilityNames[id] or id, 1, 1, 1)
   GameTooltip:AddLine(L.slotNames[ab.slot], 0.6, 0.8, 1)
-  local parts = { L.abilityCost:format(bal.cost or 0) }
+  local parts = {}
+  if (bal.cost or 0) > 0 then parts[1] = L.abilityCost:format(bal.cost) end
   if (bal.moveCost or 0) > 0 then parts[#parts + 1] = L.abilityMoveCost:format(bal.moveCost) end -- D86
   if bal.range then parts[#parts + 1] = L.abilityRange:format(bal.range) end
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
-  GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8)
+  if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8) end
   local desc = L.abilityDesc[id]
   if id == "frostbolt" then desc = desc:format(bal.damage, bal.chill, ns.Balance.freezeAt)
   elseif id == "icelance" then desc = desc:format(bal.damage, bal.shatter)
@@ -97,7 +98,7 @@ function FP.UnitTooltip(owner, unitId, full)
   end
   GameTooltip:AddLine(L.unitHp:format(u.hp, u.maxHp), 0.3, 1, 0.3)
   if u.side == "friend" then
-    GameTooltip:AddLine(L.unitMana:format(u.mana, u.maxMana), 0.4, 0.6, 1)
+    if u.mana then GameTooltip:AddLine(L.unitMana:format(u.mana, u.maxMana), 0.4, 0.6, 1) end
     GameTooltip:AddLine(L.unitMoveLeft:format(u.moveLeft), 0.8, 0.8, 0.8)
   else
     local text = FP.IntentText(f, u)
@@ -265,10 +266,11 @@ end
 --   YOU                          TARGET
 --   Frost Mage                   [portrait] Flesh Golem
 --   [HP ▓▓▓▓▓▓▓▓│░░ 48/60]                  Brute
---   [Mana ▓▓▓▓▓▓▓▓▓░ 90/100]     [HP ▓▓▓▓▓▓░░ 12/16]
+--   [Mana ▓▓▓▓▓▓▓▓▓░ 90/100]*    [HP ▓▓▓▓▓▓░░ 12/16]
 --   Move 4 · Action · Instant    Chill 1: Move 2
 --                                Will move 2 and hit you for 12.
 --                                Acts 2nd in the enemy phase.
+-- * only for a spec with Mana; Frost has none (D114), and the pips move up into its place.
 -- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling"
 ---------------------------------------------------------------------------
 
@@ -328,7 +330,8 @@ function FP.BuildPanels()
   end)
   you.hp:SetPoint("TOPLEFT", 10, -42)
   you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
-    return { L.manaTip:format(ns.Balance.heroes.frost.regen) }
+    local h = heroNow()
+    return { L.manaTip:format(h and ns.Balance.heroes[h.kind].regen or 0) }
   end)
   you.mana:SetPoint("TOPLEFT", you.hp, "BOTTOMLEFT", 0, -6)
   you.pips = CreateFrame("Frame", nil, you)
@@ -493,7 +496,9 @@ function FP.UpdatePanels()
     you.hp.marker:ClearAllPoints()
     you.hp.marker:SetPoint("CENTER", you.hp, "LEFT", BAR_W * h.ceiling / h.maxHp, 0)
     you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
-    setBar(you.mana, h.mana, h.maxMana)
+    if h.mana then setBar(you.mana, h.mana, h.maxMana) end
+    you.pips:ClearAllPoints()
+    you.pips:SetPoint("TOPLEFT", h.mana and you.mana or you.hp, "BOTTOMLEFT", 0, -10)
     local spend = FP.PendingMoveCost(f)
     local moveText = spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
       or L.pipMove:format(h.moveLeft)
@@ -509,7 +514,7 @@ function FP.UpdatePanels()
   -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.
   local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
-  you.mana:SetShown(h ~= nil); you.pips:SetShown(h ~= nil)
+  you.mana:SetShown(h ~= nil and h.mana ~= nil); you.pips:SetShown(h ~= nil)
 
   -- TARGET
   local e = FP.TargetUnit(f)
