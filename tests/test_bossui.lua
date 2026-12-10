@@ -120,7 +120,7 @@ test("a Vanish marks its 2x2 landing and the ring it strikes; text and threat zo
   eq(e.intent.kind, "vanish")
   local m = ns.GridRenderer.FightMarks(f)
   eq(count(m.vanish), 4); eq(count(m.vanishZone), 16)
-  eq(ns.FightPanels.IntentText(f, e), ns.L.intentVanish:format(ns.Balance.monsters.moroes.vanish.damage))
+  eq(ns.FightPanels.IntentText(f, e), ns.L.intentVanish:format(ns.Balance.monsters.moroes.vanish.damage) .. " " .. ns.L.intentVanishFreeze)
   local zone = ns.FightHover.Threat(e)
   eq(count(zone), 16)
   for k in pairs(m.vanishZone) do ok(zone[k]) end
@@ -148,7 +148,7 @@ test("phase 2 marks the guests' tiles; then they arrive, at full strength on the
   local ns, _, f, e = intoBoss()
   arrange(ns, f, e, { 1, 3 }, { 9, 4 }, { hp = 48 })
   eq(e.intent.kind, "phase"); eq(count(ns.GridRenderer.FightMarks(f).guest), 2)
-  eq(ns.FightPanels.IntentText(f, e), ns.L.intentPhase[2])
+  eq(ns.FightPanels.IntentText(f, e), ns.L.intentPhase[2] .. " " .. ns.L.intentPhaseFreeze)
   eq(count(ns.FightHover.Threat(e)), 0)
   ns.Combat.Hero(f).action = true
   ns.Fight.EndTurn()
@@ -215,4 +215,28 @@ test("the last blow plays out, then the victory panel; End the run goes back to 
   ok(logHas(ns, ns.L.logActWon))
   DreamfoldActWonEnd:Click()
   eq(DreamfoldRunDB.run, nil); eq(DreamfoldEnterButton:IsShown(), true); eq(ns.Act.wonPanel:IsShown(), false)
+end)
+
+test("advice about freezing shows only for a spec that can freeze", function()
+  local ns, _, f, e = intoBoss()
+  local FP, L = ns.FightPanels, ns.L
+  local status = ns.UI.blocks.target.status
+  arrange(ns, f, e, { 1, 3 }, { 7, 4 }, { vanishNext = true })
+  ok(FP.IntentText(f, e):find(L.intentVanishFreeze, 1, true))
+  eq(status:GetText(), L.unitChillResolve:format(0, 4))
+  ns.Specs.frost.freezes = nil
+  FP.UpdatePanels()
+  eq(FP.IntentText(f, e), L.intentVanish:format(e.intent.damage)); eq(status:GetText(), "")
+  arrange(ns, f, e, { 1, 3 }, { 7, 4 }, { hp = 48 })
+  eq(FP.IntentText(f, e), L.intentPhase[2])
+end)
+
+test("Frost Nova's preview on him shows the Chill it adds, not a freeze", function()
+  local ns, _, f, e = intoBoss()
+  arrange(ns, f, e, { 5, 3 }, { 4, 4 }, { hp = 48 })
+  ns.Fight.Select("frostnova")
+  ns.FightHover.Set(e.x, e.y + 1, false)
+  local text = ns.FightPanels.PreviewText(f, e)
+  ok(text:find(ns.L.previewChill:format(2, 4), 1, true), text)
+  ok(not text:find("freezes", 1, true))
 end)

@@ -15,7 +15,7 @@ local UI = ns.UI or {}
 ns.UI = UI
 
 -- Fixed chrome sizes in pixels (D75: only the grid pane grows).
-UI.CHROME = { pad = 12, strip = 28, gap = 4, column = 240, bar = 88, you = 150, target = 150 }
+UI.CHROME = { pad = 12, strip = 28, gap = 4, column = 240, bar = 88, you = 150, target = 186 }
 UI.ROOM = { w = 15, h = 11 }  -- the largest fight room (D67) must always fit
 
 -- Smallest window that still shows a whole fight room at this tile size.

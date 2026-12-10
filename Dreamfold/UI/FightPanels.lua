@@ -56,13 +56,24 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   GameTooltip:Show()
 end
 
+-- Can your spec freeze enemies? Advice about freezing shows only if it can.
+function FP.CanFreeze(f)
+  local h = f and C.Hero(f)
+  local spec = h and ns.Specs[h.kind]
+  return spec ~= nil and spec.freezes == true
+end
+
 -- What an enemy's intent means, in words. plain: without the note that a Vanish was cancelled.
 function FP.IntentText(f, e, plain)
   local i = e.intent
   if not i then return nil end
   if i.surprised then return L.intentSurprised end
-  if i.kind == "phase" then return L.intentPhase[i.phase] end
-  if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
+  if i.kind == "phase" or i.kind == "vanish" then
+    local phase = i.kind == "phase"
+    local text = phase and L.intentPhase[i.phase] or L.intentVanish:format(i.damage)
+    if not FP.CanFreeze(f) then return text end
+    return text .. " " .. (phase and L.intentPhaseFreeze or L.intentVanishFreeze)
+  end
   if i.cancelled and not plain then return L.intentVanishCancelled .. " " .. FP.IntentText(f, e, true) end
   if i.mimic then
     local name = L.abilityNames[i.mimic] or i.mimic
@@ -136,6 +147,7 @@ function FP.UnitTooltip(owner, unitId, full)
     end
     if ns.Boss.Is(u) then
       GameTooltip:AddLine(L.unitBoss, 1, 0.8, 0.2, true)
+      if FP.CanFreeze(f) then GameTooltip:AddLine(L.unitBossFreeze, 1, 0.8, 0.2, true) end
       if (u.phase or 1) >= 3 then
         GameTooltip:AddLine(L.unitBossChimes:format(ns.Balance.monsters[u.kind].chime.damage), 1, 0.8, 0.2, true)
       end
@@ -157,7 +169,7 @@ function FP.UnitTooltip(owner, unitId, full)
         GameTooltip:AddLine(L.inspectMelee:format(C.MoveOf(u), s.damage, s.reach), 0.9, 0.9, 0.9, true)
       end
       if (u.armor or 0) > 0 then GameTooltip:AddLine(L.inspectArmor:format(u.armor, u.armor), 0.9, 0.9, 0.9, true) end
-      GameTooltip:AddLine(L.inspectFreeze:format(C.FreezeAt(u)), 0.5, 0.8, 1)
+      if FP.CanFreeze(f) then GameTooltip:AddLine(L.inspectFreeze:format(C.FreezeAt(u)), 0.5, 0.8, 1) end
       GameTooltip:AddLine(L.inspectZone, 1, 0.4, 0.3, true)
     else
       if not ns.Fight.targeting then GameTooltip:AddLine(L.unitClickHint, 0.5, 0.5, 0.5, true) end
@@ -465,8 +477,11 @@ function FP.PreviewText(f, e)
     lines[#lines + 1] = L.previewHit:format(name, p.damage[e.id], p.fight.units[e.id].hp)
   end
   if p.frozen[e.id] then lines[#lines + 1] = L.previewFreeze:format(name) end
+  local after = p.fight.units[e.id]
+  if e.tier ~= "normal" and not p.frozen[e.id] and (after.chill or 0) > (e.chill or 0) then
+    lines[#lines + 1] = L.previewChill:format(after.chill, C.FreezeAt(after)) -- short of a freeze (D53)
+  end
   if p.intents[e.id] then
-    local after = p.fight.units[e.id]
     local text = after and FP.IntentText(p.fight, after)
     if text then lines[#lines + 1] = L.previewThen:format(text) end
   end
@@ -563,7 +578,7 @@ function FP.UpdatePanels()
     setBar(t.hp, shownE and shownE.hp or e.hp, e.maxHp)
     if e.frozen then
       t.status:SetText(L.unitFrozen)
-    elseif e.tier ~= "normal" then
+    elseif e.tier ~= "normal" and (FP.CanFreeze(f) or (e.chill or 0) > 0) then
       t.status:SetText(L.unitChillResolve:format(e.chill or 0, C.FreezeAt(e))) -- D53 Resolve
     elseif (e.chill or 0) > 0 then
       t.status:SetText(L.unitChill:format(e.chill, C.MoveOf(e)))

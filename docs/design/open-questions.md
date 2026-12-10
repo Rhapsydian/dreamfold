@@ -89,3 +89,11 @@ Raised on 2026-12-08, after playing the M3 fight UI; settle both **at the start 
 - to decide: the cost per spell, and how it interacts with D80 (split Move) and D72 (undo is locked in by an Action).
 
 Together, dodging a tracked bolt (2 Move) and casting Frostbolt (2 Move) fill a turn: good tension, but a large shift.
+
+## 8. For the second spec: open (raised 2026-12-10, session 11)
+
+To settle when the second spec is designed. Until then Frost is the only one, so players see none of this.
+
+- **Cancelling Vanish without a freeze (D119).** Only a freeze cancels it, so a spec that can't freeze could only dodge. Suggestion: a **Stagger** (D53: what a stun becomes on a boss) cancels it too. Also to decide: specs with neither.
+- **UI still fixed to Frost's kit:** the ability bar and keys 1–4 (`FightPanels.lua`, `Fight.lua`), the default click on an enemy and its preview (Frostbolt, or Ice Lance if Frozen; `Fight.lua`, `FightHover.lua`), the "Click to Frostbolt it" hint, and "Ice Lance Shatters it" in the Frozen text.
+- **Already done:** advice about freezing shows only for a spec with `freezes = true` in `Data/Specs/` (D124).
