@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>.",
+  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>, boss.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -37,6 +37,8 @@ ns.L = {
   -- Exploring (UI/Explore.lua)
   locationRun    = "Act %d  ·  Floor %d  ·  %s",
   biomeVault     = "Vault of Echoes",
+  locationBoss   = "Echo of Moroes, Heart of the Vault",
+  locationWon    = "Act %d  ·  Heart of the Vault",
   enterFold      = "Enter the fold",
   logEnterFold   = "You step into the Vault of Echoes.",
   logResume      = "The fold remembers you. Floor %d.",
@@ -50,12 +52,16 @@ ns.L = {
   devSeed        = "New run from seed \"%s\".",
   devFloor       = "Jumped to floor %d.",
   devBadFloor    = "Floor must be 1 to %d, outside a fight.",
+  devBoss        = "At the boss door.",
+  devBossPortrait = "At the boss door. Moroes wears portrait %d until you reload.",
+  devBadBoss     = "Usage: /dreamfold boss, or boss 103 | 227 | 429 to try a portrait. Not during a fight.",
 
   -- Between fights (UI/Act.lua, M4 session 08)
   actStatus      = "Floor %d/%d  ·  Rations %d/%d",
   actStatusConj  = "Floor %d/%d  ·  Rations %d/%d (%d conjured)",
   actStatusRest  = "Rest site  ·  Rations %d/%d",
   actStatusDoor  = "Boss door  ·  Rations %d/%d",
+  actStatusBoss  = "Heart of the Vault  ·  Rations %d/%d",
   eat            = "Eat",
   camp           = "Camp",
   conjure        = "Conjure",
@@ -91,8 +97,12 @@ ns.L = {
   logForagedFull = "You forage, but can't carry more.",
   logRestSite    = "The path ends in a quiet alcove: a rest site.",
   bossDoorTitle  = "The boss door",
-  bossDoorText   = "Something waits beyond this door. Act 1 ends here for now.",
-  bossDoorEnd    = "End the run",
+  bossDoorText   = "Something waits beyond it.",
+  bossDoorEnter  = "Enter",
+  actWonTitle    = "The Heart of the Vault breaks",
+  actWonText     = "Act 1 cleared in %d rounds, with HP %d/%d.",
+  actWonEnd      = "End the run",
+  logActEnded    = "You wake, and the Vault is quiet.",
   shieldSuffix   = "  +%d",
   shieldTip      = "Warm Glow: a %d HP shield soaks damage before your health. It ends with the fight.",
   shieldPendingTip = "Warm Glow: your next fight starts with a %d HP shield.",
@@ -100,6 +110,7 @@ ns.L = {
 
   -- Fights (UI/Fight.lua)
   logFightStart  = "The echoes take shape. Your move. (Right-drag to look around.)",
+  logBossStart   = "Echo of Moroes turns from the table. Your move.",
   logRound       = "Round %d.",
   logUse         = "You cast %s.",
   logHitYou      = "%s hits you for %d.",
@@ -117,6 +128,17 @@ ns.L = {
   logEliteRation = "The Bone Choir falls silent. +1 ration.",
   logEliteRationFull = "The Bone Choir falls silent. A ration is left behind; you can't carry more.",
   logRelicPlaceholder = "A relic should be here (relics arrive in M5).",
+  -- The act 1 boss (session 11)
+  logPhaseMark   = { [2] = "Echo of Moroes rings for his dinner guests.", [3] = "A clock begins to strike midnight." },
+  logPhase       = { [2] = "The dinner guests arrive.", [3] = "Midnight. The chimes will strike every round." },
+  logVanish      = "%s vanishes, and strikes from the shadows.",
+  logVanishCancelled = "Frozen in place, %s can't Vanish.",
+  logChime       = "The chimes ring out.",
+  logChimeYou    = "The chimes hit you for %d.",
+  logChimeYouShield = "The chimes hit you for %d (%d absorbed).",
+  logActWon      = "The Heart of the Vault breaks.",
+  floatPhase     = "Phase %d",
+  floatCancelled = "Cancelled",
   floatBlocked   = "Blocked",
   logUnravel     = "The fold starts to unravel.",
   logSurprised   = "The echoes are caught off guard.",
@@ -179,6 +201,13 @@ ns.L = {
   intentIdle     = "Can't reach you this turn.",
   intentRaise    = "Will raise a skeleton from the marked bones. Stand on them to stop it.",
   intentRaiseBlocked = "Will try to raise the marked bones, but they're covered: it fails.",
+  intentVanish   = "Vanish: strikes around the marked tiles for %d. Freeze him to stop it.",
+  intentVanishCancelled = "Frozen: his Vanish is cancelled.",
+  intentPhase    = { [2] = "Calls his dinner guests: two arrive on the marked tiles.",
+                     [3] = "The clock strikes midnight: marked rows and columns are hit each round." },
+  unitBoss       = "Alternates his cane and Vanish. A new phase starts at 2/3 and 1/3 HP and clears his Chill.",
+  unitBossChimes = "Midnight chimes: marked rows and columns are hit for %d at the end of each round.",
+  unitGuest      = "One of Moroes's guests: falls when he does.",
   unitRaiser     = "Alternates raising the dead and casting. Up to %d of its skeletons at once.",
   unitRaised     = "Raised by the Necromancer: leaves no bones, and crumbles when the Necromancer dies.",
   intentSurprised = "Caught off guard: won't act this round.",
@@ -199,6 +228,7 @@ ns.L = {
   dangerTotal    = "Here you'd take %d damage next turn:",
   dangerFrom     = "  %s: %d",
   dangerOther    = "  The Unraveling: %d",
+  dangerChimes   = "  Midnight chimes: %d",
   dangerDies     = "That would kill you.",
   previewHit     = "%s: %d damage, %d HP left.",
   previewKill    = "%s kills it.",
@@ -234,6 +264,8 @@ ns.L = {
   unravelNow     = "Unraveling",
   unravelTip     = "The fold holds for %d more round(s). After that it unravels: each round a marked collapse or echo strikes, announced a round ahead.",
   unravelTipNow  = "The fold is unraveling: each round a marked collapse or echo strikes. Finish the fight.",
+  bossPhase      = "Phase %d of %d",
+  bossTip        = "The marks on the bar are where he changes phase.",
 
   -- Creature names by portrait display ID (Data/Assets.lua ns.CreatureData)
   creatureNames = {
@@ -241,8 +273,10 @@ ns.L = {
     [1141] = "Vault Rat", [7550] = "Rattling Bones",
   },
   monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer", skirmisher = "Skirmisher", warden = "Warden", echo = "Echo",
-                   necromancer = "Elite Caster", moroes = "Boss", guest = "Dinner Guest", guestCaster = "Dinner Guest, Caster" },
-  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes" },
+                   necromancer = "Elite Caster", moroes = "Boss", guest = "Melee", guestCaster = "Caster" },
+  -- Names that go with the type, whatever its portrait.
+  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes",
+                   guest = "Dinner Guest", guestCaster = "Dinner Guest" },
 
   -- Auto-pause (UI/Pause.lua)
   pausedCombat     = "Dreamfold — in combat",

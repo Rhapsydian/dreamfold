@@ -23,8 +23,13 @@ local walkTicker, walkPath
 
 function Explore.GetGame() return game end
 
-local function updateLocation()
-  if game then
+function Explore.UpdateLocation()
+  local stage = game and game.run.stage
+  if stage == "boss" then
+    UI.SetLocation(L.locationBoss)
+  elseif stage == "won" then
+    UI.SetLocation(L.locationWon:format(1))
+  elseif game then
     UI.SetLocation(L.locationRun:format(1, game.run.floorIndex, L.biomeVault))
   else
     UI.SetLocation(L.locationNone)
@@ -53,7 +58,7 @@ local function handle(events)
       stop = true
     elseif e.type == "floor" then
       UI.Log(L.logNewFloor:format(e.index))
-      updateLocation()
+      Explore.UpdateLocation()
       stop = true
     elseif e.type == "restSite" then
       UI.Log(L.logRestSite)
@@ -120,7 +125,7 @@ local function attach(g)
   if g then g.realFights = true end -- M3: fight rooms hold real fights
   if ns.FightPanels then ns.FightPanels.Update() end
   GR.SetGame(g)
-  updateLocation()
+  Explore.UpdateLocation()
   updateEnterButton()
 end
 
@@ -153,6 +158,25 @@ function Explore.RunLost()
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridFell) end
 end
 
+-- Through the boss door (Act.lua's Enter button), into the antechamber.
+function Explore.EnterBoss()
+  if not game then return end
+  local okEnter, events = game:EnterBoss()
+  if not okEnter then return end
+  handle(events)
+  Explore.UpdateLocation()
+  GR.Follow(true)
+end
+
+-- The act is cleared and its panel dismissed: the run ends here until act 2 exists.
+function Explore.EndWonRun()
+  Explore.StopWalking()
+  ns.runDB.run = nil
+  attach(nil)
+  UI.logLines = {}
+  UI.Log(L.logActEnded)
+end
+
 function Explore.Abandon()
   Explore.StopWalking()
   ns.runDB.run = nil
@@ -178,7 +202,7 @@ table.insert(UI.showHooks, function()
   resume()
   updateEnterButton()
   ns.FightPanels.Update()
-  updateLocation()
+  Explore.UpdateLocation()
   ns.Input.Acquire()
 end)
 
@@ -213,6 +237,25 @@ ns.commands.floor = function(arg)
   run.stage = "floor"
   attach(ns.State.Load(run))
   ns.Print(L.devFloor:format(n))
+end
+
+-- Dev only (session 11): jump to the boss door, starting a run if there's none. A number
+-- tries one of Moroes's portraits (D89) until the next /reload.
+local MOROES_PORTRAITS = { [103] = true, [227] = true, [429] = true }
+ns.commands.boss = function(arg)
+  local id = tonumber(arg)
+  if (game and game:Fight()) or (arg and arg ~= "" and not MOROES_PORTRAITS[id]) then
+    ns.Print(L.devBadBoss)
+    return
+  end
+  if id then ns.CreatureData["creature.vault.moroes"] = { id } end
+  Explore.StopWalking()
+  local run = ns.runDB.run or ns.State.NewRun(tostring(GetServerTime()))
+  ns.runDB.run = run
+  run.floorIndex, run.stage = ns.Balance.run.floorsPerAct, "bossDoor"
+  run.explored, run.cleared, run.camped, run.player = {}, {}, false, nil
+  attach(ns.State.Load(run))
+  ns.Print(id and L.devBossPortrait:format(id) or L.devBoss)
 end
 
 -- Provisional until the Gate exists (M4): drop the current run.

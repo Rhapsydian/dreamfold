@@ -1,11 +1,12 @@
 -- Between fights in act 1 (M4 session 08, D93): the run's status line, the Eat / Camp /
--- Conjure buttons, the rest site's choice and the boss door. The commands live in
+-- Conjure buttons, the rest site's choice, the boss door and the win. The commands live in
 -- Game/State.lua; this file only shows them and sends them.
 --
 --   FLOOR MAP block:  Floor 2/3 · Rations 2/3 (1 conjured)
 --   bar (exploring):                                  [Eat] [Camp] [Conjure]
 --   grid overlay at the rest site:   Rest site — [Rest +24 HP] [Forage +1 ration]
---   grid overlay at the boss door:   The boss door — [End the run]
+--   grid overlay at the boss door:   The boss door — [Enter]
+--   grid overlay after the boss:     The Heart of the Vault breaks — [End the run]
 
 local ADDON, ns = ...
 local L = ns.L
@@ -157,11 +158,15 @@ function Act.Build()
   Act.forage:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "forage") end)
   Act.forage:SetScript("OnEnter", function(self) tip(self, { L.restForageTip }) end)
 
-  -- The boss door: act 1 stops here until the boss exists.
+  -- The boss door, and the panel after the boss falls (session 11).
   Act.doorPanel = panel(L.bossDoorTitle, L.bossDoorText)
-  Act.endRun = button(Act.doorPanel, "DreamfoldBossDoorEnd", L.bossDoorEnd, 160, 26)
+  Act.enterBoss = button(Act.doorPanel, "DreamfoldBossDoorEnter", L.bossDoorEnter, 160, 26)
+  Act.enterBoss:SetPoint("BOTTOM", 0, 14)
+  Act.enterBoss:SetScript("OnClick", function() ns.Input.Safe(ns.Explore.EnterBoss) end)
+  Act.wonPanel = panel(L.actWonTitle, "")
+  Act.endRun = button(Act.wonPanel, "DreamfoldActWonEnd", L.actWonEnd, 160, 26)
   Act.endRun:SetPoint("BOTTOM", 0, 14)
-  Act.endRun:SetScript("OnClick", function() ns.Input.Safe(ns.Explore.Abandon) end)
+  Act.endRun:SetScript("OnClick", function() ns.Input.Safe(ns.Explore.EndWonRun) end)
 
   Act.built = true
   Act.Update()
@@ -180,7 +185,8 @@ function Act.Update()
   if not Act.built then return end
   local g = game()
   local run = g and g.run
-  local inFight = g ~= nil and g:Fight() ~= nil
+  -- The blow that ends a fight is still playing: not yet time for buttons or panels.
+  local inFight = g ~= nil and (g:Fight() ~= nil or ns.Fight.IsPlaying())
   local cap = ns.Balance.run.ration.cap
 
   local status = UI.blocks.map.status
@@ -193,6 +199,8 @@ function Act.Update()
       status:SetText(L.actStatusRest:format(n, cap))
     elseif run.stage == "bossDoor" then
       status:SetText(L.actStatusDoor:format(n, cap))
+    elseif run.stage == "boss" or run.stage == "won" then
+      status:SetText(L.actStatusBoss:format(n, cap))
     elseif conj > 0 then
       status:SetText(L.actStatusConj:format(run.floorIndex, ns.Balance.run.floorsPerAct, n, cap, conj))
     else
@@ -200,7 +208,7 @@ function Act.Update()
     end
   end
 
-  local showButtons = run ~= nil and not inFight and not run.dead
+  local showButtons = run ~= nil and not inFight and not run.dead and run.stage ~= "won"
   Act.eat:SetShown(showButtons)
   Act.camp:SetShown(showButtons and run.stage == "floor")
   Act.conjure:SetShown(showButtons and ns.State.CONJURE[run.spec or "frost"] == true)
@@ -213,6 +221,10 @@ function Act.Update()
   local stage = run and not inFight and run.stage
   Act.restPanel:SetShown(stage == "rest")
   Act.doorPanel:SetShown(stage == "bossDoor")
+  Act.wonPanel:SetShown(stage == "won")
+  if stage == "won" then
+    Act.wonPanel.text:SetText(L.actWonText:format(run.bossRounds or 0, run.hp, ns.State.MaxHp(run)))
+  end
   if stage == "rest" then
     Act.rest:SetText(L.restRest:format(ns.State.RestHeal(run)))
     Act.forage:SetText(#run.rations >= cap and L.restForageFull or L.restForage)

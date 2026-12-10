@@ -292,7 +292,7 @@ function Combat.Damage(fight, u, amount, events, opts)
   dealt = math.min(dealt - absorbed, u.hp)
   u.hp = u.hp - dealt
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
-                          source = opts and opts.source or nil, absorbed = absorbed > 0 and absorbed or nil }
+                          source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil }
   if u.hp <= 0 then
     u.dead = true
     u.frozen, u.intent = false, nil

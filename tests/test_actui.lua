@@ -129,13 +129,12 @@ test("Forage at the rest site adds a ration", function()
   eq(ns.Act.doorPanel:IsShown(), true)
 end)
 
-test("ending the run at the boss door goes back to 'Enter the fold'", function()
+test("the boss door's Enter leads into the antechamber", function()
   local ns, game = started()
   game.run.stage = "bossDoor"
   ns.Act.Update()
-  DreamfoldBossDoorEnd:Click()
-  eq(DreamfoldRunDB.run, nil)
-  eq(DreamfoldEnterButton:IsShown(), true)
+  DreamfoldBossDoorEnter:Click()
+  eq(game.run.stage, "boss")
   eq(ns.Act.doorPanel:IsShown(), false)
 end)
 

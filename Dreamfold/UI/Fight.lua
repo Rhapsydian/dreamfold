@@ -69,6 +69,8 @@ function Fight.Report(fight, events)
           UI.Log(L.logHitYouShield:format(Fight.Name(fight, src), e.amount, e.absorbed))
         elseif src then
           UI.Log(L.logHitYou:format(Fight.Name(fight, src), e.amount))
+        elseif e.chime and e.absorbed then UI.Log(L.logChimeYouShield:format(e.amount, e.absorbed))
+        elseif e.chime then UI.Log(L.logChimeYou:format(e.amount))
         end
       elseif e.shatter then
         UI.Log(L.logShatter:format(name(e.unit), e.amount))
@@ -87,8 +89,15 @@ function Fight.Report(fight, events)
     elseif t == "unravelMark" and fight.unravel and fight.unravel.step == 1 then UI.Log(L.logUnravel)
     elseif t == "collapse" then UI.Log(L.logCollapse)
     elseif t == "summon" and e.raise then UI.Log(L.logRaise:format(name(e.source)))
+    elseif t == "summon" and e.guest then -- the phase line says it
     elseif t == "summon" then UI.Log(L.logEcho)
     elseif t == "raiseBlocked" then UI.Log(L.logRaiseBlocked:format(name(e.unit)))
+    elseif t == "phaseMark" then UI.Log(L.logPhaseMark[e.phase])
+    elseif t == "phase" then UI.Log(L.logPhase[e.phase])
+    elseif t == "vanish" then UI.Log(L.logVanish:format(name(e.unit)))
+    elseif t == "vanishCancelled" then UI.Log(L.logVanishCancelled:format(name(e.unit)))
+    elseif t == "chime" then UI.Log(L.logChime)
+    elseif t == "actWon" then UI.Log(L.logActWon)
     elseif t == "relicPlaceholder" then UI.Log(L.logRelicPlaceholder)
     elseif t == "round" then UI.Log(L.logRound:format(e.round))
     elseif t == "fightWon" then UI.Log(L.logWon:format(e.rounds))
@@ -133,6 +142,7 @@ function Fight.Send(cmd)
       GR.Refresh()
     else
       GR.Follow(false) -- back to exploring: glide back toward the player
+      ns.Explore.UpdateLocation()
     end
     changed()
   end
@@ -142,7 +152,8 @@ end
 
 function Fight.Begin()
   armed, Fight.targeting = false, nil
-  UI.Log(L.logFightStart)
+  local fight = Fight.Get()
+  UI.Log(fight and ns.Boss.Find(fight) and L.logBossStart or L.logFightStart)
   GR.Follow(false) -- glides over to center the room (session 09), no snap
   changed()
 end
@@ -254,17 +265,32 @@ Fight.MISSILES = { frostbolt = true, icelance = true }
 Fight.busy = false
 local play -- { beats, i, timer, view, fight, finish }
 
--- Where every unit is before the command: { [id] = { x, y, hp, dead } }.
+-- Where every unit is before the command: { [id] = { x, y, hp, dead, phase } } (phase: the boss).
 function Fight.Snapshot(fight)
   local s = {}
-  for _, u in ipairs(fight.units) do s[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = u.dead } end
+  for _, u in ipairs(fight.units) do s[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = u.dead, phase = u.phase } end
   return s
+end
+
+-- The tiles unit u covers when its top-left tile is at p, and the middle of them (a spell flies there).
+local function footprint(u, p)
+  local list, n = {}, u.size or 1
+  for y = p.y, p.y + n - 1 do
+    for x = p.x, p.x + n - 1 do list[#list + 1] = { x = x, y = y } end
+  end
+  return list
+end
+
+local function middle(u, p)
+  local half = ((u.size or 1) - 1) / 2
+  return { x = p.x + half, y = p.y + half }
 end
 
 -- Turns events into beats. Each beat: { dur, fx = list, log = events to report }.
 -- fx: { kind = "pos", unit, x, y } | { kind = "hp", unit, hp, amount } | { kind = "dead", unit }
 --     | { kind = "show", unit, x, y, hp } | { kind = "flash", tiles }
 --     | { kind = "missile", icon, from, to } | { kind = "alpha", unit, a } | { kind = "float", unit, text, color }
+--     | { kind = "phase", unit, phase } (the boss)
 -- own: your command (no opening pause: your first step shows at once).
 function Fight.Beats(fight, events, before, own)
   local sim = {}
@@ -303,7 +329,7 @@ function Fight.Beats(fight, events, before, own)
       if from then
         beat(Fight.BEAT_CAST)
         add({ kind = "missile", icon = e.ability and ("ability." .. e.ability) or "intent.bolt",
-              from = { x = from.x, y = from.y }, to = to })
+              from = middle(fight.units[e.unit], from), to = to })
       end
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = { to } })
@@ -313,7 +339,7 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "summon" then
       local u = fight.units[e.unit]
       beat(Fight.BEAT_HIT, true)
-      if e.raise then add({ kind = "flash", tiles = { { x = u.x, y = u.y } } }) end
+      if e.raise or e.guest then add({ kind = "flash", tiles = { { x = u.x, y = u.y } } }) end
       add({ kind = "show", unit = e.unit, x = u.x, y = u.y, hp = u.maxHp })
       sim[e.unit] = { x = u.x, y = u.y, hp = u.maxHp }
     elseif t == "shunt" and sim[e.unit] then
@@ -330,8 +356,8 @@ function Fight.Beats(fight, events, before, own)
       local target = type(e.target) == "number" and sim[e.target]
       if Fight.MISSILES[e.ability] and target then
         beat(Fight.BEAT_CAST)
-        add({ kind = "missile", icon = "ability." .. e.ability, from = { x = from.x, y = from.y },
-              to = { x = target.x, y = target.y } })
+        add({ kind = "missile", icon = "ability." .. e.ability, from = middle(fight.units[e.unit], from),
+              to = middle(fight.units[e.target], target) })
       elseif e.ability == "frostnova" then
         local tiles = {}
         for _, d in ipairs(ns.Pathfinding.DIRS) do tiles[#tiles + 1] = { x = from.x + d[1], y = from.y + d[2] } end
@@ -346,6 +372,28 @@ function Fight.Beats(fight, events, before, own)
       add({ kind = "alpha", unit = e.unit, a = 1 })
       add({ kind = "flash", tiles = { e.to }, color = "frost" })
       sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif (t == "phaseMark" or t == "phase") and sim[e.unit] then -- announced, then done
+      local u = fight.units[e.unit]
+      beat(Fight.BEAT_HIT)
+      add({ kind = "flash", tiles = footprint(u, sim[e.unit]) })
+      if t == "phase" then
+        add({ kind = "phase", unit = e.unit, phase = e.phase })
+        add({ kind = "float", unit = e.unit, text = L.floatPhase:format(e.phase) })
+      end
+    elseif t == "vanish" and sim[e.unit] then -- he fades out, then strikes round the mark
+      beat(Fight.BEAT_CAST)
+      add({ kind = "alpha", unit = e.unit, a = 0.15 })
+      beat(Fight.BEAT_HIT, true) -- its hits land on the same beat
+      add({ kind = "pos", unit = e.unit, x = e.to.x, y = e.to.y })
+      add({ kind = "alpha", unit = e.unit, a = 1 })
+      add({ kind = "flash", tiles = GR.VanishTiles(fight, fight.units[e.unit], e.tile) })
+      sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif t == "vanishCancelled" and sim[e.unit] then
+      beat(Fight.BEAT_HIT)
+      add({ kind = "float", unit = e.unit, text = L.floatCancelled, color = "frost" })
+    elseif t == "chime" then
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = GR.ChimeTiles(fight, e.lanes) })
     elseif t == "raiseBlocked" then -- the raise fizzles on whoever covers the bones
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = { e.tile } })
@@ -376,6 +424,7 @@ local function applyBeat(b)
       local f = GR.floats[fx.unit]
       GR.floats[fx.unit] = { text = (f and (f.text .. " ") or "") .. fx.text, color = fx.color }
     elseif fx.kind == "alpha" and v then v.alpha = fx.a
+    elseif fx.kind == "phase" and v then v.phase = fx.phase
     elseif fx.kind == "missile" then GR.missile = fx
     elseif fx.kind == "dead" and v then v.dead = true
     elseif fx.kind == "show" then view[fx.unit] = { x = fx.x, y = fx.y, hp = fx.hp }
@@ -418,7 +467,7 @@ function Fight.Play(fight, events, before, finish, own)
   if #beats < 2 then finish(false) return end
   local view = {}
   for id, v in pairs(before) do
-    view[id] = { x = v.x, y = v.y, hp = v.hp, dead = v.dead }
+    view[id] = { x = v.x, y = v.y, hp = v.hp, dead = v.dead, phase = v.phase }
   end
   for _, u in ipairs(fight.units) do
     if not view[u.id] then view[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = true } end -- not yet echoed

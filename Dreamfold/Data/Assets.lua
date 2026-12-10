@@ -62,6 +62,9 @@ ns.AssetData = {
   ["mark.echo"]           = { "Interface\\ICONS\\Spell_Shadow_Teleport", "@Fallback" },
   ["mark.corpse"]         = { "Interface\\ICONS\\INV_Misc_Bone_01", "@Fallback" },      -- a bone pile (session 10)
   ["intent.raise"]        = { "Interface\\ICONS\\Spell_Shadow_RaiseDead", "@Fallback" }, -- a Necromancer's raise
+  ["intent.vanish"]       = { "Interface\\ICONS\\Ability_Vanish", "@Fallback" },        -- Moroes: a Vanish and where it lands (session 11)
+  ["mark.guest"]          = { "Interface\\ICONS\\INV_Drink_04", "@Fallback" },          -- a dinner guest arrives here
+  ["mark.chime"]          = { "Interface\\ICONS\\INV_Misc_Bell_01", "@Fallback" },      -- a lane the midnight chimes will strike
 
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },
@@ -82,4 +85,8 @@ ns.CreatureData = {
   ["creature.vault.echo"] = { 146, 915 }, -- ghost, banshee
   ["creature.vault.necromancer"] = { 16279 }, -- the Bone Choir Necromancer (elite, session 10)
   ["creature.vault.raised"] = { 7550 },       -- its raised skeletons (Rattling Bones)
+  -- Human stand-ins (D89). Moroes: 103, 227 or 429; "/dreamfold boss 227" tries one in the client.
+  ["creature.vault.moroes"] = { 103 },
+  ["creature.vault.guest"] = { 227, 429 },
+  ["creature.vault.guestCaster"] = { 108, 190 },
 }

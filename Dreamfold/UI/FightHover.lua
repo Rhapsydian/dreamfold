@@ -53,7 +53,7 @@ end
 
 -- What the enemy phase would do to you after cmd (a move or a Blink): the preview of cmd,
 -- then of ending the turn on that result. Returns { total, from = { [enemyId] = n },
--- other = n (the Unraveling), dies = bool, hits = sorted list of enemy ids }, or nil.
+-- other = n (the Unraveling), chimes = n (the boss's), dies = bool, hits = sorted list of enemy ids }, or nil.
 function H.Danger(cmd)
   local k = "d:" .. cmdKey(cmd)
   if cache[k] ~= nil then return cache[k] or nil end
@@ -66,13 +66,15 @@ function H.Danger(cmd)
     after.quiet = true
     local okE, events = C.Do(after, { op = "end" })
     if okE and hero then
-      result = { total = 0, from = {}, other = 0, hits = {} }
+      result = { total = 0, from = {}, other = 0, chimes = 0, hits = {} }
       for _, ev in ipairs(events) do
         if ev.type == "damage" and ev.unit == hero.id then
           result.total = result.total + ev.amount
           if ev.source then
             if not result.from[ev.source] then result.hits[#result.hits + 1] = ev.source end
             result.from[ev.source] = (result.from[ev.source] or 0) + ev.amount
+          elseif ev.chime then
+            result.chimes = result.chimes + ev.amount
           else
             result.other = result.other + ev.amount
           end
@@ -89,22 +91,27 @@ end
 -- Every tile enemy e could hit in the next enemy phase (D84): melee, where its Move can
 -- take it plus its reach; a caster, every tile it could mark from where it can move (its
 -- bolt then lands a round later). A Frozen enemy is rooted but still acts (D27), so its zone
--- is its reach or range from where it stands.
+-- is its reach or range from where it stands. The boss about to Vanish hits only round his
+-- mark, and nothing while he changes phase.
 function H.Threat(e)
   local k = "t:" .. e.id
   if cache[k] then return cache[k] end
   local f = fight()
   local zone = {}
-  do
+  local plan = e.intent and e.intent.kind
+  if plan == "vanish" then
+    for _, t in ipairs(ns.GridRenderer.VanishTiles(f, e, e.intent.tile)) do zone[key(t.x, t.y)] = true end
+  elseif plan ~= "phase" then
     local s = ns.Balance.monsters[e.kind]
     local caster = ns.Monsters[e.kind].archetype == "caster"
     if e.lock and e.lock.ability == "frostnova" then caster = false end -- an Echo's Nova: up close
     local r = caster and s.range or s.reach
+    local far = (e.size or 1) - 1
     local move = C.MoveOf(e)
     if C.WillThaw(f, e) then move = math.max(0, s.move - (e.chill or 0)) end
     for _, t in ipairs(ns.AI.Reachable(f, e, move)) do
-      for y = t.y - r, t.y + r do
-        for x = t.x - r, t.x + r do
+      for y = t.y - r, t.y + far + r do
+        for x = t.x - r, t.x + far + r do
           local tk = key(x, y)
           if not zone[tk] and C.Open(f, x, y) and (not caster or C.LOS(f, t.x, t.y, x, y)) then
             zone[tk] = true
@@ -251,6 +258,7 @@ function H.ShowTooltip()
       GameTooltip:AddLine(L.dangerFrom:format(ns.Fight.Name(f, f.units[id]), d.from[id]), 1, 0.82, 0)
     end
     if d.other > 0 then GameTooltip:AddLine(L.dangerOther:format(d.other), 0.8, 0.5, 1) end
+    if d.chimes > 0 then GameTooltip:AddLine(L.dangerChimes:format(d.chimes), 1, 0.8, 0.2) end
     if d.dies then GameTooltip:AddLine(L.dangerDies, 1, 0.2, 0.2, true) end
   end
   GameTooltip:Show()

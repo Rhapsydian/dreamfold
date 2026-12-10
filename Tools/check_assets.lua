@@ -73,7 +73,7 @@ local function checkCreatures(creatures, inventory)
   end
   local problems = {}
   for key, list in pairs(creatures or {}) do
-    if not key:match("^creature%.[a-z0-9.]+$") then
+    if not key:match("^creature%.[a-zA-Z0-9.]+$") then
       table.insert(problems, key .. ": creature keys start with \"creature.\"")
     end
     if type(list) ~= "table" or #list == 0 then table.insert(problems, key .. ": empty list") end

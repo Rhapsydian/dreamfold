@@ -388,13 +388,15 @@ local function drawCell(c, x, y)
   GR.DrawFightCell(c, x, y)
 end
 
-local function drawUnit(n, x, y, ring, setPortrait, info)
+-- span: how many tiles wide and tall the unit is (nil = 1); x, y is its top-left tile.
+local function drawUnit(n, x, y, ring, setPortrait, info, span)
   local size = tileSize()
+  local width = size * (span or 1)
   local u = getUnit(n)
   u:ClearAllPoints()
   u:SetPoint("TOPLEFT", canvas, "TOPLEFT", (x - GR.camX) * size, -(y - GR.camY) * size)
-  u:SetSize(size, size)
-  local inset = math.max(2, math.floor(size * 0.08))
+  u:SetSize(width, width)
+  local inset = math.max(2, math.floor(width * 0.08))
   u.portrait:ClearAllPoints()
   u.portrait:SetPoint("TOPLEFT", inset, -inset)
   u.portrait:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -405,7 +407,7 @@ local function drawUnit(n, x, y, ring, setPortrait, info)
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
   u:SetAlpha((info and info.alpha or 1) * (info and info.alphaOver or 1))
   u.tileX, u.tileY = x, y
-  GR.DrawUnitExtras(u, size, info)
+  GR.DrawUnitExtras(u, size, info, width)
   u:Show()
 end
 
@@ -450,15 +452,21 @@ function GR.Refresh()
   local perRoom = {}
   for _, e in ipairs(game:Enemies()) do
     perRoom[e.room] = (perRoom[e.room] or 0) + 1
-    if game:IsVisible(e.x, e.y) then
+    local def = e.kind and ns.Monsters[e.kind]
+    local span = def and def.size or 1
+    local seen = false
+    for ty = e.y, e.y + span - 1 do
+      for tx = e.x, e.x + span - 1 do seen = seen or game:IsVisible(tx, ty) end
+    end
+    if seen then
       n = n + 1
       -- The portrait the fight will give it (GR.DisplayFor: unit id = 1 + its index).
       local id = e.kind and GR.DisplayFor({ room = e.room }, { kind = e.kind, id = e.index + 1 })
         or GR.StubDisplay(game.run.floorIndex, e.room, perRoom[e.room])
-      drawUnit(n, e.x, e.y, RING.hostile, {
+      drawUnit(n, e.x, e.y, def and def.boss and RING.elite or RING.hostile, {
         key = id,
         fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
-      }, nil)
+      }, nil, span)
     end
   end
   for i = n + 1, #units do units[i]:Hide() end
@@ -509,14 +517,51 @@ GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.co
                  corpse = "mark.corpse" }
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
-local PRIORITY = { "flash", "target", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "boltZone",
-                   "echo", "ends", "threat", "corpse", "reach" }
+-- The act 1 boss (session 11)
+GR.WASH.vanish     = { 0.9, 0.15, 0.15, 0.42 } -- the 2x2 spot where his Vanish lands
+GR.WASH.vanishZone = { 0.9, 0.15, 0.15, 0.22 } -- the rest of what it strikes
+GR.WASH.guest      = { 0.75, 0.45, 0.9, 0.4 }  -- a dinner guest arrives here
+GR.WASH.chime      = { 1, 0.8, 0.2, 0.28 }     -- a row or column the midnight chimes will strike
+GR.MARK_ICON.vanish, GR.MARK_ICON.guest, GR.MARK_ICON.chime = "intent.vanish", "mark.guest", "mark.chime"
+local PRIORITY = { "flash", "target", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "vanish", "guest",
+                   "boltZone", "vanishZone", "chime", "echo", "ends", "threat", "corpse", "reach" }
+
+-- Marks every tile of a span x span square whose top-left is (x, y).
+local function markSquare(set, x, y, span)
+  for ty = y, y + (span or 1) - 1 do
+    for tx = x, x + (span or 1) - 1 do set[key(tx, ty)] = true end
+  end
+end
+
+-- Every open tile a Vanish marked at `spot` strikes, as a list (also used by playback and hover).
+function GR.VanishTiles(fight, e, spot)
+  local list, far = {}, e.size or 1
+  for y = spot.y - 1, spot.y + far do
+    for x = spot.x - 1, spot.x + far do
+      if ns.Combat.Open(fight, x, y) and ns.Boss.VanishHits(e, spot, x, y) then list[#list + 1] = { x = x, y = y } end
+    end
+  end
+  return list
+end
+
+-- Every open tile on these chime lanes, as a list.
+function GR.ChimeTiles(fight, lanes)
+  local list, a = {}, fight.arena
+  for y = a.y, a.y + a.h - 1 do
+    for x = a.x, a.x + a.w - 1 do
+      if ns.Combat.Open(fight, x, y) and ns.Boss.ChimeHits({ chimes = lanes }, x, y) then
+        list[#list + 1] = { x = x, y = y }
+      end
+    end
+  end
+  return list
+end
 
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
-              corpse = fight.corpses or {} }
+              corpse = fight.corpses or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -524,7 +569,7 @@ function GR.FightMarks(fight)
     local kind = ns.Abilities[picked].target
     if kind == "enemy" then
       for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
-        if ns.Combat.CanUse(fight, nil, picked, e.id) then m.target[key(e.x, e.y)] = true end
+        if ns.Combat.CanUse(fight, nil, picked, e.id) then markSquare(m.target, e.x, e.y, e.size) end
       end
     elseif kind == "tile" then
       local r = ns.Balance.abilities[picked].range or 1
@@ -552,12 +597,22 @@ function GR.FightMarks(fight)
       end
     end
     if i and (i.kind == "attack" or i.kind == "move") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
-      m.ends[key(i.dest.x, i.dest.y)] = true
+      markSquare(m.ends, i.dest.x, i.dest.y, e.size)
+    end
+    if i and i.kind == "vanish" then
+      markSquare(m.vanish, i.tile.x, i.tile.y, e.size)
+      for _, t in ipairs(GR.VanishTiles(fight, e, i.tile)) do m.vanishZone[key(t.x, t.y)] = true end
+    end
+    if i and i.kind == "phase" then
+      for _, g in ipairs(i.guests or {}) do m.guest[key(g.x, g.y)] = true end
     end
     if i and i.kind == "raise" and i.tile then
       local covered = ns.Combat.UnitAt(fight, i.tile.x, i.tile.y) ~= nil
       m[covered and "raiseBlocked" or "raise"][key(i.tile.x, i.tile.y)] = true
     end
+  end
+  if fight.chimes then
+    for _, t in ipairs(GR.ChimeTiles(fight, fight.chimes)) do m.chime[key(t.x, t.y)] = true end
   end
   local p = fight.unravel and fight.unravel.pending
   if p and p.kind == "collapse" then
@@ -581,6 +636,11 @@ function GR.DrawFightCell(c, x, y)
       c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show()
       local icon = GR.MARK_ICON[kind]
       if kind == "target" or kind == "area" then icon = "ability." .. ns.Fight.targeting end
+      -- The boss's marks overlap: a lane keeps its bell under the Vanish's strike, and Blink's
+      -- targets keep the icon of whatever will hit that tile.
+      local blink = kind == "target" and ns.Abilities[ns.Fight.targeting].target == "tile"
+      if blink and m.vanishZone[k] then icon = "intent.vanish"
+      elseif (blink or kind == "vanishZone") and m.chime[k] then icon = "mark.chime" end
       if icon then c.mark:SetTexture(ns.Assets.Get(icon)); c.mark:Show() else c.mark:Hide() end
       c.markKind = kind
       return
@@ -597,10 +657,12 @@ function GR.DisplayFor(fight, u)
 end
 
 local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle",
-                      raise = "intent.raise" }
+                      raise = "intent.raise", vanish = "intent.vanish" }
+local PHASE_ICON = { [2] = "mark.guest", [3] = "mark.chime" } -- the boss's phase changes
 
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
-function GR.DrawUnitExtras(u, size, info)
+-- size: a tile; width: the whole unit (2 tiles for the boss).
+function GR.DrawUnitExtras(u, size, info, width)
   if not info then
     u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide(); u.hpLoss:Hide(); u.kill:Hide(); u.float:Hide()
     return
@@ -610,7 +672,7 @@ function GR.DrawUnitExtras(u, size, info)
   if fl and fl.color == "frost" then u.float:SetTextColor(0.55, 0.85, 1) else u.float:SetTextColor(1, 0.25, 0.2) end
   local pv = info.preview
   local barH = math.max(3, math.floor(size * 0.08))
-  local barW = size - 6
+  local barW = width - 6
   u.hpBg:ClearAllPoints(); u.hpBg:SetPoint("BOTTOMLEFT", 3, 1); u.hpBg:SetSize(barW, barH); u.hpBg:Show()
   local after = math.max(0, info.hp - (pv and pv.damage or 0))
   local frac = info.maxHp > 0 and after / info.maxHp or 0
@@ -628,7 +690,7 @@ function GR.DrawUnitExtras(u, size, info)
     u.hpLoss:Hide()
   end
   if pv and pv.kill then
-    local ks = math.floor(size * 0.5)
+    local ks = math.floor(width * 0.5)
     u.kill:ClearAllPoints(); u.kill:SetPoint("CENTER"); u.kill:SetSize(ks, ks); u.kill:Show()
   else
     u.kill:Hide()
@@ -644,7 +706,8 @@ function GR.DrawUnitExtras(u, size, info)
     b:SetSize(size, iconSize)
     b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(iconSize, iconSize)
     -- An Echo's intent shows the ability of yours it will copy (D66).
-    local icon = info.intent.mimic and ("ability." .. info.intent.mimic) or INTENT_ICON[info.intent.kind] or "intent.idle"
+    local icon = info.intent.mimic and ("ability." .. info.intent.mimic) or INTENT_ICON[info.intent.kind]
+      or PHASE_ICON[info.intent.phase] or "intent.idle"
     b.icon:SetTexture(ns.Assets.Get(icon))
     b.order:ClearAllPoints(); b.order:SetPoint("RIGHT", b.icon, "LEFT", -1, 0)
     b.order:SetText(info.intent.order and tostring(info.intent.order) or "")
@@ -697,13 +760,13 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
         if GR.playing then info.intent = nil end -- the new intents show once it's over
         if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
-        info.alpha = u.summoned and 0.65 or 1
+        info.alpha = u.summoned and not ns.Monsters[u.kind].guest and 0.65 or 1
         if hitters and not hitters[u.id] then info.badgeAlpha = 0.3 end -- not a threat there
         if inspect and inspect ~= u.id then info.alpha = info.alpha * 0.35 end -- Alt inspect
         local id = GR.DisplayFor(fight, u)
         drawUnit(n, x, y, u.tier ~= "normal" and RING.elite or RING.hostile, {
           key = id, fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
-        }, info)
+        }, info, u.size)
       end
       units[n].unitId = u.id
     end
@@ -719,12 +782,17 @@ GR.PATH_COLOR = { 0.95, 0.5, 0.15, 0.75 }
 GR.RETREAT_COLOR = { 0.95, 0.75, 0.4, 0.75 } -- a Skirmisher's step back after its hit
 GR.WARD_COLOR = { 0.45, 0.7, 1, 0.6 } -- a Warden's link to the ally it guards
 GR.RAISE_COLOR = { 0.45, 0.85, 0.35, 0.7 } -- a Necromancer's link to the bones it will raise
+GR.VANISH_COLOR = { 0.95, 0.25, 0.2, 0.75 } -- from Moroes to where his Vanish lands
 GR.lines = {}
 function GR.DrawPaths(fight)
   local n = 0
   if not GR.playing and canvas.CreateLine then -- line objects: WoW 7.1+; skip quietly if absent
     local size = tileSize()
-    local function at(x, y) return (x - GR.camX + 0.5) * size, -(y - GR.camY + 0.5) * size end
+    -- The middle of a unit (or of one tile) whose top-left tile is (x, y).
+    local function at(x, y, span)
+      local half = (span or 1) / 2
+      return (x - GR.camX + half) * size, -(y - GR.camY + half) * size
+    end
     local H = ns.FightHover
     for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
       local pv = H and H.UnitPreview(e.id)
@@ -747,8 +815,8 @@ function GR.DrawPaths(fight)
       local px, py = e.x, e.y
       if i and i.path then
         for _, st in ipairs(i.path) do
-          local x1, y1 = at(px, py)
-          local x2, y2 = at(st.x, st.y)
+          local x1, y1 = at(px, py, e.size)
+          local x2, y2 = at(st.x, st.y, e.size)
           seg(x1, y1, x2, y2, 0, 1, GR.PATH_COLOR)
           px, py = st.x, st.y
         end
@@ -765,6 +833,11 @@ function GR.DrawPaths(fight)
         local x1, y1 = at(e.x, e.y)
         local x2, y2 = at(i.tile.x, i.tile.y)
         for k = 0, 3 do seg(x1, y1, x2, y2, k * 0.25 + 0.05, k * 0.25 + 0.17, GR.RAISE_COLOR) end
+      end
+      if i and i.kind == "vanish" then -- where he will appear: red dashes
+        local x1, y1 = at(e.x, e.y, e.size)
+        local x2, y2 = at(i.tile.x, i.tile.y, e.size)
+        for k = 0, 3 do seg(x1, y1, x2, y2, k * 0.25 + 0.05, k * 0.25 + 0.17, GR.VANISH_COLOR) end
       end
       if i and i.retreat then -- the Skirmisher's way back: dashed, two dashes a tile
         for _, st in ipairs(i.retreat) do

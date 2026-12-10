@@ -56,11 +56,14 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   GameTooltip:Show()
 end
 
--- What an enemy's intent means, in words.
-function FP.IntentText(f, e)
+-- What an enemy's intent means, in words. plain: without the note that a Vanish was cancelled.
+function FP.IntentText(f, e, plain)
   local i = e.intent
   if not i then return nil end
   if i.surprised then return L.intentSurprised end
+  if i.kind == "phase" then return L.intentPhase[i.phase] end
+  if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
+  if i.cancelled and not plain then return L.intentVanishCancelled .. " " .. FP.IntentText(f, e, true) end
   if i.mimic then
     local name = L.abilityNames[i.mimic] or i.mimic
     if i.mimic == "frostnova" and i.kind ~= "attack" then
@@ -131,10 +134,17 @@ function FP.UnitTooltip(owner, unitId, full)
         GameTooltip:AddLine(L.unitChill:format(u.chill, C.MoveOf(u)), 0.5, 0.8, 1)
       end
     end
+    if ns.Boss.Is(u) then
+      GameTooltip:AddLine(L.unitBoss, 1, 0.8, 0.2, true)
+      if (u.phase or 1) >= 3 then
+        GameTooltip:AddLine(L.unitBossChimes:format(ns.Balance.monsters[u.kind].chime.damage), 1, 0.8, 0.2, true)
+      end
+    end
     if ns.Monsters[u.kind].raise then
       GameTooltip:AddLine(L.unitRaiser:format(ns.Balance.monsters[u.kind].raiseCap or 0), 0.6, 0.85, 0.5, true)
     end
     if u.raisedBy then GameTooltip:AddLine(L.unitRaised, 0.6, 0.85, 0.5, true)
+    elseif ns.Monsters[u.kind].guest then GameTooltip:AddLine(L.unitGuest, 1, 0.8, 0.2, true)
     elseif u.summoned then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
     if (u.shield or 0) > 0 then GameTooltip:AddLine(L.unitShield:format(u.shield), 0.6, 0.8, 1, true) end
     if full then -- Alt inspect (D84)
@@ -272,16 +282,19 @@ end
 --                                Acts 2nd in the enemy phase.
 -- * only for a spec with Mana; Frost has none (D114), and the pips move up into its place.
 -- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling"
+-- A boss fight:             Phase 2 of 3, over [HP ▓▓▓▓|▓▓░░|░░░░ 41/72]
 ---------------------------------------------------------------------------
 
 FP.hoverId, FP.selectedId = nil, nil
 
 local BAR_W = 216
+local BOSS_W = 150 -- the strip has this much room right of the title plate at 32 px tiles
 
 -- A bar: a mouse-aware frame with a background, a fill, an optional marker and centered text.
-local function makeBar(parent, h, r, g, b, tip)
+local function makeBar(parent, h, r, g, b, tip, w)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(BAR_W, h)
+  f.w = w or BAR_W
+  f:SetSize(f.w, h)
   f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetColorTexture(0, 0, 0, 0.7)
   f.fill = f:CreateTexture(nil, "ARTWORK"); f.fill:SetPoint("TOPLEFT"); f.fill:SetPoint("BOTTOMLEFT")
   f.fill:SetColorTexture(r, g, b, 0.9)
@@ -300,7 +313,7 @@ end
 
 local function setBar(f, value, max)
   local frac = max > 0 and math.max(0, math.min(1, value / max)) or 0
-  f.fill:SetWidth(math.max(1, BAR_W * frac))
+  f.fill:SetWidth(math.max(1, f.w * frac))
   f.fill:SetShown(frac > 0)
   f.text:SetText(L.barValue:format(value, max))
 end
@@ -400,6 +413,24 @@ function FP.BuildPanels()
   end)
   u:SetScript("OnLeave", function() GameTooltip:Hide() end)
   s.unravel = u
+
+  -- A boss fight has no Unraveling (D56): his phase and HP take its place, with a mark where
+  -- each phase begins. His name is in the strip's location line.
+  local bf = CreateFrame("Frame", nil, s)
+  bf:SetSize(BOSS_W, 28); bf:SetPoint("RIGHT", s, "RIGHT", -56, 0)
+  bf.phase = bf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  bf.phase:SetPoint("TOP", 0, -1)
+  bf.hp = makeBar(bf, 12, 0.85, 0.2, 0.2, function() return { L.unitBoss, L.bossTip } end, BOSS_W)
+  bf.hp:SetPoint("BOTTOM", 0, 1)
+  bf.marks = {}
+  for i = 1, ns.Boss.PHASES - 1 do
+    local m = bf.hp:CreateTexture(nil, "OVERLAY")
+    m:SetColorTexture(1, 0.8, 0.2, 1); m:SetSize(2, 12)
+    m:SetPoint("CENTER", bf.hp, "LEFT", BOSS_W * i / ns.Boss.PHASES, 0)
+    bf.marks[i] = m
+  end
+  bf:Hide()
+  s.boss = bf
   FP.panelsBuilt = true
 end
 
@@ -562,5 +593,19 @@ function FP.UpdatePanels()
       p:SetShown(i <= calm)
       if i <= left then p:SetColorTexture(0.6, 0.6, 1, 0.9) else p:SetColorTexture(0.25, 0.1, 0.3, 0.9) end
     end
+  end
+
+  -- The boss's phase and HP. During playback they follow what's on screen, his last moment included.
+  local bf = b.strip.boss
+  local shownFight = f or ns.GridRenderer.playFight
+  local boss
+  for _, un in ipairs(shownFight and shownFight.units or {}) do
+    if ns.Boss.Is(un) and (not un.dead or ns.GridRenderer.positions) then boss = un end
+  end
+  bf:SetShown(boss ~= nil)
+  if boss then
+    local seen = ns.GridRenderer.positions and ns.GridRenderer.positions[boss.id] or boss
+    bf.phase:SetText(L.bossPhase:format(seen.phase or 1, ns.Boss.PHASES))
+    setBar(bf.hp, seen.hp, boss.maxHp)
   end
 end

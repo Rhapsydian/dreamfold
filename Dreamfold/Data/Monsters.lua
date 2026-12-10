@@ -15,8 +15,8 @@ ns.Monsters = {
   necromancer = { id = "necromancer", archetype = "caster", raise = true, tier = "elite" },
   -- The act 1 boss, Echo of Moroes (session 11; Game/Boss.lua), and his two dinner guests.
   moroes      = { id = "moroes", archetype = "melee", boss = true, tier = "boss", size = 2 },
-  guest       = { id = "guest", archetype = "melee" },
-  guestCaster = { id = "guestCaster", archetype = "caster" },
+  guest       = { id = "guest", archetype = "melee", guest = true },
+  guestCaster = { id = "guestCaster", archetype = "caster", guest = true },
 }
 
 -- Group compositions for path fights: handpicked, 3 enemies as the norm (D106) with a few
