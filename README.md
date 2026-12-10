@@ -9,7 +9,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 
 - **Done:** M0 and M0b (asset probes), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over. Bolts track their target and cast-time spells cost Move (D85, D86). The Vault now uses Karazhan's indoor textures (D87).
 - **M4 (the one-act slice) is under way:** act 1's required path is playable (3 floors; rations, Conjure and Camp; the rest site; the boss door). It has all six shared enemy types at rank I and the first elite, the Bone Choir Necromancer, in side rooms and as floor 3's gatekeeper. Fights are built on a budget of Actions to kill (D111), and the full-run sim passes every target (D108, D112).
-- **Next:** the act 1 boss, then the rest of M4.
+- **The act 1 boss, Echo of Moroes,** ends the act: a 2×2 boss in three phases (Vanish, dinner guests, midnight chimes), tuned so a Decent player beats him about 75% of the time (D117–D127).
+- **Next:** Frost's talents (tiers T1–T2 and the pick screen), then the rest of M4.
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation
@@ -45,16 +46,16 @@ New-Item -ItemType Junction -Path "C:\Program Files (x86)\World of Warcraft\_for
 
 New media files (TGAs) need a full client restart; code changes only need `/reload`.
 
-In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the layout; `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1); `/dreamfold assets` lists registry candidates that weren't found.
+In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the layout; `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold assets` lists registry candidates that weren't found.
 
 ## Dev tools
 
 Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed):
 
 - `Tools\lua\lua5.1.exe tests\run.lua [filter]` runs the offline tests (a stubbed WoW API loads the whole add-on).
-- `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|blind|decent|good|both|all] [slip] [elite]` runs the headless balance sim: seeded fights, a report and pass/fail tuning targets. Add `elite` (after a slip, normally `0.5`) for the Necromancer.
-- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>]` plays whole act-1 runs and checks the run-level targets (D108, D112). All bots at 100 runs take about 15 minutes; run one process per bot to go faster.
-- Set `DREAMFOLD_SET` (such as `monsters.brute.hp=24,freezeAt=3`) to try balance numbers in either sim without editing files.
+- `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|blind|decent|good|both|all] [slip] [elite|boss] [hp]` runs the headless balance sim: seeded fights, a report and pass/fail tuning targets. Add `elite` (after a slip, normally `0.5`) for the Necromancer, or `boss` for Moroes, with an optional starting HP.
+- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>]` plays whole act-1 runs, boss included, and checks the run-level targets (D108, D112, D121). All bots at 100 runs take about 15 minutes; run one process per bot to go faster.
+- Set `DREAMFOLD_SET` (such as `monsters.brute.hp=24,freezeAt=3` or `monsters.moroes.phaseAt.2=0.75`) to try balance numbers in either sim without editing files.
 - `Tools\lua\lua5.1.exe Tools\check_assets.lua` checks every `Dreamfold/Data/Assets.lua` candidate against the verified inventory.
 - `Tools\lua\lua5.1.exe Tools\dump_floor.lua <seed> [<seed>...]` prints generated floors as ASCII.
 - `Tools\lua\lua5.1.exe Tools\make_fallbacks.lua` rewrites the bundled fallback textures in `Dreamfold/Media/Textures/`.
