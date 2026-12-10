@@ -1,5 +1,6 @@
 -- A* on the grid (D49): 8 directions, every step costs 1 (Chebyshev), and no corner
--- cutting: a diagonal step is refused when BOTH orthogonal tiles beside it are blocked.
+-- clipping (D109): a diagonal step needs BOTH orthogonal tiles beside it to be open ground.
+-- Only terrain clips (walls, props, void); units beside a diagonal never block it.
 -- Pure Lua, no WoW API.
 
 local ADDON, ns = ...
@@ -17,13 +18,16 @@ local DIRS = {
 }
 Pathfinding.DIRS = DIRS
 
--- passable(x, y) -> bool. True if a step from (x, y) by (dx, dy) is allowed.
-function Pathfinding.CanStep(passable, x, y, dx, dy)
+-- True if a step from (x, y) by (dx, dy) is allowed. passable(x, y) -> bool says where a
+-- unit may stand; open(x, y) -> bool is the terrain alone, for the corners. Fights pass both,
+-- since units make a tile impassable but don't clip corners. open defaults to passable.
+function Pathfinding.CanStep(passable, x, y, dx, dy, open)
   if dx == 0 and dy == 0 then return false end
   if math.abs(dx) > 1 or math.abs(dy) > 1 then return false end
   if not passable(x + dx, y + dy) then return false end
   if dx ~= 0 and dy ~= 0 then
-    if not passable(x + dx, y) and not passable(x, y + dy) then return false end
+    open = open or passable
+    if not open(x + dx, y) or not open(x, y + dy) then return false end
   end
   return true
 end
@@ -59,8 +63,8 @@ local function pop(heap)
 end
 
 -- Returns the list of steps { {x,y}, ... } from (sx, sy) to (tx, ty), excluding the start,
--- or nil if there's no path. width is used to build integer keys.
-function Pathfinding.Find(passable, width, sx, sy, tx, ty, maxNodes)
+-- or nil if there's no path. width is used to build integer keys; terrain is CanStep's open.
+function Pathfinding.Find(passable, width, sx, sy, tx, ty, maxNodes, terrain)
   if sx == tx and sy == ty then return {} end
   if not passable(tx, ty) then return nil end
   maxNodes = maxNodes or 5000
@@ -93,7 +97,7 @@ function Pathfinding.Find(passable, width, sx, sy, tx, ty, maxNodes)
       end
       for _, d in ipairs(DIRS) do
         local nx, ny = x + d[1], y + d[2]
-        if Pathfinding.CanStep(passable, x, y, d[1], d[2]) then
+        if Pathfinding.CanStep(passable, x, y, d[1], d[2], terrain) then
           local nk = key(nx, ny)
           local cost = g[k] + ((d[1] ~= 0 and d[2] ~= 0) and DIAG or 1)
           if not closed[nk] and (g[nk] == nil or cost < g[nk]) then

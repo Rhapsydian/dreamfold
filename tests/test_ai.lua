@@ -82,10 +82,13 @@ test("a Frozen enemy is rooted but still hits within reach (D27)", function()
 end)
 
 test("melee enemies path around each other and around props", function()
-  local f = fight({ { "swarmer", 6, 5 }, { "swarmer", 7, 5 } }, { blocked = { { 4, 4 }, { 4, 5 }, { 4, 6 } } })
+  local f = fight({ { "swarmer", 6, 5 }, { "swarmer", 7, 5 } }, { blocked = { { 4, 5 } } })
   eq(f.units[2].intent.kind, "attack"); eq(f.units[3].intent.kind, "attack")
   Turn.EndTurn(f)
   eq(hero(f).hp, 54)
+  -- A wider wall holds them off this turn: they can't clip its corners (D109).
+  local g = fight({ { "swarmer", 6, 5 }, { "swarmer", 7, 5 } }, { blocked = { { 4, 4 }, { 4, 5 }, { 4, 6 } } })
+  eq(g.units[2].intent.kind, "move"); eq(g.units[3].intent.kind, "move")
 end)
 
 -- Casters (D50) -----------------------------------------------------------------

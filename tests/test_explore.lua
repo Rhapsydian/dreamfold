@@ -38,11 +38,14 @@ test("an open-floor path is as long as the Chebyshev distance", function()
   eq(path[#path].x, 8); eq(path[#path].y, 4)
 end)
 
-test("no corner cutting between two blocked tiles (D49)", function()
+test("no corner clipping: a diagonal needs both sides open (D109)", function()
   local f = ascii({ ".#", "#." })
   eq(PF.Find(passableOf(f), f.w, 1, 1, 2, 2), nil)
-  local g = ascii({ "..", "#." }) -- one side open: the diagonal is allowed
-  eq(#PF.Find(passableOf(g), g.w, 1, 1, 2, 2), 1)
+  local g = ascii({ "..", "#." }) -- one side blocked: walk around the corner
+  eq(#PF.Find(passableOf(g), g.w, 1, 1, 2, 2), 2)
+  ok(not PF.CanStep(passableOf(g), 1, 1, 1, 1))
+  local h = ascii({ "..", ".." })
+  eq(#PF.Find(passableOf(h), h.w, 1, 1, 2, 2), 1)
 end)
 
 test("blocked targets, unreachable targets and the start itself", function()

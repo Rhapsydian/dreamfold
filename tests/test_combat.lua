@@ -69,8 +69,9 @@ end)
 test("movement can't pass through units, props or the arena edge", function()
   local f = fight({ { "brute", 4, 5 } }, { blocked = { { 4, 4 }, { 4, 6 } } })
   -- Boxed in on the right: the brute at (4,5) and props at (4,4), (4,6).
+  eq(#C.PathFor(f, hero(f), 5, 5), 6, "the way round the props, corners and all (D109)")
   local okMove, why = C.MoveTo(f, nil, 5, 5)
-  ok(okMove, "walks around") -- (3,4) -> ... is fine; path goes round the props
+  ok(not okMove); eq(why, "far")
   f = fight({}, { hx = 2, hy = 2 })
   okMove, why = C.MoveTo(f, nil, 1, 1)
   ok(not okMove); eq(why, "blocked")
@@ -78,10 +79,20 @@ test("movement can't pass through units, props or the arena edge", function()
   ok(not okMove); eq(why, "blocked")
 end)
 
-test("no corner cutting between two props (D49)", function()
-  local f = fight({}, { blocked = { { 4, 5 }, { 3, 4 } } })
-  local okStep = C.Step(f, nil, 1, -1)
-  ok(not okStep, "diagonal between two props")
+test("no corner clipping past a prop or the void, for you or an enemy (D109)", function()
+  local f = fight({}, { blocked = { { 4, 5 } } })
+  ok(not C.Step(f, nil, 1, -1), "one prop beside the diagonal is enough")
+  eq(#C.PathFor(f, hero(f), 4, 4), 2, "the path goes around")
+  local g = fight({ { "brute", 8, 5 } })
+  g.void[C.Key(7, 5)] = true
+  ok(not C.Step(g, 2, -1, -1), "enemies aren't yours to move")
+  eq(#C.PathFor(g, g.units[2], 7, 4), 2, "an enemy walks around the void too")
+end)
+
+test("units never clip a corner: you can slip diagonally between two enemies (D109)", function()
+  local f = fight({ { "brute", 4, 5 }, { "brute", 3, 4 } })
+  ok(C.Step(f, nil, 1, -1))
+  eq(hero(f).x, 4); eq(hero(f).y, 4)
 end)
 
 -- Slots, Mana, range and sight ----------------------------------------------

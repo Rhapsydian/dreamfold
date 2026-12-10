@@ -175,14 +175,15 @@ function Combat.MoveOf(u)
   return math.max(0, base - (u.chill or 0))
 end
 
--- A path for unit u to (x, y) over free tiles (D49), or nil.
+-- A path for unit u to (x, y) over free tiles (D49, corners D109), or nil.
 function Combat.PathFor(fight, u, x, y)
   local function passable(px, py)
     if px == u.x and py == u.y then return true end
     return Combat.Free(fight, px, py)
   end
   local a = fight.arena
-  return ns.Pathfinding.Find(passable, a.x + a.w + 2, u.x, u.y, x, y, 2000)
+  return ns.Pathfinding.Find(passable, a.x + a.w + 2, u.x, u.y, x, y, 2000,
+    function(px, py) return Combat.Open(fight, px, py) end)
 end
 
 ---------------------------------------------------------------------------
@@ -364,7 +365,8 @@ end
 function Combat.Step(fight, uid, dx, dy)
   local u, why = actor(fight, uid)
   if not u then return false, why end
-  if not ns.Pathfinding.CanStep(function(px, py) return Combat.Free(fight, px, py) end, u.x, u.y, dx, dy) then
+  if not ns.Pathfinding.CanStep(function(px, py) return Combat.Free(fight, px, py) end, u.x, u.y, dx, dy,
+    function(px, py) return Combat.Open(fight, px, py) end) then
     return false, "blocked"
   end
   return Combat.MoveTo(fight, u.id, u.x + dx, u.y + dy)

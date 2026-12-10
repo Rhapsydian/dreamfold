@@ -74,6 +74,7 @@ function AI.Reachable(fight, u, maxSteps)
   local start = { x = u.x, y = u.y, steps = 0, path = {} }
   local list, seen = { start }, { [key(u.x, u.y)] = true }
   local free = function(x, y) return Combat.Free(fight, x, y) end
+  local open = function(x, y) return Combat.Open(fight, x, y) end
   local head = 1
   while head <= #list do
     local t = list[head]
@@ -81,7 +82,7 @@ function AI.Reachable(fight, u, maxSteps)
     if t.steps < maxSteps then
       for _, dir in ipairs(DIRS) do
         local nx, ny = t.x + dir[1], t.y + dir[2]
-        if not seen[key(nx, ny)] and ns.Pathfinding.CanStep(free, t.x, t.y, dir[1], dir[2]) then
+        if not seen[key(nx, ny)] and ns.Pathfinding.CanStep(free, t.x, t.y, dir[1], dir[2], open) then
           seen[key(nx, ny)] = true
           local path = {}
           for i, s in ipairs(t.path) do path[i] = s end

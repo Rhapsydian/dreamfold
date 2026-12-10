@@ -19,7 +19,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
 ### The grid (D49)
 
 - **8 directions, and a diagonal step costs 1** (Chebyshev distance). Ranges are squares, and "adjacent" means all 8 neighbors. Telegraphed lines run in 8 directions.
-- **No corner cutting:** you can't step diagonally between two blocked tiles.
+- **No corner clipping (D109):** a diagonal step needs both tiles beside it to be open ground. To step northwest, north and west must both be open. Walls, props and void clip corners; units don't. It applies to everyone, exploring and in fights. Reach and line of sight ignore it.
 - **Line of sight** runs center to center. Walls, props and 2×2 bosses block it; units don't.
 - **Telegraphed areas ignore line of sight.** If a tile is marked, it gets hit.
 
