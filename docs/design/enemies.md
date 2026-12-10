@@ -96,6 +96,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
   - **Phase 1:** alternates **cane** strikes and **Vanish** (D119). He marks a 2×2 landing spot over you a turn ahead, stays targetable, then appears there and strikes everything within 1 tile. **A root (Frozen) or a stun that turn cancels it** (D125).
   - **Phase 2** (3/4 HP, D126): calls **two dinner guests**, once (D120): one melee, one caster, 8 HP each, on marked tiles.
   - **Phase 3** (1/2 HP, D126): the **midnight chimes** (D118). Each round 2 marked rows or columns are struck, one of them through you. They hit the guests too, but not him.
+    - **To try (the user, after playing the tuned fight, session 11): chime lanes 3 wide instead of 1,** so they need active dodging. A 1-wide lane through you is a 1-step sidestep; centered on you, a 3-wide one takes 2 of your 4 Move, and Frostbolt costs the other 2 (D86), like a tracked bolt (D85). Check with the sims: that a safe tile stays in reach when both lanes and a Vanish overlap, and whether damage or the second lane has to give to keep Decent at 70–80% (D121).
   - **Phase changes** are announced a turn ahead, clear his crowd control and take his turn (D122).
   - **Where:** through the boss door after the rest site, a small antechamber (you can eat there, but not Camp) and a bare 13×9 hall. Crossing into the hall starts the fight. Beating him clears act 1, which ends the run until act 2 and boss rewards exist.
 
