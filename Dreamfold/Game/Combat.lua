@@ -544,32 +544,39 @@ function Combat.ShardsTarget(fight, t)
   return best
 end
 
--- An aim for a "dir" ability is a tile orthogonally beside u. Returns dx, dy or nil.
-local function aimOf(u, target)
+-- An aim for a "dir" ability is a tile orthogonally beside `from`. Returns dx, dy or nil.
+local function aimOf(from, target)
   if type(target) ~= "table" or not target.x or not target.y then return nil end
-  local dx, dy = target.x - u.x, target.y - u.y
+  local dx, dy = target.x - from.x, target.y - from.y
   if math.abs(dx) + math.abs(dy) ~= 1 then return nil end
   return dx, dy
 end
 
 -- Cone of Cold's tiles aimed at `aim`: 1 tile, then 3, then 3 (the user's shape, cardinal
--- aims only), each in the arena, not a prop, and in sight of the caster.
-function Combat.ConeTiles(fight, u, aim)
-  local dx, dy = aimOf(u, aim)
+-- aims only), each in the arena, not a prop, and in sight of the caster. `from` ({x, y},
+-- optional) casts it from another tile: an Echo plans its copy from where it will stand.
+-- Each tile carries `centre` when it's on the cone's middle line.
+function Combat.ConeTiles(fight, u, aim, from)
+  from = from or u
+  local dx, dy = aimOf(from, aim)
   if not dx then return {} end
   local px, py = dy, dx -- perpendicular
   local tiles = {}
-  local function add(x, y)
+  local function add(x, y, centre)
     if Combat.InArena(fight, x, y) and not fight.blocked[key(x, y)]
-      and Combat.LOS(fight, u.x, u.y, x, y) then tiles[#tiles + 1] = { x = x, y = y } end
+      and Combat.LOS(fight, from.x, from.y, x, y, u) then
+      tiles[#tiles + 1] = { x = x, y = y, centre = centre or nil }
+    end
   end
-  add(u.x + dx, u.y + dy)
+  add(from.x + dx, from.y + dy, true)
   for depth = 2, 3 do
-    local cx, cy = u.x + dx * depth, u.y + dy * depth
-    add(cx - px, cy - py); add(cx, cy); add(cx + px, cy + py)
+    local cx, cy = from.x + dx * depth, from.y + dy * depth
+    add(cx - px, cy - py); add(cx, cy, true); add(cx + px, cy + py)
   end
   return tiles
 end
+
+Combat.CONE_AIMS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
 -- The living enemies a cone hits, by id (a 2x2 unit once).
 function Combat.ConeVictims(fight, u, aim)

@@ -156,16 +156,68 @@ end)
 
 -- The Echo copies Cone of Cold ------------------------------------------------
 
-test("an Echo copies Cone of Cold as a bolt on your tile, with its Chill", function()
+-- An Echo at (10, 6) east of the hero, with a brute far off so the fight goes on.
+local function echoFight()
   ns.Balance.monsters = real
-  local f = fight({ { "echo", 9, 6 }, { "brute", 5, 6 } }, { "coneofcold" })
-  local h = C.Hero(f)
-  ok(C.Use(f, nil, "coneofcold", { x = 5, y = 6 }))
+  local f = fight({ { "echo", 10, 6 }, { "brute", 13, 10 } }, { "coneofcold" })
+  ok(C.Use(f, nil, "coneofcold", { x = 5, y = 6 })) -- nobody in it; the Echo copies it next round
   Turn.EndTurn(f)
-  local e = f.units[2]
-  eq(e.intent.mimic, "coneofcold"); eq(e.intent.kind, "bolt")
-  eq(e.intent.damage, ns.AI.MimicDamage(e, "coneofcold"))
   fixedMonsters()
+  return f, C.Hero(f), f.units[2]
+end
+local function covers(tiles, x, y)
+  for _, t in ipairs(tiles) do if t.x == x and t.y == y then return true end end
+end
+
+test("an Echo's copied Cone locks a reachable spot and 7 tiles covering you, fewest steps first", function()
+  local f, h, e = echoFight()
+  eq(e.lock.ability, "coneofcold")
+  eq(e.intent.kind, "cone"); eq(e.intent.mimic, "coneofcold")
+  ok(covers(e.intent.tiles, h.x, h.y), "the cone covers you")
+  local d = math.max(math.abs(e.lock.dest.x - h.x), math.abs(e.lock.dest.y - h.y))
+  ok(d <= 3, "it stands within the cone's depth of you")
+  eq(#e.intent.path, C.Dist(e.x, e.y, e.lock.dest.x, e.lock.dest.y), "it walks the fewest steps")
+end)
+
+test("the copied Cone strikes the marked tiles for half damage and +1 Chill", function()
+  local f, h, e = echoFight()
+  local hp, dest = h.hp, e.lock.dest
+  ok(dest.x ~= e.x or dest.y ~= e.y, "it has to walk (a fair test of the fizzle rule too)")
+  ns.Balance.monsters = real
+  Turn.EndTurn(f) -- stand still
+  fixedMonsters()
+  eq(hp - h.hp, ns.AI.MimicDamage(e, "coneofcold")); eq(h.chill, 1)
+  eq(e.x, dest.x); eq(e.y, dest.y)
+end)
+
+test("stepping off the marked tiles dodges the copied Cone", function()
+  local f, h, e = echoFight()
+  local tiles = e.intent.tiles
+  local hp = h.hp
+  -- Find a reachable tile outside the cone.
+  local dest
+  for _, t in ipairs(ns.AI.Reachable(f, h, h.moveLeft)) do
+    if t.steps > 0 and not covers(tiles, t.x, t.y) then dest = t; break end
+  end
+  ok(dest, "somewhere to step")
+  ok(C.MoveTo(f, nil, dest.x, dest.y))
+  ok(covers(e.intent.tiles, tiles[1].x, tiles[1].y), "the tiles stay put when you move")
+  ns.Balance.monsters = real
+  Turn.EndTurn(f)
+  fixedMonsters()
+  eq(h.hp, hp); eq(h.chill or 0, 0)
+end)
+
+test("a rooted Echo that can't reach its spot fizzles, and the intent says so", function()
+  local f, h, e = echoFight()
+  ns.Balance.monsters = real
+  C.Freeze(f, e, {})
+  ns.AI.Refresh(f, {})
+  eq(e.intent.kind, "idle"); eq(e.intent.fizzle, true)
+  local hp = h.hp
+  Turn.EndTurn(f)
+  fixedMonsters()
+  eq(h.hp, hp)
 end)
 
 -- Replays with talents --------------------------------------------------------
