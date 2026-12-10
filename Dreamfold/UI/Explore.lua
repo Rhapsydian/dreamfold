@@ -240,11 +240,10 @@ ns.commands.floor = function(arg)
 end
 
 -- Dev only (session 11): jump to the boss door, starting a run if there's none. A number
--- tries one of Moroes's portraits (D89) until the next /reload.
-local MOROES_PORTRAITS = { [103] = true, [227] = true, [429] = true }
+-- shows Moroes with that creature display until the next /reload, to compare portraits (D89).
 ns.commands.boss = function(arg)
   local id = tonumber(arg)
-  if (game and game:Fight()) or (arg and arg ~= "" and not MOROES_PORTRAITS[id]) then
+  if (game and game:Fight()) or (arg and arg ~= "" and not (id and id > 0)) then
     ns.Print(L.devBadBoss)
     return
   end

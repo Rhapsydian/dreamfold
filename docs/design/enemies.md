@@ -90,7 +90,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
     - **When it dies, its skeletons crumble** (D115).
     - **Helper:** a Skirmisher, which keeps the pressure on while you deal with the raises.
     - **Where:** optional side rooms on floors 1–2, and floor 3's required second fight (D107). It drops +1 ration, and a relic once relics exist.
-- **Boss: *Echo of Moroes, Heart of the Vault*** (portrait: a human noble stand-in, D89; Forever lacks Karazhan's NPC models).
+- **Boss: *Echo of Moroes, Heart of the Vault*** (portrait: an undead stand-in, a wight for now, D89; Forever lacks Karazhan's NPC models).
   - **Fallback:** the original *Steward's Echo*, a wight portrait.
   - *(Rules built in session 11; numbers not tuned yet.)*
   - **Phase 1:** alternates **cane** strikes and **Vanish** (D119). He marks a 2×2 landing spot over you a turn ahead, stays targetable, then appears there and strikes everything within 1 tile. **Freeze him that turn to cancel it.**

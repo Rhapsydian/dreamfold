@@ -85,8 +85,9 @@ ns.CreatureData = {
   ["creature.vault.echo"] = { 146, 915 }, -- ghost, banshee
   ["creature.vault.necromancer"] = { 16279 }, -- the Bone Choir Necromancer (elite, session 10)
   ["creature.vault.raised"] = { 7550 },       -- its raised skeletons (Rattling Bones)
-  -- Human stand-ins (D89). Moroes: 103, 227 or 429; "/dreamfold boss 227" tries one in the client.
-  ["creature.vault.moroes"] = { 103 },
+  -- Stand-ins (D89). Moroes is undead: a wight, not the Warden's. "/dreamfold boss <ID>" tries another;
+  -- verified ones: wight 14697, 15297; zombie 1196-1198; ghoul 137, 414, 519. His guests are human.
+  ["creature.vault.moroes"] = { 14697 },
   ["creature.vault.guest"] = { 227, 429 },
   ["creature.vault.guestCaster"] = { 108, 190 },
 }

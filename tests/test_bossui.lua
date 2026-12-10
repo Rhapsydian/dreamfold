@@ -85,11 +85,11 @@ test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall s
   ok(f and f.kind == "boss"); ok(logHas(ns2, ns2.L.logBossStart))
 end)
 
-test("/dreamfold boss takes a portrait to try, and refuses others and fights", function()
+test("/dreamfold boss takes a portrait to try, and refuses nonsense and fights", function()
   local ns = boot()
   wow.slash("boss 227")
   eq(ns.CreatureData["creature.vault.moroes"][1], 227)
-  wow.slash("boss 5")
+  wow.slash("boss nonsense")
   eq(ns.CreatureData["creature.vault.moroes"][1], 227)
   local ns2, game, f = intoBoss()
   wow.slash("boss")

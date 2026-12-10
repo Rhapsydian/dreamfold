@@ -54,7 +54,7 @@ ns.L = {
   devBadFloor    = "Floor must be 1 to %d, outside a fight.",
   devBoss        = "At the boss door.",
   devBossPortrait = "At the boss door. Moroes wears portrait %d until you reload.",
-  devBadBoss     = "Usage: /dreamfold boss, or boss 103 | 227 | 429 to try a portrait. Not during a fight.",
+  devBadBoss     = "Usage: /dreamfold boss, or boss <display ID> to try a portrait. Not during a fight.",
 
   -- Between fights (UI/Act.lua, M4 session 08)
   actStatus      = "Floor %d/%d  ·  Rations %d/%d",
