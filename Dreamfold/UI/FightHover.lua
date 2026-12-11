@@ -151,6 +151,8 @@ function H.Compute(x, y, alt)
       cmd = { op = "use", ability = picked, target = { x = x, y = y } }
     elseif kind == "self" and (C.Dist(x, y, hero.x, hero.y) <= 1) then
       cmd = { op = "use", ability = picked }
+    elseif kind == "dir" and C.CanUse(f, nil, picked, { x = x, y = y }) then -- an aim tile
+      cmd = { op = "use", ability = picked, target = { x = x, y = y } }
     end
     if not cmd then return nil end
     local okP, p = H.Preview(cmd)

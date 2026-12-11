@@ -27,23 +27,46 @@ local function fight() return ns.Fight.Get() end
 -- Tooltips
 ---------------------------------------------------------------------------
 
+-- The talents that change ability id for hero h, as names ("Arctic Reach"), or nil.
+local function changedBy(h, id)
+  local names = {}
+  for _, tid in ipairs(h and h.talents or {}) do
+    local t = ns.Talents[tid]
+    if t and t.modifies and t.modifies[id] then names[#names + 1] = L.talentNames[tid] or tid end
+  end
+  return #names > 0 and table.concat(names, ", ") or nil
+end
+
 function FP.AbilityTooltip(owner, id, slotIndex)
-  local ab, bal = ns.Abilities[id], ns.Balance.abilities[id]
+  local f0 = fight()
+  local h0 = f0 and C.Hero(f0)
+  local ab, bal = ns.Abilities[id], C.Stat(h0, id) or ns.Balance.abilities[id]
+  local base = ns.Balance.abilities[id]
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
   GameTooltip:AddLine(L.abilityNames[id] or id, 1, 1, 1)
   GameTooltip:AddLine(L.slotNames[ab.slot], 0.6, 0.8, 1)
   local parts = {}
   if (bal.cost or 0) > 0 then parts[1] = L.abilityCost:format(bal.cost) end
   if (bal.moveCost or 0) > 0 then parts[#parts + 1] = L.abilityMoveCost:format(bal.moveCost) end -- D86
-  if bal.range then parts[#parts + 1] = L.abilityRange:format(bal.range) end
+  if bal.range then
+    local r = L.abilityRange:format(bal.range)
+    if bal.range ~= base.range then r = r .. " " .. L.abilityRangeBy:format(changedBy(h0, id) or "") end
+    parts[#parts + 1] = r
+  end
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
   if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8) end
   local desc = L.abilityDesc[id]
   if id == "frostbolt" then desc = desc:format(bal.damage, bal.chill, ns.Balance.freezeAt)
   elseif id == "icelance" then desc = desc:format(bal.damage, bal.shatter)
   elseif id == "frostnova" then desc = desc:format(bal.damage, ns.Balance.novaResolveChill)
-  elseif id == "blink" then desc = desc:format(bal.range) end
+  elseif id == "blink" then desc = desc:format(bal.range)
+  elseif id == "coneofcold" then desc = desc:format(bal.damage, bal.chill)
+  elseif id == "icebarrier" then desc = desc:format(bal.shield) end
   GameTooltip:AddLine(desc, 1, 0.82, 0, true)
+  if id == "frostbolt" and h0 and C.HasTalent(h0, "iceshards") then
+    local tb = ns.Balance.talents.iceshards
+    GameTooltip:AddLine(L.talentRider.iceshards:format(math.floor(bal.damage * tb.share + 0.5), tb.chill), 0.6, 0.8, 1, true)
+  end
   local f = fight()
   local hero = f and C.Hero(f)
   if hero and (hero.cd[id] or 0) > 0 then
@@ -212,7 +235,16 @@ end
 -- Building and updating the bar
 ---------------------------------------------------------------------------
 
-local function abilityButton(parent, index, id)
+-- The bar's abilities for this fight, in key order: the hero's own (the spec's kit plus what
+-- talents taught, Combat.AddHero), else the spec's kit.
+FP.BAR_MAX = 5
+function FP.BarIds(f)
+  local h = f and C.Hero(f)
+  if h and h.abilities and #h.abilities > 0 then return h.abilities end
+  return ns.Specs[(h and h.kind) or "frost"].abilities
+end
+
+local function abilityButton(parent, index)
   local b = CreateFrame("Button", "DreamfoldAbility" .. index, parent)
   b:SetSize(FP.BUTTON, FP.BUTTON)
   b.selected = b:CreateTexture(nil, "BACKGROUND")
@@ -220,17 +252,19 @@ local function abilityButton(parent, index, id)
   b.selected:SetColorTexture(0.35, 0.7, 1, 0.9)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetAllPoints()
-  b.icon:SetTexture(ns.Assets.Get("ability." .. id))
   b.key = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
   b.key:SetPoint("TOPLEFT", 2, -2)
   b.key:SetText(tostring(index))
   b.cd = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   b.cd:SetPoint("CENTER")
-  b.abilityId, b.index = id, index
-  b:SetScript("OnClick", function() ns.Input.Safe(ns.Fight.Select, id) end)
+  b.index, b.abilityId = index, false -- false: no ability on this button
+  b:SetScript("OnClick", function(self)
+    if self.abilityId then ns.Input.Safe(ns.Fight.Select, self.abilityId) end
+  end)
   b:SetScript("OnEnter", function(self)
-    FP.AbilityTooltip(self, id, index)
-    FP.hoverAbility = id; FP.UpdatePanels()
+    if not self.abilityId then return end
+    FP.AbilityTooltip(self, self.abilityId, index)
+    FP.hoverAbility = self.abilityId; FP.UpdatePanels()
   end)
   b:SetScript("OnLeave", function()
     GameTooltip:Hide()
@@ -239,12 +273,20 @@ local function abilityButton(parent, index, id)
   return b
 end
 
+-- Puts ability id (nil: none) on button b.
+local function setAbility(b, id)
+  id = id or false
+  if b.abilityId == id then return end
+  b.abilityId = id
+  if id then b.icon:SetTexture(ns.Assets.Get("ability." .. id)) end
+end
+
 function FP.Build()
   if FP.built or not UI.blocks then return end
   bar = UI.blocks.bar
   FP.abilities = {}
-  for i, id in ipairs(ns.Specs.frost.abilities) do
-    local b = abilityButton(bar, i, id)
+  for i = 1, FP.BAR_MAX do
+    local b = abilityButton(bar, i)
     b:SetPoint("TOPLEFT", 10 + (i - 1) * (FP.BUTTON + 8), -8)
     FP.abilities[i] = b
   end
@@ -285,9 +327,11 @@ function FP.Update()
   local hero = f and C.Hero(f)
   local inFight = f ~= nil and f.phase == "player" and not ns.Fight.Locked()
   if bar.label then bar.label:SetShown(not f) end
-  for _, b in ipairs(FP.abilities) do
-    b:SetShown(f ~= nil)
-    if f then
+  local ids = FP.BarIds(f)
+  for i, b in ipairs(FP.abilities) do
+    setAbility(b, f and ids[i] or nil)
+    b:SetShown(f ~= nil and b.abilityId ~= false)
+    if b:IsShown() then
       local ready = inFight and C.Ready(f, nil, b.abilityId)
       b.icon:SetDesaturated(not ready)
       b.icon:SetVertexColor(ready and 1 or 0.5, ready and 1 or 0.5, ready and 1 or 0.5)

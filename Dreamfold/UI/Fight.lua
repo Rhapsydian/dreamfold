@@ -80,6 +80,7 @@ function Fight.Report(fight, events)
     elseif t == "frozen" and fight.units[e.unit].side == "friend" then UI.Log(L.logRootYou)
     elseif t == "chill" and fight.units[e.unit].side == "friend" then UI.Log(L.logChillYou)
     elseif t == "frozen" then UI.Log(L.logFrozen:format(name(e.unit)))
+    elseif t == "shield" and e.source == e.unit then UI.Log(L.logShieldSelf:format(name(e.unit), e.amount))
     elseif t == "shield" then UI.Log(L.logShield:format(name(e.source), name(e.unit), e.amount))
     elseif t == "shieldLost" then UI.Log(L.logShieldLost:format(name(e.unit)))
     elseif t == "death" and fight.units[e.unit].side == "enemy" then UI.Log((e.crumble and L.logCrumbles or L.logDies):format(name(e.unit)))
@@ -158,7 +159,7 @@ function Fight.Begin()
   changed()
 end
 
--- Picks an ability (a bar button or keys 1-4). Picking it again cancels, except Frost Nova
+-- Picks an ability (a bar button or keys 1-5). Picking it again cancels, except Frost Nova
 -- and other no-target abilities, where the second press casts.
 function Fight.Select(id)
   local fight = Fight.Get()
@@ -178,7 +179,8 @@ function Fight.Select(id)
   end
   Fight.targeting = id
   local name = L.abilityNames[id] or id
-  UI.Log((ns.Abilities[id].target == "self" and L.targetSelf or L.targetPick):format(name))
+  local kind = ns.Abilities[id].target
+  UI.Log((kind == "self" and L.targetSelf or kind == "dir" and L.targetAim or L.targetPick):format(name))
   GR.Refresh()
   changed()
 end
@@ -229,6 +231,8 @@ function Fight.Click(x, y, button)
       Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
     elseif kind == "self" and u and u.side == "friend" then
       Fight.Send({ op = "use", ability = id })
+    elseif kind == "dir" and C.CanUse(fight, nil, id, { x = x, y = y }) then -- one of the 4 aim tiles
+      Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
     else
       UI.Log(L.fightRefused.target)
     end
@@ -248,7 +252,7 @@ ns.Input.onAction = function(action)
   elseif action == "undo" then Fight.Undo()
   elseif action == "cycle" then ns.FightPanels.Cycle()
   elseif action:match("^ability%d$") then
-    local id = ns.Specs.frost.abilities[tonumber(action:sub(-1))]
+    local id = ns.FightPanels.BarIds(Fight.Get())[tonumber(action:sub(-1))]
     if id then Fight.Select(id) end
   end
 end

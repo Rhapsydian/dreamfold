@@ -649,7 +649,7 @@ Combat.EFFECTS = {
   end,
   shield = function(fight, src, t, bal, events)
     local gain = Combat.AddShield(fight, t, bal.shield, "fight")
-    events[#events + 1] = { type = "shield", unit = t.id, amount = gain }
+    events[#events + 1] = { type = "shield", unit = t.id, source = src.id, amount = gain }
   end,
 }
 

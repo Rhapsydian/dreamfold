@@ -33,3 +33,4 @@ UI\Fight.lua
 UI\FightPanels.lua
 UI\FightHover.lua
 UI\Act.lua
+UI\Talents.lua

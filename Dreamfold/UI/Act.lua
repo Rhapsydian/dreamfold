@@ -219,6 +219,8 @@ function Act.Update()
   end
 
   local stage = run and not inFight and run.stage
+  local picking = ns.TalentsUI and ns.TalentsUI.Update() -- a due talent's cards come first
+  if picking then stage = "talent" end
   Act.restPanel:SetShown(stage == "rest")
   Act.doorPanel:SetShown(stage == "bossDoor")
   Act.wonPanel:SetShown(stage == "won")

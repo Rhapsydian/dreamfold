@@ -63,6 +63,9 @@ local function handle(events)
     elseif e.type == "restSite" then
       UI.Log(L.logRestSite)
       stop = true
+    elseif e.type == "talentDue" then
+      UI.Log(L.logTalentDue)
+      stop = true
     end
   end
   if ns.Act then ns.Act.Update() end

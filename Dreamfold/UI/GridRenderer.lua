@@ -583,6 +583,18 @@ function GR.FightMarks(fight)
           if ns.Combat.CanUse(fight, nil, picked, { x = x, y = y }) then m.target[key(x, y)] = true end
         end
       end
+    elseif kind == "dir" then -- an aimed shape (Cone of Cold): its 4 aim tiles; the hovered aim's shape
+      for _, d in ipairs(ns.Combat.AIMS) do
+        local x, y = hero.x + d[1], hero.y + d[2]
+        if ns.Combat.CanUse(fight, nil, picked, { x = x, y = y }) then m.target[key(x, y)] = true end
+      end
+      local s = ns.FightHover and ns.FightHover.state
+      local cmd = s and s.cmd
+      if cmd and cmd.op == "use" and cmd.ability == picked and type(cmd.target) == "table" then
+        for _, t in ipairs(ns.Combat.AreaTiles(fight, hero, picked, cmd.target)) do
+          if not m.target[key(t.x, t.y)] then m.area[key(t.x, t.y)] = true end
+        end
+      end
     elseif ns.Abilities[picked].delivery == "area" and not ns.Combat.SHAPES[ns.Abilities[picked].shape].aimed then
       for _, t in ipairs(ns.Combat.AreaTiles(fight, hero, picked)) do m.area[key(t.x, t.y)] = true end
     end
