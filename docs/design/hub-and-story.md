@@ -18,6 +18,12 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
   - **The story reason:** the Dreamfold lets you take on roles your character could never hold. A Warrior can wake as a Frost Mage. This is the in-world reason for "any spec on any character" (D5).
   - **When you choose a spec,** the model is dressed in that class's Dungeon Set 2 (T0.5), using the dressing-room "try on" function. *M0b: Forever loads Dungeon Set 2 (T0.5) for all five launch classes; T1 and T2 aren't in the client yet. So the model wears the spec's T0.5 set, with the class-colored aura as the fallback (D91).*
   - **Waking up (D66):** the death and victory screens open on this model waking at the Gate. On a death you jolt awake; on a win you wake calmly. Then the run summary slides in.
+- **The beta's Gate (D148, session 14):** a simpler screen than the stations above.
+  - Your character stands in the middle, dressed for the selected spec.
+  - Beside them: spec select, and links to the Dungeon Journal (the Bestiary) and the Lucidity shop.
+  - Behind them floats a stone ring, with layered, rotating circles inside it.
+  - It carries the full Lucidity loop, the mastery tracks and run history. Merrow's lines, campfire tiers and events wait for v1.
+  - Its layout gets its own decision session when it's built. How it maps onto the stations above is part of that session.
 - **The host** stands beside the Gate and speaks a line after every run.
 - **She's also the tutorial (D71).** On the account's first run, the first floor is a **teaching floor**: the required path's 2 fights (a Brute, then a Brute with 2 Swarmers), no twists, and one chest room. Merrow gives a **one-line hint the first time each mechanic appears**: the first intent, Chill stack, ration prompt, Camp, pair of doors and Unraveling tick. Each hint is a small speech bubble from her portrait. It never blocks a click and appears once per account. A "hints off" setting silences them, and **Replay tutorial** in the Hub's settings resets them. Her lines change with your progress and with the logs you've found.
 
