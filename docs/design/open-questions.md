@@ -103,4 +103,5 @@ To settle when the second spec is designed. Until then Frost is the only one, so
 The user's notes for later sessions; nothing decided yet.
 
 - **The floor gate (the exit between floors):** a mouse-over tooltip, and make it 2×2. Today it's one tile with an icon (`floor.exit` in `Data/Assets.lua`, drawn by `GridRenderer`), grey until it opens.
+- **The rest site's Temper buttons need fixing** (seen in the client): the "→" in `restTemper` ("Temper %s  → %s", `Data/Strings.lua`) draws as a missing-glyph box in WoW's font, and the label ("Temper Dreamwood Staff → green") overflows its button in the 400×150 rest panel (`UI/Act.lua`).
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
