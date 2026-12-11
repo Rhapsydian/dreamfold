@@ -40,7 +40,7 @@ MapGen.walkable = walkable
 MapGen.SIZES = {
   entry = { 5, 7, 5, 7 },     -- wMin, wMax, hMin, hMax
   fight = { 8, 13, 6, 9 },
-  exit  = { 5, 7, 5, 7 },
+  exit  = { 6, 6, 6, 6 },     -- always 6x6: two tiles of floor all round the 2x2 gate (session 14)
   side  = { 5, 8, 4, 6 },
   -- Fight and elite side rooms (session 13 refinement): roomier than chests and vendors, so
   -- a side fight has space to kite. Still well inside D67's 15x11.

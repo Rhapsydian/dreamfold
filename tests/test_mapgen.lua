@@ -122,6 +122,9 @@ local function checkFloor(seed)
   local exits, xr = 0, f.rooms[4]
   for i = 1, f.w * f.h do if f.tiles[i] == T.EXIT then exits = exits + 1 end end
   eq(exits, 4, "four gate tiles" .. where)
+  eq(xr.w, 6, "exit room 6 wide" .. where); eq(xr.h, 6, "exit room 6 deep" .. where)
+  eq(f.exit.x - xr.x, 2, "two tiles left of the gate" .. where)
+  eq(f.exit.y - xr.y, 2, "two tiles above the gate" .. where)
   for dy = 0, 1 do
     for dx = 0, 1 do
       local gx, gy = f.exit.x + dx, f.exit.y + dy
