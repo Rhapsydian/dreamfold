@@ -53,12 +53,16 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
   - **Legendaries are found** (act bosses, rare events, event chains, and Trials once they exist), **or tempered from an Epic with a rare Heart Ember.** You can wear at most one.
 - **Starting gear options** are a small, capped meta unlock, mostly sidegrades. For example, Arms could start with a two-handed axe or sword and board.
 
+**M4 (session 13):** weapon and armor only, white to blue: a weapon adds damage to every damaging hit (+0/+1/+2), armor adds max HP (+0/+6/+12) (D136, D137). The trinket slot waits for M5.
+
 ## Relics
 
 - **Run-defining passives,** found rarely: from elites, bosses, chests and vendors. They can be strange ("Your Frost Nova also plants flowers. Flowers heal you.").
 - **Rarity:** 50% common, 33% uncommon, 17% rare (Slay the Spire's proven split).
 - **Boss relics** are a separate pool, offered as a **pick 1 of 3**, often strong with a drawback.
 - **Name:** **Reveries**: dream-memories made solid ([hub-and-story.md](hub-and-story.md#names-d46)).
+
+**M4 (session 13):** seven spec-neutral Reveries (D141, D142); an elite offers 1 of 3, chests and the vendor carry one. Boss relic picks are M5.
 
 ## Consumables
 

@@ -75,11 +75,15 @@ Death or victory → meta currency → Hub unlocks
   - services, such as a reroll or removing a negative effect (to be designed).
 - **You can only sell at vendors.** Vendors sit along the route, so selling never means a trip back to town.
 
+**M4 (session 13):** gold from fights (8–12, side fights double, elites 25) and chests (20–30), spent at the vendor (D138, D139). Numbers in `Data/Balance.lua` (`economy`).
+
 ## Bag and belt
 
 - **Bag:** 6 shared slots for spare weapons, armor, trinkets and consumables. The friction of keeping something just in case, or keeping it to sell, is deliberate and very WoW. When the bag is full, picking something up opens a **swap panel** (D66): the new item beside your 6 slots, each showing its sell value. You swap, drop or leave it. A dropped item stays on its tile until you leave the floor, so dropping something, selling at that floor's vendor and coming back for it is allowed: it's ordinary WoW bag juggling.
 - **Belt:** 2 slots. These are the only consumables you can use in combat. Moving items between bag and belt, and swapping gear, happens **out of combat only**.
 - **Bigger bags and extra belt slots** are meta unlocks, with a cap (Linen Bag → Mageweave Bag).
+
+**M4 (session 13):** the 6-slot bag is in, with Sell at vendors (D137); the belt waits for consumables (M5).
 
 ## End of a run
 
