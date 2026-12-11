@@ -14,7 +14,7 @@ test("a version-2 run gains rations and the act stage (M4)", function()
   local ns = wow.loadAddon()
   wow.fire("ADDON_LOADED", "Dreamfold")
   local run = DreamfoldRunDB.run
-  eq(DreamfoldRunDB.schemaVersion, 3)
+  eq(DreamfoldRunDB.schemaVersion, 4)
   eq(#run.rations, 2); eq(run.stage, "floor"); eq(run.conjured, false); eq(run.hp, 33)
 end)
 

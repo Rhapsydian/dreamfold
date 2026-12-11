@@ -8,6 +8,7 @@
 Data\Strings.lua
 Data\Assets.lua
 Data\Balance.lua
+Data\Items.lua
 Data\Specs\FrostMage.lua
 Data\Monsters.lua
 Core\Init.lua
@@ -18,6 +19,7 @@ Game\MapGen.lua
 Game\Pathfinding.lua
 Game\FOV.lua
 Game\State.lua
+Game\Economy.lua
 Game\Combat.lua
 Game\AI.lua
 Game\Turn.lua

@@ -1,0 +1,373 @@
+-- The run's economy (session 13, D136-D143): gold, gear, the bag, Reveries, chests, the vendor
+-- and Temper. Pure Lua, no WoW API. These are State methods (Game/State.lua), kept here so the
+-- run's movement and fights stay readable there.
+--
+-- Run fields (State.FillRunDefaults):
+--   gold      the run's gold (lost when the run ends, D22)
+--   gear      { weapon = item, armor = item }; item = { base, q } (Data/Items.lua)
+--   bag       list of items, at most Balance.economy.bag
+--   reveries  list of Reverie ids held (each at most once)
+--   pending   { item, source } a found or bought item waiting on Equip / To bag / Leave
+--   offer     { ids = {...}, source } a Reverie pick waiting (an elite's 1 of 3)
+--   shops     { [roomId] = stock } this floor's vendors, rolled on first entry (seeded)
+-- A pending item or offer blocks walking on, as a due talent does.
+
+local ADDON, ns = ...
+
+local State = ns.State
+local Economy = {}
+ns.Economy = Economy
+
+local function E() return ns.Balance.economy end
+local function RV() return ns.Balance.reveries end
+
+-- A weighted pick: weights is a list of numbers; returns the index.
+local function weighted(rng, weights)
+  local total = 0
+  for _, w in ipairs(weights) do total = total + w end
+  if total <= 0 then return 1 end
+  local roll = rng:float() * total
+  for i, w in ipairs(weights) do
+    roll = roll - w
+    if roll < 0 then return i end
+  end
+  return #weights
+end
+
+---------------------------------------------------------------------------
+-- Items and Reveries: numbers
+---------------------------------------------------------------------------
+
+function Economy.NewItem(base, q) return { base = base, q = q or 1 } end
+
+function Economy.Slot(item) return ns.Items.bases[item.base].slot end
+
+-- What an item adds: { damage, hp, price }.
+function Economy.Quality(item) return E().quality[item.q] end
+
+function Economy.Price(item) return E().quality[item.q].price end
+function Economy.SellPrice(item) return math.floor(Economy.Price(item) * E().sellShare) end
+
+function State.HasReverie(run, id)
+  for _, r in ipairs(run.reveries or {}) do if r == id then return true end end
+  return false
+end
+
+-- Extra max HP from gear and Reveries (State.MaxHp adds it).
+function Economy.BonusHp(run)
+  local hp = 0
+  if run.gear and run.gear.armor then hp = hp + Economy.Quality(run.gear.armor).hp end
+  if State.HasReverie(run, "mantle") then hp = hp + RV().mantle.hp end
+  return hp
+end
+
+-- Extra damage per damaging hit from the weapon.
+function Economy.GearDamage(run)
+  local w = run.gear and run.gear.weapon
+  return w and Economy.Quality(w).damage or 0
+end
+
+-- The fight rules the hero carries into a fight (Combat.AddHero's mods; D141: generic only).
+function Economy.HeroMods(run)
+  local mods = { damage = Economy.GearDamage(run) }
+  if State.HasReverie(run, "opening") then mods.firstHit = RV().opening.damage end
+  if State.HasReverie(run, "quickened") then mods.freeCast = true end
+  if State.HasReverie(run, "bloom") then mods.bloom = RV().bloom.heal end
+  return mods
+end
+
+-- Rules on the fight itself: Frayed Echoes' lost enemy HP.
+function Economy.FightRules(run)
+  return { enemyHpLoss = State.HasReverie(run, "frayed") and RV().frayed.hp or nil }
+end
+
+-- Changes max HP without minting HP: current HP moves by the same amount (at least 1, at most
+-- max). Swapping armor out and back in is then worth nothing.
+local function keepingHp(run, change)
+  local before = State.MaxHp(run)
+  change()
+  local after = State.MaxHp(run)
+  run.hp = math.max(1, math.min(after, run.hp + (after - before)))
+end
+Economy.KeepingHp = keepingHp
+
+---------------------------------------------------------------------------
+-- Gold
+---------------------------------------------------------------------------
+
+-- What a won fight pays: a path fight 8-12 (seeded), a plain fight side room twice that, an
+-- elite a flat sum; Glinting Purse adds its share. The boss pays nothing (the act ends).
+function State:FightGold(fight)
+  local run = self.run
+  local g = E().gold
+  local amount
+  if fight.kind == "boss" then return 0 end
+  if fight.kind == "elite" then
+    amount = g.elite
+  else
+    local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/gold"
+    amount = ns.RNG.new(seed):int(g.fight[1], g.fight[2])
+    local r = self.floor.rooms[fight.room]
+    if r and r.kind == "side" then amount = amount * g.sideFight end
+  end
+  if State.HasReverie(run, "purse") then amount = math.floor(amount * (1 + RV().purse.gold) + 0.5) end
+  return amount
+end
+
+function State:AddGold(amount, events, source)
+  self.run.gold = (self.run.gold or 0) + amount
+  events[#events + 1] = { type = "gold", amount = amount, source = source }
+end
+
+---------------------------------------------------------------------------
+-- Reveries: offers and picks
+---------------------------------------------------------------------------
+
+-- Up to n Reveries the run doesn't hold, drawn by rarity without repeats.
+function Economy.RollReveries(run, rng, n)
+  local left = {}
+  for _, id in ipairs(ns.Reveries.order) do
+    if not State.HasReverie(run, id) then left[#left + 1] = id end
+  end
+  local out = {}
+  while #out < n and #left > 0 do
+    local weights = {}
+    for i, id in ipairs(left) do weights[i] = E().rarity[ns.Reveries[id].rarity] or 1 end
+    local i = weighted(rng, weights)
+    out[#out + 1] = table.remove(left, i)
+  end
+  return out
+end
+
+-- Gains Reverie id (Dreamer's Mantle's HP comes with it).
+function State:GainReverie(id, events)
+  local run = self.run
+  if State.HasReverie(run, id) then return false end
+  keepingHp(run, function() run.reveries[#run.reveries + 1] = id end)
+  events[#events + 1] = { type = "reverie", id = id }
+  return true
+end
+
+function State:Offer() return self.run.offer end
+
+-- Picks one of the waiting offer's Reveries.
+function State:PickReverie(id)
+  if not self:idle() then return false, "busy" end
+  local offer = self.run.offer
+  if not offer then return false, "none" end
+  local found
+  for _, o in ipairs(offer.ids) do if o == id then found = true end end
+  if not found then return false, "option" end
+  self.run.offer = nil
+  local events = {}
+  self:GainReverie(id, events)
+  return true, events
+end
+
+---------------------------------------------------------------------------
+-- Items: finding, equipping, the bag
+---------------------------------------------------------------------------
+
+function State:Pending() return self.run.pending end
+
+function State:BagFull() return #self.run.bag >= E().bag end
+
+-- Wears item in its slot. The piece it replaces goes to the bag, or is left behind if the bag
+-- is full. Returns the replaced piece and whether it was kept.
+local function wear(run, item)
+  local slot = Economy.Slot(item)
+  local old = run.gear[slot]
+  keepingHp(run, function() run.gear[slot] = item end)
+  if old and #run.bag < E().bag then
+    run.bag[#run.bag + 1] = old
+    return old, true
+  end
+  return old, false
+end
+
+-- Settles the pending item: "equip", "bag" or "leave".
+function State:TakePending(how)
+  if not self:idle() then return false, "busy" end
+  local run = self.run
+  local p = run.pending
+  if not p then return false, "none" end
+  local events = {}
+  if how == "equip" then
+    local old, kept = wear(run, p.item)
+    events[#events + 1] = { type = "equipped", item = p.item, old = old, kept = kept }
+  elseif how == "bag" then
+    if self:BagFull() then return false, "bagFull" end
+    run.bag[#run.bag + 1] = p.item
+    events[#events + 1] = { type = "bagged", item = p.item }
+  elseif how == "leave" then
+    events[#events + 1] = { type = "leftItem", item = p.item }
+  else
+    return false, "choice"
+  end
+  run.pending = nil
+  return true, events
+end
+
+-- Wears bag item i; the worn piece takes its place in the bag.
+function State:Equip(i)
+  if not self:idle() then return false, "busy" end
+  local run = self.run
+  local item = run.bag[i]
+  if not item then return false, "none" end
+  local slot = Economy.Slot(item)
+  local old = run.gear[slot]
+  keepingHp(run, function() run.gear[slot] = item end)
+  if old then run.bag[i] = old else table.remove(run.bag, i) end
+  return true, { { type = "equipped", item = item, old = old, kept = old ~= nil } }
+end
+
+-- Drops bag item i for good.
+function State:Discard(i)
+  if not self:idle() then return false, "busy" end
+  local item = self.run.bag[i]
+  if not item then return false, "none" end
+  table.remove(self.run.bag, i)
+  return true, { { type = "discarded", item = item } }
+end
+
+---------------------------------------------------------------------------
+-- Side rooms: chests and vendors (D139, D140)
+---------------------------------------------------------------------------
+
+local function sideRoom(self, roomId)
+  local r = roomId and self.floor.rooms[roomId]
+  return r and r.kind == "side" and r or nil
+end
+
+-- The side room the hero stands in, if it's a vendor's.
+function State:VendorRoom()
+  local p = self.run.player
+  local roomId = self.floor.roomAt[self:index(p.x, p.y)]
+  local r = sideRoom(self, roomId)
+  if r and r.icon == "vendor" and self:tile(p.x, p.y) == ns.MapGen.T.FLOOR then return roomId end
+end
+
+local function rollItem(rng, weights)
+  local slot = rng:pick(ns.Items.slots)
+  local base = rng:pick(ns.Items.bySlot[slot])
+  return Economy.NewItem(base, weighted(rng, weights))
+end
+
+local function floorRow(list, floorIndex) return list[math.min(floorIndex, #list)] end
+
+-- Opens a chest room the first time you cross its threshold: gold, an item, or a Reverie.
+function State:OpenChest(roomId, events)
+  local run = self.run
+  run.cleared[roomId] = true
+  local c = E().chest
+  local rng = ns.RNG.new(State.FloorSeed(run.seed, run.floorIndex) .. "/chest/" .. roomId)
+  local kind = ({ "gold", "gear", "reverie" })[weighted(rng, { c.gold, c.gear, c.reverie })]
+  if kind == "reverie" then
+    local ids = Economy.RollReveries(run, rng, 1)
+    if ids[1] then
+      events[#events + 1] = { type = "chest", contents = "reverie" }
+      self:GainReverie(ids[1], events)
+      return
+    end
+    kind = "gold" -- every Reverie held: gold instead
+  end
+  if kind == "gear" then
+    local item = rollItem(rng, floorRow(E().findQuality, run.floorIndex))
+    run.pending = { item = item, source = "chest" }
+    events[#events + 1] = { type = "chest", contents = "item", item = item }
+    return
+  end
+  events[#events + 1] = { type = "chest", contents = "gold" }
+  self:AddGold(rng:int(c.goldAmount[1], c.goldAmount[2]), events, "chest")
+end
+
+-- A vendor's stock, rolled once per room from the floor's seed: 1 weapon, 1 armor, 1 Reverie
+-- the run didn't hold then, and rations. Entries: { kind = "item"|"reverie"|"ration", item, id,
+-- price, sold }.
+function State:Shop(roomId)
+  local run = self.run
+  run.shops = run.shops or {}
+  if run.shops[roomId] then return run.shops[roomId] end
+  local rng = ns.RNG.new(State.FloorSeed(run.seed, run.floorIndex) .. "/shop/" .. roomId)
+  local q = floorRow(E().shopQuality, run.floorIndex)
+  local stock = {}
+  for _, slot in ipairs(ns.Items.slots) do
+    local item = Economy.NewItem(rng:pick(ns.Items.bySlot[slot]), weighted(rng, q))
+    stock[#stock + 1] = { kind = "item", item = item, price = Economy.Price(item) }
+  end
+  local rev = Economy.RollReveries(run, rng, 1)[1]
+  if rev then stock[#stock + 1] = { kind = "reverie", id = rev, price = E().reveriePrice } end
+  stock[#stock + 1] = { kind = "ration", price = E().rationPrice }
+  run.shops[roomId] = stock
+  return stock
+end
+
+function State:CanBuy(i)
+  local run = self.run
+  if not self:idle() then return false, "busy" end
+  if run.pending or run.offer then return false, "pending" end
+  local roomId = self:VendorRoom()
+  if not roomId then return false, "noVendor" end
+  local e = self:Shop(roomId)[i]
+  if not e then return false, "none" end
+  if e.sold then return false, "sold" end
+  if (run.gold or 0) < e.price then return false, "gold" end
+  if e.kind == "ration" and #run.rations >= ns.Balance.run.ration.cap then return false, "cap" end
+  if e.kind == "reverie" and State.HasReverie(run, e.id) then return false, "held" end
+  return true
+end
+
+-- Buys stock entry i. An item becomes the pending find (Equip / To bag / Leave).
+function State:Buy(i)
+  local okB, why = self:CanBuy(i)
+  if not okB then return false, why end
+  local run = self.run
+  local e = self:Shop(self:VendorRoom())[i]
+  run.gold = run.gold - e.price
+  local events = { { type = "bought", kind = e.kind, price = e.price, item = e.item, id = e.id } }
+  if e.kind == "item" then
+    e.sold = true
+    run.pending = { item = e.item, source = "vendor" }
+  elseif e.kind == "reverie" then
+    e.sold = true
+    self:GainReverie(e.id, events)
+  else
+    run.rations[#run.rations + 1] = "normal"
+  end
+  return true, events
+end
+
+-- Sells bag item i to the vendor you stand with.
+function State:Sell(i)
+  if not self:idle() then return false, "busy" end
+  if not self:VendorRoom() then return false, "noVendor" end
+  local item = self.run.bag[i]
+  if not item then return false, "none" end
+  table.remove(self.run.bag, i)
+  local price = Economy.SellPrice(item)
+  self.run.gold = (self.run.gold or 0) + price
+  return true, { { type = "sold", item = item, price = price } }
+end
+
+---------------------------------------------------------------------------
+-- Temper (D143): the rest site's third choice, +1 quality step on a worn piece (blue is M4's cap)
+---------------------------------------------------------------------------
+
+function State:CanTemper(slot)
+  local item = self.run.gear and self.run.gear[slot]
+  if not item then return false, "none" end
+  if item.q >= E().maxQuality then return false, "maxed" end
+  return true
+end
+
+-- Called from State:RestChoice once the stage checks pass.
+function State:temper(slot, events)
+  local okT, why = self:CanTemper(slot)
+  if not okT then return false, why end
+  local run = self.run
+  local item = run.gear[slot]
+  keepingHp(run, function() item.q = item.q + 1 end)
+  events[#events + 1] = { type = "tempered", slot = slot, item = item }
+  return true
+end
+

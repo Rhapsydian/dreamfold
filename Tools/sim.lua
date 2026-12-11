@@ -25,8 +25,8 @@ local mode = ...
 package.path = "tests/?.lua;" .. package.path
 local write = io.write
 local wow = require("wow_stub")
-local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/FrostMage.lua", "Data/Monsters.lua",
-  "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/State.lua", "Game/Combat.lua", "Game/AI.lua",
+local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Items.lua", "Data/Specs/FrostMage.lua", "Data/Monsters.lua",
+  "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/State.lua", "Game/Economy.lua", "Game/Combat.lua", "Game/AI.lua",
   "Game/Turn.lua", "Game/Unraveling.lua", "Game/Boss.lua")
 local C = ns.Combat
 

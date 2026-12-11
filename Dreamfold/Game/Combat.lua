@@ -87,6 +87,13 @@ function Combat.New(spec)
   end
   for _, h in ipairs(spec.heroes or {}) do Combat.AddHero(fight, h) end
   for _, e in ipairs(spec.enemies or {}) do Combat.AddEnemy(fight, e) end
+  -- Frayed Echoes (session 13, D142): the fight's enemies start with less HP (at least 1).
+  local loss = spec.rules and spec.rules.enemyHpLoss
+  if loss then
+    for _, u in ipairs(fight.units) do
+      if u.side == "enemy" then u.hp = math.max(1, u.hp - loss); u.ceiling = u.hp end
+    end
+  end
   if ns.Turn then ns.Turn.StartPlayerPhase(fight, {}) end
   return fight
 end
@@ -99,6 +106,11 @@ function Combat.AddHero(fight, h)
     mana = stats.mana, maxMana = stats.mana, cd = {},
     moveLeft = B().move, action = false, instant = false,
   }
+  -- Gear and Reveries (session 13, Game/Economy.lua): generic rules, never ability ids (D141).
+  --   damage    added to every damaging hit you deal      firstHit  added to your first one
+  --   freeCast  your first cast with a Move cost costs none  bloom  a flower's heal (see below)
+  -- firstHitUsed / freeCastUsed mark them spent for this fight.
+  if h.mods then u.mods = Combat.Clone(h.mods) end
   -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
   u.talents, u.abilities = {}, {}
   for _, id in ipairs(h.talents or {}) do u.talents[#u.talents + 1] = id end
@@ -312,12 +324,23 @@ end
 -- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log.
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead then return 0 end
+  -- The hero's gear and Reveries add to each damaging hit they deal (session 13).
+  local src = opts and opts.source and fight.units[opts.source]
+  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 then
+    amount = amount + (src.mods.damage or 0)
+    if src.mods.firstHit and not src.firstHitUsed then
+      amount = amount + src.mods.firstHit
+      src.firstHitUsed = true
+      opts.opening = true
+    end
+  end
   local dealt = math.max(0, amount - (u.armor or 0))
   local absorbed = Combat.DrainShields(u, dealt)
   dealt = math.min(dealt - absorbed, u.hp)
   u.hp = u.hp - dealt
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
-                          source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil }
+                          source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
+                          opening = opts and opts.opening or nil }
   if u.hp <= 0 then
     u.dead = true
     u.frozen, u.intent = false, nil
@@ -326,6 +349,12 @@ function Combat.Damage(fight, u, amount, events, opts)
     if fight.corpses and u.side == "enemy" and not u.summoned then
       fight.corpses[key(u.x, u.y)] = true
       events[#events + 1] = { type = "corpse", x = u.x, y = u.y }
+    end
+    -- Emerald Bloom (session 13, D142): a flower grows where an enemy falls.
+    if u.side == "enemy" and not u.summoned and Combat.BloomHero(fight) then
+      fight.flowers = fight.flowers or {}
+      fight.flowers[key(u.x, u.y)] = true
+      events[#events + 1] = { type = "flower", x = u.x, y = u.y }
     end
     -- Shields this unit was holding up on others go with it (lifetime "source").
     for _, o in ipairs(fight.units) do
@@ -412,6 +441,24 @@ function Combat.ExpireShields(fight, side, events)
   end
 end
 
+-- Emerald Bloom's hero, if one fights here (their mods carry the heal).
+function Combat.BloomHero(fight)
+  for _, o in ipairs(fight.units) do
+    if o.side == "friend" and not o.dead and o.mods and o.mods.bloom then return o end
+  end
+end
+
+-- A hero with Emerald Bloom stepping on a flower picks it: a heal under the fight's ceiling
+-- (D54). Picking one locks in the Move before it (no undo), so it can't be taken twice.
+function Combat.PickFlower(fight, u, x, y, events)
+  local k = key(x, y)
+  if not (fight.flowers and fight.flowers[k] and u.mods and u.mods.bloom) then return end
+  fight.flowers[k] = nil
+  events[#events + 1] = { type = "flowerPicked", x = x, y = y, unit = u.id }
+  Combat.Heal(fight, u, u.mods.bloom, events)
+  u.undo = nil
+end
+
 -- Ability heals stop at the fight's ceiling (D54).
 function Combat.Heal(fight, u, amount, events)
   if u.dead then return 0 end
@@ -465,6 +512,7 @@ function Combat.MoveTo(fight, uid, x, y)
   u.x, u.y = x, y
   u.moveLeft = u.moveLeft - #path
   local events = { { type = "move", unit = u.id, path = path } }
+  for _, t in ipairs(path) do Combat.PickFlower(fight, u, t.x, t.y, events) end
   if ns.AI and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end
@@ -514,7 +562,13 @@ end
 -- when a talent changes something, so read it, never write it.
 function Combat.Stat(u, id)
   local bal = B().abilities[id]
-  if not bal or not u or not u.talents or #u.talents == 0 then return bal end
+  if not bal or not u then return bal end
+  -- Quickened Dream (session 13): the first cast each fight with a Move cost costs none.
+  if u.mods and u.mods.freeCast and not u.freeCastUsed and (bal.moveCost or 0) > 0 then
+    bal = Combat.Clone(bal)
+    bal.moveCost, bal.freeCast = 0, true
+  end
+  if not u.talents or #u.talents == 0 then return bal end
   local out
   for _, tid in ipairs(u.talents) do
     local t = ns.Talents and ns.Talents[tid]
@@ -754,6 +808,7 @@ end
 deliveries.move = function(fight, u, id, bal, target, events)
   events[#events + 1] = { type = "blink", unit = u.id, from = { x = u.x, y = u.y }, to = { x = target.x, y = target.y } }
   u.x, u.y = target.x, target.y
+  Combat.PickFlower(fight, u, u.x, u.y, events)
 end
 
 function Combat.Use(fight, uid, id, target)
@@ -763,6 +818,7 @@ function Combat.Use(fight, uid, id, target)
   local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
   if u.mana then u.mana = u.mana - (bal.cost or 0) end
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
+  if bal.freeCast then u.freeCastUsed = true end
   u[ab.slot] = true
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
   if bal.cooldown then u.cd[id] = bal.cooldown end

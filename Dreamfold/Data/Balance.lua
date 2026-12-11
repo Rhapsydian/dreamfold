@@ -36,6 +36,45 @@ ns.Balance = {
     talentPicks = { { tier = 1, floor = 2 }, { tier = 2, stage = "rest" } },
   },
 
+  -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is
+  -- lost when the run ends (D22). Quality is a step: 1 white, 2 green, 3 blue (M4's cap; Epic
+  -- and up are M5). Weapons add damage to every damaging hit, armor adds max HP (D136).
+  economy = {
+    gold = {
+      fight = { 8, 12 },    -- a path fight's gold, seeded per fight
+      sideFight = 2,        -- a plain fight side room pays this many times a path fight
+      elite = 25,
+    },
+    quality = {             -- by step: what it adds, its price, the name shown
+      { damage = 0, hp = 0,  price = 15 },
+      { damage = 1, hp = 6,  price = 30 },
+      { damage = 2, hp = 12, price = 50 },
+    },
+    maxQuality = 3,         -- Temper's cap in M4 (D143)
+    sellShare = 1 / 3,      -- selling at a vendor returns this share of the price (rounded down)
+    rationPrice = 15,
+    reveriePrice = 40,
+    bag = 6,                -- bag slots (D23)
+    -- A chest's one roll (D140): weights for gold / gear / a Reverie, and its gold.
+    chest = { gold = 50, gear = 35, reverie = 15, goldAmount = { 20, 30 } },
+    -- Gear quality found in chests and sold by vendors, by floor: weights for steps 1, 2, 3.
+    findQuality = { { 50, 50, 0 }, { 25, 65, 10 }, { 0, 70, 30 } },
+    shopQuality = { { 50, 50, 0 }, { 40, 60, 0 }, { 0, 70, 30 } },
+    reverieOffer = 3,       -- an elite's Reverie pick: 1 of this many (replaces D107's relic placeholder)
+    rarity = { common = 50, uncommon = 33, rare = 17 }, -- Reverie weights (progression.md)
+  },
+
+  -- Reveries' numbers (Data/Reveries.lua; D141: they read generic fields, never a spec's).
+  reveries = {
+    mantle    = { hp = 8 },
+    purse     = { gold = 0.5 },  -- fight gold +50%
+    appetite  = { heal = 0.5 },  -- rations heal +50%
+    frayed    = { hp = 3 },      -- enemies start each fight with this much less HP (at least 1 left)
+    quickened = {},              -- the first cast each fight with a Move cost costs no Move
+    opening   = { damage = 5 },  -- your first damaging hit each fight deals this much more
+    bloom     = { heal = 4 },    -- a flower where an enemy dies; stepping on it heals (D54's ceiling)
+  },
+
   -- Heroes, by spec id. A spec that manages a resource sets mana and regen, and its abilities
   -- a cost; Frost has none (D114): slots and cooldowns are its economy.
   heroes = {
@@ -79,8 +118,8 @@ ns.Balance = {
     -- The act 1 boss (session 11, Game/Boss.lua), tuned in D126.
     -- damage is the cane; vanish strikes within 1 of its marked 2x2; chime lanes are marked
     -- each round in phase 3, width rows or columns wide (odd). phaseAt: the share of HP where phases 2 and 3 begin. guests arrive once, in phase 2.
-    moroes      = { hp = 72, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 9, move = 3, reach = 1, vanish = { damage = 12 },
-                    chime = { damage = 8, lanes = 2, width = 3 }, guests = { "guest", "guestCaster" } },
+    moroes      = { hp = 84, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 11, move = 3, reach = 1, vanish = { damage = 12 },
+                    chime = { damage = 10, lanes = 2, width = 3 }, guests = { "guest", "guestCaster" } },
     guest       = { hp = 8, damage = 4, move = 4, reach = 1 },
     guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
   },

@@ -1,0 +1,327 @@
+-- The economy (session 13, D136-D143; Game/Economy.lua): gold, gear, the bag, Reveries,
+-- chests, vendors, Temper, the elite's Reverie pick and the side-room pool.
+
+local wow = require("wow_stub")
+wow.install()
+local ns = wow.loadAddon()
+local C, State, B, E = ns.Combat, ns.State, ns.Balance, ns.Economy
+
+local function has(events, typ)
+  for _, e in ipairs(events or {}) do if e.type == typ then return e end end
+end
+
+local function newGame(seed)
+  local run = State.NewRun(seed or "econ")
+  State.SkipTalents(run)
+  local game = State.Load(run)
+  game.realFights = true
+  return game
+end
+
+-- Puts the hero on a doorway of room id and steps in (Tools/runsim.lua's EnterRoom).
+local function enterRoom(game, roomId)
+  local f = game.floor
+  local doors = {}
+  for i, d in pairs(f.doors) do if d.room == roomId then doors[#doors + 1] = i end end
+  table.sort(doors)
+  local r = f.rooms[roomId]
+  for _, i in ipairs(doors) do
+    local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
+    for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      local nx, ny = x + dir[1], y + dir[2]
+      if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
+        game.run.player = { x = x, y = y }
+        local _, ev = game:Step(dir[1], dir[2])
+        return ev
+      end
+    end
+  end
+  error("no doorway into room " .. roomId)
+end
+
+-- The first seed whose floor 1 has a side room with this icon: game, roomId.
+local function gameWith(icon, pred)
+  for i = 1, 400 do
+    local game = newGame("econ" .. i)
+    for id, r in ipairs(game.floor.rooms) do
+      if r.kind == "side" and r.icon == icon and (not pred or pred(game, id)) then return game, id end
+    end
+  end
+  error("no seed with a " .. icon .. " room")
+end
+
+-- A bare fight: a 12x9 arena at (2, 2), the hero at (4, 6) with these mods.
+local function fight(enemies, mods, rules)
+  local list = {}
+  for _, e in ipairs(enemies) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3] } end
+  return C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 11, rules = rules,
+    heroes = { { spec = "frost", x = 4, y = 6, mods = mods } }, enemies = list })
+end
+
+-- Starting state and gear numbers ----------------------------------------------
+
+test("a new run has no gold, an empty bag, and a white staff and robe (+0)", function()
+  local run = State.NewRun("econ")
+  eq(run.gold, 0); eq(#run.bag, 0); eq(#run.reveries, 0)
+  eq(run.gear.weapon.base, "staff"); eq(run.gear.weapon.q, 1)
+  eq(run.gear.armor.base, "robe"); eq(run.gear.armor.q, 1)
+  eq(State.MaxHp(run), B.heroes.frost.hp); eq(E.GearDamage(run), 0)
+end)
+
+test("better armor raises max HP and current HP alike; swapping back mints nothing", function()
+  local game = newGame()
+  local run = game.run
+  run.hp = 30
+  run.bag[1] = E.NewItem("vestments", 3)
+  ok(game:Equip(1))
+  eq(State.MaxHp(run), 60 + B.economy.quality[3].hp); eq(run.hp, 30 + B.economy.quality[3].hp)
+  eq(run.bag[1].base, "robe", "the old robe went to the bag")
+  ok(game:Equip(1)) -- the robe back on
+  eq(State.MaxHp(run), 60); eq(run.hp, 30)
+end)
+
+-- Fight hooks (generic, D141) ------------------------------------------------
+
+test("a weapon adds its damage to every damaging hit you deal", function()
+  local f = fight({ { "brute", 8, 6 } }, { damage = 2 })
+  local okU, ev = C.Use(f, 1, "frostbolt", 2)
+  ok(okU)
+  eq(has(ev, "damage").amount, B.abilities.frostbolt.damage + 2)
+end)
+
+test("Opening Strike adds its damage to the first hit of the fight only", function()
+  local f = fight({ { "brute", 8, 6 } }, { damage = 0, firstHit = 5 })
+  local _, ev = C.Use(f, 1, "frostbolt", 2)
+  local d = has(ev, "damage")
+  eq(d.amount, B.abilities.frostbolt.damage + 5); ok(d.opening)
+  f.units[1].action = false
+  _, ev = C.Use(f, 1, "icelance", 2)
+  eq(has(ev, "damage").amount, B.abilities.icelance.damage)
+end)
+
+test("Quickened Dream: the first cast with a Move cost costs none, the next costs it", function()
+  local f = fight({ { "brute", 8, 6 } }, { damage = 0, freeCast = true })
+  local h = f.units[1]
+  eq(C.Stat(h, "frostbolt").moveCost, 0)
+  ok(C.Use(f, 1, "frostbolt", 2))
+  eq(h.moveLeft, B.move); ok(h.freeCastUsed)
+  eq(C.Stat(h, "frostbolt").moveCost, B.abilities.frostbolt.moveCost)
+end)
+
+test("Frayed Echoes: enemies start the fight with less HP, never below 1", function()
+  local f = fight({ { "brute", 8, 6 }, { "swarmer", 9, 6 } }, nil, { enemyHpLoss = 3 })
+  eq(f.units[2].hp, B.monsters.brute.hp - 3)
+  f = fight({ { "swarmer", 9, 6 } }, nil, { enemyHpLoss = 99 })
+  eq(f.units[2].hp, 1)
+end)
+
+test("Emerald Bloom: a flower grows where an enemy falls; walking on it heals once, under the ceiling", function()
+  local f = fight({ { "swarmer", 6, 6 } }, { damage = 0, bloom = 4 })
+  local h = f.units[1]
+  h.hp, h.ceiling = 40, 50
+  local _, ev = C.Use(f, 1, "frostbolt", 2)
+  ok(has(ev, "flower")); ok(f.flowers[C.Key(6, 6)])
+  -- The fight is won, but the rule is what's tested: walk onto the flower.
+  f.phase = "player"
+  local okM, mev = C.MoveTo(f, 1, 6, 6)
+  ok(okM); ok(has(mev, "flowerPicked")); eq(h.hp, 44); eq(h.undo, nil, "no undo past a flower")
+  eq(f.flowers[C.Key(6, 6)], nil)
+end)
+
+test("without Emerald Bloom no flowers grow", function()
+  local f = fight({ { "swarmer", 6, 6 } }, { damage = 0 })
+  local _, ev = C.Use(f, 1, "frostbolt", 2)
+  eq(has(ev, "flower"), nil); eq(f.flowers, nil)
+end)
+
+-- Gold ---------------------------------------------------------------------------
+
+test("a won path fight pays seeded gold; Glinting Purse adds half", function()
+  local game = newGame("gold")
+  enterRoom(game, 2)
+  local f = game:Fight()
+  local gold = game:FightGold(f)
+  ok(gold >= B.economy.gold.fight[1] and gold <= B.economy.gold.fight[2])
+  eq(game:FightGold(f), gold, "the same roll every time")
+  game.run.reveries = { "purse" }
+  eq(game:FightGold(f), math.floor(gold * 1.5 + 0.5))
+  game.run.reveries = {}
+  for _, u in ipairs(f.units) do if u.side == "enemy" then u.dead, u.hp = true, 0 end end
+  f.phase = "won"
+  local ev = {}
+  game:EndFight(ev)
+  eq(has(ev, "gold").amount, gold); eq(game.run.gold, gold)
+end)
+
+test("a plain fight side room is a real fight and pays double", function()
+  local game, id = gameWith("fight")
+  ok(#game.floor.rooms[id].spots >= 1, "it has spots")
+  ok(game:IsFightRoom(id))
+  local ev = enterRoom(game, id)
+  ok(has(ev, "fightStart"))
+  local f = game:Fight()
+  local seed = C.FightSeed(game.run.seed, 1, id) .. "/gold"
+  eq(game:FightGold(f), ns.RNG.new(seed):int(B.economy.gold.fight[1], B.economy.gold.fight[2]) * 2)
+end)
+
+-- Reveries --------------------------------------------------------------------
+
+test("Reveries never name a spec's ability or talent (D141)", function()
+  local banned = {}
+  for id in pairs(ns.Abilities) do banned[id] = true end
+  for id in pairs(ns.Talents) do banned[id] = true end
+  local function scan(t, path)
+    for k, v in pairs(t) do
+      ok(not banned[k], path .. " has key " .. tostring(k))
+      if type(v) == "string" then ok(not banned[v], path .. "." .. tostring(k) .. " names " .. v) end
+      if type(v) == "table" then scan(v, path .. "." .. tostring(k)) end
+    end
+  end
+  scan(ns.Reveries, "Reveries"); scan(B.reveries, "Balance.reveries")
+  for _, id in ipairs(ns.Reveries.order) do ok(B.reveries[id], id .. " has numbers") end
+end)
+
+test("an elite's win offers a pick of Reveries that blocks walking until made", function()
+  local game = newGame("elite")
+  game.run.fight = { kind = "elite", room = 2, phase = "won", round = 3,
+    units = { { id = 1, side = "friend", hp = 40, x = 5, y = 5 } } }
+  local ev = {}
+  game:EndFight(ev)
+  local offer = has(ev, "reverieOffer")
+  ok(offer); eq(#offer.ids, B.economy.reverieOffer)
+  eq(has(ev, "relicPlaceholder"), nil)
+  local moved = game:Step(1, 0)
+  eq(moved, false, "the pick blocks walking")
+  local no, why = game:PickReverie("nope")
+  eq(no, false); eq(why, "option")
+  ok(game:PickReverie(offer.ids[1]))
+  ok(State.HasReverie(game.run, offer.ids[1])); eq(game.run.offer, nil)
+end)
+
+test("Dreamer's Mantle raises max HP and HP; Dreamer's Appetite makes rations heal more", function()
+  local game = newGame()
+  game.run.hp = 50
+  local ev = {}
+  ok(game:GainReverie("mantle", ev))
+  eq(State.MaxHp(game.run), 60 + B.reveries.mantle.hp); eq(game.run.hp, 50 + B.reveries.mantle.hp)
+  eq(game:GainReverie("mantle", ev), false, "held at most once")
+  local plain = State.RationHeal(game.run, "normal")
+  game:GainReverie("appetite", ev)
+  eq(State.RationHeal(game.run, "normal"), math.floor(plain * 1.5 + 0.5))
+end)
+
+-- Chests ------------------------------------------------------------------------
+
+test("a chest opens once, on its threshold, with a seeded find", function()
+  local game, id = gameWith("chest")
+  local ev = enterRoom(game, id)
+  local c = has(ev, "chest")
+  ok(c); ok(game.run.cleared[id])
+  if c.contents == "gold" then ok(game.run.gold >= B.economy.chest.goldAmount[1])
+  elseif c.contents == "item" then ok(game.run.pending)
+  else ok(has(ev, "reverie")) end
+  -- Back out and in again: nothing more.
+  if game.run.pending then game:TakePending("leave") end
+  ev = enterRoom(game, id)
+  eq(has(ev, "chest"), nil)
+end)
+
+test("a found item: Equip puts the old piece in the bag; To bag refuses when full", function()
+  local game, id = gameWith("chest", function(g, rid)
+    local ev = {}
+    g:OpenChest(rid, ev)
+    local found = has(ev, "chest").contents == "item"
+    g.run.cleared[rid], g.run.pending, g.run.gold, g.run.reveries = nil, nil, 0, {}
+    return found
+  end)
+  enterRoom(game, id)
+  local p = game.run.pending
+  ok(p)
+  eq(game:Step(1, 0), false, "a pending find blocks walking")
+  local slot = E.Slot(p.item)
+  local old = game.run.gear[slot]
+  ok(game:TakePending("equip"))
+  eq(game.run.gear[slot], p.item); eq(game.run.bag[1], old)
+  for i = 1, B.economy.bag do game.run.bag[i] = E.NewItem("dagger", 1) end
+  game.run.pending = { item = E.NewItem("wand", 2), source = "chest" }
+  local no, why = game:TakePending("bag")
+  eq(no, false); eq(why, "bagFull")
+  ok(game:TakePending("leave")); eq(game.run.pending, nil)
+end)
+
+-- Vendors --------------------------------------------------------------------------
+
+test("a vendor rolls its stock once: a weapon, an armor, a Reverie and rations", function()
+  local game, id = gameWith("vendor")
+  local ev = enterRoom(game, id)
+  ok(has(ev, "vendor")); eq(game:VendorRoom(), id)
+  local stock = game:Shop(id)
+  eq(#stock, 4)
+  eq(E.Slot(stock[1].item), "weapon"); eq(E.Slot(stock[2].item), "armor")
+  eq(stock[3].kind, "reverie"); eq(stock[4].kind, "ration")
+  eq(stock[1].price, B.economy.quality[stock[1].item.q].price)
+  ok(game:Shop(id) == stock, "the same stock on the next visit")
+end)
+
+test("buying needs the gold; an item waits as a find, a ration goes in the pack", function()
+  local game, id = gameWith("vendor")
+  enterRoom(game, id)
+  local no, why = game:Buy(1)
+  eq(no, false); eq(why, "gold")
+  game.run.gold = 200
+  local price = game:Shop(id)[1].price
+  ok(game:Buy(1))
+  eq(game.run.gold, 200 - price); ok(game.run.pending)
+  no, why = game:Buy(1)
+  eq(no, false); eq(why, "pending")
+  game:TakePending("leave")
+  no, why = game:Buy(1)
+  eq(no, false); eq(why, "sold")
+  local rations = #game.run.rations
+  ok(game:Buy(4)); eq(#game.run.rations, rations + 1)
+  ok(game:Buy(3)); ok(State.HasReverie(game.run, game:Shop(id)[3].id))
+end)
+
+test("selling at a vendor returns a third of the price; only at a vendor", function()
+  local game, id = gameWith("vendor")
+  game.run.bag[1] = E.NewItem("wand", 2)
+  local no, why = game:Sell(1)
+  eq(no, false); eq(why, "noVendor")
+  enterRoom(game, id)
+  ok(game:Sell(1))
+  eq(game.run.gold, math.floor(B.economy.quality[2].price / 3)); eq(#game.run.bag, 0)
+end)
+
+-- Temper (D143) ------------------------------------------------------------------
+
+test("Temper at the rest site raises a worn piece a step, up to blue", function()
+  local game = newGame()
+  game.run.stage = "rest"
+  ok(game:RestChoice("temper", "weapon"))
+  eq(game.run.gear.weapon.q, 2); eq(game.run.stage, "bossDoor")
+  game.run.stage = "rest"
+  game.run.gear.armor.q = 3
+  local no, why = game:RestChoice("temper", "armor")
+  eq(no, false); eq(why, "maxed")
+  game.run.hp = 40
+  ok(game:RestChoice("temper", "weapon")); eq(game.run.gear.weapon.q, 3)
+end)
+
+-- The side-room pool (D140) ----------------------------------------------------
+
+test("side rooms are fights, elites, chests or vendors; never shrines or events", function()
+  for i = 1, 60 do
+    local f = ns.MapGen.Generate("pool" .. i)
+    for _, r in ipairs(f.rooms) do
+      if r.kind == "side" then ok(ns.MapGen.SIDE_IN_USE[r.icon], "icon " .. tostring(r.icon)) end
+    end
+  end
+end)
+
+test("a version-3 save gains gold, starting gear, a bag and Reveries", function()
+  local run = { seed = "old", floorIndex = 2, explored = {}, cleared = {}, spec = "frost", hp = 40,
+                rations = { "normal" }, stage = "floor" }
+  local db = { schemaVersion = 3, run = run }
+  ns.Save.migrations.DreamfoldRunDB[4](db)
+  eq(run.gold, 0); eq(run.gear.weapon.base, "staff"); eq(#run.bag, 0); eq(#run.reveries, 0); eq(run.hp, 40)
+end)

@@ -26,7 +26,7 @@ Save.defaults = {
     history = {},          -- finished runs (M6)
   },
   DreamfoldRunDB = {
-    schemaVersion = 3,
+    schemaVersion = 4,
     run = nil,             -- the live run (M4)
   },
 }
@@ -47,6 +47,10 @@ Save.migrations = {
     end,
     -- M4 (session 08): rations, Conjure, Camp, the act's stage.
     [3] = function(db)
+      if type(db.run) == "table" then ns.State.FillRunDefaults(db.run) end
+    end,
+    -- M4 (session 13): gold, starting gear, the bag and Reveries (Game/Economy.lua).
+    [4] = function(db)
       if type(db.run) == "table" then ns.State.FillRunDefaults(db.run) end
     end,
   },

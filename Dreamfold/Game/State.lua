@@ -37,9 +37,9 @@ local function R() return ns.Balance and ns.Balance.run or FALLBACK_RUN end
 -- A fresh run on floor 1.
 function State.NewRun(seed)
   local run = { seed = seed, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
-  run.hp = State.MaxHp(run)
   run.rngState = ns.RNG.new(seed):state()
   State.FillRunDefaults(run)
+  run.hp = State.MaxHp(run)
   return run
 end
 
@@ -61,12 +61,22 @@ function State.FillRunDefaults(run)
   run.camped = run.camped or false
   run.shield = run.shield or 0
   run.stage = run.stage or "floor"
+  -- The economy (session 13, Game/Economy.lua): gold, gear, the bag and Reveries.
+  run.gold = run.gold or 0
+  run.bag = run.bag or {}
+  run.reveries = run.reveries or {}
+  if run.gear == nil and ns.Items then
+    run.gear = {}
+    for _, slot in ipairs(ns.Items.slots) do run.gear[slot] = { base = ns.Items.start[slot], q = 1 } end
+  end
 end
 
--- The hero's max HP for this run (gear and talents add to it later).
+-- The hero's max HP for this run: the spec's, plus armor and Reveries (Game/Economy.lua).
 function State.MaxHp(run)
   local stats = ns.Balance and ns.Balance.heroes[run.spec or "frost"]
-  return stats and stats.hp or 60
+  local hp = stats and stats.hp or 60
+  if ns.Economy and ns.Balance.economy then hp = hp + ns.Economy.BonusHp(run) end
+  return hp
 end
 
 -- Wraps saved run data in a live game object (regenerates the floor, recomputes sight).
@@ -139,12 +149,15 @@ function State:Step(dx, dy)
   local stage = self.run.stage
   if self.run.fight or self.run.dead or (stage ~= "floor" and stage ~= "boss") then return false, {} end
   if self:DueTier() then return false, {} end -- a talent to pick first
+  if self.run.pending or self.run.offer then return false, {} end -- an item or Reverie to settle first
   local p = self.run.player
+  -- The room you were inside (a doorway doesn't count), so walking in can open a vendor.
+  local fromRoom = self:tile(p.x, p.y) == T.FLOOR and self.floor.roomAt[self:index(p.x, p.y)] or nil
   local function passable(x, y) return self:IsWalkable(x, y) end
   if not ns.Pathfinding.CanStep(passable, p.x, p.y, dx, dy) then return false, {} end
   p.x, p.y = p.x + dx, p.y + dy
   self:updateSight()
-  return true, self:onEnter()
+  return true, self:onEnter(fromRoom)
 end
 
 -- Steps to an adjacent tile (used by the UI while walking a path).
@@ -153,7 +166,7 @@ function State:StepTo(x, y)
   return self:Step(x - p.x, y - p.y)
 end
 
-function State:onEnter()
+function State:onEnter(fromRoom)
   local events = {}
   local p = self.run.player
   local i = self:index(p.x, p.y)
@@ -172,6 +185,17 @@ function State:onEnter()
     events[#events + 1] = { type = "fightStub", room = roomId }
   end
 
+  -- Chests and vendors (session 13, D140): a chest opens once, on its threshold; a vendor's
+  -- panel opens each time you walk in.
+  if room and room.kind == "side" and code == T.FLOOR and self.OpenChest then
+    if room.icon == "chest" and not self.run.cleared[roomId] then
+      self:OpenChest(roomId, events)
+    elseif room.icon == "vendor" and fromRoom ~= roomId then
+      self:Shop(roomId)
+      events[#events + 1] = { type = "vendor", room = roomId }
+    end
+  end
+
   if code == T.EXIT then
     if self:ExitOpen() then
       if self.run.floorIndex >= R().floorsPerAct then
@@ -185,6 +209,7 @@ function State:onEnter()
       self.run.floorIndex = self.run.floorIndex + 1
       self.run.explored, self.run.cleared = {}, {}
       self.run.camped = false
+      self.run.shops = {}
       self:enterFloor(true)
       events[#events + 1] = { type = "floor", index = self.run.floorIndex }
       local due = self:DueTier()
@@ -210,10 +235,12 @@ function State:IsBoss(roomId)
   return r ~= nil and r.kind == "boss"
 end
 
--- A room whose threshold starts a fight: the path fights, elite side rooms and the boss's hall.
+-- A room whose threshold starts a fight: the path fights, fight and elite side rooms (a plain
+-- fight side room is a real optional fight from session 13, D140) and the boss's hall.
 function State:IsFightRoom(roomId)
   local r = self.floor.rooms[roomId]
-  return r ~= nil and (r.kind == "fight" or r.kind == "boss" or (r.kind == "side" and r.icon == "elite"))
+  return r ~= nil and (r.kind == "fight" or r.kind == "boss"
+    or (r.kind == "side" and (r.icon == "elite" or r.icon == "fight")))
 end
 
 -- A room's fight seed. The boss floor shares its floorIndex and room ids with the act's last
@@ -325,12 +352,15 @@ function State:StartFight(roomId)
   local seed = self:FightSeed(roomId)
   local enemies = self:FightGroup(roomId)
   local elite = self:IsElite(roomId)
+  local E = ns.Economy
   local fight = ns.Combat.New({
+    rules = E and E.FightRules(run) or nil,
     kind = self:IsBoss(roomId) and "boss" or elite and "elite" or "normal", seed = seed,
     corpses = elite and (room.corpses or {}) or nil,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
-                 maxHp = State.MaxHp(run), shield = run.shield, talents = State.TalentList(run) } },
+                 maxHp = State.MaxHp(run), shield = run.shield, talents = State.TalentList(run),
+                 mods = E and E.HeroMods(run) or nil } },
     enemies = enemies,
   })
   fight.room = roomId
@@ -367,6 +397,9 @@ function State.RationHeal(run, kind)
   local r = R().ration
   local heal = share(run, r.heal)
   if kind == "conjured" then heal = math.floor(heal * r.conjuredHeal + 0.5) end
+  if State.HasReverie and State.HasReverie(run, "appetite") then -- Dreamer's Appetite (D142)
+    heal = math.floor(heal * (1 + ns.Balance.reveries.appetite.heal) + 0.5)
+  end
   return heal
 end
 
@@ -445,13 +478,15 @@ function State:Camp()
   return true, { { type = "camped", shield = run.shield } }
 end
 
--- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap). Temper
--- waits for gear (M5). Then the boss door (State:EnterBoss).
+-- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap), "temper"
+-- raises a worn piece one quality step (slot: "weapon" or "armor"; session 13, D143). Then the
+-- boss door (State:EnterBoss).
 -- Conjured rations stay until the act really ends (after the boss), so they're kept here.
-function State:RestChoice(choice)
+function State:RestChoice(choice, slot)
   local run = self.run
   if not self:idle() or run.stage ~= "rest" then return false, "stage" end
   if self:DueTier() then return false, "talent" end
+  if run.pending or run.offer then return false, "pending" end
   local events = {}
   if choice == "rest" then
     local before = run.hp
@@ -461,6 +496,9 @@ function State:RestChoice(choice)
     local full = #run.rations >= R().ration.cap
     if not full then run.rations[#run.rations + 1] = "normal" end
     events[#events + 1] = { type = "foraged", full = full }
+  elseif choice == "temper" and self.temper then
+    local okT, why = self:temper(slot, events)
+    if not okT then return false, why end
   else
     return false, "choice"
   end
@@ -570,7 +608,12 @@ function State:EndFight(events)
       events[#events + 1] = { type = "actWon", rounds = fight.round, hp = run.hp }
       return
     end
-    -- An elite always pays out (D107): +1 ration now; its relic waits for M5.
+    if self.FightGold then
+      local gold = self:FightGold(fight)
+      if gold > 0 then self:AddGold(gold, events, "fight") end
+    end
+    -- An elite always pays out (D107): +1 ration, and a pick of Reveries (session 13, D142;
+    -- this replaces the relic placeholder).
     if fight.kind == "elite" then
       if #run.rations < R().ration.cap then
         run.rations[#run.rations + 1] = "normal"
@@ -578,7 +621,15 @@ function State:EndFight(events)
       else
         events[#events + 1] = { type = "rationFound", elite = true, full = true }
       end
-      events[#events + 1] = { type = "relicPlaceholder" }
+      local ids = ns.Economy and ns.Economy.RollReveries(run,
+        ns.RNG.new(ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/reverie"),
+        ns.Balance.economy.reverieOffer) or {}
+      if #ids > 0 then
+        run.offer = { ids = ids, source = "elite" }
+        events[#events + 1] = { type = "reverieOffer", ids = ids }
+      else
+        events[#events + 1] = { type = "relicPlaceholder" }
+      end
     end
     -- A ration drop, rolled from the fight's own seed so a reload can't reroll it.
     local drop = R().rationDrop or 0

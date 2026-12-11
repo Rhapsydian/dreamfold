@@ -42,6 +42,9 @@ MapGen.SIZES = {
   side  = { 5, 8, 4, 6 },
 }
 MapGen.SIDE_ICONS = { "fight", "elite", "chest", "shrine", "vendor", "event" } -- D37
+-- The icons M4 places (session 13, D140): shrines are M5 and events M6. The full list is still
+-- shuffled, so floor layouts didn't change when they left; only the rooms' icons did.
+MapGen.SIDE_IN_USE = { fight = true, elite = true, chest = true, vendor = true }
 
 ---------------------------------------------------------------------------
 -- Layout in free coordinates (can go negative), normalized to the grid at the end.
@@ -254,12 +257,13 @@ end
 
 -- An elite side room (session 10, D107): 2 spots, relaxed to 1 tile from the doorway when
 -- the small room has too few tiles 2 away.
-local function placeEliteSpots(rng, floor, r)
+local function placeEliteSpots(rng, floor, r, n)
+  n = n or 2
   local candidates = awayFromDoors(floor, r, 2)
-  if #candidates < 2 then candidates = awayFromDoors(floor, r, 1) end
+  if #candidates < n then candidates = awayFromDoors(floor, r, 1) end
   rng:shuffle(candidates)
   r.spots = {}
-  for i = 1, math.min(2, #candidates) do r.spots[i] = candidates[i] end
+  for i = 1, math.min(n, #candidates) do r.spots[i] = candidates[i] end
 end
 
 -- Bone piles for an elite fight (session 10): free of spots, not beside a doorway.
@@ -286,7 +290,10 @@ function MapGen.Generate(seedOrRng, opts)
   for _ = 1, 50 do
     local rooms, corridors, doors = placePath(rng)
     local want = opts.sides or rng:int(1, 3)
-    local icons = rng:shuffle({ unpack(MapGen.SIDE_ICONS) })
+    local icons = {}
+    for _, icon in ipairs(rng:shuffle({ unpack(MapGen.SIDE_ICONS) })) do
+      if MapGen.SIDE_IN_USE[icon] then icons[#icons + 1] = icon end
+    end
     local placed, tries = 0, 0
     while placed < want and tries < 40 do
       tries = tries + 1
@@ -308,6 +315,11 @@ function MapGen.Generate(seedOrRng, opts)
       end
       for _, r in ipairs(floor.rooms) do
         if r.kind == "fight" or (r.kind == "side" and r.icon == "elite") then placeCorpses(rng, floor, r) end
+      end
+      -- A plain fight side room (session 13, D140): up to 3 spots, placed last so every other
+      -- room keeps its layout.
+      for _, r in ipairs(floor.rooms) do
+        if r.kind == "side" and r.icon == "fight" then placeEliteSpots(rng, floor, r, 3) end
       end
       local e, x = floor.rooms[1], floor.rooms[4]
       floor.entry = { x = e.x + math.floor(e.w / 2), y = e.y + math.floor(e.h / 2) }

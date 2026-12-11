@@ -11,7 +11,13 @@
 --   Good   conjures at once; camps before each floor's first fight; eats while a whole
 --          ration's heal fits under max HP (nothing wasted).
 --   Blind, Decent  the Good bot's policy; they slip only inside fights (D105).
---   All    take whichever rest-site choice is worth more HP: Rest's heal vs a ration's.
+--   All    take whichever rest-site choice is worth more HP: Rest's heal vs a ration's, or
+--          Temper when Rest would mostly be wasted (session 13).
+-- The economy (session 13, D136-D143; econ=off skips side rooms for a baseline). After a
+-- floor's path fights every bot visits its side rooms: chests and vendors always, a plain
+-- fight side room at 60%+ HP, an elite side room at 80%+ (after eating). It wears better
+-- gear, bags the rest and sells the bag at vendors, buys upgrades first, then a Reverie, then
+-- rations, and picks Reveries by a fixed value table (Run.REVERIE_VALUE).
 -- The path targets are about reaching the boss door (session 08, decision 1). The report also
 -- gives HP at the door, raw and "effective" (HP plus every ration left, eaten up to max).
 -- Then every bot eats what still heals and fights the boss (session 11, D121).
@@ -131,11 +137,102 @@ function Run.BuildName(run)
   return table.concat(parts, "+")
 end
 
+---------------------------------------------------------------------------
+-- The economy's bot policy (session 13). Sim parameters, not game rules.
+---------------------------------------------------------------------------
+
+Run.economy = true -- econ=off: no side rooms (offers and finds are still settled)
+Run.REVERIE_VALUE = { opening = 5, frayed = 5, quickened = 4, mantle = 4, bloom = 3, appetite = 3, purse = 2 }
+Run.SIDE_HP = { fight = 0.75, elite = 0.9 } -- take a side fight at this share of max HP or more
+
+-- Settles a waiting Reverie pick (the most valued) and a found item: wear it if it beats the
+-- worn piece, else bag it if there's room, else leave it.
+function Run.Settle(game)
+  local run = game.run
+  if run.offer then
+    local best
+    for _, id in ipairs(run.offer.ids) do
+      if not best or (Run.REVERIE_VALUE[id] or 0) > (Run.REVERIE_VALUE[best] or 0) then best = id end
+    end
+    assert(game:PickReverie(best))
+  end
+  if run.pending then
+    local item = run.pending.item
+    local worn = run.gear[ns.Economy.Slot(item)]
+    if not worn or item.q > worn.q then assert(game:TakePending("equip"))
+    elseif not game:BagFull() then assert(game:TakePending("bag"))
+    else assert(game:TakePending("leave")) end
+  end
+end
+
+-- At a vendor: sell the bag, then buy upgrades, a Reverie, rations, while the gold lasts.
+function Run.Shop(game, res)
+  local run = game.run
+  while #run.bag > 0 do assert(game:Sell(1)) end
+  local stock = game:Shop(game:VendorRoom())
+  local function buy(i)
+    local before = run.gold
+    if game:Buy(i) then
+      res.spent = res.spent + (before - run.gold)
+      Run.Settle(game)
+      return true
+    end
+  end
+  for i, e in ipairs(stock) do
+    if e.kind == "item" and e.item.q > run.gear[ns.Economy.Slot(e.item)].q then buy(i) end
+  end
+  for i, e in ipairs(stock) do if e.kind == "reverie" then buy(i) end end
+  for i, e in ipairs(stock) do if e.kind == "ration" then while buy(i) do end end end
+end
+
+-- Visits the floor's side rooms in id order. Returns "lost"/"stalled" if a side fight ended the run.
+function Run.SideRooms(game, botName, res)
+  local run = game.run
+  for id, r in ipairs(game.floor.rooms) do
+    if r.kind == "side" and not run.cleared[id] then
+      if r.icon == "chest" then
+        Run.EnterRoom(game, id)
+        res.chests = res.chests + 1
+        Run.Settle(game)
+      elseif r.icon == "vendor" then
+        Run.EnterRoom(game, id)
+        res.vendors = res.vendors + 1
+        Run.Shop(game, res)
+      elseif Run.SIDE_HP[r.icon] then
+        res.eaten = res.eaten + Run.EatPolicy(game, botName)
+        if run.hp >= State.MaxHp(run) * Run.SIDE_HP[r.icon] then
+          Run.EnterRoom(game, id)
+          local outcome = Run.PlayFight(game, botName)
+          res.sideFights = res.sideFights + 1
+          if outcome ~= "won" then return outcome end
+          Run.Settle(game)
+        end
+      end
+    end
+  end
+end
+
+-- The rest site: Temper when Rest would heal less than half its worth (the weapon first),
+-- else the bigger of Rest's heal and a ration's.
+function Run.RestPick(game)
+  local run = game.run
+  local missing = State.MaxHp(run) - run.hp
+  local restWorth = math.min(State.RestHeal(run), missing)
+  local forageWorth = #run.rations < B.run.ration.cap and State.RationHeal(run, "normal") or 0
+  if Run.economy and restWorth < State.RestHeal(run) / 2 then
+    for _, slot in ipairs({ "weapon", "armor" }) do
+      if game:CanTemper(slot) then return "temper", slot end
+    end
+  end
+  return restWorth >= forageWorth and "rest" or "forage"
+end
+
 function Run.Play(seed, botName)
   local run = State.NewRun(seed)
   local game = State.Load(run)
   game.realFights = true
-  local res = { fights = 0, eaten = 0, hpLost = {}, door = false }
+  local res = { fights = 0, eaten = 0, hpLost = {}, door = false,
+                spent = 0, chests = 0, vendors = 0, sideFights = 0 }
   game:Conjure()
   for floor = 1, B.run.floorsPerAct do
     for _, roomId in ipairs({ 2, 3 }) do
@@ -150,6 +247,14 @@ function Run.Play(seed, botName)
         res.outcome, res.diedAt = outcome, res.fights
         return res
       end
+      Run.Settle(game) -- an elite's Reverie pick
+    end
+    if Run.economy then
+      local outcome = Run.SideRooms(game, botName, res)
+      if outcome then
+        res.outcome, res.diedAt = outcome, "side"
+        return res
+      end
     end
     -- Both path fights won: take the exit.
     run.cleared[2], run.cleared[3] = true, true
@@ -160,15 +265,14 @@ function Run.Play(seed, botName)
   end
   assert(run.stage == "rest", "the act should end at the rest site")
   res.eaten = res.eaten + Run.EatPolicy(game, botName)
-  local missing = State.MaxHp(run) - run.hp
-  local restWorth = math.min(State.RestHeal(run), missing)
-  local forageWorth = #run.rations < B.run.ration.cap and State.RationHeal(run, "normal") or 0
-  res.rest = restWorth >= forageWorth and "rest" or "forage"
-  game:RestChoice(res.rest)
+  local slot
+  res.rest, slot = Run.RestPick(game)
+  assert(game:RestChoice(res.rest, slot))
   res.eaten = res.eaten + Run.EatPolicy(game, botName)
   res.door, res.outcome = true, "door"
   res.build = Run.BuildName(run)
   res.hp, res.effective, res.unused = run.hp, Run.EffectiveHp(run), #run.rations
+  res.gold, res.gear, res.reveries = run.gold, run.gear.weapon.q .. run.gear.armor.q, #run.reveries
   -- The boss (D121). It's the act's last fight, so every bot eats whatever still heals first;
   -- those rations aren't in res.eaten, which measures the path (D104).
   assert(game:EnterBoss())
@@ -185,7 +289,7 @@ end
 -- these settings; anything else it needs (DREAMFOLD_SET) comes through the environment.
 function Run.Batch(n, botName)
   return Par.Batch(n, function(i) return Run.Play("run" .. i, botName) end, "Tools/runsim.lua",
-    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build })
+    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build, Run.economy and "on" or "off" })
 end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
@@ -216,11 +320,19 @@ function Run.BossStats(results)
 end
 
 function Run.Report(results, label)
-  local n, door, deaths, stalled = #results, 0, {}, 0
-  local hp, eff, eaten, unused, rest, lossByFight = {}, {}, 0, 0, 0, {}
+  local n, door, deaths, stalled = #results, 0, { side = 0 }, 0
+  local earned, spent, sideFights, chests, vendors, reveries, gear = {}, 0, 0, 0, 0, 0, {}
+  local hp, eff, eaten, unused, rest, forage, lossByFight = {}, {}, 0, 0, 0, 0, {}
   for i = 1, 6 do deaths[i], lossByFight[i] = 0, { sum = 0, n = 0 } end
   for _, r in ipairs(results) do
     eaten = eaten + r.eaten
+    spent, sideFights = spent + (r.spent or 0), sideFights + (r.sideFights or 0)
+    chests, vendors = chests + (r.chests or 0), vendors + (r.vendors or 0)
+    if r.door then
+      earned[#earned + 1] = (r.gold or 0) + (r.spent or 0)
+      reveries = reveries + (r.reveries or 0)
+      if r.gear then gear[r.gear] = (gear[r.gear] or 0) + 1 end
+    end
     for i, l in ipairs(r.hpLost) do
       lossByFight[i].sum, lossByFight[i].n = lossByFight[i].sum + l, lossByFight[i].n + 1
     end
@@ -228,7 +340,7 @@ function Run.Report(results, label)
       door = door + 1
       hp[#hp + 1], eff[#eff + 1] = r.hp, r.effective
       unused = unused + r.unused
-      if r.rest == "rest" then rest = rest + 1 end
+      if r.rest == "rest" then rest = rest + 1 elseif r.rest == "forage" then forage = forage + 1 end
     else
       deaths[r.diedAt] = deaths[r.diedAt] + 1
       if r.outcome == "stalled" then stalled = stalled + 1 end
@@ -239,6 +351,7 @@ function Run.Report(results, label)
   write(("  reached the boss door  %d%%\n"):format(pct(door, n)))
   local d = {}
   for i = 1, 6 do d[i] = ("%d:%d"):format(i, deaths[i]) end
+  d[#d + 1] = ("side:%d"):format(deaths.side)
   write(("  deaths by fight        %s%s\n"):format(table.concat(d, " "),
     stalled > 0 and ("  (%d stalled)"):format(stalled) or ""))
   local l = {}
@@ -251,7 +364,14 @@ function Run.Report(results, label)
   if door > 0 then
     write(("  at the door: HP median %d, p10 %d; effective median %d, p10 %d; rations left %.1f\n"):format(
       quantile(hp, 0.5), quantile(hp, 0.1), quantile(eff, 0.5), quantile(eff, 0.1), unused / door))
-    write(("  rest site: Rest %d%%, Forage %d%%\n"):format(pct(rest, door), pct(door - rest, door)))
+    write(("  rest site: Rest %d%%, Forage %d%%, Temper %d%%\n"):format(pct(rest, door), pct(forage, door),
+      pct(door - rest - forage, door)))
+    local gl = {}
+    for k, v in pairs(gear) do gl[#gl + 1] = ("%s:%d%%"):format(k, pct(v, door)) end
+    table.sort(gl)
+    write(("  economy: gold earned median %d, spent %.0f/run; side fights %.1f, chests %.1f, vendors %.1f /run\n"):format(
+      quantile(earned, 0.5), spent / n, sideFights / n, chests / n, vendors / n))
+    write(("    at the door: Reveries %.1f; gear quality (weapon armor) %s\n"):format(reveries / door, table.concat(gl, " ")))
   end
   local boss = Run.BossStats(results)
   if boss.n > 0 then
@@ -321,8 +441,9 @@ end
 if mode == "lib" then return Run end
 
 if arg and arg[1] == "__worker" then -- a worker's share of one batch (Par.Batch)
-  local k, jobs, n, botName, slip, blind, drop, build = unpack(arg, 2)
+  local k, jobs, n, botName, slip, blind, drop, build, econ = unpack(arg, 2)
   Sim.slip, Sim.blind, B.run.rationDrop, Run.build = tonumber(slip), blind, tonumber(drop), build
+  Run.economy = econ ~= "off"
   Par.Worker(k, jobs, n, function(i) return Run.Play("run" .. i, botName) end)
 end
 Par.TakeArg(arg)
@@ -330,7 +451,8 @@ Par.TakeArg(arg)
 -- build=<name> may come anywhere on the command line (see Run.build).
 for i = #(arg or {}), 1, -1 do
   local b = arg[i]:match("^build=(.+)$")
-  if b then Run.build = b; table.remove(arg, i) end
+  if b then Run.build = b; table.remove(arg, i)
+  elseif arg[i] == "econ=off" then Run.economy = false; table.remove(arg, i) end
 end
 local n = tonumber(arg and arg[1]) or 100
 local which = arg and arg[2] or "all"
@@ -348,7 +470,8 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
-write(("talent builds: %s; %d worker process%s\n"):format(Run.build, Par.jobs, Par.jobs == 1 and "" or "es"))
+write(("talent builds: %s; economy %s; %d worker process%s\n"):format(Run.build, Run.economy and "on" or "off",
+  Par.jobs, Par.jobs == 1 and "" or "es"))
 local t0, w0 = os.clock(), os.time()
 local failed = 0
 for _, p in ipairs(drops) do

@@ -19,7 +19,7 @@ test("the full-run sim plays act 1 to the boss door or a death", function()
     for _, r in ipairs(Run.Batch(2, bot)) do
       ok(r.fights >= 1 and r.fights <= 6, bot .. " played " .. r.fights .. " fights")
       if r.door then
-        eq(r.fights, 6); ok(r.rest == "rest" or r.rest == "forage")
+        eq(r.fights, 6); ok(r.rest == "rest" or r.rest == "forage" or r.rest == "temper")
       else
         ok(r.diedAt, bot .. " run ended without a death or the door")
       end
