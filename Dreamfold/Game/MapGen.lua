@@ -257,6 +257,8 @@ local function awayFromDoors(floor, r, gap)
   return candidates
 end
 
+MapGen.AwayFromDoors = awayFromDoors
+
 local function placeSpots(rng, floor, r)
   local candidates = awayFromDoors(floor, r, 2)
   rng:shuffle(candidates)

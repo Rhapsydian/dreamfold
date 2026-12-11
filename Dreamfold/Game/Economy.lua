@@ -287,11 +287,12 @@ end
 
 local function floorRow(list, floorIndex) return list[math.min(floorIndex, #list)] end
 
--- Opens a chest room the first time you cross its threshold: gold, an item, or a Reverie.
 -- A chest room's find (session 13 refinement: it lies on the floor at room.lootAt), rolled
 -- once per room from the floor's seed and kept in run.loot until picked up. Returns
--- { kind = "gold", gold } | { kind = "item", item, gold } | { kind = "reverie", id, gold },
+-- { kind = "gold", gold, piles } | { kind = "item", item, gold } | { kind = "reverie", id, gold },
 -- or nil once taken. gold is the fallback if a Reverie is held by the time you reach it.
+-- Gold lies in piles = { {kind = "gold", gold, x, y}... } on separate tiles, the first at
+-- room.lootAt, each picked up on its own; the room is cleared with the last one.
 function State:Loot(roomId)
   local run = self.run
   if run.cleared[roomId] then return nil end
@@ -307,16 +308,64 @@ function State:Loot(roomId)
   elseif kind == "item" then
     loot.item = rollItem(rng, floorRow(E().findQuality, run.floorIndex))
   end
+  if loot.kind == "gold" then
+    local r = self.floor.rooms[roomId]
+    local n = rng:int(c.piles[1], c.piles[2])
+    local tiles = {}
+    for _, t in ipairs(rng:shuffle(ns.MapGen.AwayFromDoors(self.floor, r, 1))) do
+      if not (t.x == r.lootAt.x and t.y == r.lootAt.y) then tiles[#tiles + 1] = t end
+    end
+    table.insert(tiles, 1, r.lootAt)
+    n = math.min(n, #tiles)
+    loot.piles = {}
+    for i = 1, n do -- as even as the total allows, the larger piles first
+      local share = math.floor(loot.gold / n) + (i <= loot.gold % n and 1 or 0)
+      loot.piles[i] = { kind = "gold", gold = share, x = tiles[i].x, y = tiles[i].y }
+    end
+  end
   run.loot[roomId] = loot
   return loot
 end
 
--- Picks up a chest room's find: gold and Reveries are taken at once; an item waits as
--- run.pending for Equip / To bag / Leave.
-function State:TakeLoot(roomId, events)
+-- What lies on tile x, y of a chest room: a gold pile, or the item or Reverie find; or nil.
+function State:LootAt(roomId, x, y)
+  local r = self.floor.rooms[roomId]
+  if not (r and r.kind == "side" and r.icon == "chest" and r.lootAt) then return nil end
+  local loot = self:Loot(roomId)
+  if not loot then return nil end
+  if loot.piles then
+    for _, p in ipairs(loot.piles) do if p.x == x and p.y == y then return p end end
+    return nil
+  end
+  if r.lootAt.x == x and r.lootAt.y == y then return loot end
+end
+
+-- The tiles of a chest room that still hold something.
+function State:LootTiles(roomId)
+  local loot, r = self:Loot(roomId), self.floor.rooms[roomId]
+  if not loot then return {} end
+  if loot.piles then
+    local list = {}
+    for _, p in ipairs(loot.piles) do list[#list + 1] = { x = p.x, y = p.y } end
+    return list
+  end
+  return { { x = r.lootAt.x, y = r.lootAt.y } }
+end
+
+-- Picks up what lies on x, y in a chest room: a gold pile, or the find. Gold and Reveries are
+-- taken at once; an item waits as run.pending for Equip / To bag / Leave.
+function State:TakeLoot(roomId, events, x, y)
   local run = self.run
   local loot = self:Loot(roomId)
-  if not loot then return false end
+  local here = loot and self:LootAt(roomId, x, y)
+  if not here then return false end
+  if loot.piles then
+    for i, p in ipairs(loot.piles) do if p == here then table.remove(loot.piles, i) break end end
+    events[#events + 1] = { type = "chest", contents = "gold" }
+    self:AddGold(here.gold, events, "chest")
+    if #loot.piles == 0 then run.cleared[roomId] = true; run.loot[roomId] = nil end
+    return true
+  end
   run.cleared[roomId] = true
   run.loot[roomId] = nil
   if loot.kind == "reverie" and not (run.reveries or {})[loot.id] then

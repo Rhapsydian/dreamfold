@@ -203,7 +203,7 @@ function Run.SideRooms(game, botName, res)
   for id, r in ipairs(game.floor.rooms) do
     if r.kind == "side" and not run.cleared[id] then
       if r.icon == "chest" then
-        Run.StepOnto(game, r.lootAt)
+        for _, t in ipairs(game:LootTiles(id)) do Run.StepOnto(game, t) end
         res.chests = res.chests + 1
         Run.Settle(game)
       elseif r.icon == "vendor" then

@@ -388,9 +388,8 @@ local function drawCell(c, x, y)
     if GR.SIDE_DOOR_ICONS and room and room.kind == "side" then iconKey = "door." .. room.icon end
     local rid = game.floor.roomAt[i]
     local here = rid and game.floor.rooms[rid]
-    local at = here and here.lootAt
-    if at and at.x == x and at.y == y and game.Loot then
-      local loot = game:Loot(rid)
+    if here and here.lootAt and game.LootAt then -- a chest room's find, or its gold piles
+      local loot = game:LootAt(rid, x, y)
       if loot then iconKey = GR.LootIcon(loot) end
     end
     if code == T.KEEPER and game.ShelfEntry then -- a vendor's shelf shows its stock

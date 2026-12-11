@@ -189,8 +189,7 @@ function State:onEnter(wasAtCounter)
   -- up by stepping on it; a vendor's trade opens when you step up to the counter.
   if room and room.kind == "side" and code == T.FLOOR and self.TakeLoot then
     if room.icon == "chest" then
-      local at = room.lootAt
-      if at and at.x == p.x and at.y == p.y and not self.run.cleared[roomId] then self:TakeLoot(roomId, events) end
+      if not self.run.cleared[roomId] then self:TakeLoot(roomId, events, p.x, p.y) end
     elseif room.icon == "vendor" and not wasAtCounter and self:VendorRoom() == roomId then
       self:Shop(roomId)
       events[#events + 1] = { type = "vendor", room = roomId }

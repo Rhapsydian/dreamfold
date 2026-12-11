@@ -67,7 +67,8 @@ local function handle(events)
       UI.Log(L.logTalentDue)
       stop = true
     elseif ns.Gear and ns.Gear.LogOne(e) then -- chests, vendors (session 13)
-      if e.type == "chest" or e.type == "vendor" then stop = true end
+      -- a find or the trader stops a walk; gold piles are picked up on the way
+      if (e.type == "chest" and e.contents ~= "gold") or e.type == "vendor" then stop = true end
     end
   end
   if ns.Act then ns.Act.Update() end

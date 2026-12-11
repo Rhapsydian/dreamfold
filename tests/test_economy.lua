@@ -226,7 +226,7 @@ local function stepOnto(game, at)
 end
 
 test("a chest room's find lies on its floor; walking in takes nothing, stepping on it does", function()
-  local game, id = gameWith("chest")
+  local game, id = gameWith("chest", function(g, rid) return g:Loot(rid).kind ~= "gold" end)
   local r = game.floor.rooms[id]
   ok(r.lootAt, "the find has a tile")
   eq(game.floor.roomAt[game:index(r.lootAt.x, r.lootAt.y)], id)
@@ -238,13 +238,37 @@ test("a chest room's find lies on its floor; walking in takes nothing, stepping 
   ev = stepOnto(game, r.lootAt)
   local c = has(ev, "chest")
   ok(c); ok(game.run.cleared[id]); eq(game:Loot(id), nil)
-  if c.contents == "gold" then eq(game.run.gold, loot.gold)
-  elseif c.contents == "item" then eq(game.run.pending.item, loot.item)
+  if c.contents == "item" then eq(game.run.pending.item, loot.item)
   else ok(has(ev, "reverie")) end
   -- Off and back on: nothing more.
   if game.run.pending then game:TakePending("leave") end
   ev = stepOnto(game, r.lootAt)
   eq(has(ev, "chest"), nil)
+end)
+
+test("a chest's gold lies in 3-4 piles on their own tiles, the total unchanged; each is picked up", function()
+  local game, id = gameWith("chest", function(g, rid) return g:Loot(rid).kind == "gold" end)
+  local r, loot = game.floor.rooms[id], game:Loot(id)
+  local n = #loot.piles
+  ok(n >= B.economy.chest.piles[1] and n <= B.economy.chest.piles[2])
+  local total, seen = 0, {}
+  for _, p in ipairs(loot.piles) do
+    total = total + p.gold
+    ok(p.gold > 0)
+    eq(game.floor.roomAt[game:index(p.x, p.y)], id); eq(game:tile(p.x, p.y), ns.MapGen.T.FLOOR)
+    ok(not seen[p.y * 1000 + p.x], "one pile a tile"); seen[p.y * 1000 + p.x] = true
+  end
+  eq(total, loot.gold)
+  eq(loot.piles[1].x, r.lootAt.x); eq(loot.piles[1].y, r.lootAt.y)
+  enterRoom(game, id)
+  local tiles = game:LootTiles(id)
+  eq(#tiles, n)
+  for i, t in ipairs(tiles) do
+    local ev = stepOnto(game, t)
+    ok(has(ev, "gold"))
+    eq(game.run.cleared[id] == true, i == n, "cleared with the last pile")
+  end
+  eq(game.run.gold, total); eq(game:Loot(id), nil)
 end)
 
 test("a chest's Reverie you already hold by the time you reach it turns to gold", function()

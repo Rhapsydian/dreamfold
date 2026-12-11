@@ -56,7 +56,8 @@ ns.Balance = {
     reveriePrice = 40,
     bag = 6,                -- bag slots (D23)
     -- A chest's one roll (D140): weights for gold / gear / a Reverie, and its gold.
-    chest = { gold = 50, gear = 35, reverie = 15, goldAmount = { 20, 30 } },
+    -- piles: a gold find is split into this many piles on separate tiles (cosmetic; same total)
+    chest = { gold = 50, gear = 35, reverie = 15, goldAmount = { 20, 30 }, piles = { 3, 4 } },
     -- Gear quality found in chests and sold by vendors, by floor: weights for steps 1, 2, 3.
     findQuality = { { 50, 50, 0 }, { 25, 65, 10 }, { 0, 70, 30 } },
     shopQuality = { { 50, 50, 0 }, { 40, 60, 0 }, { 0, 70, 30 } },

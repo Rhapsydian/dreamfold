@@ -390,7 +390,6 @@ ns.L = {
   logGold        = "+%d gold.",
   lootGold       = "%d gold",
   lootHint       = "Step on it to pick it up.",
-  logChestGold   = "You pick up some gold.",
   logChestItem   = "You find %s.",
   logChestReverie = "You find a Reverie.",
   logReverie     = "Reverie: %s.",

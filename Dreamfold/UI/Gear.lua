@@ -94,8 +94,7 @@ function Gear.LootAt(game, x, y)
   local f = game.floor
   if x < 1 or y < 1 or x > f.w or y > f.h or not game:IsExplored(x, y) or not game.Loot then return nil end
   local rid = f.roomAt[game:index(x, y)]
-  local at = rid and f.rooms[rid].lootAt
-  if at and at.x == x and at.y == y then return game:Loot(rid) end
+  return rid and game:LootAt(rid, x, y) or nil
 end
 
 -- A vendor's stock entry on the shelf tile at x, y (explored), or nil.
@@ -150,7 +149,7 @@ function Gear.LogOne(e)
   local t = e.type
   if t == "gold" then UI.Log(L.logGold:format(e.amount))
   elseif t == "chest" then
-    if e.contents == "gold" then UI.Log(L.logChestGold)
+    if e.contents == "gold" then -- the gold event logs the amount
     elseif e.contents == "item" then UI.Log(L.logChestItem:format(Gear.ItemName(e.item)))
     else UI.Log(L.logChestReverie) end
   elseif t == "reverie" then UI.Log(L.logReverie:format(Gear.ReverieName(e.id)))
@@ -173,7 +172,7 @@ end
 function Gear.LogEvents(events)
   local stop = false
   for _, e in ipairs(events or {}) do
-    if Gear.LogOne(e) and (e.type == "chest" or e.type == "vendor" or e.type == "reverieOffer") then stop = true end
+    if Gear.LogOne(e) and ((e.type == "chest" and e.contents ~= "gold") or e.type == "vendor" or e.type == "reverieOffer") then stop = true end
   end
   return stop
 end

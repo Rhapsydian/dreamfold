@@ -114,18 +114,19 @@ test("a chest room's find shows on its tile; stepping on it picks it up and logs
   local game, id = runWith(ns, "chest")
   enter(ns, game, id)
   eq(game.run.cleared[id], nil, "walking in takes nothing")
-  local at = game.floor.rooms[id].lootAt
-  eq(ns.GridRenderer.LootIcon(game:Loot(id)) ~= nil, true)
-  for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-    local x, y = at.x - dir[1], at.y - dir[2]
-    if game:tile(x, y) == ns.MapGen.T.FLOOR then
-      game.run.player = { x = x, y = y }
-      ns.Explore.Step(dir[1], dir[2])
-      break
+  for _, at in ipairs(game:LootTiles(id)) do
+    eq(ns.GridRenderer.LootIcon(game:LootAt(id, at.x, at.y)) ~= nil, true)
+    for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+      local x, y = at.x - dir[1], at.y - dir[2]
+      if game:tile(x, y) == ns.MapGen.T.FLOOR then
+        game.run.player = { x = x, y = y }
+        ns.Explore.Step(dir[1], dir[2])
+        break
+      end
     end
   end
   ok(game.run.cleared[id])
-  ok(logHas(ns, "You pick up") or logHas(ns, "You find"))
+  ok(logHas(ns, "gold.") or logHas(ns, "You find"))
   if game.run.pending then
     eq(DreamfoldFindPanel:IsShown(), true)
     DreamfoldFindLeave:Click()
@@ -145,7 +146,7 @@ test("hovering a find on the floor shows what it is; leaving it hides the toolti
   local lines, add = {}, GameTooltip.AddLine
   GameTooltip.AddLine = function(self, text) lines[#lines + 1] = text end
   ns.Gear.PollLoot()
-  local loot = game:Loot(id)
+  local loot = game:LootAt(id, at.x, at.y) -- the find, or the first gold pile
   ok(ns.Gear.hoverLoot == loot)
   eq(lines[#lines], ns.L.lootHint)
   if loot.kind == "gold" then eq(lines[1], ns.L.lootGold:format(loot.gold)) end
