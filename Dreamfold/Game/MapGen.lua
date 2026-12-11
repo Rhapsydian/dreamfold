@@ -40,6 +40,9 @@ MapGen.SIZES = {
   fight = { 8, 13, 6, 9 },
   exit  = { 5, 7, 5, 7 },
   side  = { 5, 8, 4, 6 },
+  -- Fight and elite side rooms (session 13 refinement): roomier than chests and vendors, so
+  -- a side fight has space to kite. Still well inside D67's 15x11.
+  sideFight = { 7, 10, 5, 7 },
 }
 MapGen.SIDE_ICONS = { "fight", "elite", "chest", "shrine", "vendor", "event" } -- D37
 -- The icons M4 places (session 13, D140): shrines are M5 and events M6. The full list is still
@@ -107,7 +110,8 @@ end
 -- Tries to hang one side room above or below a host path room. Returns true if placed.
 local function placeSide(rng, rooms, corridors, doors, hostIndex, above, icon)
   local host = rooms[hostIndex]
-  local r = newRoom(rng, "side")
+  local r = newRoom(rng, (icon == "fight" or icon == "elite") and "sideFight" or "side")
+  r.kind = "side"
   r.icon = icon
   local len = rng:int(2, 3) -- corridor tiles between the two walls
   local dx = rng:int(host.x, host.x + host.w - 1)               -- door column on the host

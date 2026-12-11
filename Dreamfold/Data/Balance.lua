@@ -118,7 +118,7 @@ ns.Balance = {
     -- The act 1 boss (session 11, Game/Boss.lua), tuned in D126.
     -- damage is the cane; vanish strikes within 1 of its marked 2x2; chime lanes are marked
     -- each round in phase 3, width rows or columns wide (odd). phaseAt: the share of HP where phases 2 and 3 begin. guests arrive once, in phase 2.
-    moroes      = { hp = 84, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 11, move = 3, reach = 1, vanish = { damage = 12 },
+    moroes      = { hp = 88, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 11, move = 3, reach = 1, vanish = { damage = 12 },
                     chime = { damage = 10, lanes = 2, width = 3 }, guests = { "guest", "guestCaster" } },
     guest       = { hp = 8, damage = 4, move = 4, reach = 1 },
     guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
