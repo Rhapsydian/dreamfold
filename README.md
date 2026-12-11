@@ -11,7 +11,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 - **M4 (the one-act slice) is under way:** act 1's required path is playable (3 floors; rations, Conjure and Camp; the rest site; the boss door). It has all six shared enemy types at rank I and the first elite, the Bone Choir Necromancer, in side rooms and as floor 3's gatekeeper. Fights are built on a budget of Actions to kill (D111), and the full-run sim passes every target (D108, D112).
 - **The act 1 boss, Echo of Moroes,** ends the act: a 2×2 boss in three phases (Vanish, dinner guests, midnight chimes), tuned so a Decent player beats him about 75% of the time (D117–D127).
 - **Frost's talents T1–T2** are picked in the run (T1 after floor 1; T2 at the rest site in the slice): Ice Shards or Arctic Reach, then Cone of Cold or Ice Barrier. Abilities are now data, so the Echo copies any spell, telegraphing area ones (D128–D135).
-- **Next:** play-check the talents in the client, then the rest of M4.
+- **The economy (session 13):** gold, weapon and armor from white to blue with a 6-slot bag, seven spec-neutral Reveries, Temper at the rest site, and side rooms for optional fights, elites, chests (the find lies on the floor) and a goblin trader behind a counter (D136–D144).
+- **Next:** play-check the economy in the client, then the rest of M4. Notes for later sessions: [open questions §9](docs/design/open-questions.md#9-future-notes-open-raised-2026-12-11-session-13).
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation
@@ -47,7 +48,7 @@ New-Item -ItemType Junction -Path "C:\Program Files (x86)\World of Warcraft\_for
 
 New media files (TGAs) need a full client restart; code changes only need `/reload`.
 
-In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the layout; `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold assets` lists registry candidates that weren't found.
+In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the layout; `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1, `shop1` a vendor, a chest and a side fight); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold goblin [display ID]` and `/dreamfold planks` compare the trader's portrait and the counter's wood; `/dreamfold assets` lists registry candidates that weren't found.
 
 ## Dev tools
 

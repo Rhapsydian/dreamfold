@@ -97,3 +97,10 @@ To settle when the second spec is designed. Until then Frost is the only one, so
 - ~~Cancelling Vanish without a freeze~~ → **D125:** a stun stops it too. Still to decide: specs with neither a root nor a stun, and the exact rules for interrupts and stuns.
 - **UI still fixed to Frost's kit:** the ability bar and keys 1–4 (`FightPanels.lua`, `Fight.lua`), the default click on an enemy and its preview (Frostbolt, or Ice Lance if Frozen; `Fight.lua`, `FightHover.lua`), the "Click to Frostbolt it" hint, and "Ice Lance Shatters it" in the Frozen text.
 - **Already done:** advice about freezing shows only for a spec with `freezes = true`, and "Stopped by" only for the types in its `control` (D124, D125).
+
+## 9. Future notes: open (raised 2026-12-11, session 13)
+
+The user's notes for later sessions; nothing decided yet.
+
+- **The floor gate (the exit between floors):** a mouse-over tooltip, and make it 2×2. Today it's one tile with an icon (`floor.exit` in `Data/Assets.lua`, drawn by `GridRenderer`), grey until it opens.
+- **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
