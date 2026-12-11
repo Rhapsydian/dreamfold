@@ -23,7 +23,7 @@ Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gi
 
 - **Frost has no Mana.** What limits it is the Action and Instant slots, cooldowns, and the 2 Move a Frostbolt costs (D86).
 - **Mana stays in the engine** for a spec that's built around managing it, most likely Arcane Mage. Rage (builds up in the fight) and Energy (refills every turn) still tell other specs apart.
-- **Talents below that need a new effect or cost before they're built:** Cone of Cold and Ice Barrier (their Mana costs), Evocation (only refills Mana), and Icy Veins ("Frost spells cost half").
+- **Talents below that needed a new effect or cost:** Cone of Cold and Ice Barrier became cooldown-only (D129). Evocation (only refills Mana) moved to Arcane. Icy Veins ("Frost spells cost half") still needs one.
 
 ## Stats (placeholders)
 
@@ -48,16 +48,22 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 
 ### T1: Modify (after act 1, floor 1)
 
-- ★ **Ice Shards:** Frostbolt also hits one enemy adjacent to the target for 50% damage and +1 Chill.
-- ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff or wand. *(Run context: weapon.)*
-- **Winter's Chill** *(quest)*: Shatter 5 enemies. Reward: Frostbolt applies +2 Chill.
+- ★ **Ice Shards:** when Frostbolt hits, a shard strikes one enemy touching its target (diagonals count) for 50% damage (4) and +1 Chill. If several touch it, the one with the least HP (ties: the lower id). No neighbour, no shard. Hovering a Frostbolt target marks the enemy it would hit (D131).
+- ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff or wand. *(Run context: weapon; the +2 waits for gear in M5.)*
+- **Winter's Chill** *(quest; unlocked by the mastery track, M6)*: Shatter 5 enemies. Reward: Frostbolt applies +2 Chill.
 
-### T2: Learn (after the act 1 boss)
+### T2: Learn (after the act 1 boss; in the M4 slice, at the rest site, D128)
 
-- ★ **Cone of Cold** (Action, 20 Mana): a 3-tile cone, 5 damage, +1 Chill to everything in it.
-- ★ **Ice Barrier** (Instant, 20 Mana): absorbs 15 damage, cooldown 5.
-- **Evocation** (Action, channeled): refills 60 Mana over 2 turns, once per fight.
-- *Future 4th option:* **Frostfire Bolt**, Forever's hybrid bolt (damage over time plus Chill).
+- ★ **Cone of Cold** (Action, cooldown 3): 5 damage and +1 Chill to every enemy in a cone you aim at one of the 4 tiles beside you: that tile, then 2 rows of 3 beyond it (7 tiles). A tile is hit only if you can see it (D130).
+
+  ```
+      . # #
+    @ # # #
+      . # #
+  ```
+- ★ **Ice Barrier** (Instant, cooldown 5): a 15-point shield until it breaks or the fight ends. It shares the Instant slot with Blink.
+- **Frostfire Bolt** *(unlocked through meta progression; built once damage over time exists)*: Forever's hybrid bolt, damage over time plus Chill.
+- *Moved to Arcane (D129):* **Evocation**, which only refilled Mana.
 
 ### T3: Modify (after act 2, floor 1)
 

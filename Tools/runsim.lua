@@ -1,5 +1,5 @@
 -- Full-run sim (D63, M4 session 08): plays act 1's required path with the fight sim's bots.
---   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>]
+--   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>] [build=random|none|shards+cone|...]
 -- Run from the repository root. Each run is a real State: 3 floors x 2 path fights, entered
 -- from a doorway, played through State:FightCommand so HP carries over for real, with the
 -- bot's between-fight policy, then the rest site and the boss door (open-questions §6).
@@ -89,12 +89,43 @@ function Run.EffectiveHp(run)
 end
 
 -- One act-1 run. Returns a result table.
--- Talent picks (session 12). Run.build: "none" (every tier passed over: the session 11
--- baseline) until CP4 adds builds and the seeded random default.
-Run.build = "none"
+-- Talent picks (session 12) at T1 (after floor 1) and T2 (the rest site). Run.build:
+--   "random"  (the default) each tier's star talents, picked by the run's own seed
+--   "none"    every tier passed over: the talentless baseline Moroes was tuned on (D121)
+--   "shards+cone", "reach+barrier", ...  one build for every run (build=... on the command line)
+Run.build = "random"
+Run.SHORT = { shards = "iceshards", reach = "arcticreach", cone = "coneofcold", barrier = "icebarrier" }
+Run.NAME = {}
+for k, v in pairs(Run.SHORT) do Run.NAME[v] = k end
+
 function Run.Picks(game)
-  if game:DueTier() and Run.build == "none" then State.SkipTalents(game.run) end
-  assert(not game:DueTier(), "a talent pick the sim doesn't make: " .. tostring(Run.build))
+  local run = game.run
+  if Run.build == "none" then State.SkipTalents(run) end
+  while game:DueTier() do
+    local tier = game:DueTier()
+    local ids = {}
+    for _, o in ipairs(State.TalentOptions(run, tier)) do if o.available then ids[#ids + 1] = o.id end end
+    local pick
+    if Run.build == "random" then
+      pick = ns.RNG.new(tostring(run.seed) .. "/talent" .. tier):pick(ids)
+    else
+      for word in Run.build:gmatch("[^+]+") do
+        local id = Run.SHORT[word] or word
+        for _, o in ipairs(ids) do if o == id then pick = id end end
+      end
+    end
+    assert(pick and game:PickTalent(pick), "build " .. Run.build .. " has no pick for tier " .. tier)
+  end
+end
+
+-- A run's build as a short name: "shards+cone"; "-" for a tier passed over.
+function Run.BuildName(run)
+  local parts = {}
+  for tier = 1, 2 do
+    local id = run.talents and run.talents[tier]
+    parts[tier] = (id and id ~= State.NO_TALENT) and (Run.NAME[id] or id) or "-"
+  end
+  return table.concat(parts, "+")
 end
 
 function Run.Play(seed, botName)
@@ -133,6 +164,7 @@ function Run.Play(seed, botName)
   game:RestChoice(res.rest)
   res.eaten = res.eaten + Run.EatPolicy(game, botName)
   res.door, res.outcome = true, "door"
+  res.build = Run.BuildName(run)
   res.hp, res.effective, res.unused = run.hp, Run.EffectiveHp(run), #run.rations
   -- The boss (D121). It's the act's last fight, so every bot eats whatever still heals first;
   -- those rations aren't in res.eaten, which measures the path (D104).
@@ -229,6 +261,26 @@ function Run.Report(results, label)
         pct(boss.inBand, boss.wins), quantile(boss.hpOut, 0.5)))
     end
   end
+  -- By build, when the runs picked different ones (a run that died before T2 isn't counted).
+  local builds, order = {}, {}
+  for _, r in ipairs(results) do
+    if r.build then
+      if not builds[r.build] then builds[r.build] = {}; order[#order + 1] = r.build end
+      local list = builds[r.build]
+      list[#list + 1] = r
+    end
+  end
+  if #order > 1 then
+    table.sort(order)
+    write("  by build (runs reaching the door):\n")
+    for _, name in ipairs(order) do
+      local bs = Run.BossStats(builds[name])
+      local hpd = {}
+      for _, r in ipairs(builds[name]) do hpd[#hpd + 1] = r.hp end
+      write(("    %-15s %3d runs  door HP median %d  boss won %d%%  rounds median %d\n"):format(name, #builds[name],
+        quantile(hpd, 0.5), pct(bs.wins, bs.n), quantile(bs.rounds, 0.5)))
+    end
+  end
   local lossSum, lossN = 0, 0
   for i = 1, 6 do lossSum, lossN = lossSum + lossByFight[i].sum, lossN + lossByFight[i].n end
   return { n = n, door = door, boss = boss, eaten = eaten / n, lossPerFight = lossN > 0 and lossSum / lossN / maxHp or 0 }
@@ -264,6 +316,11 @@ end
 
 if mode == "lib" then return Run end
 
+-- build=<name> may come anywhere on the command line (see Run.build).
+for i = #(arg or {}), 1, -1 do
+  local b = arg[i]:match("^build=(.+)$")
+  if b then Run.build = b; table.remove(arg, i) end
+end
 local n = tonumber(arg and arg[1]) or 100
 local which = arg and arg[2] or "all"
 local dropArg = arg and arg[3] or "0"
@@ -280,6 +337,7 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
+write(("talent builds: %s\n"):format(Run.build))
 local t0 = os.clock()
 local failed = 0
 for _, p in ipairs(drops) do

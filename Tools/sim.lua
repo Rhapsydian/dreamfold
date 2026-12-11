@@ -267,6 +267,23 @@ function Sim.Good(f)
       end
     end
   end
+  -- Then any Instant cast on yourself (Ice Barrier, session 12) on top of the best plan. Its
+  -- shield is only worth the HP it saves this round, so it waits for a round that hurts.
+  local plan = best or {}
+  local final = run(f, plan)
+  if final and final.phase == "player" then
+    local fh = C.Hero(final)
+    local bar = (fh.abilities and #fh.abilities > 0) and fh.abilities or ns.Specs[fh.kind].abilities
+    for _, id in ipairs(bar) do
+      local ab = ns.Abilities[id]
+      if ab.slot == "instant" and ab.delivery == "self" and C.CanUse(final, nil, id) then
+        local cmds = {}
+        for i, c in ipairs(plan) do cmds[i] = c end
+        cmds[#cmds + 1] = { op = "use", ability = id }
+        consider(cmds)
+      end
+    end
+  end
   return best or {}
 end
 
