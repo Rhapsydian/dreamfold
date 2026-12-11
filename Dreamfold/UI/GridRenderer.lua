@@ -498,7 +498,7 @@ function GR.Refresh()
     local k = r.keeper
     if k and game:IsVisible(k.x, k.y) then
       n = n + 1
-      local id = GR.GoblinDisplay()
+      local id = GR.GoblinDisplay(game, r.id)
       drawUnit(n, k.x, k.y, RING.neutral, {
         key = "npc" .. id,
         fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
@@ -510,9 +510,14 @@ function GR.Refresh()
   GR.unitsShown = n
 end
 
--- The goblin trader's portrait: the first candidate, or the one /dreamfold goblin picked.
-function GR.GoblinDisplay()
-  return GR.goblinOverride or ns.NpcData["npc.goblin"][1]
+-- The goblin trader's portrait: one of the goblins, seeded per run, floor and room (so the
+-- same trader keeps his face), or the one /dreamfold goblin picked.
+function GR.GoblinDisplay(g, roomId)
+  if GR.goblinOverride then return GR.goblinOverride end
+  local list = ns.NpcData["npc.goblin"]
+  if not (g and roomId) then return list[1] end
+  local run = g.run
+  return ns.RNG.new(ns.State.FloorSeed(run.seed, run.floorIndex) .. "/goblin/" .. roomId):pick(list)
 end
 
 -- Shows a game (or nothing, with nil). The pane's "quiet" text shows only without one.

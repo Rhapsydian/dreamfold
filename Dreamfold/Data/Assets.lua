@@ -102,10 +102,11 @@ ns.AssetData = {
 }
 
 -- NPC portraits (session 13 refinement): goblin displays from the client's CreatureDisplayInfo
--- (Character/Goblin models), NOT yet checked in the client, so check_assets leaves them out.
--- The first is used; /dreamfold goblin cycles through them (or takes any ID) to compare.
+-- (Character/Goblin models), picked by the user in the client; check_assets leaves them out
+-- (they aren't in the M0 portrait inventory). Each vendor room picks one, seeded per room.
+-- /dreamfold goblin steps through them (or takes any ID) to compare.
 ns.NpcData = {
-  ["npc.goblin"] = { 7102, 7093, 6882, 7175, 7032, 7909, 1140 },
+  ["npc.goblin"] = { 7093, 7909 }, -- a male and a female goblin
 }
 
 -- Creature display IDs for grid portraits (D1: SetPortraitTextureFromCreatureDisplayID).

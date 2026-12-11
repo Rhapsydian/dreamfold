@@ -184,10 +184,24 @@ test("the goblin trader: drawn behind the counter, a tooltip, a click walks you 
   eq(DreamfoldVendorPanel:IsShown(), true)
 end)
 
-test("/dreamfold goblin steps through the candidate portraits", function()
+test("each trader is a seeded pick of the male or female goblin; /dreamfold goblin overrides", function()
   local ns = boot()
   local list = ns.NpcData["npc.goblin"]
-  eq(ns.GridRenderer.GoblinDisplay(), list[1])
+  eq(#list, 2)
+  local seen = {}
+  for i = 1, 40 do
+    ns.Explore.StartRun("goblin" .. i)
+    local game = ns.Explore.GetGame()
+    for id, r in ipairs(game.floor.rooms) do
+      if r.keeper then
+        local d = ns.GridRenderer.GoblinDisplay(game, id)
+        eq(ns.GridRenderer.GoblinDisplay(game, id), d, "stable")
+        seen[d] = true
+      end
+    end
+    ns.Explore.Abandon()
+  end
+  ok(seen[7093] and seen[7909], "both show up")
   wow.slash("goblin")
   eq(ns.GridRenderer.GoblinDisplay(), list[2])
   wow.slash("goblin 1140")
