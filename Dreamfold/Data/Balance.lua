@@ -80,7 +80,7 @@ ns.Balance = {
     -- damage is the cane; vanish strikes within 1 of its marked 2x2; chime lanes are marked
     -- each round in phase 3, width rows or columns wide (odd). phaseAt: the share of HP where phases 2 and 3 begin. guests arrive once, in phase 2.
     moroes      = { hp = 72, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 9, move = 3, reach = 1, vanish = { damage = 12 },
-                    chime = { damage = 7, lanes = 2, width = 3 }, guests = { "guest", "guestCaster" } },
+                    chime = { damage = 8, lanes = 2, width = 3 }, guests = { "guest", "guestCaster" } },
     guest       = { hp = 8, damage = 4, move = 4, reach = 1 },
     guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
   },
