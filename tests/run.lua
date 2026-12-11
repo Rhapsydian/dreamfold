@@ -1,5 +1,6 @@
 -- Offline test runner (D12). Run from the repository root:
---   Tools\lua\lua5.1.exe tests\run.lua [filter]
+--   Tools\luajit\luajit.exe tests\run.lua [filter]   (faster; also checks Lua 5.1 parses the add-on)
+--   Tools\lua\lua5.1.exe tests\run.lua [filter]     (WoW's own Lua: run before committing)
 -- Loads every tests/test_*.lua (or only those whose name contains `filter`).
 -- Each file calls test(name, fn); fn fails by raising an error (the helpers below do that).
 
@@ -79,6 +80,25 @@ for _, name in ipairs(listTests()) do
       if not fileOk then test("(top level)", function() error(fileErr) end) end
     end
   end
+end
+
+-- Under LuaJIT (faster), the add-on still has to load in WoW's Lua 5.1, and LuaJIT accepts some
+-- syntax 5.1 rejects (goto, for one). So Lua 5.1 parses every add-on file too (session 12).
+if jit and not filter then
+  currentFile = "run.lua"
+  test("Lua 5.1 parses every add-on file", function()
+    local lua51 = "Tools\\lua\\lua5.1.exe"
+    local probe = io.open(lua51, "rb")
+    if not probe then error("no " .. lua51 .. " to check the add-on's syntax against") end
+    probe:close()
+    local p = io.popen('dir /s /b "Dreamfold\\*.lua" | ' .. lua51 ..
+      [[ -e "local n = 0 for f in io.lines() do n = n + 1 local ok, e = loadfile(f) if not ok then print(e) end end print('checked ' .. n)"]])
+    local out = p:read("*a")
+    p:close()
+    local n = tonumber(out:match("checked (%d+)"))
+    ok(n and n > 0, "the check didn't run: " .. out)
+    ok(not out:gsub("checked %d+%s*$", ""):find("%S"), "Lua 5.1 can't load:\n" .. out)
+  end)
 end
 
 for _, f in ipairs(results.failures) do print("FAIL " .. f) end

@@ -51,9 +51,9 @@ In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the la
 
 ## Dev tools
 
-Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). For the sims, `Tools\luajit\luajit.exe` (built from source, not committed) is 3–4× faster with the same reports.
+Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). `Tools\luajit\luajit.exe` (built from source, not committed) runs the tests and sims 2–4× faster with the same results.
 
-- `Tools\lua\lua5.1.exe tests\run.lua [filter]` runs the offline tests (a stubbed WoW API loads the whole add-on).
+- `Tools\luajit\luajit.exe tests\run.lua [filter]` runs the offline tests (a stubbed WoW API loads the whole add-on) in about 20 s, and has Lua 5.1 parse every add-on file, since WoW runs 5.1. `Tools\lua\lua5.1.exe tests\run.lua` (about 50 s) is the full check before a commit.
 - `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|blind|decent|good|both|all] [slip] [elite|boss] [hp]` runs the headless balance sim: seeded fights, a report and pass/fail tuning targets. Add `elite` (after a slip, normally `0.5`) for the Necromancer, or `boss` for Moroes, with an optional starting HP.
 - `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>] [slip] [blind] [build=...]` plays whole act-1 runs, boss included, and checks the run-level targets (D108, D112, D121). Talents are picked at random per run by default; `build=shards+cone` (or any pair) pins one build and `build=none` plays talentless.
 - Both sims split each batch across worker processes at below-normal priority (cores less 4; `jobs=<n>` to choose, `jobs=1` for one process). A 200-run batch takes about 2 minutes on Lua 5.1.
