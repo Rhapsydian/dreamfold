@@ -7,6 +7,15 @@
 --           "self"   no target (Frost Nova hits everything adjacent)
 --           "tile"   an empty, passable tile in range and line of sight (Blink)
 --           "dir"    one of the 4 tiles orthogonally beside the caster: the aim (Cone of Cold)
+--   delivery  how it reaches what it hits (session 12): the engine, the Echo's copies, the grid
+--             overlay, playback and the sim bot all work from this, never from the ability id
+--           "bolt"  one enemy at range            "area"  a shape of tiles (see shape)
+--           "self"  the caster                    "move"  the caster goes to the target tile
+--   shape   for "area": "around" (the 8 tiles around the caster; no aim) or "cone" (1, then 3,
+--           then 3 tiles along a cardinal aim). Combat.SHAPES
+--   effects what it does to each unit it hits, in order (Combat.EFFECTS); the numbers are in
+--           Balance under the same names: damage (a Frozen enemy Shatters when the ability has
+--           a `shatter` multiplier), chill, freeze (Resolve tiers take Chill instead), shield
 
 local ADDON, ns = ...
 
@@ -29,7 +38,8 @@ ns.Specs.frost = {
 -- ability it adds to the bar.
 ns.Talents = ns.Talents or {}
 local T = ns.Talents
-T.iceshards     = { id = "iceshards",     tier = 1, star = true,  modifies = { frostbolt = true } }
+-- splash: a bolt rider (Combat's bolt delivery); its numbers are Balance.talents[id].
+T.iceshards     = { id = "iceshards",     tier = 1, star = true,  modifies = { frostbolt = true }, splash = true }
 T.arcticreach   = { id = "arcticreach",   tier = 1, star = true,  modifies = { frostbolt = true, icelance = true } }
 T.winterschill  = { id = "winterschill",  tier = 1, star = false } -- quest talent: the mastery track (M6)
 T.coneofcold    = { id = "coneofcold",    tier = 2, star = true,  learns = "coneofcold" }
@@ -39,9 +49,15 @@ T.frostfirebolt = { id = "frostfirebolt", tier = 2, star = false } -- needs dama
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities
 
-A.frostbolt = { id = "frostbolt", slot = "action",  target = "enemy", frost = true }
-A.icelance  = { id = "icelance",  slot = "action",  target = "enemy", frost = true }
-A.frostnova = { id = "frostnova", slot = "action",  target = "self",  frost = true }
-A.blink     = { id = "blink",     slot = "instant", target = "tile" }
-A.coneofcold = { id = "coneofcold", slot = "action",  target = "dir",  frost = true }
-A.icebarrier = { id = "icebarrier", slot = "instant", target = "self" }
+A.frostbolt  = { id = "frostbolt",  slot = "action",  target = "enemy", frost = true,
+                 delivery = "bolt", effects = { "damage", "chill" } }
+A.icelance   = { id = "icelance",   slot = "action",  target = "enemy", frost = true,
+                 delivery = "bolt", effects = { "damage" } } -- Shatters a Frozen enemy (Balance.shatter)
+A.frostnova  = { id = "frostnova",  slot = "action",  target = "self",  frost = true,
+                 delivery = "area", shape = "around", effects = { "damage", "freeze" } }
+A.blink      = { id = "blink",      slot = "instant", target = "tile",
+                 delivery = "move", effects = {} }
+A.coneofcold = { id = "coneofcold", slot = "action",  target = "dir",   frost = true,
+                 delivery = "area", shape = "cone", effects = { "damage", "chill" } }
+A.icebarrier = { id = "icebarrier", slot = "instant", target = "self",
+                 delivery = "self", effects = { "shield" } }

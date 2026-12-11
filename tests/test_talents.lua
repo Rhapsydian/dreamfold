@@ -69,7 +69,7 @@ test("Ice Shards splashes the weakest enemy beside the target for half damage an
   local f = fight({ { "brute", 8, 6 }, { "brute", 9, 6 }, { "swarmer", 8, 7 } }, { "iceshards" })
   local okUse, ev = C.Use(f, nil, "frostbolt", 2)
   ok(okUse)
-  local s = has(ev, "shards")
+  local s = has(ev, "splash")
   eq(s.unit, 4, "the swarmer: least HP"); eq(s.from, 2)
   eq(f.units[4].hp, 8 - math.floor(AB.frostbolt.damage * 0.5 + 0.5))
   eq(f.units[4].chill, 1)
@@ -78,15 +78,15 @@ end)
 
 test("Ice Shards: ties go to the lower id; no neighbour, no splash", function()
   local f = fight({ { "brute", 8, 6 }, { "swarmer", 9, 6 }, { "swarmer", 9, 7 } }, { "iceshards" })
-  eq(C.ShardsTarget(f, f.units[2]).id, 3)
+  eq(C.SplashTarget(f, f.units[2]).id, 3)
   local _, ev = C.Use(fight({ { "brute", 8, 6 } }, { "iceshards" }), nil, "frostbolt", 2)
-  eq(has(ev, "shards"), nil)
+  eq(has(ev, "splash"), nil)
 end)
 
 test("Ice Shards still splashes when the bolt kills its target", function()
   local f = fight({ { "swarmer", 8, 6 }, { "brute", 9, 6 } }, { "iceshards" })
   local _, ev = C.Use(f, nil, "frostbolt", 2)
-  ok(f.units[2].dead); ok(has(ev, "shards"))
+  ok(f.units[2].dead); ok(has(ev, "splash"))
   eq(f.units[3].hp, 24 - math.floor(AB.frostbolt.damage * 0.5 + 0.5))
 end)
 
@@ -94,7 +94,7 @@ end)
 
 test("Cone of Cold aimed east covers 1, then 3, then 3 tiles", function()
   local f = fight({}, { "coneofcold" })
-  local tiles = C.ConeTiles(f, C.Hero(f), { x = 5, y = 6 })
+  local tiles = C.AreaTiles(f, C.Hero(f), "coneofcold", { x = 5, y = 6 })
   eq(#tiles, 7)
   local set = {}
   for _, t in ipairs(tiles) do set[t.x .. "," .. t.y] = true end
@@ -110,11 +110,11 @@ end)
 
 test("the cone stops at the arena edge and at props, and needs line of sight", function()
   local edge = fight({}, { "coneofcold" }, { hx = 3, hy = 2 }) -- on the arena's top row
-  local n = #C.ConeTiles(edge, C.Hero(edge), { x = 3, y = 1 }) -- aimed north, out of the arena
+  local n = #C.AreaTiles(edge, C.Hero(edge), "coneofcold", { x = 3, y = 1 }) -- aimed north, out of the arena
   eq(n, 0)
   local f = fight({}, { "coneofcold" }, { blocked = { { 6, 6 } } })
   local set = {}
-  for _, t in ipairs(C.ConeTiles(f, C.Hero(f), { x = 5, y = 6 })) do set[t.x .. "," .. t.y] = true end
+  for _, t in ipairs(C.AreaTiles(f, C.Hero(f), "coneofcold", { x = 5, y = 6 })) do set[t.x .. "," .. t.y] = true end
   ok(not set["6,6"], "a prop"); ok(not set["7,6"], "behind the prop: out of sight")
 end)
 
@@ -136,7 +136,7 @@ test("the cone hits a 2x2 unit once", function()
     enemies = { { kind = "brute", x = 6, y = 6 } } })
   -- Make the brute 2x2 in place: covers (6..7, 6..7), four cone tiles.
   f.units[2].size = 2
-  local list = C.ConeVictims(f, C.Hero(f), { x = 5, y = 6 })
+  local list = C.AreaVictims(f, C.Hero(f), "coneofcold", { x = 5, y = 6 })
   eq(#list, 1)
 end)
 
@@ -172,7 +172,7 @@ end
 test("an Echo's copied Cone locks a reachable spot and 7 tiles covering you, fewest steps first", function()
   local f, h, e = echoFight()
   eq(e.lock.ability, "coneofcold")
-  eq(e.intent.kind, "cone"); eq(e.intent.mimic, "coneofcold")
+  eq(e.intent.kind, "area"); eq(e.intent.mimic, "coneofcold")
   ok(covers(e.intent.tiles, h.x, h.y), "the cone covers you")
   local d = math.max(math.abs(e.lock.dest.x - h.x), math.abs(e.lock.dest.y - h.y))
   ok(d <= 3, "it stands within the cone's depth of you")
@@ -208,16 +208,80 @@ test("stepping off the marked tiles dodges the copied Cone", function()
   eq(h.hp, hp); eq(h.chill or 0, 0)
 end)
 
-test("a rooted Echo that can't reach its spot fizzles, and the intent says so", function()
+test("a rooted Echo still casts the copied Cone from where it stands, aimed at you", function()
   local f, h, e = echoFight()
   ns.Balance.monsters = real
   C.Freeze(f, e, {})
   ns.AI.Refresh(f, {})
-  eq(e.intent.kind, "idle"); eq(e.intent.fizzle, true)
+  eq(e.intent.kind, "area", "a root stops the walk, not the cast")
+  eq(e.intent.dest.x, e.x); eq(e.intent.dest.y, e.y)
+  eq(e.intent.aim.x, e.x - 1, "aimed west, at you"); eq(e.intent.short, true)
   local hp = h.hp
   Turn.EndTurn(f)
   fixedMonsters()
-  eq(h.hp, hp)
+  eq(h.hp, hp, "out of its reach from there")
+end)
+
+test("an Echo with no spot covering you still casts, as close as it gets, aimed your way", function()
+  ns.Balance.monsters = real
+  local f = fight({ { "echo", 13, 6 }, { "brute", 13, 10 } }, { "coneofcold" }, { hx = 3, hy = 6 })
+  ok(C.Use(f, nil, "coneofcold", { x = 4, y = 6 }))
+  Turn.EndTurn(f)
+  local e = f.units[2]
+  e.x, e.y = 13, 6; ns.AI.Announce(f, {})
+  eq(e.intent.kind, "area"); eq(e.intent.short, true)
+  ok(e.intent.dest.x < 13, "it closes in"); eq(e.intent.aim.x, e.intent.dest.x - 1, "aimed at you")
+  fixedMonsters()
+end)
+
+-- Data-driven: a new ability needs no engine or Echo code ------------------------
+
+test("a made-up area ability defined only in data works for the hero and the Echo", function()
+  ns.Balance.monsters = real
+  ns.Abilities.frostring = { id = "frostring", slot = "action", target = "self", frost = true,
+                             delivery = "area", shape = "around", effects = { "damage", "chill" } }
+  ns.Balance.abilities.frostring = { damage = 6, chill = 1, cooldown = 2 }
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 3,
+    heroes = { { spec = "frost", x = 4, y = 6 } },
+    enemies = { { kind = "brute", x = 5, y = 6 }, { kind = "echo", x = 8, y = 6 } } })
+  local h = C.Hero(f)
+  h.abilities[#h.abilities + 1] = "frostring"
+  local okUse = C.Use(f, nil, "frostring")
+  ok(okUse); eq(f.units[2].chill, 1); eq(f.units[2].hp, ns.Balance.monsters.brute.hp - 6)
+  Turn.EndTurn(f)
+  local e = f.units[3]
+  e.x, e.y = 8, 6; ns.AI.Announce(f, {})
+  local kind, mimic, dmg, covered = e.intent.kind, e.intent.mimic, e.intent.damage, covers(e.intent.tiles, h.x, h.y)
+  ns.Abilities.frostring, ns.Balance.abilities.frostring = nil, nil
+  fixedMonsters()
+  eq(kind, "area"); eq(mimic, "frostring"); eq(dmg, 3); ok(covered, "it reaches a spot whose ring covers you")
+end)
+
+test("an ability with an unknown delivery is copied as a bolt; self and move are not copied", function()
+  eq(ns.AI.EchoDelivery("frostbolt"), "bolt")
+  eq(ns.AI.EchoDelivery("frostnova"), "area")
+  eq(ns.AI.EchoDelivery("icebarrier"), nil)
+  eq(ns.AI.EchoDelivery("blink"), nil)
+  ns.Abilities.oddity = { id = "oddity", slot = "action", target = "enemy", delivery = "beam", effects = { "damage" } }
+  eq(ns.AI.EchoDelivery("oddity"), "bolt")
+  ns.Abilities.oddity = nil
+end)
+
+-- Effects ---------------------------------------------------------------------
+
+test("damage Shatters a Frozen enemy, never a hero; freeze gives Resolve tiers Chill instead", function()
+  local f = fight({ { "brute", 6, 6 }, { "brute", 8, 8, "elite" } })
+  local h, b, el = C.Hero(f), f.units[2], f.units[3]
+  C.Freeze(f, b, {})
+  local ev = {}
+  C.ApplyEffects(f, h, b, "icelance", AB.icelance, ev)
+  eq(b.hp, 24 - AB.icelance.damage * AB.icelance.shatter); ok(not b.frozen)
+  C.Freeze(f, h, {})
+  local hp = h.hp
+  C.ApplyEffects(f, b, h, "icelance", AB.icelance, {}, { share = 0.5 })
+  eq(hp - h.hp, math.floor(AB.icelance.damage * 0.5 + 0.5)); ok(h.frozen, "no Shatter on a hero")
+  C.ApplyEffects(f, h, el, "frostnova", AB.frostnova, {})
+  ok(not el.frozen); eq(el.chill, ns.Balance.novaResolveChill)
 end)
 
 -- Replays with talents --------------------------------------------------------

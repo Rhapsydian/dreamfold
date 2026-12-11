@@ -535,16 +535,46 @@ function Combat.UnitGap(a, b)
   return math.max(gx, gy)
 end
 
--- Ice Shards' splash target: the living enemy beside t with the least HP (ties: lower id).
-function Combat.ShardsTarget(fight, t)
+-- A splash rider's target (Ice Shards): the living unit on t's side beside t with the least
+-- HP (ties: lower id).
+function Combat.SplashTarget(fight, t)
   local best
-  for _, o in ipairs(Combat.Living(fight, "enemy")) do
+  for _, o in ipairs(Combat.Living(fight, t.side)) do
     if o ~= t and Combat.UnitGap(o, t) == 1 and (not best or o.hp < best.hp) then best = o end
   end
   return best
 end
 
--- An aim for a "dir" ability is a tile orthogonally beside `from`. Returns dx, dy or nil.
+---------------------------------------------------------------------------
+-- Shapes (session 12): the tiles an "area" ability strikes. Each shape gives offsets from
+-- the caster's tile, given the aim (dx, dy) when the shape is aimed. A tile carries `centre`
+-- when it's on an aimed shape's middle line.
+---------------------------------------------------------------------------
+
+Combat.AIMS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } -- cardinal aims, in search order
+
+Combat.SHAPES = {
+  -- The 8 tiles around the caster (Frost Nova).
+  around = { aimed = false, offsets = function()
+    local list = {}
+    for _, d in ipairs(ns.Pathfinding.DIRS) do list[#list + 1] = { d[1], d[2] } end
+    return list
+  end },
+  -- 1 tile, then 3, then 3 along the aim (Cone of Cold; the user's shape).
+  cone = { aimed = true, offsets = function(dx, dy)
+    local px, py = dy, dx -- perpendicular
+    local list = { { dx, dy, centre = true } }
+    for depth = 2, 3 do
+      local cx, cy = dx * depth, dy * depth
+      list[#list + 1] = { cx - px, cy - py }
+      list[#list + 1] = { cx, cy, centre = true }
+      list[#list + 1] = { cx + px, cy + py }
+    end
+    return list
+  end },
+}
+
+-- An aim is a tile orthogonally beside `from`. Returns dx, dy or nil.
 local function aimOf(from, target)
   if type(target) ~= "table" or not target.x or not target.y then return nil end
   local dx, dy = target.x - from.x, target.y - from.y
@@ -552,41 +582,84 @@ local function aimOf(from, target)
   return dx, dy
 end
 
--- Cone of Cold's tiles aimed at `aim`: 1 tile, then 3, then 3 (the user's shape, cardinal
--- aims only), each in the arena, not a prop, and in sight of the caster. `from` ({x, y},
+-- The tiles area ability id strikes, cast by u at `aim` (aimed shapes only). Each is in the
+-- arena, not a prop, and in sight of the caster (a tile beside it always is). `from` ({x, y},
 -- optional) casts it from another tile: an Echo plans its copy from where it will stand.
--- Each tile carries `centre` when it's on the cone's middle line.
-function Combat.ConeTiles(fight, u, aim, from)
+function Combat.AreaTiles(fight, u, id, aim, from)
   from = from or u
-  local dx, dy = aimOf(from, aim)
-  if not dx then return {} end
-  local px, py = dy, dx -- perpendicular
-  local tiles = {}
-  local function add(x, y, centre)
-    if Combat.InArena(fight, x, y) and not fight.blocked[key(x, y)]
-      and Combat.LOS(fight, from.x, from.y, x, y, u) then
-      tiles[#tiles + 1] = { x = x, y = y, centre = centre or nil }
-    end
+  local shape = Combat.SHAPES[ns.Abilities[id].shape]
+  local dx, dy
+  if shape.aimed then
+    dx, dy = aimOf(from, aim)
+    if not dx then return {} end
   end
-  add(from.x + dx, from.y + dy, true)
-  for depth = 2, 3 do
-    local cx, cy = from.x + dx * depth, from.y + dy * depth
-    add(cx - px, cy - py); add(cx, cy, true); add(cx + px, cy + py)
+  local tiles = {}
+  for _, o in ipairs(shape.offsets(dx, dy)) do
+    local x, y = from.x + o[1], from.y + o[2]
+    if Combat.InArena(fight, x, y) and not fight.blocked[key(x, y)]
+      and (Combat.Dist(from.x, from.y, x, y) <= 1 or Combat.LOS(fight, from.x, from.y, x, y, u)) then
+      tiles[#tiles + 1] = { x = x, y = y, centre = o.centre or nil }
+    end
   end
   return tiles
 end
 
-Combat.CONE_AIMS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
-
--- The living enemies a cone hits, by id (a 2x2 unit once).
-function Combat.ConeVictims(fight, u, aim)
+-- The living units of `side` on these tiles, by id (a 2x2 unit once).
+function Combat.UnitsOn(fight, tiles, side)
   local hit, list = {}, {}
-  for _, t in ipairs(Combat.ConeTiles(fight, u, aim)) do
+  for _, t in ipairs(tiles) do
     local o = Combat.UnitAt(fight, t.x, t.y)
-    if o and not o.dead and o.side ~= u.side and not hit[o.id] then hit[o.id] = true; list[#list + 1] = o end
+    if o and not o.dead and o.side == side and not hit[o.id] then hit[o.id] = true; list[#list + 1] = o end
   end
   table.sort(list, function(a, b) return a.id < b.id end)
   return list
+end
+
+-- The enemies of u that its area ability id would hit.
+function Combat.AreaVictims(fight, u, id, aim)
+  return Combat.UnitsOn(fight, Combat.AreaTiles(fight, u, id, aim), u.side == "friend" and "enemy" or "friend")
+end
+
+---------------------------------------------------------------------------
+-- Effects (session 12): what an ability does to each unit it hits, in its `effects` order.
+-- EFFECTS[id](fight, src, t, bal, events, opts); opts.share scales damage (an Echo's copy).
+---------------------------------------------------------------------------
+
+Combat.EFFECTS = {
+  -- A Frozen enemy Shatters when the ability has a multiplier: xN, consuming Frozen (D27).
+  -- Never on a hero: an Echo's copied Ice Lance is just damage.
+  damage = function(fight, src, t, bal, events, opts)
+    local amount = math.floor((bal.damage or 0) * (opts.share or 1) + 0.5)
+    if bal.shatter and t.frozen and t.side == "enemy" then
+      t.frozen = false
+      events[#events + 1] = { type = "shatter", unit = t.id }
+      Combat.Damage(fight, t, amount * bal.shatter, events, { shatter = true, source = src.id })
+    else
+      Combat.Damage(fight, t, amount, events, { source = src.id })
+    end
+  end,
+  chill = function(fight, src, t, bal, events)
+    Combat.AddChill(fight, t, bal.chill or 1, events)
+  end,
+  -- Roots outright; elites and bosses take Chill instead (D53). On a hero it's a root.
+  freeze = function(fight, src, t, bal, events)
+    if t.dead then return end
+    if B().resolve[t.tier] then Combat.AddChill(fight, t, B().novaResolveChill, events)
+    else Combat.Freeze(fight, t, events) end
+  end,
+  shield = function(fight, src, t, bal, events)
+    local gain = Combat.AddShield(fight, t, bal.shield, "fight")
+    events[#events + 1] = { type = "shield", unit = t.id, amount = gain }
+  end,
+}
+
+-- Runs ability id's effects on unit t. bal: the numbers (Combat.Stat for the caster's own,
+-- Balance for a copy). opts: { share }.
+function Combat.ApplyEffects(fight, src, t, id, bal, events, opts)
+  opts = opts or {}
+  for _, eff in ipairs(ns.Abilities[id].effects or {}) do
+    Combat.EFFECTS[eff](fight, src, t, bal, events, opts)
+  end
 end
 
 function Combat.Ready(fight, uid, id)
@@ -624,65 +697,47 @@ function Combat.CanUse(fight, uid, id, target)
   return true
 end
 
+-- One handler per delivery (session 12): an ability is data (Data/Specs). handlers[id]
+-- overrides its delivery for a future ability that fits none of them.
 local handlers = {}
 
-handlers.frostbolt = function(fight, u, bal, target, events)
-  local t = fight.units[target]
-  -- Ice Shards (T1): chosen before the bolt lands, so a kill doesn't change who it splashes.
-  local splash = Combat.HasTalent(u, "iceshards") and Combat.ShardsTarget(fight, t)
-  Combat.Damage(fight, t, bal.damage, events, { source = u.id })
-  Combat.AddChill(fight, t, bal.chill, events)
-  if splash and not splash.dead then
-    local ts = B().talents.iceshards
-    events[#events + 1] = { type = "shards", unit = splash.id, from = t.id }
-    Combat.Damage(fight, splash, math.floor(bal.damage * ts.share + 0.5), events, { source = u.id })
-    Combat.AddChill(fight, splash, ts.chill, events)
-  end
-end
+local deliveries = {}
 
--- Against a Frozen target: Shatter for xN, consuming Frozen (D27).
-handlers.icelance = function(fight, u, bal, target, events)
+-- One enemy, then any splash riders from talents (Ice Shards). A splash target is chosen
+-- before the bolt lands, so a kill doesn't change who it splashes.
+deliveries.bolt = function(fight, u, id, bal, target, events)
   local t = fight.units[target]
-  if t.frozen then
-    t.frozen = false
-    events[#events + 1] = { type = "shatter", unit = t.id }
-    Combat.Damage(fight, t, bal.damage * bal.shatter, events, { shatter = true, source = u.id })
-  else
-    Combat.Damage(fight, t, bal.damage, events, { source = u.id })
+  local splashes = {}
+  for _, tid in ipairs(u.talents or {}) do
+    local tal = ns.Talents and ns.Talents[tid]
+    if tal and tal.splash and tal.modifies and tal.modifies[id] then
+      local s = Combat.SplashTarget(fight, t)
+      if s then splashes[#splashes + 1] = { unit = s, talent = tid } end
+    end
   end
-end
-
--- Freezes every adjacent enemy outright; elites and bosses take Chill instead (D53).
-handlers.frostnova = function(fight, u, bal, target, events)
-  for _, t in ipairs(Combat.Living(fight, "enemy")) do
-    if Combat.DistTo(t, u.x, u.y) == 1 then
-      Combat.Damage(fight, t, bal.damage, events, { source = u.id })
-      if not t.dead then
-        if B().resolve[t.tier] then
-          Combat.AddChill(fight, t, B().novaResolveChill, events)
-        else
-          Combat.Freeze(fight, t, events)
-        end
-      end
+  Combat.ApplyEffects(fight, u, t, id, bal, events)
+  for _, s in ipairs(splashes) do
+    if not s.unit.dead then
+      local ts = B().talents[s.talent]
+      events[#events + 1] = { type = "splash", unit = s.unit.id, from = t.id, talent = s.talent }
+      Combat.Damage(fight, s.unit, math.floor((bal.damage or 0) * ts.share + 0.5), events, { source = u.id })
+      if ts.chill then Combat.AddChill(fight, s.unit, ts.chill, events) end
     end
   end
 end
 
--- Cone of Cold (T2): damage and Chill to every enemy in the 7-tile cone.
-handlers.coneofcold = function(fight, u, bal, target, events)
-  for _, t in ipairs(Combat.ConeVictims(fight, u, target)) do
-    Combat.Damage(fight, t, bal.damage, events, { source = u.id })
-    Combat.AddChill(fight, t, bal.chill, events)
+-- Every enemy in the shape.
+deliveries.area = function(fight, u, id, bal, target, events)
+  for _, t in ipairs(Combat.AreaVictims(fight, u, id, target)) do
+    Combat.ApplyEffects(fight, u, t, id, bal, events)
   end
 end
 
--- Ice Barrier (T2): a shield until it's spent or the fight ends.
-handlers.icebarrier = function(fight, u, bal, target, events)
-  local gain = Combat.AddShield(fight, u, bal.shield, "fight")
-  events[#events + 1] = { type = "shield", unit = u.id, amount = gain }
+deliveries.self = function(fight, u, id, bal, target, events)
+  Combat.ApplyEffects(fight, u, u, id, bal, events)
 end
 
-handlers.blink = function(fight, u, bal, target, events)
+deliveries.move = function(fight, u, id, bal, target, events)
   events[#events + 1] = { type = "blink", unit = u.id, from = { x = u.x, y = u.y }, to = { x = target.x, y = target.y } }
   u.x, u.y = target.x, target.y
 end
@@ -699,7 +754,8 @@ function Combat.Use(fight, uid, id, target)
   if bal.cooldown then u.cd[id] = bal.cooldown end
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }
-  handlers[id](fight, u, bal, target, events)
+  local run = handlers[id] or deliveries[ab.delivery]
+  run(fight, u, id, bal, target, events)
   if ns.AI and fight.phase == "player" and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end

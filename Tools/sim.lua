@@ -177,17 +177,36 @@ local function run(f, cmds)
   return c
 end
 
+-- The hero's Actions worth searching, from its bar by delivery (session 12), so a new ability
+-- needs no bot code: unaimed areas that hit someone, then bolts per enemy in bar order, then
+-- aimed areas per aim that hits someone. (The old kit keeps its old search order.)
 local function actions(f)
   local list = { false }
   local h = C.Hero(f)
-  if C.CanUse(f, nil, "frostnova") then
-    for _, e in ipairs(C.Living(f, "enemy")) do
-      if C.DistTo(e, h.x, h.y) == 1 then list[#list + 1] = { op = "use", ability = "frostnova" }; break end
+  local bar = (h.abilities and #h.abilities > 0) and h.abilities or ns.Specs[h.kind].abilities
+  local function act(id, kind)
+    local ab = ns.Abilities[id]
+    return ab.slot == "action" and ab.delivery == kind
+  end
+  for _, id in ipairs(bar) do
+    if act(id, "area") and not C.SHAPES[ns.Abilities[id].shape].aimed and C.CanUse(f, nil, id)
+      and #C.AreaVictims(f, h, id) > 0 then
+      list[#list + 1] = { op = "use", ability = id }
     end
   end
   for _, e in ipairs(C.Living(f, "enemy")) do
-    for _, ab in ipairs({ "frostbolt", "icelance" }) do
-      if C.CanUse(f, nil, ab, e.id) then list[#list + 1] = { op = "use", ability = ab, target = e.id } end
+    for _, id in ipairs(bar) do
+      if act(id, "bolt") and C.CanUse(f, nil, id, e.id) then list[#list + 1] = { op = "use", ability = id, target = e.id } end
+    end
+  end
+  for _, id in ipairs(bar) do
+    if act(id, "area") and C.SHAPES[ns.Abilities[id].shape].aimed then
+      for _, d in ipairs(C.AIMS) do
+        local aim = { x = h.x + d[1], y = h.y + d[2] }
+        if C.CanUse(f, nil, id, aim) and #C.AreaVictims(f, h, id, aim) > 0 then
+          list[#list + 1] = { op = "use", ability = id, target = aim }
+        end
+      end
     end
   end
   return list
@@ -338,7 +357,9 @@ function Sim.Play(f, botName)
     for _, e in ipairs(events) do
       if e.type == "shatter" then combo.shatter = combo.shatter + 1
       elseif e.type == "frozen" then
-        local by = cmd.ability == "frostnova" and "nova" or "chill"
+        local freezes = false -- a freeze effect (Frost Nova) rather than Chill building up
+        for _, eff in ipairs(ns.Abilities[cmd.ability].effects or {}) do freezes = freezes or eff == "freeze" end
+        local by = freezes and "nova" or "chill"
         combo[by] = combo[by] + 1
       end
     end

@@ -101,10 +101,11 @@ function H.Threat(e)
   local plan = e.intent and e.intent.kind
   if plan == "vanish" then
     for _, t in ipairs(ns.GridRenderer.VanishTiles(f, e, e.intent.tile)) do zone[key(t.x, t.y)] = true end
+  elseif plan == "area" then -- an Echo's copied area spell: exactly the tiles it will strike
+    for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
   elseif plan ~= "phase" then
     local s = ns.Balance.monsters[e.kind]
     local caster = ns.Monsters[e.kind].archetype == "caster"
-    if e.lock and e.lock.ability == "frostnova" then caster = false end -- an Echo's Nova: up close
     local r = caster and s.range or s.reach
     local far = (e.size or 1) - 1
     local move = C.MoveOf(e)

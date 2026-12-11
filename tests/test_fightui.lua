@@ -245,7 +245,10 @@ test("Frost Nova: key 3 shows its area, key 3 again casts it", function()
   crowd(ns, fight)
   local h = ns.Combat.Hero(fight)
   press("3")
-  eq(cellFor(ns.GridRenderer, h.x + 1, h.y + 1).markKind, "area")
+  local ring = ns.Combat.AreaTiles(fight, h, "frostnova") -- the hero stands in a corner here
+  ok(#ring > 0 and #ring < 8, "walls cut the ring")
+  for _, t in ipairs(ring) do eq(cellFor(ns.GridRenderer, t.x, t.y).markKind, "area") end
+  ok(cellFor(ns.GridRenderer, h.x + 1, h.y + 1).markKind ~= "area", "not on the wall")
   press("3")
   eq(h.action, true)
   local frozen = 0
@@ -583,7 +586,8 @@ test("Frost Nova rings you in frost; Blink fades you out and in", function()
   local hero = ns.Combat.Hero(fight)
   ns.Fight.Select("frostnova"); ns.Fight.Select("frostnova")
   ok(ns.Fight.OwnPlaying())
-  eq(ns.GridRenderer.flash[ns.Combat.Key(hero.x + 1, hero.y)], "frost")
+  local t1 = ns.Combat.AreaTiles(fight, hero, "frostnova")[1]
+  eq(ns.GridRenderer.flash[ns.Combat.Key(t1.x, t1.y)], "frost")
   settle(ns)
   local t = reachIn(ns, fight, 2) or reachIn(ns, fight, 1)
   ns.Fight.Select("blink")
@@ -805,4 +809,40 @@ test("a raise plays out: a skeleton rises with a log line, or the raise is block
   press("SPACE"); press("SPACE") -- End Turn asks again while the Action is unused (D72)
   settle(ns)
   ok(logHas(ns, "raises the dead") or logHas(ns, "the bones are covered"), "the raise is in the log")
+end)
+
+test("an Echo's copied Nova shows its route's end and the ring at its spot, with its text", function()
+  local ns = boot()
+  local C, T = ns.Combat, ns.Turn
+  local f = C.New({ arena = { x = 2, y = 2, w = 10, h = 8 }, seed = 7,
+    heroes = { { spec = "frost", x = 3, y = 5 } },
+    enemies = { { kind = "echo", x = 6, y = 5 }, { kind = "brute", x = 11, y = 9 } } })
+  ok(C.Use(f, nil, "frostnova"))
+  T.EndTurn(f)
+  local e = f.units[2]
+  e.x, e.y = 6, 5; ns.AI.Announce(f, {})
+  local i = e.intent
+  eq(i.kind, "area")
+  local m = ns.GridRenderer.FightMarks(f)
+  ok(m.ends[C.Key(i.dest.x, i.dest.y)], "where it stops")
+  for _, t in ipairs(i.tiles) do eq(m.echoArea[C.Key(t.x, t.y)], "frostnova") end
+  eq(next(m.echoAreaIcon), nil, "a ring has no middle line: no icon on its tiles")
+  local text = ns.FightPanels.IntentBody(f, e)
+  ok(text:find("Frost Nova") and text:find("marked tiles") and text:find("roots you"), text)
+end)
+
+test("an Echo's copied Cone puts the Cone icon on the shape's middle line", function()
+  local ns = boot()
+  local C, T = ns.Combat, ns.Turn
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 7,
+    heroes = { { spec = "frost", x = 4, y = 6, talents = { "coneofcold" } } },
+    enemies = { { kind = "echo", x = 10, y = 6 }, { kind = "brute", x = 13, y = 10 } } })
+  ok(C.Use(f, nil, "coneofcold", { x = 5, y = 6 }))
+  T.EndTurn(f)
+  local e = f.units[2]
+  local m = ns.GridRenderer.FightMarks(f)
+  local icons = 0
+  for _ in pairs(m.echoAreaIcon) do icons = icons + 1 end
+  eq(icons, 3)
+  ok(ns.FightPanels.IntentBody(f, e):find("1 Chill"))
 end)

@@ -47,7 +47,7 @@ ns.Balance = {
     frostnova = { damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
     -- Learned at T2 (session 12; D114 took their Mana costs, cooldowns stand in).
-    coneofcold = { damage = 5, chill = 1, cooldown = 3 }, -- 7 tiles: 1, then 3, then 3 (Combat.ConeTiles)
+    coneofcold = { damage = 5, chill = 1, cooldown = 3 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
     icebarrier = { shield = 15, cooldown = 5 },           -- a "fight" shield layer
   },
 

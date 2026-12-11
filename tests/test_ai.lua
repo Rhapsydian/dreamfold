@@ -405,21 +405,74 @@ test("a copied Ice Lance is plain damage: 2, no Shatter, no Chill", function()
   eq(h.chill or 0, 0)
 end)
 
-test("a copied Frost Nova walks up, hits for 2 and roots you for your next turn", function()
+local function covers(tiles, x, y)
+  for _, t in ipairs(tiles or {}) do if t.x == x and t.y == y then return true end end
+  return false
+end
+
+test("a copied Frost Nova is telegraphed: its route, and the ring at its spot, which covers you", function()
   local f = fight({ { "echo", 6, 5 }, { "brute", 11, 9 } })
   local h, e = hero(f), f.units[2]
   ok(C.Use(f, nil, "frostnova"))
   Turn.EndTurn(f)
-  e.x, e.y = 6, 5; ns.AI.Refresh(f, {}) -- put it back within Move of you
-  eq(e.lock.ability, "frostnova")
-  eq(e.intent.kind, "attack"); eq(e.intent.mimic, "frostnova"); eq(e.intent.damage, 2)
+  e.x, e.y = 6, 5; ns.AI.Announce(f, {}) -- put it back within Move of you
+  eq(e.lock.ability, "frostnova"); eq(e.lock.delivery, "area")
+  eq(e.intent.kind, "area"); eq(e.intent.mimic, "frostnova"); eq(e.intent.damage, 2)
+  eq(C.Dist(e.intent.dest.x, e.intent.dest.y, h.x, h.y), 1, "it ends beside you")
+  ok(#e.intent.path > 0, "a route to draw"); eq(#e.intent.tiles <= 8, true)
+  ok(covers(e.intent.tiles, h.x, h.y), "the ring covers you")
+  ok(not covers(e.intent.tiles, e.intent.dest.x, e.intent.dest.y), "not its own tile")
+end)
+
+test("a copied Frost Nova hits for 2 and roots you for your next turn", function()
+  local f = fight({ { "echo", 6, 5 }, { "brute", 11, 9 } })
+  local h, e = hero(f), f.units[2]
+  ok(C.Use(f, nil, "frostnova"))
   Turn.EndTurn(f)
+  e.x, e.y = 6, 5; ns.AI.Announce(f, {})
+  local hp = h.hp
+  Turn.EndTurn(f)
+  eq(hp - h.hp, 2)
   ok(h.frozen, "rooted"); eq(h.moveLeft, 0)
   ok(C.Use(f, nil, "blink", { x = 3, y = 8 }) ~= nil, "Blink still works while rooted")
   local _, ev = Turn.EndTurn(f)
   local thawed = false
   for _, x in ipairs(ev) do if x.type == "thaw" and x.unit == h.id then thawed = true end end
   ok(thawed, "thawed as the next enemy phase began")
+end)
+
+test("stepping off a copied Nova's ring dodges it: the tiles don't follow you", function()
+  local f = fight({ { "echo", 6, 5 }, { "brute", 11, 9 } })
+  local h, e = hero(f), f.units[2]
+  ok(C.Use(f, nil, "frostnova"))
+  Turn.EndTurn(f)
+  e.x, e.y = 6, 5; ns.AI.Announce(f, {})
+  local ring, spot = e.intent.tiles, e.intent.dest
+  local dest, far -- off the ring, as far from its spot as you can get
+  for _, t in ipairs(ns.AI.Reachable(f, h, h.moveLeft)) do
+    local d = C.Dist(t.x, t.y, spot.x, spot.y)
+    if t.steps > 0 and not covers(ring, t.x, t.y) and (not far or d > far) then dest, far = t, d end
+  end
+  ok(far >= 3, "out of its reach")
+  ok(C.MoveTo(f, nil, dest.x, dest.y))
+  local hp = h.hp
+  Turn.EndTurn(f)
+  eq(h.hp, hp); ok(not h.frozen)
+end)
+
+test("a rooted Echo can't walk to its spot but still casts the copy from where it stands", function()
+  local f = fight({ { "echo", 6, 5 }, { "brute", 11, 9 } })
+  local h, e = hero(f), f.units[2]
+  ok(C.Use(f, nil, "frostnova"))
+  Turn.EndTurn(f)
+  e.x, e.y = 6, 5; ns.AI.Announce(f, {})
+  C.Freeze(f, e, {}); e.frozenRound = f.round; ns.AI.Refresh(f, {})
+  eq(e.intent.kind, "area", "it still casts"); eq(e.intent.dest.x, 6); eq(e.intent.dest.y, 5)
+  eq(e.intent.short, true, "from here the ring misses you")
+  ok(covers(e.intent.tiles, 5, 5), "a ring round where it stands")
+  local hp = h.hp
+  Turn.EndTurn(f)
+  eq(h.hp, hp)
 end)
 
 -- Bone Choir Necromancer (session 10) ------------------------------------------

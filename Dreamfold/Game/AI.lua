@@ -17,8 +17,9 @@
 --                 damage, dest = {x,y} (where it ends up), tile = {x,y} (bolt),
 --                 track (bolt radius), path, strike = {x,y} and retreat (Skirmisher:
 --                 hits from strike, then walks retreat to dest) }
--- An Echo's copied Cone of Cold is kind "cone" with tiles (the 7 it strikes) and aim; when
--- it can't reach its spot it's "idle" with fizzle = true and mimic = "coneofcold".
+-- An Echo's copied area ability is kind "area" with tiles (what it strikes, from dest), aim
+-- (aimed shapes) and short = true when it won't cover its target's locked tile from there. Every Echo copy sets
+-- mimic (the ability id).
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
 -- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
 
@@ -294,16 +295,20 @@ local function planWarden(fight, e)
   return plan
 end
 
--- Echo (session 09): repeats the last Action you used this fight, at `mimic` (50%) damage,
--- with its frost effect on you: a copied Frostbolt Chills you 1, a copied Frost Nova roots
--- you; a copied Ice Lance is just damage (no Shatter on the hero). It's announced at the
--- start of your phase (AI.Announce) and fires on its turn:
---   Frostbolt / Ice Lance  locked on your tile like a Caster's bolt, dodged beyond `track`
---   Cone of Cold           locks a spot it can reach and an aim whose 7 tiles cover you; it
---                          walks there and strikes the marked tiles, or fizzles if it can't
---                          reach the spot (AI.EchoConeSpot)
---   Frost Nova             it walks up and novas; hits if you're beside it then
--- Before you've used an Action it keeps its distance like a Caster.
+-- Echo (session 09; data-driven in session 12): repeats the last Action you used this fight
+-- at `mimic` (50%) damage, with its effects on you (Combat.EFFECTS: Chill chills you, a
+-- freeze roots you, no Shatter on a hero). It's announced at the start of your phase
+-- (AI.Announce) and fires on its turn. How it copies depends only on the ability's delivery,
+-- so a new ability needs no Echo code:
+--   bolt   locked on your tile like a Caster's bolt, dodged beyond `track`
+--   area   locks a spot it can reach, an aim if the shape has one, and the tiles the shape
+--          covers from that spot, one of them yours (AI.EchoAreaSpot): the telegraph is its
+--          route plus the shape at its destination. It walks there and casts. Short of the
+--          spot (rooted, slowed or blocked) it still casts, from where it stops, aimed at
+--          the tile it locked; control by type (D125): stun or interrupt stop the cast.
+--          With no spot that covers you it still casts, as close as it gets, aimed your way.
+--   self, move  not copied: it keeps its distance like a Caster
+-- An unknown delivery is copied as a bolt. Before you've used an Action it acts like a Caster.
 local function isEcho(u) return ns.Monsters[u.kind].mimic == true end
 
 function AI.MimicDamage(e, ability)
@@ -311,51 +316,97 @@ function AI.MimicDamage(e, ability)
   return math.floor(d * (stats(e).mimic or 0.5) + 0.5)
 end
 
--- A copied Cone of Cold (session 12, the user's call): where the Echo will stand and which
--- way it aims so its 7-tile cone covers the target, from the tiles it can reach this turn:
--- fewest steps, then the target on the cone's middle line, then search order. Or nil.
--- Returns { dest = {x, y}, aim = {x, y}, tiles = { {x, y}... } }.
-function AI.EchoConeSpot(fight, e, target)
+-- How an Echo copies ability id: "bolt", "area" or nil (not copied).
+function AI.EchoDelivery(id)
+  local ab = ns.Abilities[id]
+  if not ab then return nil end
+  if ab.delivery == "area" and Combat.SHAPES[ab.shape] then return "area" end
+  if ab.delivery == "self" or ab.delivery == "move" then return nil end
+  return "bolt"
+end
+
+-- The aims to try for ability id's shape: the 4 cardinal ones, or just "none".
+local function aimsFrom(id, x, y)
+  if not Combat.SHAPES[ns.Abilities[id].shape].aimed then return { false } end
+  local list = {}
+  for _, d in ipairs(Combat.AIMS) do list[#list + 1] = { x = x + d[1], y = y + d[2] } end
+  return list
+end
+
+-- Best cast of area ability id from tile `at` to strike (tx, ty): an aim whose tiles cover it,
+-- preferring it on the middle line. Returns aim, tiles, covered (true/false), score.
+local function bestAimFrom(fight, e, id, at, tx, ty)
+  local bestAim, bestTiles, bestScore
+  for _, aim in ipairs(aimsFrom(id, at.x, at.y)) do
+    local tiles = Combat.AreaTiles(fight, e, id, aim or nil, at)
+    local score = 3
+    for _, c in ipairs(tiles) do
+      if c.x == tx and c.y == ty then score = c.centre and 0 or 1; break end
+    end
+    if score == 3 and aim then -- not covered: at least point that way
+      score = 2 + (Combat.Dist(aim.x, aim.y, tx, ty) - Combat.Dist(at.x, at.y, tx, ty) + 1) * 0.1
+    end
+    if not bestScore or score < bestScore then bestAim, bestTiles, bestScore = aim, tiles, score end
+  end
+  return bestAim or nil, bestTiles, bestScore < 2, bestScore
+end
+
+-- The reachable tile nearest (x, y) on foot (fewest steps on a tie).
+local function closestTo(fight, e, x, y)
+  local field = distanceField(fight, x, y, e)
   local best, bestScore
   for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
-    for _, d in ipairs(Combat.CONE_AIMS) do
-      local aim = { x = t.x + d[1], y = t.y + d[2] }
-      local tiles = Combat.ConeTiles(fight, e, aim, t)
-      for _, c in ipairs(tiles) do
-        if c.x == target.x and c.y == target.y then
-          local score = t.steps * 10 + (c.centre and 0 or 1)
-          if not bestScore or score < bestScore then
-            best, bestScore = { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles }, score
-          end
-          break
-        end
-      end
-    end
+    local score = (field[key(t.x, t.y)] or 999) * 100 + Combat.Dist(t.x, t.y, x, y) * 10 + t.steps
+    if not bestScore or score < bestScore then best, bestScore = t, score end
   end
   return best
 end
 
-local function planEcho(fight, e)
-  local lock = e.lock
-  if lock and lock.ability == "coneofcold" then
-    -- It walks to its locked spot and the cone strikes the marked tiles. If Chill, a root or
-    -- a body in the way keeps it from the spot, the copy fizzles (control pays off).
-    for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
-      if t.x == lock.dest.x and t.y == lock.dest.y then
-        return { kind = "cone", target = lock.target, tiles = lock.tiles, aim = lock.aim,
-                 damage = AI.MimicDamage(e, "coneofcold"), ability = "coneofcold", mimic = "coneofcold",
-                 dest = { x = t.x, y = t.y }, path = t.path }
+-- Where an Echo stands to copy area ability id onto the target, from the tiles it can reach
+-- this turn: covering the target, then fewest steps, then the target on the middle line,
+-- then search order. When no spot covers the target it still casts (the user's rule): from
+-- the reachable tile nearest it, aimed its way, and `short` is set.
+-- Returns { dest = {x, y}, aim = {x, y} or nil, tiles, short }.
+function AI.EchoAreaSpot(fight, e, id, target)
+  local best, bestScore
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    local aim, tiles, covered, s = bestAimFrom(fight, e, id, t, target.x, target.y)
+    if covered then
+      local score = t.steps * 10 + s
+      if not bestScore or score < bestScore then
+        best, bestScore = { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles }, score
       end
     end
-    return { kind = "idle", mimic = "coneofcold", fizzle = true, dest = { x = e.x, y = e.y }, path = {} }
-  elseif lock and lock.ability == "frostnova" then
-    local target = nearestFriend(fight, e)
-    if not target then return { kind = "idle" } end
-    local plan = planMelee(fight, e) -- reach 1 (Balance), so it closes to touch you
-    if plan.kind == "attack" then plan.damage, plan.ability = AI.MimicDamage(e, "frostnova"), "frostnova" end
-    plan.mimic = "frostnova"
-    return plan
-  elseif lock then
+  end
+  if best then return best end
+  local t = closestTo(fight, e, target.x, target.y)
+  local aim, tiles = bestAimFrom(fight, e, id, t, target.x, target.y)
+  return { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, short = true }
+end
+
+local function planEchoArea(fight, e, lock)
+  local id = lock.ability
+  local mimic = { mimic = id, ability = id, damage = AI.MimicDamage(e, id), target = lock.target }
+  local function plan(t, tiles, aim, short)
+    local p = { kind = "area", tiles = tiles, aim = aim, short = short or nil,
+                dest = { x = t.x, y = t.y }, path = t.path }
+    for k, v in pairs(mimic) do p[k] = v end
+    return p
+  end
+  if Combat.Stopped(e, "area") then return { kind = "idle", mimic = id, dest = { x = e.x, y = e.y }, path = {} } end
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    if t.x == lock.dest.x and t.y == lock.dest.y then return plan(t, lock.tiles, lock.aim, lock.short) end
+  end
+  -- Short of its spot: as close as it gets, then cast at the tile it locked.
+  local t = closestTo(fight, e, lock.dest.x, lock.dest.y)
+  local aim, tiles, covered = bestAimFrom(fight, e, id, t, lock.tx, lock.ty)
+  return plan(t, tiles, aim, not covered)
+end
+
+local function planEcho(fight, e)
+  local lock = e.lock
+  if lock and lock.delivery == "area" then return planEchoArea(fight, e, lock) end
+  if lock then
     return { kind = "bolt", tile = { x = lock.x, y = lock.y }, target = lock.target, ability = lock.ability,
              track = AI.SpellStat(e, "bolt", "track"), damage = AI.MimicDamage(e, lock.ability),
              dest = { x = e.x, y = e.y }, path = {}, mimic = lock.ability }
@@ -363,14 +414,10 @@ local function planEcho(fight, e)
   return planCaster(fight, e)
 end
 
--- An Echo's copied effect on whoever its copy hit.
-local function mimicEffect(fight, ability, t, events)
-  if t.dead then return end
-  if ability == "frostbolt" or ability == "coneofcold" then
-    Combat.AddChill(fight, t, ns.Balance.abilities.frostbolt.chill or 1, events)
-  elseif ability == "frostnova" then
-    Combat.Freeze(fight, t, events)
-  end
+-- An Echo's copy landing on unit t: the ability's own effects at the Echo's share.
+local function mimicHit(fight, e, ability, t, events)
+  Combat.ApplyEffects(fight, e, t, ability, ns.Balance.abilities[ability], events,
+    { share = stats(e).mimic or 0.5 })
 end
 
 ---------------------------------------------------------------------------
@@ -466,30 +513,21 @@ function AI.Act(fight, e, events)
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability }
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
-    if plan.ability then mimicEffect(fight, plan.ability, t, events) end
-  elseif plan.kind == "cone" then
+  elseif plan.kind == "area" then -- an Echo's copied area ability: the tiles it marked
     e.lock = nil
-    local hit = {}
-    for _, c in ipairs(plan.tiles) do
-      local t = Combat.UnitAt(fight, c.x, c.y)
-      if t and not t.dead and t.side == "friend" and not hit[t.id] then hit[t.id] = t end
-    end
-    events[#events + 1] = { type = "cone", unit = e.id, tiles = plan.tiles, ability = plan.ability }
-    for _, u in ipairs(Combat.Living(fight, "friend")) do
-      if hit[u.id] then
-        Combat.Damage(fight, u, plan.damage, events, { source = e.id })
-        mimicEffect(fight, plan.ability, u, events)
-      end
-    end
+    local victims = Combat.UnitsOn(fight, plan.tiles, "friend")
+    events[#events + 1] = { type = "area", unit = e.id, tiles = plan.tiles, ability = plan.ability }
+    for _, u in ipairs(victims) do mimicHit(fight, e, plan.ability, u, events) end
   elseif plan.kind == "bolt" then
     e.lock = nil
     local t = fight.units[plan.target]
     local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, plan.tile.x, plan.tile.y) <= plan.track
     events[#events + 1] = { type = "bolt", unit = e.id, tile = plan.tile, target = plan.target, hit = hit,
                             ability = plan.ability }
-    if hit then
+    if hit and plan.ability then
+      mimicHit(fight, e, plan.ability, t, events) -- an Echo's copy
+    elseif hit then
       Combat.Damage(fight, t, plan.damage, events, { source = e.id })
-      if plan.ability then mimicEffect(fight, plan.ability, t, events) end
     end
   end
   if plan.shield and plan.ward then
@@ -520,14 +558,12 @@ function AI.Announce(fight, events)
     elseif isEcho(e) then
       local ability = fight.lastAction
       local target = nearestFriend(fight, e)
-      if ability == "frostnova" then
-        e.lock = { ability = "frostnova" }
-      elseif ability == "coneofcold" then
-        local spot = target and AI.EchoConeSpot(fight, e, target)
-        if spot then
-          e.lock = { ability = ability, target = target.id, dest = spot.dest, aim = spot.aim, tiles = spot.tiles }
-        end
-      elseif ability and target and canMark(fight, e, e.x, e.y, target) then
+      local how = ability and AI.EchoDelivery(ability)
+      if how == "area" and target then
+        local spot = AI.EchoAreaSpot(fight, e, ability, target)
+        e.lock = { ability = ability, delivery = "area", target = target.id, tx = target.x, ty = target.y,
+                   dest = spot.dest, aim = spot.aim, tiles = spot.tiles, short = spot.short }
+      elseif how == "bolt" and target and canMark(fight, e, e.x, e.y, target) then
         e.lock = { x = target.x, y = target.y, target = target.id, ability = ability }
       end
     elseif isRaiser(e) and not e.boltNext and AI.RaiseTile(fight, e) then
@@ -546,7 +582,7 @@ local function sameIntent(a, b)
   if a == nil or b == nil then return a == b end
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
-    or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.fizzle ~= b.fizzle then return false end
+    or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short then return false end
   local aa, ba = a.aim or {}, b.aim or {}
   if aa.x ~= ba.x or aa.y ~= ba.y then return false end
   local ad, bd = a.dest or {}, b.dest or {}
@@ -573,7 +609,7 @@ function AI.Refresh(fight, events)
                        strike = plan.strike, retreat = plan.retreat,
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
-                       fizzle = plan.fizzle, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled }
+                       short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then

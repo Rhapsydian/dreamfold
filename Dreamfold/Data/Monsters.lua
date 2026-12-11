@@ -30,6 +30,8 @@ ns.EnemyAbilities = {
   attack = { stoppedBy = { stun = true } }, -- a root only helps if you're out of its reach
   bolt   = { stoppedBy = { interrupt = true, stun = true } },
   raise  = { stoppedBy = { interrupt = true, stun = true } },
+  area   = { stoppedBy = { interrupt = true, stun = true } }, -- an Echo's copied area spell (session 12):
+                                                              -- a root only stops its walk, not the cast
   vanish = { stoppedBy = { root = true, stun = true } },
   phase  = { stoppedBy = {} }, -- a boss's phase change: nothing
 }

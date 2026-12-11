@@ -95,12 +95,22 @@ function FP.IntentBody(f, e)
   if i.kind == "phase" then return L.intentPhase[i.phase] end
   if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
+    -- One line per delivery (session 12); the extra comes from the ability's effects.
     local name = L.abilityNames[i.mimic] or i.mimic
-    if i.mimic == "frostnova" and i.kind ~= "attack" then
-      return L.intentMimicNovaMove:format(ns.AI.MimicDamage(e, "frostnova"))
+    local extra = ""
+    for _, eff in ipairs(ns.Abilities[i.mimic] and ns.Abilities[i.mimic].effects or {}) do
+      extra = extra .. (L.mimicEffect[eff] or "")
     end
-    local extra = i.mimic == "frostbolt" and L.mimicChill or i.mimic == "frostnova" and L.mimicRoot or ""
-    return L.intentMimic:format(name, i.damage or 0, extra)
+    if i.kind == "area" then
+      local steps = i.path and #i.path or 0
+      local text = steps > 0 and L.intentMimicAreaMove:format(name, steps, i.damage or 0, extra)
+                   or L.intentMimicArea:format(name, i.damage or 0, extra)
+      return i.short and (text .. " " .. L.intentMimicShort) or text
+    elseif i.kind == "bolt" then
+      return L.intentMimic:format(name, i.damage or 0, extra)
+    elseif i.kind == "idle" then
+      return L.intentMimicStopped:format(name)
+    end
   end
   if ns.Monsters[e.kind].mimic and i.kind ~= "bolt" and i.kind ~= "attack" and not f.lastAction then
     return L.intentMimicWait

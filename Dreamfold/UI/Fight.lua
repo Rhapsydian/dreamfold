@@ -261,7 +261,6 @@ Fight.PLAYBACK = true
 Fight.BEAT_STEP = 0.14 -- a tile of movement, the same pace as walking
 Fight.BEAT_HIT = 0.35  -- an attack, bolt, collapse or echo
 Fight.BEAT_CAST = 0.2  -- a spell on its way: Frostbolt's flight, Nova's spread, Blink's fade
-Fight.MISSILES = { frostbolt = true, icelance = true }
 Fight.busy = false
 local play -- { beats, i, timer, view, fight, finish }
 
@@ -311,12 +310,9 @@ function Fight.Beats(fight, events, before, own)
         add({ kind = "pos", unit = e.unit, x = st.x, y = st.y })
         sim[e.unit].x, sim[e.unit].y = st.x, st.y
       end
-    elseif t == "attack" and e.ability == "frostnova" and sim[e.unit] then
-      local from = sim[e.unit] -- an Echo's copied Nova: the same ring of frost, round it
-      local tiles = {}
-      for _, d in ipairs(ns.Pathfinding.DIRS) do tiles[#tiles + 1] = { x = from.x + d[1], y = from.y + d[2] } end
+    elseif t == "area" then -- an Echo's copied area spell: its marked tiles, in frost
       beat(Fight.BEAT_HIT, true)
-      add({ kind = "flash", tiles = tiles, color = "frost" })
+      add({ kind = "flash", tiles = e.tiles, color = "frost" })
     elseif t == "attack" then
       local v = sim[e.target]
       beat(Fight.BEAT_HIT, true)
@@ -354,14 +350,15 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "use" and sim[e.unit] then
       local from = sim[e.unit]
       local target = type(e.target) == "number" and sim[e.target]
-      if Fight.MISSILES[e.ability] and target then
+      local ab = ns.Abilities[e.ability]
+      if ab and ab.delivery == "bolt" and target then -- a missile flies to it
         beat(Fight.BEAT_CAST)
         add({ kind = "missile", icon = "ability." .. e.ability, from = middle(fight.units[e.unit], from),
               to = middle(fight.units[e.target], target) })
-      elseif e.ability == "frostnova" then
-        local tiles = {}
-        for _, d in ipairs(ns.Pathfinding.DIRS) do tiles[#tiles + 1] = { x = from.x + d[1], y = from.y + d[2] } end
-        beat(Fight.BEAT_HIT, true) -- the ring of frost; its hits land on the same beat
+      elseif ab and ab.delivery == "area" then
+        local u = fight.units[e.unit]
+        local tiles = ns.Combat.AreaTiles(fight, u, e.ability, type(e.target) == "table" and e.target or nil, from)
+        beat(Fight.BEAT_HIT, true) -- the shape in frost; its hits land on the same beat
         add({ kind = "flash", tiles = tiles, color = "frost" })
       end
     elseif t == "blink" and sim[e.unit] then
