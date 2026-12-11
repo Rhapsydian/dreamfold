@@ -28,6 +28,7 @@ local function started(seed)
   local ns = boot()
   open(ns)
   ns.Explore.StartRun(seed or "actui")
+  ns.State.SkipTalents(ns.Explore.GetGame().run) -- the pick screen has its own tests
   return ns, ns.Explore.GetGame()
 end
 

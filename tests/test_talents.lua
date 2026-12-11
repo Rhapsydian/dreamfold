@@ -2,6 +2,7 @@
 -- Shards, Arctic Reach, Cone of Cold and Ice Barrier.
 
 local wow = require("wow_stub")
+wow.install()
 local ns = wow.loadAddon()
 local C, Turn = ns.Combat, ns.Turn
 
@@ -302,4 +303,94 @@ test("a fight with talents replays from its seed and command log", function()
   for _, cmd in ipairs(log) do C.Do(b, cmd) end
   for i, u in ipairs(a.units) do eq(u.hp, b.units[i].hp, "unit " .. i) end
   eq(a.round, b.round)
+end)
+
+-- Picks in the run (CP2) ----------------------------------------------------------
+
+local State = ns.State
+
+local function takeExit(game)
+  game.run.cleared[2], game.run.cleared[3] = true, true
+  local e = game.floor.exit
+  game.run.player = { x = e.x - 1, y = e.y }
+  local _, ev = game:Step(1, 0)
+  return ev
+end
+
+test("T1 is due after floor 1: the exit says so, and you can't walk until you pick", function()
+  local game = State.Load(State.NewRun("picks"))
+  eq(game:DueTier(), nil, "nothing due on floor 1")
+  local ev = takeExit(game)
+  eq(game.run.floorIndex, 2); eq(has(ev, "talentDue").tier, 1); eq(game:DueTier(), 1)
+  local p = game.run.player
+  local moved = false
+  for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do moved = moved or game:Step(d[1], d[2]) end
+  ok(not moved, "walking waits for the pick")
+  eq(game.run.player.x, p.x)
+  ok(game:CanEat() or game:CanConjure(), "rations still work while you choose")
+end)
+
+test("a tier offers its star talents; locked, wrong-tier and unknown picks are refused", function()
+  local game = State.Load(State.NewRun("picks"))
+  takeExit(game)
+  local opts = State.TalentOptions(game.run, 1)
+  eq(#opts, 3); eq(opts[1].id, "iceshards"); eq(opts[1].available, true)
+  eq(opts[2].available, true); eq(opts[3].id, "winterschill"); eq(opts[3].available, false)
+  eq(select(2, game:PickTalent("winterschill")), "option")
+  eq(select(2, game:PickTalent("coneofcold")), "option", "T2's, not due")
+  eq(select(2, game:PickTalent("nonsense")), "option")
+  local okPick, ev = game:PickTalent("iceshards")
+  ok(okPick); eq(ev[1].type, "talentPicked"); eq(ev[1].tier, 1)
+  eq(game.run.talents[1], "iceshards"); eq(game:DueTier(), nil)
+  eq(select(2, game:PickTalent("arcticreach")), "none", "nothing due now")
+end)
+
+test("T2 is due at the rest site: Rest and Forage wait for it; the boss door needs it too", function()
+  local game = State.Load(State.NewRun("picks"))
+  game.run.talents[1] = "arcticreach"
+  game.run.floorIndex = ns.Balance.run.floorsPerAct
+  game:enterFloor(true)
+  local ev = takeExit(game)
+  eq(game.run.stage, "rest"); eq(has(ev, "talentDue").tier, 2)
+  eq(select(2, game:RestChoice("rest")), "talent")
+  ok(game:PickTalent("icebarrier"))
+  ok(game:RestChoice("rest")); eq(game.run.stage, "bossDoor")
+  ok(game:EnterBoss())
+end)
+
+test("fights get the run's talents in tier order, without passed-over tiers", function()
+  local run = State.NewRun("picks")
+  run.talents = { [1] = "iceshards", [2] = "coneofcold" }
+  local list = State.TalentList(run)
+  eq(#list, 2); eq(list[1], "iceshards"); eq(list[2], "coneofcold")
+  run.talents = { [1] = State.NO_TALENT, [2] = "icebarrier" }
+  list = State.TalentList(run)
+  eq(#list, 1); eq(list[1], "icebarrier")
+  local game = State.Load(State.NewRun("picks"))
+  game.realFights = true
+  game.run.talents = { [1] = "arcticreach" }
+  game:StartFight(2)
+  local h = C.Hero(game:Fight())
+  eq(h.talents[1], "arcticreach"); eq(C.Stat(h, "frostbolt").range, AB.frostbolt.range + 1)
+end)
+
+test("no picks mid-fight, and none for the dead", function()
+  local game = State.Load(State.NewRun("picks"))
+  takeExit(game)
+  game.realFights = true
+  game:StartFight(2)
+  eq(select(2, game:PickTalent("iceshards")), "busy")
+  game.run.fight = nil; game.run.dead = true
+  eq(game:DueTier(), nil)
+end)
+
+test("a save from before talents gets its due picks; picks survive a reload", function()
+  local run = { seed = "old", floorIndex = 3, explored = {}, cleared = {}, spec = "frost", hp = 40,
+                rations = {}, conjured = false, camped = false, shield = 0, stage = "floor" }
+  local game = State.Load(run)
+  eq(game:DueTier(), 1)
+  ok(game:PickTalent("arcticreach"))
+  local saved = C.Clone(game.run) -- what SavedVariables keeps: plain data
+  local again = State.Load(saved)
+  eq(again.run.talents[1], "arcticreach"); eq(again:DueTier(), nil)
 end)

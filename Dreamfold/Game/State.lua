@@ -31,7 +31,7 @@ end
 -- The run's between-fight numbers (Data/Balance.lua run). Like MaxHp, State still works
 -- without Balance loaded (the M2 explore tests): the fallback is the same numbers.
 local FALLBACK_RUN = { floorsPerAct = 3, ration = { heal = 0.33, start = 2, cap = 3, conjuredHeal = 0.5 },
-                       rationDrop = 0, warmGlow = 0.10, rest = 0.40 }
+                       rationDrop = 0, warmGlow = 0.10, rest = 0.40, talentPicks = {} }
 local function R() return ns.Balance and ns.Balance.run or FALLBACK_RUN end
 
 -- A fresh run on floor 1.
@@ -50,7 +50,9 @@ end
 --   stage     "floor" (exploring), "rest" (the rest site), "bossDoor", "boss" (his antechamber
 --             and hall, MapGen.BossFloor), "won" (act 1 cleared: the run's end for now)
 --   bossRounds  how many rounds the boss took, once he's beaten
+--   talents   { [tier] = talent id } (session 12); a pick that's due blocks the run (DueTier)
 function State.FillRunDefaults(run)
+  run.talents = run.talents or {}
   if run.rations == nil then
     run.rations = {}
     for i = 1, R().ration.start do run.rations[i] = "normal" end
@@ -136,6 +138,7 @@ end
 function State:Step(dx, dy)
   local stage = self.run.stage
   if self.run.fight or self.run.dead or (stage ~= "floor" and stage ~= "boss") then return false, {} end
+  if self:DueTier() then return false, {} end -- a talent to pick first
   local p = self.run.player
   local function passable(x, y) return self:IsWalkable(x, y) end
   if not ns.Pathfinding.CanStep(passable, p.x, p.y, dx, dy) then return false, {} end
@@ -175,6 +178,8 @@ function State:onEnter()
         -- The act's last floor: the rest site comes before the boss door (D40).
         self.run.stage = "rest"
         events[#events + 1] = { type = "restSite" }
+        local due = self:DueTier()
+        if due then events[#events + 1] = { type = "talentDue", tier = due } end
         return events
       end
       self.run.floorIndex = self.run.floorIndex + 1
@@ -182,6 +187,8 @@ function State:onEnter()
       self.run.camped = false
       self:enterFloor(true)
       events[#events + 1] = { type = "floor", index = self.run.floorIndex }
+      local due = self:DueTier()
+      if due then events[#events + 1] = { type = "talentDue", tier = due } end
     else
       events[#events + 1] = { type = "exitLocked" }
     end
@@ -323,7 +330,7 @@ function State:StartFight(roomId)
     corpses = elite and (room.corpses or {}) or nil,
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
-                 maxHp = State.MaxHp(run), shield = run.shield } },
+                 maxHp = State.MaxHp(run), shield = run.shield, talents = State.TalentList(run) } },
     enemies = enemies,
   })
   fight.room = roomId
@@ -444,6 +451,7 @@ end
 function State:RestChoice(choice)
   local run = self.run
   if not self:idle() or run.stage ~= "rest" then return false, "stage" end
+  if self:DueTier() then return false, "talent" end
   local events = {}
   if choice == "rest" then
     local before = run.hp
@@ -465,10 +473,85 @@ end
 function State:EnterBoss()
   local run = self.run
   if not self:idle() or run.stage ~= "bossDoor" then return false, "stage" end
+  if self:DueTier() then return false, "talent" end
   run.stage = "boss"
   run.explored, run.cleared = {}, {}
   self:enterFloor(true)
   return true, { { type = "bossFloor" } }
+end
+
+---------------------------------------------------------------------------
+-- Talents (session 12, D30): picked between fights at the points in Balance.run.talentPicks.
+-- Worked out from where the run is, not stored, so a save from before talents existed gets
+-- its picks too.
+---------------------------------------------------------------------------
+
+local STAGE_ORDER = { floor = 1, rest = 2, bossDoor = 3, boss = 4, won = 5 }
+
+-- Has the run reached this pick point?
+local function reached(run, pick)
+  local at = STAGE_ORDER[run.stage or "floor"] or 1
+  if pick.floor then return at > 1 or (run.floorIndex or 1) >= pick.floor end
+  if pick.stage then return at >= (STAGE_ORDER[pick.stage] or 99) end
+  return false
+end
+
+-- The lowest tier whose pick point the run has reached and that isn't picked, or nil.
+function State:DueTier()
+  local run = self.run
+  if run.dead then return nil end
+  local spec = ns.Specs and ns.Specs[run.spec or "frost"]
+  if not spec or not spec.talents then return nil end
+  for _, pick in ipairs(R().talentPicks or {}) do
+    if spec.talents[pick.tier] and not run.talents[pick.tier] and reached(run, pick) then return pick.tier end
+  end
+  return nil
+end
+
+-- A tier's cards in order: { { id, available } }. Only ★ talents are offered until the
+-- mastery track exists (M6).
+function State.TalentOptions(run, tier)
+  local spec = ns.Specs[run.spec or "frost"]
+  local list = {}
+  for _, id in ipairs(spec.talents[tier] and spec.talents[tier].options or {}) do
+    local t = ns.Talents[id]
+    list[#list + 1] = { id = id, available = t ~= nil and t.star == true }
+  end
+  return list
+end
+
+-- The run's picks as the fight wants them: a list in tier order.
+function State.TalentList(run)
+  local list = {}
+  for tier = 1, #(ns.Specs and ns.Specs[run.spec or "frost"] and ns.Specs[run.spec or "frost"].talents or {}) do
+    local id = run.talents and run.talents[tier]
+    if id and id ~= State.NO_TALENT then list[#list + 1] = id end
+  end
+  return list
+end
+
+-- A tier passed over: never offered in play. Tests, dev jumps that don't care about talents
+-- and the sim's talentless baseline (runsim build=none) mark every tier with it.
+State.NO_TALENT = "none"
+
+function State.SkipTalents(run)
+  run.talents = run.talents or {}
+  local spec = ns.Specs and ns.Specs[run.spec or "frost"]
+  for tier = 1, #(spec and spec.talents or {}) do run.talents[tier] = run.talents[tier] or State.NO_TALENT end
+end
+
+-- Picks talent id for the tier that's due. Returns ok, events or false, reason.
+function State:PickTalent(id)
+  if not self:idle() then return false, "busy" end
+  local tier = self:DueTier()
+  if not tier then return false, "none" end
+  local ok
+  for _, o in ipairs(State.TalentOptions(self.run, tier)) do
+    if o.id == id then ok = o.available end
+  end
+  if not ok then return false, "option" end
+  self.run.talents[tier] = id
+  return true, { { type = "talentPicked", tier = tier, id = id } }
 end
 
 -- HP carries over (D20); the hero stays where the fight left them.

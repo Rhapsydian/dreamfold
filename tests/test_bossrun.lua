@@ -14,6 +14,7 @@ end
 local function atDoor(seed)
   local run = State.NewRun(seed or "boss")
   run.floorIndex, run.stage = 3, "bossDoor"
+  State.SkipTalents(run) -- talents have their own tests (test_talents.lua)
   local game = State.Load(run)
   game.realFights = true
   return game

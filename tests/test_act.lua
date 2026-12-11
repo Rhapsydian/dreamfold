@@ -12,8 +12,11 @@ local function has(events, typ)
   for _, e in ipairs(events or {}) do if e.type == typ then return e end end
 end
 
+-- The act's flow without talent picks in the way (they're tested in test_talents.lua).
 local function newGame(seed)
-  return State.Load(State.NewRun(seed or "act"))
+  local run = State.NewRun(seed or "act")
+  State.SkipTalents(run)
+  return State.Load(run)
 end
 
 -- Clears the floor's path fights (the M2 stub rule) and steps onto the exit.

@@ -89,6 +89,14 @@ function Run.EffectiveHp(run)
 end
 
 -- One act-1 run. Returns a result table.
+-- Talent picks (session 12). Run.build: "none" (every tier passed over: the session 11
+-- baseline) until CP4 adds builds and the seeded random default.
+Run.build = "none"
+function Run.Picks(game)
+  if game:DueTier() and Run.build == "none" then State.SkipTalents(game.run) end
+  assert(not game:DueTier(), "a talent pick the sim doesn't make: " .. tostring(Run.build))
+end
+
 function Run.Play(seed, botName)
   local run = State.NewRun(seed)
   local game = State.Load(run)
@@ -114,6 +122,7 @@ function Run.Play(seed, botName)
     local e = game.floor.exit
     run.player = { x = e.x - 1, y = e.y }
     game:Step(1, 0)
+    Run.Picks(game) -- T1 after floor 1, T2 at the rest site
   end
   assert(run.stage == "rest", "the act should end at the rest site")
   res.eaten = res.eaten + Run.EatPolicy(game, botName)

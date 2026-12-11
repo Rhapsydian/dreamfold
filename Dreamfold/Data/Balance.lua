@@ -31,6 +31,9 @@ ns.Balance = {
     rationDrop = 0,         -- chance a won path fight drops a ration (swept by Tools/runsim.lua)
     warmGlow = 0.10,        -- Camp's shield for the next fight (D59)
     rest = 0.40,            -- the rest site's Rest (D40)
+    -- When each talent tier is picked (State:DueTier). T1 after floor 1 as D30 says; T2 at the
+    -- rest site, a slice-only change (session 12): D30 puts it after the act 1 boss.
+    talentPicks = { { tier = 1, floor = 2 }, { tier = 2, stage = "rest" } },
   },
 
   -- Heroes, by spec id. A spec that manages a resource sets mana and regen, and its abilities

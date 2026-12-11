@@ -31,6 +31,7 @@ local function intoBoss()
   local ns = boot()
   wow.slash("seed bossui")
   wow.slash("boss")
+  ns.State.SkipTalents(ns.Explore.GetGame().run) -- the dev jump leaves both picks due
   DreamfoldBossDoorEnter:Click()
   local game = ns.Explore.GetGame()
   for _ = 1, 20 do
@@ -73,6 +74,7 @@ end
 test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall starts the fight", function()
   local ns = boot()
   wow.slash("boss") -- with no run in progress
+  ns.State.SkipTalents(ns.Explore.GetGame().run) -- the dev jump leaves both picks due
   eq(ns.Act.doorPanel:IsShown(), true)
   DreamfoldBossDoorEnter:Click()
   local game = ns.Explore.GetGame()

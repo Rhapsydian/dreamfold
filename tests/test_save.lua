@@ -94,3 +94,13 @@ test("defaults are copied, never shared between loads", function()
   DreamfoldDB.settings.mirror = true
   eq(ns.Save.defaults.DreamfoldDB.settings.mirror, false)
 end)
+
+test("a saved run from before talents loads with none and its due pick (session 12)", function()
+  wow.install()
+  DreamfoldRunDB = { schemaVersion = 3, run = { seed = "v3", floorIndex = 2, explored = {}, cleared = {},
+                                                spec = "frost", hp = 41, rations = { "normal" }, stage = "floor" } }
+  local ns = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  local game = ns.State.Load(DreamfoldRunDB.run)
+  eq(next(game.run.talents), nil); eq(game:DueTier(), 1); eq(game.run.hp, 41)
+end)

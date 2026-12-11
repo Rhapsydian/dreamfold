@@ -61,6 +61,7 @@ function Sim.Fight(seed, hp, floorIndex)
   local run = ns.State.NewRun(seed)
   if hp then run.hp = hp end
   run.floorIndex = floorIndex or run.floorIndex
+  ns.State.SkipTalents(run) -- talentless fights; runsim picks talents
   local game = ns.State.Load(run)
   game.realFights = true
   return Sim.Enter(game, 2), game
@@ -326,6 +327,7 @@ function Sim.EliteFight(seed, hp)
   local run = ns.State.NewRun(seed)
   if hp then run.hp = hp end
   run.floorIndex = ns.Balance.run.floorsPerAct
+  ns.State.SkipTalents(run) -- the fight sim is talentless (runsim picks them)
   local game = ns.State.Load(run)
   game.realFights = true
   return Sim.Enter(game, 3), game
@@ -336,6 +338,7 @@ function Sim.BossFight(seed, hp)
   local run = ns.State.NewRun(seed)
   if hp then run.hp = hp end
   run.floorIndex, run.stage = ns.Balance.run.floorsPerAct, "bossDoor"
+  ns.State.SkipTalents(run) -- the boss as tuned in session 11: no talents (runsim picks them)
   local game = ns.State.Load(run)
   game.realFights = true
   assert(game:EnterBoss())
