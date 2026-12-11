@@ -166,6 +166,22 @@ test("walking past a room's outer wall doesn't reveal its inside", function()
   ok(not v[f.index(5, 2)], "the room behind it is not")
 end)
 
+test("a corridor's side walls are seen with the floor beside them, out to the radius", function()
+  local rows = {
+    "#############",
+    "#,,,,,,,,,,,#",
+    "#############",
+  }
+  local f = ascii(rows, {})
+  local v = FOV.Compute(f, 6, 2)
+  for x = 3, 9 do
+    ok(v[f.index(x, 2)], "corridor " .. x)
+    ok(v[f.index(x, 1)] and v[f.index(x, 3)], "the walls beside corridor tile " .. x)
+  end
+  ok(v[f.index(10, 1)] and v[f.index(10, 3)], "4 away: still in reach")
+  ok(not v[f.index(11, 1)], "5 away is past the radius")
+end)
+
 test("Darkness: radius 3 and no whole-room reveal", function()
   local f = ascii(roomRows, { { 5, 3, 5, 3 } })
   -- On the doorway: (4,2) is 4 tiles away, so only the whole-room reveal shows it.

@@ -7,6 +7,9 @@
 --     tile of that room (interior and wall ring) is seen. So a group is visible from the
 --     doorway (D52), literally. From a corridor you see only what's in true line of sight
 --     through the door; glimpsing a doorway at an angle reveals nothing behind it.
+--   * A wall touching (8 ways) a seen open tile is seen too (session 13). Centre-to-centre
+--     lines meet a corridor's side walls at a shallow angle and clip the nearer wall, so the
+--     floor ahead showed without the walls beside it. This reveals walls only, within the radius.
 --   * opts.radius and opts.wholeRooms = false give the Darkness twist (M4): 3, no whole rooms.
 
 local ADDON, ns = ...
@@ -78,6 +81,25 @@ function FOV.Compute(floor, px, py, opts)
       end
     end
   end
+
+  -- Walls beside what you see.
+  local T, walls = ns.MapGen.T, {}
+  for i in pairs(visible) do
+    local code = floor.tiles[i]
+    if code ~= T.WALL and code ~= T.VOID then
+      local x, y = (i - 1) % floor.w + 1, math.floor((i - 1) / floor.w) + 1
+      for ny = y - 1, y + 1 do
+        for nx = x - 1, x + 1 do
+          if nx >= 1 and ny >= 1 and nx <= floor.w and ny <= floor.h
+            and math.abs(nx - px) <= radius and math.abs(ny - py) <= radius then -- still within reach
+            local j = floor.index(nx, ny)
+            if floor.tiles[j] == T.WALL then walls[j] = true end
+          end
+        end
+      end
+    end
+  end
+  for j in pairs(walls) do visible[j] = true end
 
   -- The room you stand in, or whose doorway you stand on, is seen whole (roomAt covers
   -- interiors and wall rings, and a doorway is cut in its own room's ring).
