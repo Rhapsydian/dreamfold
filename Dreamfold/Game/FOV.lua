@@ -7,9 +7,11 @@
 --     tile of that room (interior and wall ring) is seen. So a group is visible from the
 --     doorway (D52), literally. From a corridor you see only what's in true line of sight
 --     through the door; glimpsing a doorway at an angle reveals nothing behind it.
---   * A wall touching (8 ways) a seen open tile is seen too (session 13). Centre-to-centre
---     lines meet a corridor's side walls at a shallow angle and clip the nearer wall, so the
---     floor ahead showed without the walls beside it. This reveals walls only, within the radius.
+--   * A wall beside a seen open tile is seen too (session 13). Centre-to-centre lines meet a
+--     corridor's side walls at a shallow angle and clip the nearer wall, so the floor ahead
+--     showed without the walls beside it. Side by side always; diagonally only at a corner
+--     (both tiles between them block), so a seen doorway doesn't light the walls of an unseen
+--     corridor past it. This reveals walls only, within the radius.
 --   * opts.radius and opts.wholeRooms = false give the Darkness twist (M4): 3, no whole rooms.
 
 local ADDON, ns = ...
@@ -91,7 +93,8 @@ function FOV.Compute(floor, px, py, opts)
       for ny = y - 1, y + 1 do
         for nx = x - 1, x + 1 do
           if nx >= 1 and ny >= 1 and nx <= floor.w and ny <= floor.h
-            and math.abs(nx - px) <= radius and math.abs(ny - py) <= radius then -- still within reach
+            and math.abs(nx - px) <= radius and math.abs(ny - py) <= radius -- still within reach
+            and (nx == x or ny == y or (opaque(floor, nx, y) and opaque(floor, x, ny))) then
             local j = floor.index(nx, ny)
             if floor.tiles[j] == T.WALL then walls[j] = true end
           end

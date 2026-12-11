@@ -182,6 +182,36 @@ test("a corridor's side walls are seen with the floor beside them, out to the ra
   ok(not v[f.index(11, 1)], "5 away is past the radius")
 end)
 
+test("walls beside a corridor you can't see stay dark, even next to a seen doorway", function()
+  local rows = {
+    "           ",
+    " ######### ",
+    " #.......# ",
+    " +.......# ",
+    " #.......# ",
+    " #####+### ",
+    "     #,#   ",
+    "     #,#   ",
+  }
+  local f = ascii(rows, { { 3, 3, 7, 3 } })
+  local v = FOV.Compute(f, 4, 3)
+  ok(FOV.LineOfSight(f, 4, 3, 7, 6), "the far doorway is in line of sight")
+  ok(not v[f.index(7, 7)], "the corridor past it isn't")
+  ok(not v[f.index(6, 7)], "nor is the wall beside that corridor")
+end)
+
+test("a corridor bend's corner wall is seen", function()
+  local rows = {
+    "#######",
+    "#,,,,,#",
+    "#####,#",
+    "    #,#",
+  }
+  local f = ascii(rows, {})
+  local v = FOV.Compute(f, 3, 2)
+  ok(v[f.index(7, 1)], "the outer corner beyond the bend")
+end)
+
 test("Darkness: radius 3 and no whole-room reveal", function()
   local f = ascii(roomRows, { { 5, 3, 5, 3 } })
   -- On the doorway: (4,2) is 4 tiles away, so only the whole-room reveal shows it.
