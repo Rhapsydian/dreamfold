@@ -1,5 +1,5 @@
 -- Full-run sim (D63, M4 session 08): plays act 1's required path with the fight sim's bots.
---   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>] [build=random|none|shards+cone|...]
+--   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>] [build=random|none|shards+cone|...] [jobs=<n>]
 -- Run from the repository root. Each run is a real State: 3 floors x 2 path fights, entered
 -- from a doorway, played through State:FightCommand so HP carries over for real, with the
 -- bot's between-fight policy, then the rest site and the boss door (open-questions §6).
@@ -21,7 +21,8 @@ local Sim = loadfile("Tools/sim.lua")("lib")
 local ns = Sim.ns
 local C, State, B = ns.Combat, ns.State, ns.Balance
 
-local Run = { Sim = Sim }
+local Par = dofile("Tools/par.lua")
+local Run = { Sim = Sim, Par = Par }
 
 -- Puts the hero on one of the room's doorways and steps inside; the fight starts.
 function Run.EnterRoom(game, roomId)
@@ -178,10 +179,11 @@ function Run.Play(seed, botName)
   return res
 end
 
+-- n runs, split across worker processes (Tools/par.lua). A worker rebuilds the batch from
+-- these settings; anything else it needs (DREAMFOLD_SET) comes through the environment.
 function Run.Batch(n, botName)
-  local out = {}
-  for i = 1, n do out[i] = Run.Play("run" .. i, botName) end
-  return out
+  return Par.Batch(n, function(i) return Run.Play("run" .. i, botName) end, "Tools/runsim.lua",
+    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build })
 end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
@@ -316,6 +318,13 @@ end
 
 if mode == "lib" then return Run end
 
+if arg and arg[1] == "__worker" then -- a worker's share of one batch (Par.Batch)
+  local k, jobs, n, botName, slip, blind, drop, build = unpack(arg, 2)
+  Sim.slip, Sim.blind, B.run.rationDrop, Run.build = tonumber(slip), blind, tonumber(drop), build
+  Par.Worker(k, jobs, n, function(i) return Run.Play("run" .. i, botName) end)
+end
+Par.TakeArg(arg)
+
 -- build=<name> may come anywhere on the command line (see Run.build).
 for i = #(arg or {}), 1, -1 do
   local b = arg[i]:match("^build=(.+)$")
@@ -337,8 +346,8 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
-write(("talent builds: %s\n"):format(Run.build))
-local t0 = os.clock()
+write(("talent builds: %s; %d worker process%s\n"):format(Run.build, Par.jobs, Par.jobs == 1 and "" or "es"))
+local t0, w0 = os.clock(), os.time()
 local failed = 0
 for _, p in ipairs(drops) do
   B.run.rationDrop = p
@@ -364,5 +373,5 @@ for _, p in ipairs(drops) do
   end
   io.flush()
 end
-write(("(%.1f s)\n"):format(os.clock() - t0))
+write(("(%d s)\n"):format(Par.jobs > 1 and os.difftime(os.time(), w0) or math.floor(os.clock() - t0 + 0.5)))
 os.exit(failed == 0 and 0 or 1)

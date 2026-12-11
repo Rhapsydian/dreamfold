@@ -1,5 +1,5 @@
 -- Headless balance sim (D63). Plays seeded fights with no client, under the bundled Lua 5.1:
---   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite|boss] [boss: starting HP]
+--   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite|boss] [boss: starting HP] [jobs=<n>]
 -- Run from the repository root. Fights come from real generated floors (room 2 of floors 1-3 in turn
 -- for seeds sim1..simN), entered from a doorway at full HP, exactly as State starts them.
 --
@@ -28,7 +28,8 @@ local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/Fro
   "Game/Turn.lua", "Game/Unraveling.lua", "Game/Boss.lua")
 local C = ns.Combat
 
-local Sim = { ns = ns }
+local Par = dofile("Tools/par.lua")
+local Sim = { ns = ns, Par = Par }
 
 -- Overrides existing Balance numbers from "path.to.key=number,..."; an unknown path is an error,
 -- so a typo can't pass as a sweep result.
@@ -457,16 +458,19 @@ function Sim.Report(results, label)
 end
 
 -- kind: nil for normal fights, "elite" or "boss"; hp: the hero's HP going in (boss only).
+-- Fight i of a batch (seed "sim" .. i).
+function Sim.PlayOne(i, botName, kind, hp)
+  local f
+  if kind == "boss" then f = Sim.BossFight("sim" .. i, hp)
+  elseif kind == "elite" then f = Sim.EliteFight("sim" .. i)
+  else f = Sim.Fight("sim" .. i, nil, (i - 1) % ns.Balance.run.floorsPerAct + 1) end
+  return Sim.Play(f, botName)
+end
+
+-- n fights, split across worker processes (Tools/par.lua) from the command line.
 function Sim.Batch(n, botName, kind, hp)
-  local results = {}
-  for i = 1, n do
-    local f
-    if kind == "boss" then f = Sim.BossFight("sim" .. i, hp)
-    elseif kind == "elite" then f = Sim.EliteFight("sim" .. i)
-    else f = Sim.Fight("sim" .. i, nil, (i - 1) % ns.Balance.run.floorsPerAct + 1) end
-    results[#results + 1] = Sim.Play(f, botName)
-  end
-  return results
+  return Par.Batch(n, function(i) return Sim.PlayOne(i, botName, kind, hp) end, "Tools/sim.lua",
+    { botName, kind or "", hp or "", Sim.slip, Sim.blind })
 end
 
 -- The tuning targets (D56, D62 as read in session 04, D83): rounds come from the Good bot;
@@ -488,6 +492,14 @@ end
 
 if mode == "lib" then return Sim end
 
+if arg and arg[1] == "__worker" then -- a worker's share of one batch (Par.Batch)
+  local k, jobs, n, botName, kind, hp, slip, blind = unpack(arg, 2)
+  Sim.slip, Sim.blind = tonumber(slip), blind
+  kind = kind ~= "" and kind or nil
+  Par.Worker(k, jobs, n, function(i) return Sim.PlayOne(i, botName, kind, tonumber(hp)) end)
+end
+Par.TakeArg(arg)
+
 local n = tonumber(arg and arg[1]) or 200
 local which = arg and arg[2] or "both"
 Sim.slip = tonumber(arg and arg[3]) or Sim.slip
@@ -495,7 +507,10 @@ local kind = arg and (arg[4] == "elite" or arg[4] == "boss") and arg[4] or nil
 local hp = tonumber(arg and arg[5])
 if kind == "elite" then Sim.band = { 6, 8 } end -- D116
 if kind == "boss" then Sim.band = { 8, 12 } end -- D56
-local t0 = os.clock()
+local t0, w0 = os.clock(), os.time()
+local function elapsed()
+  return Par.jobs > 1 and os.difftime(os.time(), w0) or math.floor(os.clock() - t0 + 0.5)
+end
 local basic, good
 local function wants(bot)
   if which == "all" then return true end
@@ -509,7 +524,7 @@ if wants("decent") then
 end
 if wants("good") then good = Sim.Report(Sim.Batch(n, "good", kind, hp), "Good") end
 if kind then -- elite and boss numbers are a report; the run targets (runsim) are the pass or fail
-  write(("(%.1f s)\n"):format(os.clock() - t0))
+  write(("(%d s)\n"):format(elapsed()))
   os.exit(0)
 end
 local failed = 0
@@ -518,5 +533,5 @@ for _, c in ipairs(Sim.Targets(basic, good)) do
   write(("  %s  %s\n"):format(c.pass and "PASS" or "FAIL", c.name))
   if not c.pass then failed = failed + 1 end
 end
-write(("(%.1f s)\n"):format(os.clock() - t0))
+write(("(%d s)\n"):format(elapsed()))
 os.exit(failed == 0 and 0 or 1)

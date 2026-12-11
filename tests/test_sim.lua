@@ -88,3 +88,32 @@ test("sweep overrides change a Balance number and refuse an unknown one", functi
   ok(not pcall(Sim.Set, "monsters.brut.hp=20"))
   ok(not pcall(Sim.Set, "monsters.brute.hpp=20"))
 end)
+
+-- Parallel batches (Tools/par.lua, session 12) ----------------------------------------
+
+test("par: results survive the trip through a worker's output", function()
+  local Par = dofile("Tools/par.lua")
+  local v = { won = true, rounds = 7, hp = 0.1 + 0.2, name = 'a "b"\n', list = { 3, 1, { x = false } } }
+  local back = loadstring("return " .. Par.Serialize(v))()
+  eq(back.won, true); eq(back.rounds, 7); eq(back.hp, 0.1 + 0.2, "exact doubles"); eq(back.name, v.name)
+  eq(back.list[3].x, false)
+end)
+
+test("par: the workers' shares cover every run once", function()
+  local Par = dofile("Tools/par.lua")
+  local seen = {}
+  for k = 1, 3 do for _, i in ipairs(Par.Indexes(k, 3, 10)) do seen[i] = (seen[i] or 0) + 1 end end
+  for i = 1, 10 do eq(seen[i], 1) end
+end)
+
+test("par: a batch split across 2 workers matches the serial one", function()
+  local Sim = loadfile("Tools/sim.lua")("lib")
+  local serial = Sim.Batch(2, "basic")
+  Sim.Par.jobs = 2
+  local okRun, split = pcall(Sim.Batch, 2, "basic")
+  Sim.Par.jobs = 1
+  ok(okRun, tostring(split))
+  for i = 1, 2 do
+    eq(split[i].won, serial[i].won); eq(split[i].rounds, serial[i].rounds); eq(split[i].hpLost, serial[i].hpLost)
+  end
+end)
