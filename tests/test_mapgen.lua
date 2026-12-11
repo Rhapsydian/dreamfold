@@ -118,6 +118,17 @@ local function checkFloor(seed)
     if ns.MapGen.walkable(f.tiles[i]) then ok(seen[i], "tile " .. i .. " reachable" .. where) end
   end
   eq(f.tiles[f.index(f.exit.x, f.exit.y)], T.EXIT, where)
+  -- The floor gate is a 2x2 block inside the exit room (session 14), and nothing else is EXIT.
+  local exits, xr = 0, f.rooms[4]
+  for i = 1, f.w * f.h do if f.tiles[i] == T.EXIT then exits = exits + 1 end end
+  eq(exits, 4, "four gate tiles" .. where)
+  for dy = 0, 1 do
+    for dx = 0, 1 do
+      local gx, gy = f.exit.x + dx, f.exit.y + dy
+      eq(f.tiles[f.index(gx, gy)], T.EXIT, "gate block" .. where)
+      ok(gx >= xr.x and gx < xr.x + xr.w and gy >= xr.y and gy < xr.y + xr.h, "gate in the exit room" .. where)
+    end
+  end
 
   -- Doorways sit on their own room's wall ring, never on a corner.
   local doorsPerRoom = {}

@@ -294,6 +294,16 @@ test("the exit stays locked until both path fights are cleared", function()
   eq(events[1].type, "floor")
 end)
 
+test("any of the gate's four tiles takes you on", function()
+  local game = ns.State.Load(ns.State.NewRun(77))
+  local ex = game.floor.exit
+  game.run.cleared[2], game.run.cleared[3] = true, true
+  -- From below the gate's bottom-right tile, step up onto it.
+  game.run.player.x, game.run.player.y = ex.x + 1, ex.y + 2
+  local _, events = game:Step(0, -1)
+  eq(events[1].type, "floor")
+end)
+
 -- Round-trips through a plain copy, like SavedVariables does.
 local function copy(t)
   if type(t) ~= "table" then return t end

@@ -269,7 +269,7 @@ test("an elite's Reverie offer shows as cards; a click takes it", function()
   ok(logHas(ns, "Dreamer's Mantle"))
 end)
 
-test("the rest site offers Temper for each worn piece; blue can't go higher", function()
+test("the rest site offers Temper for each worn piece; Rare can't go higher", function()
   local ns = boot()
   ns.Explore.StartRun("gearui")
   local game = ns.Explore.GetGame()
@@ -278,9 +278,65 @@ test("the rest site offers Temper for each worn piece; blue can't go higher", fu
   game.run.gear.armor.q = 3
   ns.Act.Update()
   eq(ns.Act.restPanel:IsShown(), true)
-  ok(DreamfoldRestTemper1:GetText():find("Dreamwood Staff", 1, true))
+  -- The slot, the next rarity by name in its color, and the gain (session 14).
+  local text = DreamfoldRestTemper1:GetText()
+  ok(text:find("Weapon to", 1, true), text)
+  ok(text:find("|cff1eff00Uncommon|r", 1, true), text)
+  ok(text:find("+1 dmg", 1, true), text)
   eq(DreamfoldRestTemper2:IsEnabled(), false)
+  ok(DreamfoldRestTemper2:GetText():find("|cff0070ddRare|r (max)", 1, true))
   DreamfoldRestTemper1:Click()
   eq(game.run.gear.weapon.q, 2); eq(game.run.stage, "bossDoor")
   ok(logHas(ns, "temper"))
+end)
+
+test("Temper's tooltip names the item and the stat change; armor also says it heals", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  local run = ns.Explore.GetGame().run
+  local _, can, lines = ns.Act.TemperInfo(run, "weapon")
+  eq(can, true)
+  ok(lines[1]:find("Dreamwood Staff", 1, true))
+  ok(lines[2]:find("Common|r to |cff1eff00Uncommon", 1, true), lines[2])
+  eq(lines[3], ns.L.restTemperDmgTip:format(0, 1))
+  local text, _, alines = ns.Act.TemperInfo(run, "armor")
+  ok(text:find("+6 HP", 1, true), text)
+  eq(alines[3], ns.L.restTemperHpTip:format(0, 6))
+  eq(alines[4], ns.L.restTemperHeal:format(6))
+  run.gear.weapon = nil
+  eq(ns.Act.TemperInfo(run, "weapon"), nil)
+end)
+
+test("the floor gate's tooltip says where it leads and whether it's open", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  local game = ns.Explore.GetGame()
+  ns.State.SkipTalents(game.run)
+  local ex = game.floor.exit
+  eq(ns.Gear.GateTip(game, ex.x + 1, ex.y + 1), nil, "unexplored")
+  for dy = 0, 1 do for dx = 0, 1 do game.run.explored[game:index(ex.x + dx, ex.y + dy)] = true end end
+  local t = ns.Gear.GateTip(game, ex.x + 1, ex.y + 1)
+  eq(t[1], ns.L.gateName); eq(t[2], ns.L.gateToFloor:format(2)); eq(t[3], ns.L.gateSealed)
+  eq(ns.Gear.GateTip(game, ex.x - 1, ex.y), nil, "beside the gate")
+  game.run.cleared[2], game.run.cleared[3] = true, true
+  game.run.floorIndex = ns.Balance.run.floorsPerAct
+  t = ns.Gear.GateTip(game, ex.x, ex.y)
+  eq(t[2], ns.L.gateToRest); eq(t[3], ns.L.gateOpen); eq(t.open, true)
+end)
+
+-- WoW's fonts have no arrow glyphs: one drew as a box on the Temper button (session 13).
+test("no shown string uses a glyph WoW's font lacks", function()
+  local ns = boot()
+  local bad = { "→", "←", "↑", "↓", "⇒" }
+  local function scan(t, path)
+    for k, v in pairs(t) do
+      if type(v) == "table" then scan(v, path .. "." .. tostring(k))
+      elseif type(v) == "string" then
+        for _, g in ipairs(bad) do
+          if v:find(g, 1, true) then error(("%s.%s has %s"):format(path, tostring(k), g)) end
+        end
+      end
+    end
+  end
+  scan(ns.L, "L")
 end)

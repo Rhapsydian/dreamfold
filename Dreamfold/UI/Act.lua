@@ -5,7 +5,7 @@
 --   FLOOR MAP block:  Floor 2/3 · Rations 2/3 (1 conjured)
 --   bar (exploring):                                  [Eat] [Camp] [Conjure]
 --   grid overlay at the rest site:   Rest site — [Rest +24 HP] [Forage +1 ration]
---                                                [Temper staff → green] [Temper robe → green]
+--                                   [Weapon to Uncommon: +1 dmg] [Armor to Uncommon: +6 HP]
 --   grid overlay at the boss door:   The boss door — [Enter]
 --   grid overlay after the boss:     The Heart of the Vault breaks — [End the run]
 
@@ -87,6 +87,31 @@ local function button(parent, name, text, w, h)
   return b
 end
 
+-- What tempering a worn piece would do (session 14): the button's text, and the tooltip's
+-- lines (the item, the quality step in rarity colors, the stat change). nil text = no piece.
+function Act.TemperInfo(run, slot)
+  local item = run and run.gear and run.gear[slot]
+  if not item then return nil end
+  local G, Q = ns.Gear, ns.Balance.economy.quality
+  local slotName = L.slotNames[slot] or slot
+  if item.q >= ns.Balance.economy.maxQuality then
+    return L.restTemperMax:format(slotName, G.QualityName(item.q)), false,
+      { G.ItemName(item), L.refusal.maxed }
+  end
+  local now, nxt = Q[item.q], Q[item.q + 1]
+  local gain, lines
+  lines = { G.ItemName(item), L.restTemperStep:format(G.QualityName(item.q), G.QualityName(item.q + 1)) }
+  if slot == "weapon" then
+    gain = L.restTemperDmg:format(nxt.damage - now.damage)
+    lines[3] = L.restTemperDmgTip:format(now.damage, nxt.damage)
+  else
+    gain = L.restTemperHp:format(nxt.hp - now.hp)
+    lines[3] = L.restTemperHpTip:format(now.hp, nxt.hp)
+    lines[4] = L.restTemperHeal:format(nxt.hp - now.hp)
+  end
+  return L.restTemper:format(slotName, G.QualityName(item.q + 1), gain), true, lines
+end
+
 -- A small panel in the middle of the grid, above the floor.
 local function panel(title, text)
   local p = CreateFrame("Frame", nil, UI.blocks.grid.overlay, "BackdropTemplate")
@@ -153,34 +178,34 @@ function Act.Build()
 
   -- The rest site (D40).
   Act.restPanel = panel(L.restTitle, L.restText)
-  Act.restPanel:SetSize(400, 150)
-  Act.rest = button(Act.restPanel, "DreamfoldRestRest", "", 180, 26)
+  Act.restPanel:SetSize(440, 150)
+  Act.rest = button(Act.restPanel, "DreamfoldRestRest", "", 205, 26)
   Act.rest:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 46)
   Act.rest:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "rest") end)
   Act.rest:SetScript("OnEnter", function(self)
     local g = game(); if g then tip(self, { L.restRestTip:format(ns.State.RestHeal(g.run)) }) end
   end)
-  Act.forage = button(Act.restPanel, "DreamfoldRestForage", "", 180, 26)
+  Act.forage = button(Act.restPanel, "DreamfoldRestForage", "", 205, 26)
   Act.forage:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 46)
   Act.forage:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "forage") end)
   Act.forage:SetScript("OnEnter", function(self) tip(self, { L.restForageTip }) end)
   -- Temper (session 13, D143): one button per worn piece.
   Act.temper = {}
   for i, slot in ipairs({ "weapon", "armor" }) do
-    local b = button(Act.restPanel, "DreamfoldRestTemper" .. i, "", 180, 26)
+    local b = button(Act.restPanel, "DreamfoldRestTemper" .. i, "", 205, 26)
     if i == 1 then b:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 14)
     else b:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 14) end
     b.slot = slot
     b:SetScript("OnClick", function(self) ns.Input.Safe(Act.Rest, "temper", self.slot) end)
     b:SetScript("OnEnter", function(self)
-      local g = game(); local item = g and g.run.gear and g.run.gear[self.slot]
-      if not item then return end
-      local name = L.itemNames[item.base] or item.base
-      if item.q < ns.Balance.economy.maxQuality then
-        tip(self, { L.restTemperTip:format(name, ns.Gear.QualityName(item.q), ns.Gear.QualityName(item.q + 1)) })
-      else
-        tip(self, { name, L.refusal.maxed })
+      local g = game()
+      local text, _, lines = Act.TemperInfo(g and g.run, self.slot)
+      if not text then return end
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      for n, line in ipairs(lines) do
+        if n <= 2 then GameTooltip:AddLine(line, 1, 1, 1, true) else GameTooltip:AddLine(line, 0.6, 0.8, 1, true) end
       end
+      GameTooltip:Show()
     end)
     Act.temper[i] = b
   end
@@ -264,17 +289,11 @@ function Act.Update()
     Act.rest:SetText(L.restRest:format(ns.State.RestHeal(run)))
     Act.forage:SetText(#run.rations >= cap and L.restForageFull or L.restForage)
     for _, b in ipairs(Act.temper) do
-      local item = run.gear and run.gear[b.slot]
-      b:SetShown(item ~= nil)
-      if item then
-        local name = L.itemNames[item.base] or item.base
-        if item.q < ns.Balance.economy.maxQuality then
-          b:SetText(L.restTemper:format(name, ns.Gear.QualityName(item.q + 1)))
-          enable(b, true)
-        else
-          b:SetText(L.restTemperMax:format(name))
-          enable(b, false)
-        end
+      local text, can = Act.TemperInfo(run, b.slot)
+      b:SetShown(text ~= nil)
+      if text then
+        b:SetText(text)
+        enable(b, can)
       end
     end
   end

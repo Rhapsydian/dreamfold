@@ -73,14 +73,33 @@ local function placeCell(c, col, row, size)
     t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y)
     t:SetSize(size, size)
   end
-  local inset = math.floor(size * 0.2)
-  c.icon:ClearAllPoints()
-  c.icon:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + inset, y - inset)
-  c.icon:SetSize(size - 2 * inset, size - 2 * inset)
+  c.px, c.py, c.size, c.iconPart = x, y, size, nil
+  GR.PlaceIcon(c, nil)
   local m = math.floor(size * 0.32)
   c.mark:ClearAllPoints()
   c.mark:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + m, y - m)
   c.mark:SetSize(size - 2 * m, size - 2 * m)
+end
+
+-- Puts a cell's icon in its usual inset square, or (part = { dx, dy }) on its quarter of one
+-- icon spread over a 2x2 block (the floor gate, session 14): dx, dy are 0 or 1 within the block.
+function GR.PlaceIcon(c, part)
+  local key = part and (part[1] * 2 + part[2]) or false
+  if c.iconPart == key then return end
+  c.iconPart = key
+  local x, y, size = c.px, c.py, c.size
+  local inset = math.floor(size * 0.2)
+  c.icon:ClearAllPoints()
+  if not part then
+    c.icon:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + inset, y - inset)
+    c.icon:SetSize(size - 2 * inset, size - 2 * inset)
+    c.icon:SetTexCoord(0, 1, 0, 1)
+    return
+  end
+  local dx, dy = part[1], part[2]
+  c.icon:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + (dx == 0 and inset or 0), y - (dy == 0 and inset or 0))
+  c.icon:SetSize(size - inset, size - inset)
+  c.icon:SetTexCoord(dx * 0.5, dx * 0.5 + 0.5, dy * 0.5, dy * 0.5 + 0.5)
 end
 
 local function hideCell(c)
@@ -380,9 +399,12 @@ local function drawCell(c, x, y)
   -- doors can show what's behind them (D37), off for now (GR.SIDE_DOOR_ICONS).
   local iconKey, grey
   local i = game:index(x, y)
-  if code == T.EXIT then
+  local ex = game.floor.exit
+  if code == T.EXIT and ex then -- the 2x2 gate: one icon across its four tiles
     iconKey, grey = "floor.exit", not game:ExitOpen()
+    GR.PlaceIcon(c, { x - ex.x, y - ex.y })
   else
+    GR.PlaceIcon(c, nil)
     local door = game.floor.doors[i]
     local room = door and game.floor.rooms[door.room]
     if GR.SIDE_DOOR_ICONS and room and room.kind == "side" then iconKey = "door." .. room.icon end

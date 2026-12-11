@@ -18,7 +18,7 @@
 --                 side rooms), corpses = { {x,y}... } (the same rooms: bone piles a
 --                 Necromancer raises from, used only if the room holds an elite fight),
 --                 path = bool }
---   entry = {x,y}, exit = {x,y}
+--   entry = {x,y}, exit = {x,y} (the top-left of the 2x2 floor gate)
 -- }
 -- The act boss has a floor of its own (MapGen.BossFloor): kinds "entry" and "boss", no exit.
 
@@ -382,8 +382,12 @@ function MapGen.Generate(seedOrRng, opts)
       end
       local e, x = floor.rooms[1], floor.rooms[4]
       floor.entry = { x = e.x + math.floor(e.w / 2), y = e.y + math.floor(e.h / 2) }
-      floor.exit = { x = x.x + math.floor(x.w / 2), y = x.y + math.floor(x.h / 2) }
-      floor.tiles[floor.index(floor.exit.x, floor.exit.y)] = T.EXIT
+      -- The floor gate is 2x2 in the middle of the exit room (session 14); floor.exit is its
+      -- top-left tile, and stepping on any of the four uses it.
+      floor.exit = { x = x.x + math.floor((x.w - 2) / 2), y = x.y + math.floor((x.h - 2) / 2) }
+      for dy = 0, 1 do
+        for dx = 0, 1 do floor.tiles[floor.index(floor.exit.x + dx, floor.exit.y + dy)] = T.EXIT end
+      end
       return floor
     end
   end

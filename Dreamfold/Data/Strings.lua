@@ -88,7 +88,7 @@ ns.L = {
     held     = "You already hold that Reverie.",
     noVendor = "Only at a vendor.",
     bagFull  = "Your bag is full.",
-    maxed    = "Already at the highest quality here (blue).",
+    maxed    = "Already at the highest quality here (Rare).",
     option   = "Not one of the choices.",
     choice   = "Not one of the choices.",
   },
@@ -337,8 +337,9 @@ ns.L = {
 
   -- The economy (session 13, UI/Gear.lua): gold, gear, the bag, Reveries, chests, vendors, Temper
   goldPrefix     = "Gold %d  ·  ",
-  quality        = { "white", "green", "blue" },
-  qualityColor   = { "ffffffff", "ff1eff00", "ff0070dd" },
+  -- WoW's rarity names and colors; Epic and Legendary arrive in M5.
+  quality        = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+  qualityColor   = { "ffffffff", "ff1eff00", "ff0070dd", "ffa335ee", "ffff8000" },
   slotNames      = { weapon = "Weapon", armor = "Armor" },
   itemNames      = { staff = "Dreamwood Staff", wand = "Rimecut Wand", dagger = "Moonsilver Dagger",
                      robe = "Initiate's Robe", vestments = "Silk Vestments", garb = "Wanderer's Garb" },
@@ -384,9 +385,21 @@ ns.L = {
   gearBagTip     = "Click: wear it.  Right-click: %s.",
   gearSellWord   = "sell for %dg",
   gearDropWord   = "throw it away",
-  restTemper     = "Temper %s  → %s",
-  restTemperMax  = "%s  (blue: max)",
-  restTemperTip  = "Raise your %s one quality step: %s → %s.",
+  -- The rest site's Temper buttons (session 14): WoW's font has no arrow glyph, so "to".
+  restTemper     = "%s to %s: %s",        -- Weapon to Uncommon: +1 dmg
+  restTemperDmg  = "+%d dmg",
+  restTemperHp   = "+%d HP",
+  restTemperMax  = "%s at %s (max)",
+  restTemperStep = "%s to %s",
+  restTemperDmgTip = "Damage on every hit: +%d to +%d",
+  restTemperHpTip  = "Max HP: +%d to +%d",
+  restTemperHeal = "You also heal %d now.",
+  -- The floor gate's tooltip (session 14).
+  gateName       = "Floor gate",
+  gateToFloor    = "Leads to floor %d.",
+  gateToRest     = "Leads to the rest site.",
+  gateSealed     = "Sealed: win both fights on this floor first.",
+  gateOpen       = "Open: step on it to go on.",
   logGold        = "+%d gold.",
   lootGold       = "%d gold",
   lootHint       = "Step on it to pick it up.",

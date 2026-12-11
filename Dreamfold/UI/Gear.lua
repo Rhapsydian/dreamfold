@@ -5,9 +5,9 @@
 --
 --   Gear pane (slides over the right column):   Found item (over the grid):
 --   ┌──────────── Gear ──────────┐               ┌──────── In the chest ────────┐
---   │ [ic] Dreamwood Staff        │               │ [ic] Rimecut Wand (blue)      │
---   │      green: +1 damage ...   │               │ +2 damage to every damaging   │
---   │ [ic] Initiate's Robe        │               │ Worn: Dreamwood Staff (green) │
+--   │ [ic] Dreamwood Staff        │               │ [ic] Rimecut Wand (Rare)      │
+--   │      Uncommon: +1 damage ...│               │ +2 damage to every damaging   │
+--   │ [ic] Initiate's Robe        │               │ Worn: Dreamwood Staff (Uncommon)│
 --   ├──────── Bag 2/6 ───────────┤               │ [Equip] [To bag 2/6] [Leave]  │
 --   │ [ic][ic][  ][  ][  ][  ]    │               └───────────────────────────────┘
 --   ├──────── Reveries ──────────┤
@@ -105,23 +105,51 @@ function Gear.StockAt(game, x, y)
   return game:ShelfEntry(f.roomAt[game:index(x, y)], x, y)
 end
 
+-- The floor gate's tooltip (session 14), when the explored tile at x, y is part of it: its
+-- name, where it leads, and whether it's open. nil elsewhere.
+function Gear.GateTip(game, x, y)
+  local f = game.floor
+  if x < 1 or y < 1 or x > f.w or y > f.h or not game:IsExplored(x, y) then return nil end
+  if game:tile(x, y) ~= ns.MapGen.T.EXIT then return nil end
+  local run = game.run
+  local open = game:ExitOpen()
+  return {
+    key = open and "gate:open" or "gate:sealed",
+    L.gateName,
+    run.floorIndex >= ns.Balance.run.floorsPerAct and L.gateToRest or L.gateToFloor:format(run.floorIndex + 1),
+    open and L.gateOpen or L.gateSealed,
+    open = open,
+  }
+end
+
 -- Hovering a find on the floor shows what it is (outside fights; polled while the mouse is
 -- over the grid).
 function Gear.PollLoot()
   local GR = ns.GridRenderer
   local vp, game = GR.viewport, ns.Explore.GetGame()
-  local loot, stock
+  local loot, stock, gate
   if vp and game and not game.run.fight and vp:IsMouseOver() then
     local x, y = GR.TileAtCursor()
     if x then
       loot = Gear.LootAt(game, x, y)
       stock = not loot and Gear.StockAt(game, x, y) or nil
+      gate = not (loot or stock) and Gear.GateTip(game, x, y) or nil
     end
   end
-  local hover = loot or stock
+  -- The gate's tip is rebuilt each poll, so it's compared by its key (open or sealed).
+  local hover = loot or stock or (gate and gate.key)
   if hover == Gear.hoverLoot then return end
   Gear.hoverLoot = hover
   if not hover then GameTooltip:Hide(); return end
+  if gate then
+    GameTooltip:SetOwner(vp, "ANCHOR_CURSOR")
+    GameTooltip:AddLine(gate[1], 1, 1, 1)
+    GameTooltip:AddLine(gate[2], 1, 0.82, 0, true)
+    if gate.open then GameTooltip:AddLine(gate[3], 0.3, 1, 0.3, true)
+    else GameTooltip:AddLine(gate[3], 1, 0.3, 0.3, true) end
+    GameTooltip:Show()
+    return
+  end
   if stock then -- a vendor's shelf
     local hint = L.shelfHint:format(stock.price)
     if stock.kind == "item" then tipItem(vp, stock.item, hint, "ANCHOR_CURSOR")
