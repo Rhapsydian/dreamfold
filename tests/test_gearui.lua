@@ -80,10 +80,15 @@ test("the bag: a click wears an item, a right-click away from a vendor throws it
   eq(#game.run.bag, 1)
 end)
 
-test("walking into a vendor opens it; Buy needs gold, then the find card asks where it goes", function()
+test("the vendor opens at the counter; Buy needs gold, then the find card asks where it goes", function()
   local ns = boot()
   local game, id = runWith(ns, "vendor")
   enter(ns, game, id)
+  eq(DreamfoldVendorPanel:IsShown(), false, "not on the threshold")
+  local x, y, dy = game:CounterFront(id)
+  game.run.player = { x = x, y = y - dy }
+  game:updateSight()
+  ns.Explore.Step(0, dy)
   eq(DreamfoldVendorPanel:IsShown(), true)
   ok(logHas(ns, ns.L.logVendor))
   eq(DreamfoldVendorBuy1:IsEnabled(), false, "no gold yet")
@@ -148,6 +153,46 @@ test("hovering a find on the floor shows what it is; leaving it hides the toolti
   ns.Gear.PollLoot()
   eq(ns.Gear.hoverLoot, nil)
   vp.IsMouseOver, GR.TileAtCursor, GameTooltip.AddLine = over, tile, add
+end)
+
+test("the goblin trader: drawn behind the counter, a tooltip, a click walks you up to trade", function()
+  local ns = boot()
+  local game, id = runWith(ns, "vendor")
+  enter(ns, game, id)
+  ns.GridRenderer.Refresh()
+  local k, goblin = game.floor.rooms[id].keeper, nil
+  for i = 1, ns.GridRenderer.unitsShown do
+    local u = ns.GridRenderer.units[i]
+    if u.npc == "goblin" then goblin = u end
+  end
+  ok(goblin, "the goblin is drawn once in sight")
+  eq(goblin.tileX, k.x); eq(goblin.tileY, k.y)
+  local lines, add = {}, GameTooltip.AddLine
+  GameTooltip.AddLine = function(self, text) lines[#lines + 1] = text end
+  goblin:GetScript("OnEnter")(goblin)
+  GameTooltip.AddLine = add
+  eq(lines[1], ns.L.goblinName)
+  -- A click on him walks up to the counter, and the trade opens there.
+  ns.GridRenderer.onClick(k.x, k.y, "LeftButton")
+  wow.tick(20)
+  eq(game:VendorRoom(), id)
+  eq(DreamfoldVendorPanel:IsShown(), true)
+  DreamfoldVendorClose:Click()
+  eq(DreamfoldVendorPanel:IsShown(), false)
+  -- At the counter already: a click reopens it.
+  ns.GridRenderer.onClick(k.x, k.y, "LeftButton")
+  eq(DreamfoldVendorPanel:IsShown(), true)
+end)
+
+test("/dreamfold goblin steps through the candidate portraits", function()
+  local ns = boot()
+  local list = ns.NpcData["npc.goblin"]
+  eq(ns.GridRenderer.GoblinDisplay(), list[1])
+  wow.slash("goblin")
+  eq(ns.GridRenderer.GoblinDisplay(), list[2])
+  wow.slash("goblin 1140")
+  eq(ns.GridRenderer.GoblinDisplay(), 1140)
+  ns.GridRenderer.goblinOverride = nil
 end)
 
 test("an elite's Reverie offer shows as cards; a click takes it", function()

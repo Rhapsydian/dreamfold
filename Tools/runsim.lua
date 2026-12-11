@@ -207,7 +207,9 @@ function Run.SideRooms(game, botName, res)
         res.chests = res.chests + 1
         Run.Settle(game)
       elseif r.icon == "vendor" then
-        Run.EnterRoom(game, id)
+        local x, y, dy = game:CounterFront(id) -- up to the counter
+        game.run.player = { x = x, y = y - dy }
+        game:Step(0, dy)
         res.vendors = res.vendors + 1
         Run.Shop(game, res)
       elseif Run.SIDE_HP[r.icon] then

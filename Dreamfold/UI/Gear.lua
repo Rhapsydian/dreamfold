@@ -81,6 +81,14 @@ local function tipReverie(owner, id, anchor)
 end
 Gear.TipReverie = tipReverie
 
+-- Hovering the goblin trader.
+ns.GridRenderer.onNpcEnter = function(owner, npc)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(L.goblinName, 1, 1, 0.35)
+  GameTooltip:AddLine(L.goblinTip, 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
 -- A chest room's find on an explored tile at x, y, or nil.
 function Gear.LootAt(game, x, y)
   local f = game.floor

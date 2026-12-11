@@ -239,12 +239,33 @@ local function sideRoom(self, roomId)
   return r and r.kind == "side" and r or nil
 end
 
--- The side room the hero stands in, if it's a vendor's.
+-- The vendor room whose counter the tile x, y (open floor) touches, 8 ways; or nil.
+function State:CounterRoom(x, y)
+  local T = ns.MapGen.T
+  if self:tile(x, y) ~= T.FLOOR then return nil end
+  local roomId = self.floor.roomAt[self:index(x, y)]
+  local r = sideRoom(self, roomId)
+  if not (r and r.icon == "vendor") then return nil end
+  for ny = y - 1, y + 1 do
+    for nx = x - 1, x + 1 do
+      if self:tile(nx, ny) == T.COUNTER then return roomId end
+    end
+  end
+end
+
+-- The open tile facing the goblin across the counter, and the step (dy) that reaches it from
+-- the door's side: x, y, dy.
+function State:CounterFront(roomId)
+  local r = self.floor.rooms[roomId]
+  local k = r.keeper
+  local f = k.y == r.y and 1 or -1
+  return k.x, k.y + 2 * f, -f
+end
+
+-- The vendor room you can trade in: you're standing at its counter (session 13 refinement).
 function State:VendorRoom()
   local p = self.run.player
-  local roomId = self.floor.roomAt[self:index(p.x, p.y)]
-  local r = sideRoom(self, roomId)
-  if r and r.icon == "vendor" and self:tile(p.x, p.y) == ns.MapGen.T.FLOOR then return roomId end
+  return self:CounterRoom(p.x, p.y)
 end
 
 local function rollItem(rng, weights)

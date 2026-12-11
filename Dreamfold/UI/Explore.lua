@@ -215,7 +215,23 @@ table.insert(UI.hideHooks, function() Explore.StopWalking() end)
 
 GR.onClick = function(x, y, button)
   if ns.Fight.Active() then ns.Fight.Click(x, y, button) return end
-  if button == "LeftButton" then Explore.WalkTo(x, y) end
+  if button ~= "LeftButton" then return end
+  local T = ns.MapGen.T
+  local code = game and game:tile(x, y)
+  if code == T.COUNTER or code == T.KEEPER then Explore.ToCounter(game.floor.roomAt[game:index(x, y)]) return end
+  Explore.WalkTo(x, y)
+end
+
+-- A click on a vendor's goblin or counter: walk up to the counter, or reopen the trade if
+-- you're already there.
+function Explore.ToCounter(roomId)
+  if not game or not roomId then return end
+  if game:VendorRoom() == roomId then
+    if ns.Gear then ns.Gear.vendorClosed = nil; ns.Gear.Update() end
+    return
+  end
+  local x, y = game:CounterFront(roomId)
+  Explore.WalkTo(x, y)
 end
 
 ns.Input.onMove = function(dx, dy)
@@ -260,6 +276,22 @@ ns.commands.boss = function(arg)
   run.explored, run.cleared, run.camped, run.player = {}, {}, false, nil
   attach(ns.State.Load(run))
   ns.Print(id and L.devBossPortrait:format(id) or L.devBoss)
+end
+
+-- Dev only (session 13): the goblin trader's portrait. No argument steps through the
+-- candidates (Data/Assets.lua ns.NpcData); a number tries any display. Until /reload.
+ns.commands.goblin = function(arg)
+  local list = ns.NpcData["npc.goblin"]
+  local id = tonumber(arg)
+  if not id then
+    local cur = GR.GoblinDisplay()
+    local i = 1
+    for j, v in ipairs(list) do if v == cur then i = j end end
+    id = list[i % #list + 1]
+  end
+  GR.goblinOverride = id
+  GR.Refresh()
+  ns.Print(L.devGoblin:format(id))
 end
 
 -- Provisional until the Gate exists (M4): drop the current run.

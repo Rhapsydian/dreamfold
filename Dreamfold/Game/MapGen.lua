@@ -9,6 +9,8 @@
 -- floor = {
 --   w, h, seed,
 --   tiles[i]  = T.VOID | T.WALL | T.FLOOR | T.CORRIDOR | T.DOOR | T.EXIT   (i = (y-1)*w + x)
+--               | T.COUNTER | T.KEEPER (a vendor room's counter and the goblin's tile: not
+--               walkable, see-through)
 --   roomAt[i] = room id for a room's interior AND its wall ring (D77 reveals both)
 --   doors[i]  = { room = id }   (the room whose wall the doorway is cut in)
 --   rooms[id] = { id, kind = "entry"|"fight"|"exit"|"side", x, y, w, h (interior),
@@ -25,7 +27,7 @@ local ADDON, ns = ...
 local MapGen = {}
 ns.MapGen = MapGen
 
-local T = { VOID = 0, WALL = 1, FLOOR = 2, CORRIDOR = 3, DOOR = 4, EXIT = 5 }
+local T = { VOID = 0, WALL = 1, FLOOR = 2, CORRIDOR = 3, DOOR = 4, EXIT = 5, COUNTER = 6, KEEPER = 7 }
 MapGen.T = T
 
 local function walkable(code)
@@ -43,6 +45,9 @@ MapGen.SIZES = {
   -- Fight and elite side rooms (session 13 refinement): roomier than chests and vendors, so
   -- a side fight has space to kite. Still well inside D67's 15x11.
   sideFight = { 7, 10, 5, 7 },
+  -- A vendor room has one shape (session 13 refinement): the goblin against the far wall in
+  -- a U of counter, with open floor between it and the door.
+  sideShop = { 7, 7, 5, 5 },
 }
 MapGen.SIDE_ICONS = { "fight", "elite", "chest", "shrine", "vendor", "event" } -- D37
 -- The icons M4 places (session 13, D140): shrines are M5 and events M6. The full list is still
@@ -110,7 +115,8 @@ end
 -- Tries to hang one side room above or below a host path room. Returns true if placed.
 local function placeSide(rng, rooms, corridors, doors, hostIndex, above, icon)
   local host = rooms[hostIndex]
-  local r = newRoom(rng, (icon == "fight" or icon == "elite") and "sideFight" or "side")
+  local size = (icon == "fight" or icon == "elite") and "sideFight" or icon == "vendor" and "sideShop" or "side"
+  local r = newRoom(rng, size)
   r.kind = "side"
   r.icon = icon
   local len = rng:int(2, 3) -- corridor tiles between the two walls
@@ -284,6 +290,28 @@ local function placeCorpses(rng, floor, r)
   for i = 1, math.min(n, #candidates) do r.corpses[i] = candidates[i] end
 end
 
+-- A vendor room's goblin and counter (session 13 refinement). The goblin stands mid-way along
+-- the wall facing the doorway; the counter wraps his sides and front:
+--   #..=G=..#
+--   #..===..#
+-- Sets r.keeper = {x,y} and r.counter = { {x,y}... }.
+function MapGen.BuildShop(floor, r, id)
+  local doorY
+  for i, d in pairs(floor.doors) do
+    if d.room == id then doorY = math.floor((i - 1) / floor.w) + 1 end
+  end
+  local back = (doorY and doorY < r.y) and (r.y + r.h - 1) or r.y -- the far row
+  local front = back == r.y and 1 or -1                          -- toward the door
+  local gx = r.x + math.floor(r.w / 2)
+  r.keeper = { x = gx, y = back }
+  floor.tiles[floor.index(gx, back)] = T.KEEPER
+  r.counter = {}
+  for _, c in ipairs({ { gx - 1, back }, { gx + 1, back }, { gx - 1, back + front }, { gx, back + front }, { gx + 1, back + front } }) do
+    floor.tiles[floor.index(c[1], c[2])] = T.COUNTER
+    r.counter[#r.counter + 1] = { x = c[1], y = c[2] }
+  end
+end
+
 ---------------------------------------------------------------------------
 
 -- Generates a floor from a seed (a number or string) or an existing RNG.
@@ -331,6 +359,9 @@ function MapGen.Generate(seedOrRng, opts)
           local c = awayFromDoors(floor, r, 1)
           r.lootAt = c[rng:int(1, #c)]
         end
+      end
+      for id, r in ipairs(floor.rooms) do
+        if r.kind == "side" and r.icon == "vendor" then MapGen.BuildShop(floor, r, id) end
       end
       local e, x = floor.rooms[1], floor.rooms[4]
       floor.entry = { x = e.x + math.floor(e.w / 2), y = e.y + math.floor(e.h / 2) }

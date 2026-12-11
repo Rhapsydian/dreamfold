@@ -92,11 +92,20 @@ ns.AssetData = {
   ["mark.flower"]         = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
   ["icon.ration"]         = { "Interface\\ICONS\\INV_Misc_Food_02", "@Fallback" },
   ["icon.bag"]            = { "Interface\\ICONS\\INV_Misc_Bag_01", "@Fallback" },
+  -- A vendor's counter (session 13 refinement): mine planks, Shadowfang's planks as the fallback
+  ["ground.vault.counter"] = { 127915, 127757, "@Solid" }, -- MM_MINEPLANKS_01, BM_SHDWFANG_WOODPLANKS_01
   ["loot.gold"]           = { "Interface\\ICONS\\INV_Misc_Coin_01", "@Fallback" },
 
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },
   ["fallback.solid"]      = { "@Solid" },
+}
+
+-- NPC portraits (session 13 refinement): goblin displays from the client's CreatureDisplayInfo
+-- (Character/Goblin models), NOT yet checked in the client, so check_assets leaves them out.
+-- The first is used; /dreamfold goblin cycles through them (or takes any ID) to compare.
+ns.NpcData = {
+  ["npc.goblin"] = { 7102, 7093, 6882, 7175, 7032, 7909, 1140 },
 }
 
 -- Creature display IDs for grid portraits (D1: SetPortraitTextureFromCreatureDisplayID).

@@ -32,6 +32,7 @@ local RING = {
   hostile = { 0.85, 0.2, 0.2 },
   friendly = { 0.3, 0.85, 0.3 },
   elite = { 1, 0.8, 0.2 },
+  neutral = { 1, 1, 0.35 }, -- the goblin trader (WoW's yellow for a neutral NPC)
 }
 GR.RING = RING
 
@@ -97,7 +98,11 @@ local function getUnit(n)
     u.ring:SetAllPoints()
     -- Hovering a unit shows its tooltip; clicks pass through to the tile it stands on.
     u:EnableMouse(true)
-    u:SetScript("OnEnter", function(self) if GR.onUnitEnter and self.unitId then GR.onUnitEnter(self, self.unitId) end end)
+    u:SetScript("OnEnter", function(self)
+      if self.npc then
+        if GR.onNpcEnter then GR.onNpcEnter(self, self.npc) end
+      elseif GR.onUnitEnter and self.unitId then GR.onUnitEnter(self, self.unitId) end
+    end)
     u:SetScript("OnLeave", function(self)
       GameTooltip:Hide()
       if GR.onUnitLeave then GR.onUnitLeave(self, self.unitId) end
@@ -338,6 +343,8 @@ local GROUND_KEY = {
   [T.CORRIDOR] = "ground.vault.path",
   [T.DOOR] = "ground.vault.path",
   [T.WALL] = "ground.vault.wall",
+  [T.COUNTER] = "ground.vault.counter", -- a vendor's counter (session 13 refinement)
+  [T.KEEPER] = "ground.vault.floor",
 }
 
 local function drawCell(c, x, y)
@@ -423,6 +430,7 @@ local function drawUnit(n, x, y, ring, setPortrait, info, span)
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
   u:SetAlpha((info and info.alpha or 1) * (info and info.alphaOver or 1))
   u.tileX, u.tileY = x, y
+  u.npc = nil
   GR.DrawUnitExtras(u, size, info, width)
   u:Show()
 end
@@ -485,8 +493,26 @@ function GR.Refresh()
       }, nil, span)
     end
   end
+  -- The goblin trader behind each vendor's counter, once in sight.
+  for _, r in ipairs(game.floor.rooms) do
+    local k = r.keeper
+    if k and game:IsVisible(k.x, k.y) then
+      n = n + 1
+      local id = GR.GoblinDisplay()
+      drawUnit(n, k.x, k.y, RING.neutral, {
+        key = "npc" .. id,
+        fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
+      }, nil)
+      units[n].npc = "goblin"
+    end
+  end
   for i = n + 1, #units do units[i]:Hide() end
   GR.unitsShown = n
+end
+
+-- The goblin trader's portrait: the first candidate, or the one /dreamfold goblin picked.
+function GR.GoblinDisplay()
+  return GR.goblinOverride or ns.NpcData["npc.goblin"][1]
 end
 
 -- Shows a game (or nothing, with nil). The pane's "quiet" text shows only without one.

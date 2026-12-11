@@ -18,7 +18,7 @@ FOV.RADIUS = 4
 local function opaque(floor, x, y)
   if x < 1 or y < 1 or x > floor.w or y > floor.h then return true end
   local code = floor.tiles[floor.index(x, y)]
-  return not ns.MapGen.walkable(code)
+  return code == ns.MapGen.T.WALL or code == ns.MapGen.T.VOID
 end
 
 -- True if the straight line between the two tile centers is clear. The line is sampled

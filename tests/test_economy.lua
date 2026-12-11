@@ -274,9 +274,43 @@ end)
 
 -- Vendors --------------------------------------------------------------------------
 
-test("a vendor rolls its stock once: a weapon, an armor, a Reverie and rations", function()
+-- Steps up to the vendor's counter from one tile back.
+local function toCounter(game, id)
+  local x, y, dy = game:CounterFront(id)
+  game.run.player = { x = x, y = y - dy }
+  local _, ev = game:Step(0, dy)
+  return ev
+end
+
+test("a vendor room: the goblin behind a U of counter on the far wall, open floor to the door", function()
+  local game, id = gameWith("vendor")
+  local r, T = game.floor.rooms[id], ns.MapGen.T
+  eq(r.w, 7); eq(r.h, 5)
+  eq(game:tile(r.keeper.x, r.keeper.y), T.KEEPER)
+  eq(#r.counter, 5)
+  for _, c in ipairs(r.counter) do eq(game:tile(c.x, c.y), T.COUNTER) end
+  eq(game:IsWalkable(r.keeper.x, r.keeper.y), false)
+  local x, y = game:CounterFront(id)
+  eq(game:tile(x, y), T.FLOOR)
+  -- The counter doesn't block sight: the goblin is seen from the doorway.
+  enterRoom(game, id)
+  ok(game:IsVisible(r.keeper.x, r.keeper.y))
+end)
+
+test("walking into a vendor room opens nothing; stepping up to the counter opens the trade once", function()
   local game, id = gameWith("vendor")
   local ev = enterRoom(game, id)
+  eq(has(ev, "vendor"), nil); eq(game:VendorRoom(), nil)
+  ev = toCounter(game, id)
+  ok(has(ev, "vendor")); eq(game:VendorRoom(), id)
+  -- Along the counter: still trading, no new event.
+  local _, ev2 = game:Step(1, 0)
+  eq(has(ev2, "vendor"), nil); eq(game:VendorRoom(), id)
+end)
+
+test("a vendor rolls its stock once: a weapon, an armor, a Reverie and rations", function()
+  local game, id = gameWith("vendor")
+  local ev = toCounter(game, id)
   ok(has(ev, "vendor")); eq(game:VendorRoom(), id)
   local stock = game:Shop(id)
   eq(#stock, 4)
@@ -288,7 +322,7 @@ end)
 
 test("buying needs the gold; an item waits as a find, a ration goes in the pack", function()
   local game, id = gameWith("vendor")
-  enterRoom(game, id)
+  toCounter(game, id)
   local no, why = game:Buy(1)
   eq(no, false); eq(why, "gold")
   game.run.gold = 200
@@ -311,6 +345,8 @@ test("selling at a vendor returns a third of the price; only at a vendor", funct
   local no, why = game:Sell(1)
   eq(no, false); eq(why, "noVendor")
   enterRoom(game, id)
+  eq(select(2, game:Sell(1)), "noVendor", "in the room but not at the counter")
+  toCounter(game, id)
   ok(game:Sell(1))
   eq(game.run.gold, math.floor(B.economy.quality[2].price / 3)); eq(#game.run.bag, 0)
 end)

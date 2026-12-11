@@ -151,13 +151,13 @@ function State:Step(dx, dy)
   if self:DueTier() then return false, {} end -- a talent to pick first
   if self.run.pending or self.run.offer then return false, {} end -- an item or Reverie to settle first
   local p = self.run.player
-  -- The room you were inside (a doorway doesn't count), so walking in can open a vendor.
-  local fromRoom = self:tile(p.x, p.y) == T.FLOOR and self.floor.roomAt[self:index(p.x, p.y)] or nil
+  -- At a vendor's counter before the step, so stepping up to it opens the trade once.
+  local wasAtCounter = self.VendorRoom and self:VendorRoom() ~= nil
   local function passable(x, y) return self:IsWalkable(x, y) end
   if not ns.Pathfinding.CanStep(passable, p.x, p.y, dx, dy) then return false, {} end
   p.x, p.y = p.x + dx, p.y + dy
   self:updateSight()
-  return true, self:onEnter(fromRoom)
+  return true, self:onEnter(wasAtCounter)
 end
 
 -- Steps to an adjacent tile (used by the UI while walking a path).
@@ -166,7 +166,7 @@ function State:StepTo(x, y)
   return self:Step(x - p.x, y - p.y)
 end
 
-function State:onEnter(fromRoom)
+function State:onEnter(wasAtCounter)
   local events = {}
   local p = self.run.player
   local i = self:index(p.x, p.y)
@@ -186,12 +186,12 @@ function State:onEnter(fromRoom)
   end
 
   -- Chests and vendors (session 13, D140): a chest room's find lies on its floor and is picked
-  -- up by stepping on it; a vendor's panel opens each time you walk in.
+  -- up by stepping on it; a vendor's trade opens when you step up to the counter.
   if room and room.kind == "side" and code == T.FLOOR and self.TakeLoot then
     if room.icon == "chest" then
       local at = room.lootAt
       if at and at.x == p.x and at.y == p.y and not self.run.cleared[roomId] then self:TakeLoot(roomId, events) end
-    elseif room.icon == "vendor" and fromRoom ~= roomId then
+    elseif room.icon == "vendor" and not wasAtCounter and self:VendorRoom() == roomId then
       self:Shop(roomId)
       events[#events + 1] = { type = "vendor", room = roomId }
     end
