@@ -186,6 +186,7 @@ local function refresh()
   if ns.FightPanels then ns.FightPanels.Update() end -- YOU's HP (max HP may change)
   if ns.Act then ns.Act.Update() end
   Gear.Update()
+  ns.GridRenderer.Refresh() -- the board shows the economy too: a bought item leaves its shelf
 end
 
 -- Sends State:<name>(...) and logs it; a refusal logs its reason.

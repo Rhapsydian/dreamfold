@@ -232,6 +232,23 @@ test("the shelves show the stock with tooltips; /dreamfold planks swaps the coun
   eq(GR.GROUND_KEY[T.COUNTER], "ground.vault.counter.alt")
   wow.slash("planks")
   eq(GR.GROUND_KEY[T.COUNTER], "ground.vault.counter")
+
+  -- Buying takes the item off its shelf at once, and the counter has no grid lines.
+  local x, y, dy = game:CounterFront(id)
+  game.run.player = { x = x, y = y - dy }
+  game:updateSight()
+  ns.Explore.Step(0, dy)
+  GR.Follow(true)
+  local function cellAt(cx, cy) return GR.cells[(cy - GR.camY) * GR.cols + (cx - GR.camX) + 1] end
+  eq(cellAt(s.x, s.y).icon:IsShown(), true)
+  game.run.gold = 100
+  ns.Gear.Update()
+  DreamfoldVendorBuy1:Click()
+  ok(game:Shop(id)[1].sold)
+  eq(cellAt(s.x, s.y).icon:IsShown(), false, "gone from the shelf without a step")
+  local c = r.counter[1]
+  eq(cellAt(c.x, c.y).grid:IsShown(), false)
+  eq(cellAt(x, y).grid:IsShown(), true)
 end)
 
 test("an elite's Reverie offer shows as cards; a click takes it", function()
