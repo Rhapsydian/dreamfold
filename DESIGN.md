@@ -471,7 +471,10 @@ Tools/                -- in the repository root, dev only, not shipped
   make_fallbacks.lua  -- writes the bundled Fallback, Solid, Grip and Ring TGAs
   dump_floor.lua      -- prints generated floors as ASCII for a list of seeds (M2)
   sim.lua             -- headless balance sim: seeded fights and runs, no client (D63)
+  runsim.lua          -- the full-run sim: act 1 with between-fight policies and talent builds
+  par.lua             -- splits a sim batch across worker processes; identical reports
   lua/, listfile/     -- Lua 5.1 interpreter and downloaded data (not committed)
+  luajit/             -- LuaJIT, built from source with MSVC: the sims 3-4x faster (not committed)
 ```
 
 ### 11.2 Key principles

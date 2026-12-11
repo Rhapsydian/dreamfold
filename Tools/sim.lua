@@ -1,5 +1,7 @@
 -- Headless balance sim (D63). Plays seeded fights with no client, under the bundled Lua 5.1:
 --   Tools\lua\lua5.1.exe Tools\sim.lua [fights=200] [bot=both|basic|blind|decent|good|all] [slip=0.5] [elite|boss] [boss: starting HP] [jobs=<n>]
+-- Faster: Tools\luajit\luajit.exe in place of lua5.1.exe (3-4x, the same reports; built from
+-- source, not committed). Batches split across worker processes (Tools/par.lua).
 -- Run from the repository root. Fights come from real generated floors (room 2 of floors 1-3 in turn
 -- for seeds sim1..simN), entered from a doorway at full HP, exactly as State starts them.
 --

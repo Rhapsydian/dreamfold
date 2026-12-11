@@ -394,3 +394,13 @@ test("a save from before talents gets its due picks; picks survive a reload", fu
   local again = State.Load(saved)
   eq(again.run.talents[1], "arcticreach"); eq(again:DueTier(), nil)
 end)
+
+test("Cone of Cold can't be aimed where it would strike nothing", function()
+
+  local f = C.New({ kind = "normal", seed = "aimwall", arena = { x = 1, y = 1, w = 6, h = 6 },
+    heroes = { { spec = "frost", x = 1, y = 3, hp = 60, maxHp = 60, talents = { "coneofcold" } } },
+    enemies = { { kind = "brute", x = 4, y = 3 } } })
+  eq(#C.AreaTiles(f, C.Hero(f), "coneofcold", { x = 0, y = 3 }), 0, "out of the room")
+  eq(select(2, C.CanUse(f, nil, "coneofcold", { x = 0, y = 3 })), "target")
+  ok(C.CanUse(f, nil, "coneofcold", { x = 2, y = 3 }), "into the room is fine")
+end)

@@ -1,5 +1,7 @@
 -- Full-run sim (D63, M4 session 08): plays act 1's required path with the fight sim's bots.
 --   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>] [build=random|none|shards+cone|...] [jobs=<n>]
+-- Faster: Tools\luajit\luajit.exe in place of lua5.1.exe (3-4x, the same reports; built from
+-- source, not committed). Batches split across worker processes (Tools/par.lua).
 -- Run from the repository root. Each run is a real State: 3 floors x 2 path fights, entered
 -- from a doorway, played through State:FightCommand so HP carries over for real, with the
 -- bot's between-fight policy, then the rest site and the boss door (open-questions §6).

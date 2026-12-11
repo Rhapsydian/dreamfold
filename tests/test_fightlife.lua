@@ -14,7 +14,7 @@ local function atDoor(seed, hp)
   local game = State.Load(run)
   game.realFights = true
   local f = game.floor
-  for i, d in pairs(f.doors) do
+  for _, i in ipairs(wow.sortedKeys(f.doors)) do local d = f.doors[i]
     if d.room == 2 then
       local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
       local r = f.rooms[2]

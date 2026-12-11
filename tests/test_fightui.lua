@@ -45,7 +45,7 @@ local function intoFight(ns, seed)
   ns.Explore.StartRun(seed or "fightui")
   local game = ns.Explore.GetGame()
   local f = game.floor
-  for i, d in pairs(f.doors) do
+  for _, i in ipairs(wow.sortedKeys(f.doors)) do local d = f.doors[i]
     if d.room == 2 then
       local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
       local r = f.rooms[2]
@@ -248,7 +248,13 @@ test("Frost Nova: key 3 shows its area, key 3 again casts it", function()
   local ring = ns.Combat.AreaTiles(fight, h, "frostnova") -- the hero stands in a corner here
   ok(#ring > 0 and #ring < 8, "walls cut the ring")
   for _, t in ipairs(ring) do eq(cellFor(ns.GridRenderer, t.x, t.y).markKind, "area") end
-  ok(cellFor(ns.GridRenderer, h.x + 1, h.y + 1).markKind ~= "area", "not on the wall")
+  local inRing = {}
+  for _, t in ipairs(ring) do inRing[t.y * 1000 + t.x] = true end
+  for _, d in ipairs(ns.Pathfinding.DIRS) do -- tiles the walls cut off show no area mark
+    local x, y = h.x + d[1], h.y + d[2]
+    local c = cellFor(ns.GridRenderer, x, y)
+    if c and not inRing[y * 1000 + x] then ok(c.markKind ~= "area", "not on the wall") end
+  end
   press("3")
   eq(h.action, true)
   local frozen = 0
@@ -424,7 +430,16 @@ end)
 test("hovering an enemy shows its threat zone; Alt dims everything else", function()
   local ns = boot()
   local game, fight = intoFight(ns)
-  local e = ns.Combat.Living(fight, "enemy")[1]
+  local e -- one in Frostbolt's reach, so the default click has a preview
+  for _, u in ipairs(ns.Combat.Living(fight, "enemy")) do
+    if not e and ns.Combat.CanUse(fight, nil, "frostbolt", u.id) then e = u end
+  end
+  if not e then -- none in reach from this doorway: bring the first one in
+    e = ns.Combat.Living(fight, "enemy")[1]
+    local h = ns.Combat.Hero(fight)
+    e.x, e.y = ns.Unraveling.NearestFree(fight, h.x, h.y)
+    ns.AI.Refresh(fight, {}); ns.GridRenderer.Refresh()
+  end
   ns.FightHover.Set(e.x, e.y, false)
   eq(ns.FightHover.state.mode, "enemy")
   local zone = 0
@@ -723,7 +738,7 @@ test("entering a fight glides the camera over to the room, no snap", function()
   ns.Explore.StartRun("fightui")
   local game = ns.Explore.GetGame()
   local f = game.floor
-  for i, d in pairs(f.doors) do
+  for _, i in ipairs(wow.sortedKeys(f.doors)) do local d = f.doors[i]
     if d.room == 2 then
       local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
       local r = f.rooms[2]
@@ -754,7 +769,7 @@ local function intoRoom(ns, seed, roomId)
   ns.Explore.StartRun(seed)
   local game = ns.Explore.GetGame()
   local f = game.floor
-  for i, d in pairs(f.doors) do
+  for _, i in ipairs(wow.sortedKeys(f.doors)) do local d = f.doors[i]
     if d.room == roomId then
       local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
       local r = f.rooms[roomId]

@@ -683,6 +683,8 @@ function Combat.CanUse(fight, uid, id, target)
   local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
   if ab.target == "dir" then
     if not aimOf(u, target) then return false, "target" end
+    -- An aim into a wall or out of the room strikes nothing: not an aim (session 12).
+    if #Combat.AreaTiles(fight, u, id, target) == 0 then return false, "target" end
   elseif ab.target == "enemy" then
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end

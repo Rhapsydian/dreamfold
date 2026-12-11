@@ -196,6 +196,15 @@ function M.slash(msg)
 end
 
 -- Loads the add-on the way the client does: each TOC file gets (addonName, ns).
+-- A table's keys in sorted order: loops that pick "the first" of something (a doorway) then
+-- pick the same one under Lua 5.1 and LuaJIT, whose pairs() orders differ.
+function M.sortedKeys(t)
+  local keys = {}
+  for k in pairs(t) do keys[#keys + 1] = k end
+  table.sort(keys)
+  return keys
+end
+
 function M.tocFiles(tocPath)
   local files = {}
   for line in io.lines(tocPath) do
