@@ -17,7 +17,7 @@ local UI = ns.UI
 local Talents = {}
 ns.TalentsUI = Talents -- ns.Talents is the talent data (Data/Specs)
 
-local CARD_W, CARD_H, GAP = 150, 150, 10
+local CARD_W, CARD_H, GAP = 150, 170, 10
 
 local function game() return ns.Explore.GetGame() end
 

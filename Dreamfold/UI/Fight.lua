@@ -72,6 +72,9 @@ function Fight.Report(fight, events)
         elseif e.chime and e.absorbed then UI.Log(L.logChimeYouShield:format(e.amount, e.absorbed))
         elseif e.chime then UI.Log(L.logChimeYou:format(e.amount))
         end
+      elseif e.splash then
+        local tb = ns.Balance.talents[e.splash] or {}
+        UI.Log(L.logSplash:format(L.talentNames[e.splash] or e.splash, name(e.unit), e.amount, tb.chill or 0))
       elseif e.shatter then
         UI.Log(L.logShatter:format(name(e.unit), e.amount))
       else
@@ -365,6 +368,12 @@ function Fight.Beats(fight, events, before, own)
         beat(Fight.BEAT_HIT, true) -- the shape in frost; its hits land on the same beat
         add({ kind = "flash", tiles = tiles, color = "frost" })
       end
+    elseif t == "splash" and sim[e.unit] and sim[e.from] then -- a shard flies on to the neighbour
+      beat(Fight.BEAT_CAST)
+      add({ kind = "missile", icon = "talent." .. e.talent, from = middle(fight.units[e.from], sim[e.from]),
+            to = middle(fight.units[e.unit], sim[e.unit]) })
+      beat(Fight.BEAT_HIT, true) -- its damage lands on this beat
+      add({ kind = "flash", tiles = footprint(fight.units[e.unit], sim[e.unit]), color = "frost" })
     elseif t == "blink" and sim[e.unit] then
       beat(Fight.BEAT_CAST)
       add({ kind = "alpha", unit = e.unit, a = 0.15 })

@@ -515,6 +515,7 @@ GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be 
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack", raise = "intent.raise", raiseBlocked = "intent.raise",
                  corpse = "mark.corpse" }
+GR.WASH.splash = { 0.45, 0.8, 1, 0.35 }   -- the enemy a hovered Frostbolt's Ice Shards would hit
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
 -- The act 1 boss (session 11)
@@ -527,7 +528,7 @@ GR.MARK_ICON.vanish, GR.MARK_ICON.guest, GR.MARK_ICON.chime = "intent.vanish", "
 -- An Echo's copied area spell (session 12): the shape at the spot it walks to. The copied
 -- ability's icon sits on the shape's middle line (none for a shape without an aim).
 GR.WASH.echoArea   = { 0.85, 0.2, 0.55, 0.34 }
-local PRIORITY = { "flash", "target", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "vanish", "guest",
+local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "vanish", "guest",
                    "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "threat", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
@@ -566,7 +567,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -598,6 +599,14 @@ function GR.FightMarks(fight)
     elseif ns.Abilities[picked].delivery == "area" and not ns.Combat.SHAPES[ns.Abilities[picked].shape].aimed then
       for _, t in ipairs(ns.Combat.AreaTiles(fight, hero, picked)) do m.area[key(t.x, t.y)] = true end
     end
+  end
+  -- A hovered bolt with a splash talent (Ice Shards): the enemy the splash would hit.
+  local hs = ns.FightHover and ns.FightHover.state
+  local hcmd = hs and hs.cmd
+  if hero and hcmd and hcmd.op == "use" and type(hcmd.target) == "number" then
+    local tid = ns.Combat.SplashTalent(hero, hcmd.ability)
+    local s = tid and ns.Combat.SplashTarget(fight, fight.units[hcmd.target])
+    if s then markSquare(m.splash, s.x, s.y, s.size); m.splashIcon = "talent." .. tid end
   end
   if fight.phase == "player" and hero and not hero.dead and hero.moveLeft > 0 then
     for _, t in ipairs(ns.AI.Reachable(fight, hero, hero.moveLeft)) do
@@ -664,6 +673,7 @@ function GR.DrawFightCell(c, x, y)
       c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show()
       local icon = GR.MARK_ICON[kind]
       if kind == "target" or kind == "area" then icon = "ability." .. ns.Fight.targeting end
+      if kind == "splash" then icon = m.splashIcon end
       if kind == "echoArea" then
         icon = m.echoAreaIcon[k] and type(m.echoArea[k]) == "string" and ("ability." .. m.echoArea[k]) or nil
       end

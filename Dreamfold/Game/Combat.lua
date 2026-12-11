@@ -703,6 +703,14 @@ local handlers = {}
 
 local deliveries = {}
 
+-- The splash talent unit u has on ability id (Ice Shards on Frostbolt), or nil.
+function Combat.SplashTalent(u, id)
+  for _, tid in ipairs(u and u.talents or {}) do
+    local tal = ns.Talents and ns.Talents[tid]
+    if tal and tal.splash and tal.modifies and tal.modifies[id] then return tid end
+  end
+end
+
 -- One enemy, then any splash riders from talents (Ice Shards). A splash target is chosen
 -- before the bolt lands, so a kill doesn't change who it splashes.
 deliveries.bolt = function(fight, u, id, bal, target, events)
@@ -720,7 +728,11 @@ deliveries.bolt = function(fight, u, id, bal, target, events)
     if not s.unit.dead then
       local ts = B().talents[s.talent]
       events[#events + 1] = { type = "splash", unit = s.unit.id, from = t.id, talent = s.talent }
+      local at = #events
       Combat.Damage(fight, s.unit, math.floor((bal.damage or 0) * ts.share + 0.5), events, { source = u.id })
+      for i = at + 1, #events do -- tag its hit, so the log can name the talent
+        if events[i].type == "damage" and events[i].unit == s.unit.id then events[i].splash = s.talent break end
+      end
       if ts.chill then Combat.AddChill(fight, s.unit, ts.chill, events) end
     end
   end

@@ -178,4 +178,30 @@ test("hovering a Frostbolt target with Ice Shards previews the splash on its nei
   ns.FightHover.Set(a.x, a.y, false)
   local pb = ns.FightHover.UnitPreview(b.id)
   ok(pb and pb.damage, "the splashed enemy shows its damage")
+  local m = ns.GridRenderer.marks
+  eq(count(m.splash), 1, "the splash target is marked"); eq(m.splashIcon, "talent.iceshards")
+  ok(not m.splash[ns.Combat.Key(a.x, a.y)], "not the bolt's own target")
+  -- Cast it: the log names the shard, and playback flies one to the neighbour.
+  local missiles = {}
+  ns.Fight.Click(a.x, a.y, "LeftButton")
+  for _ = 1, 200 do
+    if ns.GridRenderer.missile then missiles[ns.GridRenderer.missile.icon] = true end
+    if not ns.Fight.IsPlaying() then break end
+    wow.tick()
+  end
+  ok(missiles["talent.iceshards"], "a shard flies in playback")
+  ok(logHas(ns, "a shard strikes"), "the log names it")
+  eq(b.chill, 1, "the neighbour is Chilled")
+end)
+
+test("no neighbour, no splash mark", function()
+  local ns = boot()
+  local game, fight = intoFight(ns, { [1] = "iceshards" })
+  local C, h = ns.Combat, ns.Combat.Hero(fight)
+  local list = C.Living(fight, "enemy")
+  for i = 2, #list do list[i].dead = true end
+  local a = list[1]
+  ns.AI.Refresh(fight, {}); ns.GridRenderer.Refresh()
+  ns.FightHover.Set(a.x, a.y, false)
+  eq(count(ns.GridRenderer.marks.splash), 0)
 end)
