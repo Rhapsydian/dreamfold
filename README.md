@@ -10,7 +10,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 - **Done:** M0 and M0b (asset probes), the design pass and review, M1 (skeleton), M2 (grid and exploring) and **M3 (combat core)**. A run generates a seeded Vault of Echoes floor; fight rooms are real turn-based fights with full intent, outcome previews, threat zones, animated playback, the Unraveling, death and HP carry-over. Bolts track their target and cast-time spells cost Move (D85, D86). The Vault now uses Karazhan's indoor textures (D87).
 - **M4 (the one-act slice) is under way:** act 1's required path is playable (3 floors; rations, Conjure and Camp; the rest site; the boss door). It has all six shared enemy types at rank I and the first elite, the Bone Choir Necromancer, in side rooms and as floor 3's gatekeeper. Fights are built on a budget of Actions to kill (D111), and the full-run sim passes every target (D108, D112).
 - **The act 1 boss, Echo of Moroes,** ends the act: a 2×2 boss in three phases (Vanish, dinner guests, midnight chimes), tuned so a Decent player beats him about 75% of the time (D117–D127).
-- **Next:** Frost's talents (tiers T1–T2 and the pick screen), then the rest of M4.
+- **Frost's talents T1–T2** are picked in the run (T1 after floor 1; T2 at the rest site in the slice): Ice Shards or Arctic Reach, then Cone of Cold or Ice Barrier. Abilities are now data, so the Echo copies any spell, telegraphing area ones (D128–D135).
+- **Next:** play-check the talents in the client, then the rest of M4.
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation
@@ -50,11 +51,12 @@ In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the la
 
 ## Dev tools
 
-Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed):
+Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). For the sims, `Tools\luajit\luajit.exe` (built from source, not committed) is 3–4× faster with the same reports.
 
 - `Tools\lua\lua5.1.exe tests\run.lua [filter]` runs the offline tests (a stubbed WoW API loads the whole add-on).
 - `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|blind|decent|good|both|all] [slip] [elite|boss] [hp]` runs the headless balance sim: seeded fights, a report and pass/fail tuning targets. Add `elite` (after a slip, normally `0.5`) for the Necromancer, or `boss` for Moroes, with an optional starting HP.
-- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>]` plays whole act-1 runs, boss included, and checks the run-level targets (D108, D112, D121). All bots at 100 runs take about 15 minutes; run one process per bot to go faster.
+- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>] [slip] [blind] [build=...]` plays whole act-1 runs, boss included, and checks the run-level targets (D108, D112, D121). Talents are picked at random per run by default; `build=shards+cone` (or any pair) pins one build and `build=none` plays talentless.
+- Both sims split each batch across worker processes at below-normal priority (cores less 4; `jobs=<n>` to choose, `jobs=1` for one process). A 200-run batch takes about 2 minutes on Lua 5.1.
 - Set `DREAMFOLD_SET` (such as `monsters.brute.hp=24,freezeAt=3` or `monsters.moroes.phaseAt.2=0.75`) to try balance numbers in either sim without editing files.
 - `Tools\lua\lua5.1.exe Tools\check_assets.lua` checks every `Dreamfold/Data/Assets.lua` candidate against the verified inventory.
 - `Tools\lua\lua5.1.exe Tools\dump_floor.lua <seed> [<seed>...]` prints generated floors as ASCII.
