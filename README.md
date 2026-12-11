@@ -48,7 +48,7 @@ New-Item -ItemType Junction -Path "C:\Program Files (x86)\World of Warcraft\_for
 
 New media files (TGAs) need a full client restart; code changes only need `/reload`.
 
-In game: `/dreamfold` opens or closes the game; `/dreamfold mirror` flips the layout; `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1, `shop1` a vendor, a chest and a side fight); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold goblin [display ID]` and `/dreamfold planks` compare the trader's portrait and the counter's wood; `/dreamfold assets` lists registry candidates that weren't found.
+In game: `/dreamfold` opens or closes the game; `/dreamfold summary` reopens the last finished run's summary (with a line to copy into a bug report); `/dreamfold mirror` flips the layout; `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1, `shop1` a vendor, a chest and a side fight); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold goblin [display ID]` and `/dreamfold planks` compare the trader's portrait and the counter's wood; `/dreamfold assets` lists registry candidates that weren't found.
 
 ## Dev tools
 

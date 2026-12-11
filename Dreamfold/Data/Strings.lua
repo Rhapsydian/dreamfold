@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
+  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -114,9 +114,26 @@ ns.L = {
   bossDoorTitle  = "The boss door",
   bossDoorText   = "Something waits beyond it.",
   bossDoorEnter  = "Enter",
-  actWonTitle    = "The Heart of the Vault breaks",
-  actWonText     = "Act 1 cleared in %d rounds, with HP %d/%d.",
-  actWonEnd      = "End the run",
+  -- The end-of-run summary (session 14, UI/Summary.lua): a placeholder for the waking screens.
+  summaryTitleWon  = "The Heart of the Vault breaks",
+  summaryTitleFell = "You fell",
+  summaryPlaceholder = "You wake. (A placeholder until the Gate is built.)",
+  summaryHead      = "%s  ·  seed %s  ·  Dreamfold %s",
+  summaryWon       = "Act 1 cleared in %d rounds, with HP %d/%d.",
+  summaryFellPath  = "Fell on floor %d, fight %d, round %d.",
+  summaryFellSide  = "Fell on floor %d, in %s, round %d.",
+  summaryFellBoss  = "Fell to the Echo of Moroes in phase %d, round %d.",
+  summaryElite     = "an elite's room",
+  summarySideFight = "a side fight",
+  summaryTalents   = "Talents: %s",
+  summaryGear      = "Gear: %s",
+  summaryItem      = "%s (%s)",
+  summaryReveries  = "Reveries: %s",
+  summaryPurse     = "Gold %d  ·  Rations %d/%d",
+  summaryNone      = "none",
+  summaryCopyHint  = "Click the box, then Ctrl+C to copy it for a bug report.",
+  summaryClose     = "Close",
+  summaryNoneYet   = "No finished run to show yet.",
   logActEnded    = "You wake, and the Vault is quiet.",
   shieldSuffix   = "  +%d",
   shieldTip      = "Warm Glow: a %d HP shield soaks damage before your health. It ends with the fight.",

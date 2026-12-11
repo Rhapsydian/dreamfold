@@ -1,0 +1,207 @@
+-- The end-of-run summary (session 14, F&F 1): a placeholder for the waking death and victory
+-- screens, which wait for the Gate (D148). It shows how the run went and a one-line copy box
+-- testers paste into a bug report. The last summary is kept in DreamfoldDB, so
+-- `/dreamfold summary` reopens it after a /reload.
+--
+--   ┌──────────────────────────── You fell ─────────────────────────────┐
+--   │        The dream lets you go. (Placeholder until the Gate.)        │
+--   │  Frost Mage · seed 1765432109 · Dreamfold 0.1.0-dev                │
+--   │  Fell on floor 2, fight 2, round 4                                 │
+--   │  Talents / Gear / Reveries / Gold and rations                      │
+--   │  [ Dreamfold 0.1.0-dev | frost | seed ... | fell F2 fight2 R4 ...] │
+--   │       Click the box, then Ctrl+C to copy it for a bug report.      │
+--   │                [ Enter the fold ]      [ Close ]                   │
+--   └────────────────────────────────────────────────────────────────────┘
+
+local ADDON, ns = ...
+local L = ns.L
+local UI = ns.UI
+
+local Summary = {}
+ns.Summary = Summary
+
+local function version()
+  local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local v = get and get(ADDON or "Dreamfold", "Version")
+  return type(v) == "string" and v or "dev"
+end
+
+local function list(t, sep)
+  return #t > 0 and table.concat(t, sep or ", ") or L.summaryNone
+end
+
+-- Where the run ended: shown and copied forms.
+local function ending(run, outcome)
+  if outcome == "won" then
+    return L.summaryWon:format(run.bossRounds or 0, run.hp or 0, ns.State.MaxHp(run)),
+      ("won R%d hp%d/%d"):format(run.bossRounds or 0, run.hp or 0, ns.State.MaxHp(run))
+  end
+  local e = run.endedAt or {}
+  local floor, round = e.floor or run.floorIndex or 1, e.round or 0
+  if e.where == "boss" then
+    return L.summaryFellBoss:format(e.phase or 1, round), ("fell boss P%d R%d"):format(e.phase or 1, round)
+  elseif e.where == "side" then
+    local what = e.kind == "elite" and L.summaryElite or L.summarySideFight
+    return L.summaryFellSide:format(floor, what, round),
+      ("fell F%d %s R%d"):format(floor, e.kind == "elite" and "elite" or "side", round)
+  end
+  return L.summaryFellPath:format(floor, e.path or 1, round), ("fell F%d fight%d R%d"):format(floor, e.path or 1, round)
+end
+
+-- The summary of a finished run: { outcome, title, lines (shown), copy (one plain line) }.
+function Summary.Build(run, outcome)
+  local G = ns.Gear
+  local spec = run.spec or "frost"
+  local shownEnd, copyEnd = ending(run, outcome)
+  local talents, talentIds = {}, {}
+  for tier = 1, 6 do
+    local id = run.talents and run.talents[tier]
+    if id then
+      talents[#talents + 1] = L.talentNames[id] or id
+      talentIds[#talentIds + 1] = id
+    end
+  end
+  local gear, gearIds = {}, {}
+  for _, slot in ipairs(ns.Items.slots) do
+    local item = run.gear and run.gear[slot]
+    if item then
+      gear[#gear + 1] = L.summaryItem:format(G.ItemName(item), G.QualityName(item.q))
+      gearIds[#gearIds + 1] = item.base .. ":" .. item.q
+    end
+  end
+  local revs, revIds = {}, {}
+  for _, id in ipairs(run.reveries or {}) do
+    revs[#revs + 1] = G.ReverieName(id)
+    revIds[#revIds + 1] = id
+  end
+  local cap = ns.Balance.run.ration.cap
+  local rations = #(run.rations or {})
+  local lines = {
+    L.summaryHead:format(L.specNames[spec] or spec, tostring(run.seed), version()),
+    shownEnd,
+    L.summaryTalents:format(list(talents)),
+    L.summaryGear:format(list(gear)),
+    L.summaryReveries:format(list(revs)),
+    L.summaryPurse:format(run.gold or 0, rations, cap),
+  }
+  local copy = table.concat({
+    "Dreamfold " .. version(), spec, "seed " .. tostring(run.seed), copyEnd,
+    "talents " .. (#talentIds > 0 and table.concat(talentIds, ",") or "-"),
+    "gear " .. (#gearIds > 0 and table.concat(gearIds, ",") or "-"),
+    "reveries " .. (#revIds > 0 and table.concat(revIds, ",") or "-"),
+    ("gold %d"):format(run.gold or 0), ("rations %d/%d"):format(rations, cap),
+  }, " | ")
+  return {
+    outcome = outcome,
+    title = outcome == "won" and L.summaryTitleWon or L.summaryTitleFell,
+    lines = lines,
+    copy = copy,
+  }
+end
+
+---------------------------------------------------------------------------
+-- The panel
+---------------------------------------------------------------------------
+
+local function button(parent, name, text)
+  local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+  b:SetSize(150, 26)
+  b:SetText(text)
+  return b
+end
+
+function Summary.Build_UI()
+  if Summary.panel or not UI.blocks then return end
+  local p = CreateFrame("Frame", "DreamfoldSummary", UI.blocks.grid.overlay, "BackdropTemplate")
+  p:SetSize(540, 300)
+  p:SetPoint("CENTER", 0, 10)
+  if p.SetFrameLevel and UI.blocks.grid.overlay.GetFrameLevel then
+    p:SetFrameLevel(UI.blocks.grid.overlay:GetFrameLevel() + 20) -- above the Enter button
+  end
+  if p.SetBackdrop then
+    p:SetBackdrop({
+      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
+      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    p:SetBackdropColor(0.05, 0.05, 0.09, 0.97)
+    p:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+  end
+  p:EnableMouse(true)
+  p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  p.title:SetPoint("TOP", 0, -12)
+  p.sub = p:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  p.sub:SetPoint("TOP", p.title, "BOTTOM", 0, -4)
+  p.sub:SetText(L.summaryPlaceholder)
+  p.body = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  p.body:SetPoint("TOPLEFT", 24, -58)
+  p.body:SetWidth(492)
+  p.body:SetJustifyH("LEFT")
+  if p.body.SetSpacing then p.body:SetSpacing(3) end
+
+  local box = CreateFrame("EditBox", "DreamfoldSummaryCopy", p, "InputBoxTemplate")
+  box:SetSize(480, 22)
+  box:SetPoint("BOTTOM", 0, 66)
+  box:SetAutoFocus(false)
+  if box.SetFontObject then box:SetFontObject("GameFontHighlightSmall") end
+  box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  box:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+  box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  -- Read-only: any typing puts the line back.
+  box:SetScript("OnTextChanged", function(self, user)
+    if user and Summary.shown then self:SetText(Summary.shown.copy); self:HighlightText() end
+  end)
+  p.copy = box
+  p.hint = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.hint:SetPoint("TOP", box, "BOTTOM", 0, -4)
+  p.hint:SetText(L.summaryCopyHint)
+
+  p.enter = button(p, "DreamfoldSummaryEnter", L.enterFold)
+  p.enter:SetPoint("BOTTOMRIGHT", p, "BOTTOM", -8, 14)
+  p.enter:SetScript("OnClick", function() ns.Input.Safe(Summary.Dismiss, true) end)
+  p.close = button(p, "DreamfoldSummaryClose", L.summaryClose)
+  p.close:SetPoint("BOTTOMLEFT", p, "BOTTOM", 8, 14)
+  p.close:SetScript("OnClick", function() ns.Input.Safe(Summary.Dismiss, false) end)
+  p:Hide()
+  Summary.panel = p
+end
+
+-- Shows a summary (and remembers it as the last one, across /reload).
+function Summary.Show(data, save)
+  Summary.Build_UI()
+  if not Summary.panel or not data then return end
+  if save and ns.db then ns.db.lastSummary = data end
+  Summary.shown = data
+  local p = Summary.panel
+  p.title:SetText(data.title)
+  p.body:SetText(table.concat(data.lines, "\n"))
+  p.copy:SetText(data.copy)
+  if p.copy.SetCursorPosition then p.copy:SetCursorPosition(0) end
+  p:Show()
+  if ns.Explore.UpdateEnterButton then ns.Explore.UpdateEnterButton() end
+end
+
+function Summary.IsShown()
+  return Summary.panel ~= nil and Summary.panel:IsShown() == true
+end
+
+-- Closes the summary. A won run still on the board ends here; Enter starts a new run.
+function Summary.Dismiss(enter)
+  if Summary.panel then
+    Summary.panel.copy:ClearFocus()
+    Summary.panel:Hide()
+  end
+  Summary.shown = nil
+  local g = ns.Explore.GetGame()
+  if g and g.run.stage == "won" then ns.Explore.EndWonRun() end
+  if enter then ns.Explore.StartRun() end
+  if ns.Explore.UpdateEnterButton then ns.Explore.UpdateEnterButton() end
+end
+
+-- /dreamfold summary: the last finished run's summary again.
+ns.commands.summary = function()
+  local data = ns.db and ns.db.lastSummary
+  if type(data) ~= "table" or type(data.lines) ~= "table" then ns.Print(L.summaryNoneYet) return end
+  if not UI.frame or not UI.frame:IsShown() then UI.Show() end
+  Summary.Show(data, false)
+end

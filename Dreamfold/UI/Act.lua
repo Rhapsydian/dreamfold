@@ -8,7 +8,7 @@
 --                                      [Rest]                  [Forage]
 --                                      [Temper Dreamwood Staff] [Temper Initiate's Robe]
 --   grid overlay at the boss door:   The boss door — [Enter]
---   grid overlay after the boss:     The Heart of the Vault breaks — [End the run]
+--   after the boss: the run's summary (UI/Summary.lua)
 
 local ADDON, ns = ...
 local L = ns.L
@@ -236,10 +236,6 @@ function Act.Build()
   Act.enterBoss = button(Act.doorPanel, "DreamfoldBossDoorEnter", L.bossDoorEnter, 160, 26)
   Act.enterBoss:SetPoint("BOTTOM", 0, 14)
   Act.enterBoss:SetScript("OnClick", function() ns.Input.Safe(ns.Explore.EnterBoss) end)
-  Act.wonPanel = panel(L.actWonTitle, "")
-  Act.endRun = button(Act.wonPanel, "DreamfoldActWonEnd", L.actWonEnd, 160, 26)
-  Act.endRun:SetPoint("BOTTOM", 0, 14)
-  Act.endRun:SetScript("OnClick", function() ns.Input.Safe(ns.Explore.EndWonRun) end)
 
   Act.built = true
   Act.Update()
@@ -302,9 +298,9 @@ function Act.Update()
   if run and (run.pending or run.offer) then stage = "economy" end -- a find or a Reverie pick first
   Act.restPanel:SetShown(stage == "rest")
   Act.doorPanel:SetShown(stage == "bossDoor")
-  Act.wonPanel:SetShown(stage == "won")
-  if stage == "won" then
-    Act.wonPanel.text:SetText(L.actWonText:format(run.bossRounds or 0, run.hp, ns.State.MaxHp(run)))
+  -- The act is won: the run's summary stands in for the victory screen (session 14).
+  if stage == "won" and ns.Summary and not ns.Summary.IsShown() then
+    ns.Summary.Show(ns.Summary.Build(run, "won"), true)
   end
   if stage == "rest" then
     local cards = Act.RestCards(run)

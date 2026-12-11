@@ -643,6 +643,16 @@ function State:EndFight(events)
     end
   else
     run.dead = true
+    -- Where the run ended, for the summary (session 14): the floor, the fight and its round.
+    local room = self.floor.rooms[fight.room]
+    local boss
+    for _, u in ipairs(fight.units) do if u.side == "enemy" and ns.Boss and ns.Boss.Is(u) then boss = u end end
+    run.endedAt = {
+      floor = run.floorIndex, round = fight.round, kind = fight.kind,
+      where = fight.kind == "boss" and "boss" or (room and room.kind == "side") and "side" or "path",
+      path = fight.room - 1, -- path fights are rooms 2 and 3: fight 1 and 2
+      phase = boss and (boss.phase or 1) or nil,
+    }
     events[#events + 1] = { type = "runLost" }
   end
 end

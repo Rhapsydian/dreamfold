@@ -37,8 +37,10 @@ function Explore.UpdateLocation()
 end
 
 local function updateEnterButton()
-  if Explore.enterButton then Explore.enterButton:SetShown(game == nil) end
+  local summary = ns.Summary and ns.Summary.IsShown()
+  if Explore.enterButton then Explore.enterButton:SetShown(game == nil and not summary) end
 end
+Explore.UpdateEnterButton = function() updateEnterButton() end
 
 ---------------------------------------------------------------------------
 -- Events from the game -> log lines (and whether to stop walking)
@@ -156,12 +158,14 @@ local function resume()
   end
 end
 
--- The hero died: the run is over (the waking screen comes in M4).
+-- The hero died: the run is over. Its summary stands in for the waking screen (session 14).
 function Explore.RunLost()
   Explore.StopWalking()
+  local data = game and ns.Summary and ns.Summary.Build(game.run, "fell")
   ns.runDB.run = nil
   attach(nil)
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridFell) end
+  if data then ns.Summary.Show(data, true) end
 end
 
 -- Through the boss door (Act.lua's Enter button), into the antechamber.
