@@ -1,0 +1,473 @@
+-- The economy's UI (session 13, D136-D143): the gear pane (B), the found-item card, the vendor
+-- and the log lines for gold, finds and Reveries. The commands live in Game/Economy.lua; this
+-- file only shows them and sends them. The Reverie pick reuses the talent cards (UI/Talents.lua),
+-- and Temper is a rest-site button (UI/Act.lua).
+--
+--   Gear pane (slides over the right column):   Found item (over the grid):
+--   ┌──────────── Gear ──────────┐               ┌──────── In the chest ────────┐
+--   │ [ic] Dreamwood Staff        │               │ [ic] Rimecut Wand (blue)      │
+--   │      green: +1 damage ...   │               │ +2 damage to every damaging   │
+--   │ [ic] Initiate's Robe        │               │ Worn: Dreamwood Staff (green) │
+--   ├──────── Bag 2/6 ───────────┤               │ [Equip] [To bag 2/6] [Leave]  │
+--   │ [ic][ic][  ][  ][  ][  ]    │               └───────────────────────────────┘
+--   ├──────── Reveries ──────────┤
+--   │ [ic][ic]                    │   Vendor (top of the grid): 4 rows of
+--   │ Gold 42            [Close]  │   [ic] name  effect  [30g], a sell hint, [Close]
+--   └────────────────────────────┘
+
+local ADDON, ns = ...
+local L = ns.L
+local UI = ns.UI
+
+local Gear = {}
+ns.Gear = Gear
+
+local function game() return ns.Explore.GetGame() end
+local function E() return ns.Balance.economy end
+
+---------------------------------------------------------------------------
+-- Text
+---------------------------------------------------------------------------
+
+function Gear.QualityName(q)
+  return ("|c%s%s|r"):format(L.qualityColor[q] or "ffffffff", L.quality[q] or "?")
+end
+
+function Gear.ItemName(item)
+  return ("|c%s%s|r"):format(L.qualityColor[item.q] or "ffffffff", L.itemNames[item.base] or item.base)
+end
+
+function Gear.ItemEffect(item)
+  local q = E().quality[item.q]
+  if ns.Economy.Slot(item) == "weapon" then return L.itemWeapon:format(q.damage) end
+  return L.itemArmor:format(q.hp)
+end
+
+function Gear.ReverieName(id) return L.reverieNames[id] or id end
+
+function Gear.ReverieDesc(id)
+  local n, d = ns.Balance.reveries[id] or {}, L.reverieDesc[id] or ""
+  if id == "mantle" then return d:format(n.hp)
+  elseif id == "purse" then return d:format(math.floor(n.gold * 100 + 0.5))
+  elseif id == "appetite" then return d:format(math.floor(n.heal * 100 + 0.5))
+  elseif id == "frayed" then return d:format(n.hp)
+  elseif id == "opening" then return d:format(n.damage)
+  elseif id == "bloom" then return d:format(n.heal)
+  end
+  return d
+end
+
+function Gear.ReverieRarity(id)
+  local r = ns.Reveries[id] and ns.Reveries[id].rarity
+  return L.rarityNames[r] or r or ""
+end
+
+local function tipItem(owner, item, extra)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(Gear.ItemName(item))
+  GameTooltip:AddLine(("%s  ·  %s"):format(L.slotNames[ns.Economy.Slot(item)], Gear.QualityName(item.q)), 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(Gear.ItemEffect(item), 1, 1, 1, true)
+  if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
+  GameTooltip:Show()
+end
+Gear.TipItem = tipItem
+
+local function tipReverie(owner, id)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(Gear.ReverieName(id))
+  GameTooltip:AddLine(Gear.ReverieRarity(id), 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(Gear.ReverieDesc(id), 1, 1, 1, true)
+  GameTooltip:Show()
+end
+Gear.TipReverie = tipReverie
+
+-- One economy event -> a log line. Returns true if it was one of ours.
+function Gear.LogOne(e)
+  local t = e.type
+  if t == "gold" then UI.Log(L.logGold:format(e.amount))
+  elseif t == "chest" then
+    if e.contents == "gold" then UI.Log(L.logChestGold)
+    elseif e.contents == "item" then UI.Log(L.logChestItem:format(Gear.ItemName(e.item)))
+    else UI.Log(L.logChestReverie) end
+  elseif t == "reverie" then UI.Log(L.logReverie:format(Gear.ReverieName(e.id)))
+  elseif t == "reverieOffer" then UI.Log(L.logReverieOffer)
+  elseif t == "vendor" then UI.Log(L.logVendor)
+  elseif t == "bought" then UI.Log(L.logBought:format(e.price))
+  elseif t == "sold" then UI.Log(L.logSold:format(Gear.ItemName(e.item), e.price))
+  elseif t == "equipped" then UI.Log(L.logEquipped:format(Gear.ItemName(e.item)))
+  elseif t == "bagged" then UI.Log(L.logBagged:format(Gear.ItemName(e.item)))
+  elseif t == "leftItem" then UI.Log(L.logLeft:format(Gear.ItemName(e.item)))
+  elseif t == "discarded" then UI.Log(L.logDiscarded:format(Gear.ItemName(e.item)))
+  elseif t == "tempered" then UI.Log(L.logTempered:format(L.itemNames[e.item.base] or e.item.base, Gear.QualityName(e.item.q)))
+  elseif t == "flower" then UI.Log(L.logFlower)
+  elseif t == "flowerPicked" then UI.Log(L.logFlowerPicked)
+  else return false end
+  return true
+end
+
+-- Logs a list; returns true if any was a chest, vendor or offer (stop walking to look).
+function Gear.LogEvents(events)
+  local stop = false
+  for _, e in ipairs(events or {}) do
+    if Gear.LogOne(e) and (e.type == "chest" or e.type == "vendor" or e.type == "reverieOffer") then stop = true end
+  end
+  return stop
+end
+
+---------------------------------------------------------------------------
+-- Commands
+---------------------------------------------------------------------------
+
+local function refresh()
+  if ns.FightPanels then ns.FightPanels.Update() end -- YOU's HP (max HP may change)
+  if ns.Act then ns.Act.Update() end
+  Gear.Update()
+end
+
+-- Sends State:<name>(...) and logs it; a refusal logs its reason.
+function Gear.Do(name, ...)
+  local g = game()
+  if not g then return false end
+  local okDo, result = g[name](g, ...)
+  if not okDo then
+    UI.Log(L.refusal[result] or tostring(result))
+  else
+    Gear.LogEvents(result)
+  end
+  refresh()
+  return okDo
+end
+
+function Gear.PickReverie(id) return Gear.Do("PickReverie", id) end
+
+function Gear.Toggle()
+  Gear.open = not Gear.open
+  Gear.Update()
+end
+
+---------------------------------------------------------------------------
+-- Building
+---------------------------------------------------------------------------
+
+local function backdrop(f, edge)
+  if not f.SetBackdrop then return end
+  f:SetBackdrop({
+    bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
+    tile = true, tileSize = 16, edgeSize = edge or 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+  })
+  f:SetBackdropColor(0.05, 0.05, 0.09, 0.96)
+  f:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+end
+
+local function button(parent, name, text, w, h)
+  local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+  b:SetSize(w, h)
+  b:SetText(text)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
+-- An icon slot: a button with a texture; hover shows its tooltip (set by the updater).
+local function slot(parent, name, size)
+  local s = CreateFrame("Button", name, parent)
+  s:SetSize(size, size)
+  s.icon = s:CreateTexture(nil, "ARTWORK")
+  s.icon:SetAllPoints()
+  s.border = s:CreateTexture(nil, "BACKGROUND")
+  s.border:SetPoint("TOPLEFT", -1, 1); s.border:SetPoint("BOTTOMRIGHT", 1, -1)
+  s.border:SetColorTexture(0.25, 0.25, 0.3, 1)
+  s:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  s:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return s
+end
+
+local function text(parent, font)
+  local f = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+  f:SetJustifyH("LEFT")
+  return f
+end
+
+local function buildPane()
+  local col = UI.blocks.column
+  local p = CreateFrame("Frame", "DreamfoldGearPane", col, "BackdropTemplate")
+  p:SetAllPoints(col)
+  p:SetFrameLevel(col:GetFrameLevel() + 30)
+  p:EnableMouse(true)
+  backdrop(p)
+  p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  p.title:SetPoint("TOP", 0, -10)
+  p.title:SetText(L.gearTitle)
+
+  -- Worn gear: two rows.
+  p.worn = {}
+  for i, s in ipairs(ns.Items.slots) do
+    local row = slot(p, "DreamfoldGearWorn" .. i, 32)
+    row:SetPoint("TOPLEFT", 12, -36 - (i - 1) * 42)
+    row.name = text(p, "GameFontNormalSmall")
+    row.name:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, -2)
+    row.effect = text(p)
+    row.effect:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+    row.effect:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    row.slot = s
+    row:SetScript("OnEnter", function(self)
+      local g = game(); local item = g and g.run.gear[self.slot]
+      if item then tipItem(self, item) end
+    end)
+    p.worn[i] = row
+  end
+
+  -- The bag: 6 slots in a row.
+  p.bagLabel = text(p, "GameFontNormal")
+  p.bagLabel:SetPoint("TOPLEFT", 12, -126)
+  p.bag = {}
+  for i = 1, E().bag do
+    local b = slot(p, "DreamfoldGearBag" .. i, 28)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 33, -146)
+    b.index = i
+    b:SetScript("OnEnter", function(self)
+      local g = game(); local item = g and g.run.bag[self.index]
+      if not item then return end
+      local right = g:VendorRoom() and L.gearSellWord:format(ns.Economy.SellPrice(item)) or L.gearDropWord
+      tipItem(self, item, L.gearBagTip:format(right))
+    end)
+    b:SetScript("OnClick", function(self, mouse)
+      local g = game(); if not g or not g.run.bag[self.index] then return end
+      if mouse == "RightButton" then
+        ns.Input.Safe(Gear.Do, g:VendorRoom() and "Sell" or "Discard", self.index)
+      else
+        ns.Input.Safe(Gear.Do, "Equip", self.index)
+      end
+      GameTooltip:Hide()
+    end)
+    p.bag[i] = b
+  end
+
+  -- Reveries: a wrapping row of icons.
+  p.revLabel = text(p, "GameFontNormal")
+  p.revLabel:SetPoint("TOPLEFT", 12, -186)
+  p.revLabel:SetText(L.gearReveries)
+  p.none = text(p, "GameFontDisableSmall")
+  p.none:SetPoint("TOPLEFT", 12, -206)
+  p.none:SetText(L.gearNoReveries)
+  p.revs = {}
+  for i = 1, #ns.Reveries.order do
+    local r = slot(p, "DreamfoldGearReverie" .. i, 28)
+    r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -206 - math.floor((i - 1) / 6) * 33)
+    r:SetScript("OnEnter", function(self) if type(self.id) == "string" then tipReverie(self, self.id) end end)
+    p.revs[i] = r
+  end
+
+  p.gold = text(p, "GameFontNormal")
+  p.gold:SetPoint("BOTTOMLEFT", 12, 14)
+  p.close = button(p, "DreamfoldGearClose", L.gearClose, 70, 22)
+  p.close:SetPoint("BOTTOMRIGHT", -10, 10)
+  p.close:SetScript("OnClick", function() Gear.open = false; Gear.Update() end)
+  p:Hide()
+  return p
+end
+
+local function buildFind()
+  local p = CreateFrame("Frame", "DreamfoldFindPanel", UI.blocks.grid.overlay, "BackdropTemplate")
+  p:SetSize(380, 140)
+  p:SetPoint("CENTER", 0, 10)
+  p:EnableMouse(true)
+  backdrop(p)
+  p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  p.title:SetPoint("TOP", 0, -10)
+  p.item = slot(p, "DreamfoldFindIcon", 36)
+  p.item:SetPoint("TOPLEFT", 16, -36)
+  p.item:SetScript("OnEnter", function(self)
+    local g = game(); local pend = g and g.run.pending
+    if pend then tipItem(self, pend.item) end
+  end)
+  p.name = text(p, "GameFontNormal")
+  p.name:SetPoint("TOPLEFT", p.item, "TOPRIGHT", 10, -1)
+  p.effect = text(p)
+  p.effect:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3)
+  p.worn = text(p, "GameFontDisableSmall")
+  p.worn:SetPoint("TOPLEFT", p.effect, "BOTTOMLEFT", 0, -3)
+  p.equip = button(p, "DreamfoldFindEquip", L.findEquip, 100, 24)
+  p.equip:SetPoint("BOTTOMLEFT", 14, 12)
+  p.equip:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "equip") end)
+  p.equip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L.findEquipTip, 1, 1, 1, true); GameTooltip:Show()
+  end)
+  p.bag = button(p, "DreamfoldFindBag", "", 130, 24)
+  p.bag:SetPoint("BOTTOM", 0, 12)
+  p.bag:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "bag") end)
+  p.leave = button(p, "DreamfoldFindLeave", L.findLeave, 100, 24)
+  p.leave:SetPoint("BOTTOMRIGHT", -14, 12)
+  p.leave:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "leave") end)
+  p:Hide()
+  return p
+end
+
+local function buildVendor()
+  local p = CreateFrame("Frame", "DreamfoldVendorPanel", UI.blocks.grid.overlay, "BackdropTemplate")
+  p:SetSize(400, 214)
+  p:SetPoint("TOP", 0, -10)
+  p:EnableMouse(true)
+  backdrop(p)
+  p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  p.title:SetPoint("TOPLEFT", 14, -10)
+  p.title:SetText(L.vendorTitle)
+  p.gold = text(p, "GameFontNormal")
+  p.gold:SetPoint("TOPRIGHT", -14, -12)
+  p.rows = {}
+  for i = 1, 4 do
+    local row = slot(p, "DreamfoldVendorIcon" .. i, 26)
+    row:SetPoint("TOPLEFT", 14, -38 - (i - 1) * 32)
+    row.index = i
+    row.name = text(p, "GameFontNormalSmall")
+    row.name:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, -1)
+    row.effect = text(p)
+    row.effect:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
+    row.effect:SetWidth(250)
+    row.buy = button(p, "DreamfoldVendorBuy" .. i, "", 64, 22)
+    row.buy:SetPoint("RIGHT", p, "RIGHT", -14, 0)
+    row.buy:SetPoint("TOP", row, "TOP", 0, -2)
+    row.buy:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "Buy", i) end)
+    row.buy:SetScript("OnEnter", function(self)
+      local g = game(); if not g then return end
+      local okB, why = g:CanBuy(i)
+      if not okB and L.refusal[why] then
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L.refusal[why], 1, 0.3, 0.3, true); GameTooltip:Show()
+      end
+    end)
+    row:SetScript("OnEnter", function(self)
+      local g = game(); local room = g and g:VendorRoom()
+      local e = room and g:Shop(room)[self.index]
+      if e and e.kind == "item" then tipItem(self, e.item)
+      elseif e and e.kind == "reverie" then tipReverie(self, e.id) end
+    end)
+    p.rows[i] = row
+  end
+  p.hint = text(p, "GameFontDisableSmall")
+  p.hint:SetPoint("BOTTOMLEFT", 14, 16)
+  p.hint:SetWidth(290)
+  p.close = button(p, "DreamfoldVendorClose", L.vendorClose, 70, 22)
+  p.close:SetPoint("BOTTOMRIGHT", -12, 10)
+  p.close:SetScript("OnClick", function()
+    local g = game(); Gear.vendorClosed = g and g:VendorRoom(); Gear.Update()
+  end)
+  p:Hide()
+  return p
+end
+
+function Gear.Build()
+  if Gear.built or not UI.blocks then return end
+  Gear.pane = buildPane()
+  Gear.find = buildFind()
+  Gear.vendor = buildVendor()
+  -- A Gear button on the bar, left of Eat (UI/Act.lua builds Eat first).
+  Gear.button = button(UI.blocks.bar, "DreamfoldGearButton", L.gearButton, 70, 22)
+  if ns.Act and ns.Act.eat then
+    Gear.button:SetPoint("RIGHT", ns.Act.eat, "LEFT", -6, 0)
+  else
+    Gear.button:SetPoint("TOPRIGHT", -280, -8)
+  end
+  Gear.button:SetScript("OnClick", function() Gear.Toggle() end)
+  Gear.button:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L.gearButtonTip, 1, 1, 1, true); GameTooltip:Show()
+  end)
+  Gear.built = true
+end
+
+---------------------------------------------------------------------------
+-- Updating
+---------------------------------------------------------------------------
+
+local function setItemSlot(s, item)
+  s.icon:SetTexture(item and ns.Assets.Get(ns.Items.bases[item.base].icon) or nil)
+  s.icon:SetShown(item ~= nil)
+end
+
+local function updatePane(run)
+  local p = Gear.pane
+  for _, row in ipairs(p.worn) do
+    local item = run.gear[row.slot]
+    setItemSlot(row, item)
+    row.name:SetText(item and Gear.ItemName(item) or "")
+    row.effect:SetText(item and (Gear.QualityName(item.q) .. ": " .. Gear.ItemEffect(item)) or "")
+  end
+  p.bagLabel:SetText(L.gearBag:format(#run.bag, E().bag))
+  for i, b in ipairs(p.bag) do setItemSlot(b, run.bag[i]) end
+  for i, r in ipairs(p.revs) do
+    local id = run.reveries[i]
+    r.id = id
+    r:SetShown(id ~= nil)
+    if id then r.icon:SetTexture(ns.Assets.Get(ns.Reveries[id].icon)) end
+  end
+  p.none:SetShown(#run.reveries == 0)
+  p.gold:SetText(L.vendorGold:format(run.gold or 0))
+end
+
+local function updateFind(run)
+  local p, pend = Gear.find, run.pending
+  local item = pend.item
+  p.title:SetText(L.findTitle[pend.source] or L.findTitle.chest)
+  setItemSlot(p.item, item)
+  p.name:SetText(("%s  (%s)"):format(Gear.ItemName(item), Gear.QualityName(item.q)))
+  p.effect:SetText(Gear.ItemEffect(item))
+  local worn = run.gear[ns.Economy.Slot(item)]
+  p.worn:SetText(worn and L.findWorn:format(("%s (%s)"):format(Gear.ItemName(worn), Gear.ItemEffect(worn))) or "")
+  p.bag:SetText(L.findBag:format(#run.bag, E().bag))
+  if p.bag.SetEnabled then p.bag:SetEnabled(#run.bag < E().bag) end
+end
+
+local function updateVendor(g, run, room)
+  local p = Gear.vendor
+  p.gold:SetText(L.vendorGold:format(run.gold or 0))
+  local stock = g:Shop(room)
+  for i, row in ipairs(p.rows) do
+    local e = stock[i]
+    row:SetShown(e ~= nil); row.name:SetShown(e ~= nil); row.effect:SetShown(e ~= nil); row.buy:SetShown(e ~= nil)
+    if e then
+      if e.kind == "item" then
+        setItemSlot(row, e.item)
+        row.name:SetText(("%s  (%s)"):format(Gear.ItemName(e.item), Gear.QualityName(e.item.q)))
+        row.effect:SetText(Gear.ItemEffect(e.item))
+      elseif e.kind == "reverie" then
+        row.icon:SetTexture(ns.Assets.Get(ns.Reveries[e.id].icon)); row.icon:Show()
+        row.name:SetText(("%s  (%s %s)"):format(Gear.ReverieName(e.id), Gear.ReverieRarity(e.id), L.vendorReverie))
+        row.effect:SetText(Gear.ReverieDesc(e.id))
+      else
+        row.icon:SetTexture(ns.Assets.Get("icon.ration")); row.icon:Show()
+        row.name:SetText(L.vendorRation:format(#run.rations, ns.Balance.run.ration.cap))
+        row.effect:SetText(L.eatTip:format(ns.State.RationHeal(run, "normal")))
+      end
+      row.buy:SetText(e.sold and L.vendorSold or L.vendorBuy:format(e.price))
+      if row.buy.SetEnabled then row.buy:SetEnabled((g:CanBuy(i)) and true or false) end
+    end
+  end
+  p.hint:SetText(L.vendorHint:format(math.floor(E().sellShare * 100 + 0.5)))
+end
+
+-- Re-reads the run: the pane, the found-item card and the vendor.
+function Gear.Update()
+  Gear.Build()
+  if not Gear.built then return end
+  local g = game()
+  local run = g and g.run
+  local inFight = g ~= nil and (g:Fight() ~= nil or (ns.Fight and ns.Fight.IsPlaying()))
+  Gear.button:SetShown(run ~= nil)
+  local paneOn = Gear.open and run ~= nil
+  Gear.pane:SetShown(paneOn and true or false)
+  if paneOn then updatePane(run) end
+
+  local calm = run and not inFight and not run.dead
+  local finding = calm and run.pending ~= nil and not run.offer
+  Gear.find:SetShown(finding and true or false)
+  if finding then updateFind(run) end
+
+  local room = calm and not run.pending and not run.offer and g:VendorRoom() or nil
+  if room ~= Gear.vendorClosed then Gear.vendorClosed = nil end
+  local shop = room ~= nil and Gear.vendorClosed == nil
+  Gear.vendor:SetShown(shop)
+  if shop then updateVendor(g, run, room) end
+end
+
+table.insert(UI.showHooks, function()
+  Gear.Build()
+  Gear.Update()
+end)

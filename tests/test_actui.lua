@@ -46,7 +46,7 @@ end
 
 test("a run shows its floor and rations in the map block", function()
   local ns = started()
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatus:format(1, 3, 2, 3))
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(1, 3, 2, 3))
 end)
 
 test("with no run the status line is the empty one and the buttons hide", function()
@@ -66,7 +66,7 @@ test("Conjure adds a conjured ration and then greys out", function()
   local ns, game = started()
   DreamfoldConjure:Click()
   eq(#game.run.rations, 3)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatusConj:format(1, 3, 3, 3, 1))
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusConj:format(1, 3, 3, 3, 1))
   eq(DreamfoldConjure:IsEnabled(), false)
   ok(logHas(ns, ns.L.logConjured))
 end)
@@ -106,7 +106,7 @@ test("floor 3's exit opens the rest site; Rest heals and leads to the boss door"
   local ns, game = started()
   takeExit(ns, game); takeExit(ns, game)
   eq(game.run.floorIndex, 3)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatus:format(3, 3, 2, 3))
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(3, 3, 2, 3))
   game.run.hp = 20
   takeExit(ns, game)
   eq(game.run.stage, "rest")
@@ -117,7 +117,7 @@ test("floor 3's exit opens the rest site; Rest heals and leads to the boss door"
   DreamfoldRestRest:Click()
   eq(game.run.hp, 44)
   eq(ns.Act.restPanel:IsShown(), false); eq(ns.Act.doorPanel:IsShown(), true)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatusDoor:format(2, 3))
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusDoor:format(2, 3))
 end)
 
 test("Forage at the rest site adds a ration", function()

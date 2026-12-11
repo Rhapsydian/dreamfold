@@ -66,6 +66,8 @@ local function handle(events)
     elseif e.type == "talentDue" then
       UI.Log(L.logTalentDue)
       stop = true
+    elseif ns.Gear and ns.Gear.LogOne(e) then -- chests, vendors (session 13)
+      if e.type == "chest" or e.type == "vendor" then stop = true end
     end
   end
   if ns.Act then ns.Act.Update() end

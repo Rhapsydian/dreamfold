@@ -5,6 +5,7 @@
 --   FLOOR MAP block:  Floor 2/3 · Rations 2/3 (1 conjured)
 --   bar (exploring):                                  [Eat] [Camp] [Conjure]
 --   grid overlay at the rest site:   Rest site — [Rest +24 HP] [Forage +1 ration]
+--                                                [Temper staff → green] [Temper robe → green]
 --   grid overlay at the boss door:   The boss door — [Enter]
 --   grid overlay after the boss:     The Heart of the Vault breaks — [End the run]
 
@@ -55,14 +56,19 @@ function Act.Do(name)
   return true
 end
 
-function Act.Rest(choice)
+function Act.Rest(choice, slot)
   local g = game()
   if not g then return false end
-  local okDo, result = g:RestChoice(choice)
-  if not okDo then refresh() return false end
+  local okDo, result = g:RestChoice(choice, slot)
+  if not okDo then
+    if L.refusal[result] then UI.Log(L.refusal[result]) end
+    refresh()
+    return false
+  end
   for _, e in ipairs(result) do
     if e.type == "rested" then UI.Log(L.logRested:format(e.amount))
     elseif e.type == "foraged" then UI.Log(e.full and L.logForagedFull or L.logForaged)
+    elseif ns.Gear then ns.Gear.LogOne(e) -- tempered
     end
   end
   refresh()
@@ -147,16 +153,37 @@ function Act.Build()
 
   -- The rest site (D40).
   Act.restPanel = panel(L.restTitle, L.restText)
-  Act.rest = button(Act.restPanel, "DreamfoldRestRest", "", 160, 26)
-  Act.rest:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 14)
+  Act.restPanel:SetSize(400, 150)
+  Act.rest = button(Act.restPanel, "DreamfoldRestRest", "", 180, 26)
+  Act.rest:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 46)
   Act.rest:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "rest") end)
   Act.rest:SetScript("OnEnter", function(self)
     local g = game(); if g then tip(self, { L.restRestTip:format(ns.State.RestHeal(g.run)) }) end
   end)
-  Act.forage = button(Act.restPanel, "DreamfoldRestForage", "", 160, 26)
-  Act.forage:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 14)
+  Act.forage = button(Act.restPanel, "DreamfoldRestForage", "", 180, 26)
+  Act.forage:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 46)
   Act.forage:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "forage") end)
   Act.forage:SetScript("OnEnter", function(self) tip(self, { L.restForageTip }) end)
+  -- Temper (session 13, D143): one button per worn piece.
+  Act.temper = {}
+  for i, slot in ipairs({ "weapon", "armor" }) do
+    local b = button(Act.restPanel, "DreamfoldRestTemper" .. i, "", 180, 26)
+    if i == 1 then b:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 14)
+    else b:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 14) end
+    b.slot = slot
+    b:SetScript("OnClick", function(self) ns.Input.Safe(Act.Rest, "temper", self.slot) end)
+    b:SetScript("OnEnter", function(self)
+      local g = game(); local item = g and g.run.gear and g.run.gear[self.slot]
+      if not item then return end
+      local name = L.itemNames[item.base] or item.base
+      if item.q < ns.Balance.economy.maxQuality then
+        tip(self, { L.restTemperTip:format(name, ns.Gear.QualityName(item.q), ns.Gear.QualityName(item.q + 1)) })
+      else
+        tip(self, { name, L.refusal.maxed })
+      end
+    end)
+    Act.temper[i] = b
+  end
 
   -- The boss door, and the panel after the boss falls (session 11).
   Act.doorPanel = panel(L.bossDoorTitle, L.bossDoorText)
@@ -190,6 +217,11 @@ function Act.Update()
   local cap = ns.Balance.run.ration.cap
 
   local status = UI.blocks.map.status
+  local setText = status.SetText
+  if run then -- gold leads the line (session 13)
+    local gold = L.goldPrefix:format(run.gold or 0)
+    status = { SetText = function(_, t) setText(UI.blocks.map.status, gold .. t) end }
+  end
   if not run then
     status:SetText(L.goldRationsNone)
   else
@@ -221,6 +253,7 @@ function Act.Update()
   local stage = run and not inFight and run.stage
   local picking = ns.TalentsUI and ns.TalentsUI.Update() -- a due talent's cards come first
   if picking then stage = "talent" end
+  if run and (run.pending or run.offer) then stage = "economy" end -- a find or a Reverie pick first
   Act.restPanel:SetShown(stage == "rest")
   Act.doorPanel:SetShown(stage == "bossDoor")
   Act.wonPanel:SetShown(stage == "won")
@@ -230,7 +263,22 @@ function Act.Update()
   if stage == "rest" then
     Act.rest:SetText(L.restRest:format(ns.State.RestHeal(run)))
     Act.forage:SetText(#run.rations >= cap and L.restForageFull or L.restForage)
+    for _, b in ipairs(Act.temper) do
+      local item = run.gear and run.gear[b.slot]
+      b:SetShown(item ~= nil)
+      if item then
+        local name = L.itemNames[item.base] or item.base
+        if item.q < ns.Balance.economy.maxQuality then
+          b:SetText(L.restTemper:format(name, ns.Gear.QualityName(item.q + 1)))
+          enable(b, true)
+        else
+          b:SetText(L.restTemperMax:format(name))
+          enable(b, false)
+        end
+      end
+    end
   end
+  if ns.Gear then ns.Gear.Update() end
 end
 
 table.insert(UI.showHooks, function()

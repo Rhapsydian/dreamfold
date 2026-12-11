@@ -79,7 +79,8 @@ local function card(parent, index)
   c.text:SetPoint("TOP", c.name, "BOTTOM", 0, -4)
   c.text:SetWidth(CARD_W - 16)
   c:SetScript("OnClick", function(self)
-    if self.talentId and self.available then ns.Input.Safe(Talents.Pick, self.talentId) end
+    if type(self.reverieId) == "string" then ns.Input.Safe(ns.Gear.PickReverie, self.reverieId)
+    elseif self.talentId and self.available then ns.Input.Safe(Talents.Pick, self.talentId) end
   end)
   c:SetScript("OnEnter", function(self)
     if self.available and self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.75, 1, 1) end
@@ -132,21 +133,45 @@ function Talents.Update()
   local run = g and g.run
   local busy = not run or run.dead or g:Fight() ~= nil or ns.Fight.IsPlaying()
   local tier = not busy and g:DueTier() or nil
-  Talents.panel:SetShown(tier ~= nil)
+  local offer = not busy and not tier and run.offer or nil
+  Talents.panel:SetShown(tier ~= nil or offer ~= nil)
+  if offer then return Talents.ShowOffer(offer) end
   if not tier then return false end
+  Talents.panel.hint:SetText(L.talentHint)
   Talents.panel.title:SetText(L.talentTitle .. " — " .. (L.talentTier[tier] or tostring(tier)))
   local opts = ns.State.TalentOptions(run, tier)
   for i, c in ipairs(Talents.cards) do
     local o = opts[i]
     c:SetShown(o ~= nil)
     if o then
-      c.talentId, c.available = o.id, o.available
+      c.talentId, c.available, c.reverieId = o.id, o.available, nil
       c.icon:SetTexture(ns.Assets.Get("talent." .. o.id))
       c.icon:SetDesaturated(not o.available)
       c.name:SetText(L.talentNames[o.id] or o.id)
       c.text:SetText(o.available and Talents.Desc(o.id) or (L.talentLocked .. "\n" .. Talents.Desc(o.id)))
       c:SetAlpha(o.available and 1 or 0.55)
       if c.SetEnabled then c:SetEnabled(o.available) end
+    end
+  end
+  return true
+end
+
+-- A Reverie pick (session 13): the same cards, one per offered Reverie, rarity under the name.
+function Talents.ShowOffer(offer)
+  local p = Talents.panel
+  p.title:SetText(L.reverieTitle)
+  p.hint:SetText(L.reverieHint)
+  for i, c in ipairs(Talents.cards) do
+    local id = offer.ids[i]
+    c:SetShown(id ~= nil)
+    if id then
+      c.reverieId, c.talentId, c.available = id, nil, true
+      c.icon:SetTexture(ns.Assets.Get(ns.Reveries[id].icon))
+      c.icon:SetDesaturated(false)
+      c.name:SetText(ns.Gear.ReverieName(id))
+      c.text:SetText(ns.Gear.ReverieRarity(id) .. "\n" .. ns.Gear.ReverieDesc(id))
+      c:SetAlpha(1)
+      if c.SetEnabled then c:SetEnabled(true) end
     end
   end
   return true

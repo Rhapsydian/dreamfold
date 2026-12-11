@@ -80,7 +80,7 @@ test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall s
   local game = ns.Explore.GetGame()
   eq(game.run.stage, "boss"); eq(ns.Act.doorPanel:IsShown(), false)
   eq(ns.UI.blocks.strip.location:GetText(), ns.L.locationBoss)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.actStatusBoss:format(2, 3))
+  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusBoss:format(2, 3))
   eq(DreamfoldCamp:IsShown(), false); eq(DreamfoldEat:IsShown(), true)
   eq(ns.UI.blocks.strip.boss:IsShown(), false)
   local ns2, _, f = intoBoss()

@@ -1,0 +1,150 @@
+-- The economy's UI (session 13, UI/Gear.lua): the gear pane (B), the found-item card, the
+-- vendor, the Reverie cards and the rest site's Temper buttons.
+
+local wow = require("wow_stub")
+
+local function boot()
+  wow.install()
+  DreamfoldRunDB = nil
+  local ns = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  wow.slash("")
+  ns.GridRenderer.viewport:SetSize(600, 440)
+  ns.GridRenderer.Rebuild()
+  return ns
+end
+
+local function logHas(ns, text)
+  for _, line in ipairs(ns.UI.logLines) do if line:find(text, 1, true) then return true end end
+end
+
+-- Starts a run on the first seed whose floor 1 has a side room with this icon; returns game, id.
+local function runWith(ns, icon)
+  for i = 1, 400 do
+    ns.Explore.StartRun("gearui" .. i)
+    local game = ns.Explore.GetGame()
+    ns.State.SkipTalents(game.run)
+    for id, r in ipairs(game.floor.rooms) do
+      if r.kind == "side" and r.icon == icon then return game, id end
+    end
+    ns.Explore.Abandon()
+  end
+  error("no seed with a " .. icon)
+end
+
+-- Steps into room id from one of its doorways through the UI's Explore.Step.
+local function enter(ns, game, roomId)
+  local f = game.floor
+  for _, i in ipairs(wow.sortedKeys(f.doors)) do
+    if f.doors[i].room == roomId then
+      local x, y = (i - 1) % f.w + 1, math.floor((i - 1) / f.w) + 1
+      local r = f.rooms[roomId]
+      for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+        local nx, ny = x + dir[1], y + dir[2]
+        if nx >= r.x and ny >= r.y and nx < r.x + r.w and ny < r.y + r.h then
+          game.run.player = { x = x, y = y }
+          game:updateSight()
+          ns.Explore.Step(dir[1], dir[2])
+          return
+        end
+      end
+    end
+  end
+end
+
+test("B opens and closes the gear pane; it shows the starting gear, an empty bag and gold", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  eq(DreamfoldGearPane:IsShown(), false)
+  ns.Input.onAction("gear")
+  eq(DreamfoldGearPane:IsShown(), true)
+  ok(DreamfoldGearWorn1.name:GetText():find("Dreamwood Staff", 1, true))
+  ok(DreamfoldGearWorn2.name:GetText():find("Initiate's Robe", 1, true))
+  ok(DreamfoldGearPane.bagLabel:GetText():find("0/6", 1, true))
+  eq(DreamfoldGearPane.gold:GetText(), "Gold 0")
+  DreamfoldGearClose:Click()
+  eq(DreamfoldGearPane:IsShown(), false)
+  ok(ns.UI.blocks.map.status:GetText():find("^Gold 0"))
+end)
+
+test("the bag: a click wears an item, a right-click away from a vendor throws it away", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  local game = ns.Explore.GetGame()
+  game.run.bag = { ns.Economy.NewItem("wand", 3), ns.Economy.NewItem("garb", 2) }
+  ns.Gear.Toggle()
+  DreamfoldGearBag1:Click("LeftButton")
+  eq(game.run.gear.weapon.base, "wand"); eq(game.run.bag[1].base, "staff")
+  ok(logHas(ns, "Rimecut Wand"))
+  DreamfoldGearBag2:Click("RightButton")
+  eq(#game.run.bag, 1)
+end)
+
+test("walking into a vendor opens it; Buy needs gold, then the find card asks where it goes", function()
+  local ns = boot()
+  local game, id = runWith(ns, "vendor")
+  enter(ns, game, id)
+  eq(DreamfoldVendorPanel:IsShown(), true)
+  ok(logHas(ns, ns.L.logVendor))
+  eq(DreamfoldVendorBuy1:IsEnabled(), false, "no gold yet")
+  game.run.gold = 100
+  ns.Gear.Update()
+  DreamfoldVendorBuy1:Click()
+  eq(DreamfoldFindPanel:IsShown(), true); eq(DreamfoldVendorPanel:IsShown(), false, "the find comes first")
+  DreamfoldFindEquip:Click()
+  eq(DreamfoldFindPanel:IsShown(), false); eq(DreamfoldVendorPanel:IsShown(), true)
+  eq(DreamfoldVendorBuy1:GetText(), ns.L.vendorSold)
+  eq(game.run.bag[1].base, "staff", "the old staff went to the bag")
+  -- Selling: right-click in the bag while at the vendor.
+  ns.Gear.Toggle()
+  local gold = game.run.gold
+  DreamfoldGearBag1:Click("RightButton")
+  eq(game.run.gold, gold + ns.Economy.SellPrice(ns.Economy.NewItem("staff", 1)))
+  DreamfoldVendorClose:Click()
+  eq(DreamfoldVendorPanel:IsShown(), false)
+end)
+
+test("a chest opens on its threshold and logs what it held", function()
+  local ns = boot()
+  local game, id = runWith(ns, "chest")
+  enter(ns, game, id)
+  ok(game.run.cleared[id])
+  ok(logHas(ns, "The chest holds"))
+  if game.run.pending then
+    eq(DreamfoldFindPanel:IsShown(), true)
+    DreamfoldFindLeave:Click()
+    eq(game.run.pending, nil)
+  end
+end)
+
+test("an elite's Reverie offer shows as cards; a click takes it", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  local game = ns.Explore.GetGame()
+  game.run.offer = { ids = { "mantle", "opening", "bloom" }, source = "elite" }
+  ns.Act.Update()
+  eq(DreamfoldTalentPanel:IsShown(), true)
+  eq(DreamfoldTalentPanel.title:GetText(), ns.L.reverieTitle)
+  eq(DreamfoldTalentCard3.name:GetText(), "Emerald Bloom")
+  ok(DreamfoldTalentCard3.text:GetText():find("Rare", 1, true))
+  DreamfoldTalentCard1:Click()
+  ok(ns.State.HasReverie(game.run, "mantle")); eq(game.run.offer, nil)
+  eq(DreamfoldTalentPanel:IsShown(), false)
+  ok(logHas(ns, "Dreamer's Mantle"))
+end)
+
+test("the rest site offers Temper for each worn piece; blue can't go higher", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  local game = ns.Explore.GetGame()
+  ns.State.SkipTalents(game.run)
+  game.run.stage = "rest"
+  game.run.gear.armor.q = 3
+  ns.Act.Update()
+  eq(ns.Act.restPanel:IsShown(), true)
+  ok(DreamfoldRestTemper1:GetText():find("Dreamwood Staff", 1, true))
+  eq(DreamfoldRestTemper2:IsEnabled(), false)
+  DreamfoldRestTemper1:Click()
+  eq(game.run.gear.weapon.q, 2); eq(game.run.stage, "bossDoor")
+  ok(logHas(ns, "temper"))
+end)

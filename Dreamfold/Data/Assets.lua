@@ -75,6 +75,24 @@ ns.AssetData = {
   ["mark.guest"]          = { "Interface\\ICONS\\INV_Drink_04", "@Fallback" },          -- a dinner guest arrives here
   ["mark.chime"]          = { "Interface\\ICONS\\INV_Misc_Bell_01", "@Fallback" },      -- a lane the midnight chimes will strike
 
+  -- The economy (session 13): gear, Reveries, gold, the bag and Emerald Bloom's flowers
+  ["item.staff"]          = { "Interface\\ICONS\\INV_Staff_02", "@Fallback" },
+  ["item.wand"]           = { "Interface\\ICONS\\INV_Wand_02", "@Fallback" },
+  ["item.dagger"]         = { "Interface\\ICONS\\INV_Weapon_ShortBlade_02", "@Fallback" },
+  ["item.robe"]           = { "Interface\\ICONS\\INV_Chest_Cloth_05", "@Fallback" },
+  ["item.vestments"]      = { "Interface\\ICONS\\INV_Chest_Cloth_02", "@Fallback" },
+  ["item.garb"]           = { "Interface\\ICONS\\INV_Chest_Cloth_03", "@Fallback" },
+  ["reverie.mantle"]      = { "Interface\\ICONS\\INV_Shoulder_02", "@Fallback" },
+  ["reverie.purse"]       = { "Interface\\ICONS\\INV_Misc_Bag_10", "@Fallback" },
+  ["reverie.appetite"]    = { "Interface\\ICONS\\INV_Misc_Food_02", "@Fallback" },
+  ["reverie.frayed"]      = { "Interface\\ICONS\\Spell_Shadow_SoulLeech_3", "@Fallback" },
+  ["reverie.quickened"]   = { "Interface\\ICONS\\Spell_Arcane_Arcane04", "@Fallback" },
+  ["reverie.opening"]     = { "Interface\\ICONS\\Ability_Rogue_Ambush", "@Fallback" },
+  ["reverie.bloom"]       = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
+  ["mark.flower"]         = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
+  ["icon.ration"]         = { "Interface\\ICONS\\INV_Misc_Food_02", "@Fallback" },
+  ["icon.bag"]            = { "Interface\\ICONS\\INV_Misc_Bag_01", "@Fallback" },
+
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },
   ["fallback.solid"]      = { "@Solid" },

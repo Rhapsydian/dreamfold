@@ -507,6 +507,7 @@ GR.WASH = {
   raise    = { 0.45, 0.85, 0.35, 0.4 },  -- a Necromancer's marked bones: a skeleton next turn
   raiseBlocked = { 0.6, 0.6, 0.6, 0.3 }, -- marked bones someone stands on: the raise fails
   corpse   = { 0.85, 0.8, 0.65, 0.12 },  -- a bone pile it could raise later (session 10)
+  flower   = { 0.35, 0.9, 0.45, 0.22 },  -- Emerald Bloom: step on it to heal (session 13)
 }
 GR.WASH.target = { 0.35, 0.75, 1, 0.45 }  -- a valid target for the picked ability
 GR.WASH.area   = { 0.55, 0.85, 1, 0.35 }  -- the area a no-target ability hits (Frost Nova)
@@ -514,7 +515,7 @@ GR.WASH.threat = { 0.95, 0.2, 0.2, 0.2 }  -- a hovered enemy's threat zone (D84)
 GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be hit
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack", raise = "intent.raise", raiseBlocked = "intent.raise",
-                 corpse = "mark.corpse" }
+                 corpse = "mark.corpse", flower = "mark.flower" }
 GR.WASH.splash = { 0.45, 0.8, 1, 0.35 }   -- the enemy a hovered Frostbolt's Ice Shards would hit
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
@@ -529,7 +530,7 @@ GR.MARK_ICON.vanish, GR.MARK_ICON.guest, GR.MARK_ICON.chime = "intent.vanish", "
 -- ability's icon sits on the shape's middle line (none for a shape without an aim).
 GR.WASH.echoArea   = { 0.85, 0.2, 0.55, 0.34 }
 local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "vanish", "guest",
-                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "threat", "corpse", "reach" }
+                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "threat", "flower", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -566,7 +567,7 @@ end
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
-              corpse = fight.corpses or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
+              corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
               echoArea = {}, echoAreaIcon = {}, splash = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)

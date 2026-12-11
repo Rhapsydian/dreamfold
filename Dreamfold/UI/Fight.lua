@@ -63,6 +63,7 @@ function Fight.Report(fight, events)
       UI.Log(L.logUse:format(L.abilityNames[e.ability] or e.ability))
     elseif t == "damage" then
       local u = fight.units[e.unit]
+      if e.opening then UI.Log(L.logOpening) end -- Opening Strike's bonus (session 13)
       if u.side == "friend" then
         local src = e.source and fight.units[e.source]
         if src and e.absorbed then
@@ -108,6 +109,7 @@ function Fight.Report(fight, events)
     elseif t == "runLost" then UI.Log(L.logFell)
     elseif t == "rationFound" and e.elite then UI.Log(e.full and L.logEliteRationFull or L.logEliteRation)
     elseif t == "rationFound" then UI.Log(e.full and L.logRationFull or L.logRationFound)
+    elseif ns.Gear then ns.Gear.LogOne(e) -- gold, Reveries, flowers (session 13)
     end
   end
 end
@@ -250,6 +252,10 @@ function Fight.Click(x, y, button)
 end
 
 ns.Input.onAction = function(action)
+  if action == "gear" then -- the gear pane works in and out of fights (session 13)
+    if ns.Gear then ns.Gear.Toggle() end
+    return
+  end
   if not Fight.Active() then return end
   if action == "endTurn" then Fight.EndTurn()
   elseif action == "undo" then Fight.Undo()
