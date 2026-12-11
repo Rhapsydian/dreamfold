@@ -373,8 +373,8 @@ local function drawCell(c, x, y)
     c.ground:SetVertexColor(1, 1, 1)
   end
   c.ground:Show()
-  -- No grid lines where you can't walk: walls, a vendor's counter and the tiles behind it.
-  c.grid:SetShown(code ~= T.WALL and code ~= T.COUNTER and code ~= T.KEEPER)
+  -- No grid lines on walls or a vendor's counter (the tiles behind it keep theirs).
+  c.grid:SetShown(code ~= T.WALL and code ~= T.COUNTER)
 
   -- Icons: the exit is grey until it opens; a chest room's find lies on its tile. Side-room
   -- doors can show what's behind them (D37), off for now (GR.SIDE_DOOR_ICONS).

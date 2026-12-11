@@ -249,6 +249,7 @@ test("the shelves show the stock with tooltips; /dreamfold planks swaps the coun
   local c = r.counter[1]
   eq(cellAt(c.x, c.y).grid:IsShown(), false)
   eq(cellAt(x, y).grid:IsShown(), true)
+  eq(cellAt(s.x, s.y).grid:IsShown(), true, "the shelves keep theirs")
 end)
 
 test("an elite's Reverie offer shows as cards; a click takes it", function()
