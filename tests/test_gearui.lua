@@ -128,6 +128,28 @@ test("a chest room's find shows on its tile; stepping on it picks it up and logs
   end
 end)
 
+test("hovering a find on the floor shows what it is; leaving it hides the tooltip", function()
+  local ns = boot()
+  local game, id = runWith(ns, "chest")
+  local at = game.floor.rooms[id].lootAt
+  game.run.explored[game:index(at.x, at.y)] = true
+  local GR, vp = ns.GridRenderer, ns.GridRenderer.viewport
+  local over, tile = vp.IsMouseOver, GR.TileAtCursor
+  vp.IsMouseOver = function() return true end
+  GR.TileAtCursor = function() return at.x, at.y end
+  local lines, add = {}, GameTooltip.AddLine
+  GameTooltip.AddLine = function(self, text) lines[#lines + 1] = text end
+  ns.Gear.PollLoot()
+  local loot = game:Loot(id)
+  ok(ns.Gear.hoverLoot == loot)
+  eq(lines[#lines], ns.L.lootHint)
+  if loot.kind == "gold" then eq(lines[1], ns.L.lootGold:format(loot.gold)) end
+  GR.TileAtCursor = function() return at.x + 100, at.y end
+  ns.Gear.PollLoot()
+  eq(ns.Gear.hoverLoot, nil)
+  vp.IsMouseOver, GR.TileAtCursor, GameTooltip.AddLine = over, tile, add
+end)
+
 test("an elite's Reverie offer shows as cards; a click takes it", function()
   local ns = boot()
   ns.Explore.StartRun("gearui")

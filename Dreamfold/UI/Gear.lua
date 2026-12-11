@@ -62,8 +62,8 @@ function Gear.ReverieRarity(id)
   return L.rarityNames[r] or r or ""
 end
 
-local function tipItem(owner, item, extra)
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+local function tipItem(owner, item, extra, anchor)
+  GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   GameTooltip:AddLine(Gear.ItemName(item))
   GameTooltip:AddLine(("%s  ·  %s"):format(L.slotNames[ns.Economy.Slot(item)], Gear.QualityName(item.q)), 0.7, 0.7, 0.7)
   GameTooltip:AddLine(Gear.ItemEffect(item), 1, 1, 1, true)
@@ -72,14 +72,48 @@ local function tipItem(owner, item, extra)
 end
 Gear.TipItem = tipItem
 
-local function tipReverie(owner, id)
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+local function tipReverie(owner, id, anchor)
+  GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   GameTooltip:AddLine(Gear.ReverieName(id))
   GameTooltip:AddLine(Gear.ReverieRarity(id), 0.7, 0.7, 0.7)
   GameTooltip:AddLine(Gear.ReverieDesc(id), 1, 1, 1, true)
   GameTooltip:Show()
 end
 Gear.TipReverie = tipReverie
+
+-- A chest room's find on an explored tile at x, y, or nil.
+function Gear.LootAt(game, x, y)
+  local f = game.floor
+  if x < 1 or y < 1 or x > f.w or y > f.h or not game:IsExplored(x, y) or not game.Loot then return nil end
+  local rid = f.roomAt[game:index(x, y)]
+  local at = rid and f.rooms[rid].lootAt
+  if at and at.x == x and at.y == y then return game:Loot(rid) end
+end
+
+-- Hovering a find on the floor shows what it is (outside fights; polled while the mouse is
+-- over the grid).
+function Gear.PollLoot()
+  local GR = ns.GridRenderer
+  local vp, game = GR.viewport, ns.Explore.GetGame()
+  local loot
+  if vp and game and not game.run.fight and vp:IsMouseOver() then
+    local x, y = GR.TileAtCursor()
+    if x then loot = Gear.LootAt(game, x, y) end
+  end
+  if loot == Gear.hoverLoot then return end
+  Gear.hoverLoot = loot
+  if not loot then GameTooltip:Hide(); return end
+  local hint = L.lootHint
+  if loot.kind == "item" then tipItem(vp, loot.item, hint, "ANCHOR_CURSOR")
+  elseif loot.kind == "reverie" and loot.id then
+    tipReverie(vp, loot.id, "ANCHOR_CURSOR"); GameTooltip:AddLine(hint, 0.6, 0.8, 1, true); GameTooltip:Show()
+  else
+    GameTooltip:SetOwner(vp, "ANCHOR_CURSOR")
+    GameTooltip:AddLine(L.lootGold:format(loot.gold))
+    GameTooltip:AddLine(hint, 0.6, 0.8, 1, true)
+    GameTooltip:Show()
+  end
+end
 
 -- One economy event -> a log line. Returns true if it was one of ours.
 function Gear.LogOne(e)
@@ -357,6 +391,8 @@ end
 function Gear.Build()
   if Gear.built or not UI.blocks then return end
   Gear.pane = buildPane()
+  Gear.poll = CreateFrame("Frame")
+  Gear.poll:SetScript("OnUpdate", Gear.PollLoot)
   Gear.find = buildFind()
   Gear.vendor = buildVendor()
   -- A Gear button on the bar, left of Eat (UI/Act.lua builds Eat first).
