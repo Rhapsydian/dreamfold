@@ -151,6 +151,6 @@ The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may 
 
 - Exact rewards and numbers, how often each room appears, and gold pricing.
 
-**M4 (session 13):** the slice's side rooms are fight, elite, chest and vendor (D140), with fight and elite rooms larger than the rest; plain chests, a seeded vendor stock with Sell and no Restock (D139), Temper at the rest site (D143), and gold amounts and prices in D138. Shrines (M5) and events (M6) are out of the pool until then.
+**M4 (session 13):** the slice's side rooms are fight, elite, chest and vendor (D140), with fight and elite rooms larger than the rest; plain chests whose find lies on the room's floor, no door icons for now, a seeded vendor stock with Sell and no Restock (D139), Temper at the rest site (D143), and gold amounts and prices in D138. Shrines (M5) and events (M6) are out of the pool until then.
 - How many events each biome needs, and the Experiment Log text (part of the story pass).
 - Trial designs (after M3, when the combat engine exists).

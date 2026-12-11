@@ -92,6 +92,7 @@ ns.AssetData = {
   ["mark.flower"]         = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
   ["icon.ration"]         = { "Interface\\ICONS\\INV_Misc_Food_02", "@Fallback" },
   ["icon.bag"]            = { "Interface\\ICONS\\INV_Misc_Bag_01", "@Fallback" },
+  ["loot.gold"]           = { "Interface\\ICONS\\INV_Misc_Coin_01", "@Fallback" },
 
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },

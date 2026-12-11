@@ -212,29 +212,52 @@ end)
 
 -- Chests ------------------------------------------------------------------------
 
-test("a chest opens once, on its threshold, with a seeded find", function()
+-- Steps onto a chest room's find from an inside neighbour.
+local function stepOnto(game, at)
+  for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+    local x, y = at.x - dir[1], at.y - dir[2]
+    if game:tile(x, y) == ns.MapGen.T.FLOOR then
+      game.run.player = { x = x, y = y }
+      local _, ev = game:Step(dir[1], dir[2])
+      return ev
+    end
+  end
+  error("no way onto the tile")
+end
+
+test("a chest room's find lies on its floor; walking in takes nothing, stepping on it does", function()
   local game, id = gameWith("chest")
+  local r = game.floor.rooms[id]
+  ok(r.lootAt, "the find has a tile")
+  eq(game.floor.roomAt[game:index(r.lootAt.x, r.lootAt.y)], id)
+  eq(game:tile(r.lootAt.x, r.lootAt.y), ns.MapGen.T.FLOOR)
   local ev = enterRoom(game, id)
+  eq(has(ev, "chest"), nil, "the threshold opens nothing")
+  local loot = game:Loot(id)
+  ok(loot); eq(game:Loot(id), loot, "rolled once")
+  ev = stepOnto(game, r.lootAt)
   local c = has(ev, "chest")
-  ok(c); ok(game.run.cleared[id])
-  if c.contents == "gold" then ok(game.run.gold >= B.economy.chest.goldAmount[1])
-  elseif c.contents == "item" then ok(game.run.pending)
+  ok(c); ok(game.run.cleared[id]); eq(game:Loot(id), nil)
+  if c.contents == "gold" then eq(game.run.gold, loot.gold)
+  elseif c.contents == "item" then eq(game.run.pending.item, loot.item)
   else ok(has(ev, "reverie")) end
-  -- Back out and in again: nothing more.
+  -- Off and back on: nothing more.
   if game.run.pending then game:TakePending("leave") end
-  ev = enterRoom(game, id)
+  ev = stepOnto(game, r.lootAt)
   eq(has(ev, "chest"), nil)
 end)
 
+test("a chest's Reverie you already hold by the time you reach it turns to gold", function()
+  local game, id = gameWith("chest", function(g, rid) return g:Loot(rid).kind == "reverie" end)
+  local loot = game:Loot(id)
+  game.run.reveries[loot.id] = true
+  local ev = stepOnto(game, game.floor.rooms[id].lootAt)
+  eq(has(ev, "chest").contents, "gold"); eq(game.run.gold, loot.gold)
+end)
+
 test("a found item: Equip puts the old piece in the bag; To bag refuses when full", function()
-  local game, id = gameWith("chest", function(g, rid)
-    local ev = {}
-    g:OpenChest(rid, ev)
-    local found = has(ev, "chest").contents == "item"
-    g.run.cleared[rid], g.run.pending, g.run.gold, g.run.reveries = nil, nil, 0, {}
-    return found
-  end)
-  enterRoom(game, id)
+  local game, id = gameWith("chest", function(g, rid) return g:Loot(rid).kind == "item" end)
+  stepOnto(game, game.floor.rooms[id].lootAt)
   local p = game.run.pending
   ok(p)
   eq(game:Step(1, 0), false, "a pending find blocks walking")

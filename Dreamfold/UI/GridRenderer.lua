@@ -37,6 +37,7 @@ GR.RING = RING
 
 local viewport, canvas, cells, units = nil, nil, {}, {}
 GR.cells, GR.units = cells, units -- exposed for tests
+GR.SIDE_DOOR_ICONS = false -- side-room doors show their room's icon (D37); off for now
 local game
 GR.camX, GR.camY = 1, 1  -- floor tile shown in the top-left cell (whole tiles)
 GR.posX, GR.posY = 1, 1  -- the camera's true position; fractional while gliding
@@ -366,7 +367,8 @@ local function drawCell(c, x, y)
   c.ground:Show()
   c.grid:SetShown(code ~= T.WALL)
 
-  -- Icons: side-room doors show what's behind them (D37); the exit is grey until it opens.
+  -- Icons: the exit is grey until it opens; a chest room's find lies on its tile. Side-room
+  -- doors can show what's behind them (D37), off for now (GR.SIDE_DOOR_ICONS).
   local iconKey, grey
   local i = game:index(x, y)
   if code == T.EXIT then
@@ -374,7 +376,14 @@ local function drawCell(c, x, y)
   else
     local door = game.floor.doors[i]
     local room = door and game.floor.rooms[door.room]
-    if room and room.kind == "side" then iconKey = "door." .. room.icon end
+    if GR.SIDE_DOOR_ICONS and room and room.kind == "side" then iconKey = "door." .. room.icon end
+    local rid = game.floor.roomAt[i]
+    local here = rid and game.floor.rooms[rid]
+    local at = here and here.lootAt
+    if at and at.x == x and at.y == y and game.Loot then
+      local loot = game:Loot(rid)
+      if loot then iconKey = GR.LootIcon(loot) end
+    end
   end
   if iconKey then
     c.icon:SetTexture(ns.Assets.Get(iconKey))
@@ -386,6 +395,13 @@ local function drawCell(c, x, y)
 
   c.fog:SetShown(not game:IsVisible(x, y))
   GR.DrawFightCell(c, x, y)
+end
+
+-- The icon key for a chest room's find on the floor.
+function GR.LootIcon(loot)
+  if loot.kind == "item" then return ns.Items.bases[loot.item.base].icon end
+  if loot.kind == "reverie" and loot.id then return ns.Reveries[loot.id].icon end
+  return "loot.gold"
 end
 
 -- span: how many tiles wide and tall the unit is (nil = 1); x, y is its top-left tile.

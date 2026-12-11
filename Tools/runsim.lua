@@ -53,6 +53,18 @@ function Run.EnterRoom(game, roomId)
   error("no doorway into room " .. roomId)
 end
 
+-- Steps onto a tile from an inside neighbour (a chest room's find).
+function Run.StepOnto(game, at)
+  for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+    local x, y = at.x - dir[1], at.y - dir[2]
+    if game:tile(x, y) == ns.MapGen.T.FLOOR then
+      game.run.player = { x = x, y = y }
+      return game:Step(dir[1], dir[2])
+    end
+  end
+  error("no way onto the tile")
+end
+
 -- Plays the live fight to its end through State:FightCommand. Returns "won", "lost" or
 -- "stalled" (still going after 30 rounds).
 function Run.PlayFight(game, botName)
@@ -191,7 +203,7 @@ function Run.SideRooms(game, botName, res)
   for id, r in ipairs(game.floor.rooms) do
     if r.kind == "side" and not run.cleared[id] then
       if r.icon == "chest" then
-        Run.EnterRoom(game, id)
+        Run.StepOnto(game, r.lootAt)
         res.chests = res.chests + 1
         Run.Settle(game)
       elseif r.icon == "vendor" then

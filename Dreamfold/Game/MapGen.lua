@@ -325,6 +325,13 @@ function MapGen.Generate(seedOrRng, opts)
       for _, r in ipairs(floor.rooms) do
         if r.kind == "side" and r.icon == "fight" then placeEliteSpots(rng, floor, r, 3) end
       end
+      -- A chest room's find lies on one tile (session 13 refinement), not beside a doorway.
+      for _, r in ipairs(floor.rooms) do
+        if r.kind == "side" and r.icon == "chest" then
+          local c = awayFromDoors(floor, r, 1)
+          r.lootAt = c[rng:int(1, #c)]
+        end
+      end
       local e, x = floor.rooms[1], floor.rooms[4]
       floor.entry = { x = e.x + math.floor(e.w / 2), y = e.y + math.floor(e.h / 2) }
       floor.exit = { x = x.x + math.floor(x.w / 2), y = x.y + math.floor(x.h / 2) }

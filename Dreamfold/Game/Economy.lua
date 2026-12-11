@@ -256,29 +256,48 @@ end
 local function floorRow(list, floorIndex) return list[math.min(floorIndex, #list)] end
 
 -- Opens a chest room the first time you cross its threshold: gold, an item, or a Reverie.
-function State:OpenChest(roomId, events)
+-- A chest room's find (session 13 refinement: it lies on the floor at room.lootAt), rolled
+-- once per room from the floor's seed and kept in run.loot until picked up. Returns
+-- { kind = "gold", gold } | { kind = "item", item, gold } | { kind = "reverie", id, gold },
+-- or nil once taken. gold is the fallback if a Reverie is held by the time you reach it.
+function State:Loot(roomId)
   local run = self.run
-  run.cleared[roomId] = true
+  if run.cleared[roomId] then return nil end
+  run.loot = run.loot or {}
+  if run.loot[roomId] then return run.loot[roomId] end
   local c = E().chest
   local rng = ns.RNG.new(State.FloorSeed(run.seed, run.floorIndex) .. "/chest/" .. roomId)
-  local kind = ({ "gold", "gear", "reverie" })[weighted(rng, { c.gold, c.gear, c.reverie })]
+  local kind = ({ "gold", "item", "reverie" })[weighted(rng, { c.gold, c.gear, c.reverie })]
+  local loot = { kind = kind, gold = rng:int(c.goldAmount[1], c.goldAmount[2]) }
   if kind == "reverie" then
-    local ids = Economy.RollReveries(run, rng, 1)
-    if ids[1] then
-      events[#events + 1] = { type = "chest", contents = "reverie" }
-      self:GainReverie(ids[1], events)
-      return
-    end
-    kind = "gold" -- every Reverie held: gold instead
+    loot.id = Economy.RollReveries(run, rng, 1)[1]
+    if not loot.id then loot.kind = "gold" end -- every Reverie held: gold instead
+  elseif kind == "item" then
+    loot.item = rollItem(rng, floorRow(E().findQuality, run.floorIndex))
   end
-  if kind == "gear" then
-    local item = rollItem(rng, floorRow(E().findQuality, run.floorIndex))
-    run.pending = { item = item, source = "chest" }
-    events[#events + 1] = { type = "chest", contents = "item", item = item }
-    return
+  run.loot[roomId] = loot
+  return loot
+end
+
+-- Picks up a chest room's find: gold and Reveries are taken at once; an item waits as
+-- run.pending for Equip / To bag / Leave.
+function State:TakeLoot(roomId, events)
+  local run = self.run
+  local loot = self:Loot(roomId)
+  if not loot then return false end
+  run.cleared[roomId] = true
+  run.loot[roomId] = nil
+  if loot.kind == "reverie" and not (run.reveries or {})[loot.id] then
+    events[#events + 1] = { type = "chest", contents = "reverie" }
+    self:GainReverie(loot.id, events)
+  elseif loot.kind == "item" then
+    run.pending = { item = loot.item, source = "chest" }
+    events[#events + 1] = { type = "chest", contents = "item", item = loot.item }
+  else
+    events[#events + 1] = { type = "chest", contents = "gold" }
+    self:AddGold(loot.gold, events, "chest")
   end
-  events[#events + 1] = { type = "chest", contents = "gold" }
-  self:AddGold(rng:int(c.goldAmount[1], c.goldAmount[2]), events, "chest")
+  return true
 end
 
 -- A vendor's stock, rolled once per room from the floor's seed: 1 weapon, 1 armor, 1 Reverie

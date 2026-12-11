@@ -185,11 +185,12 @@ function State:onEnter(fromRoom)
     events[#events + 1] = { type = "fightStub", room = roomId }
   end
 
-  -- Chests and vendors (session 13, D140): a chest opens once, on its threshold; a vendor's
-  -- panel opens each time you walk in.
-  if room and room.kind == "side" and code == T.FLOOR and self.OpenChest then
-    if room.icon == "chest" and not self.run.cleared[roomId] then
-      self:OpenChest(roomId, events)
+  -- Chests and vendors (session 13, D140): a chest room's find lies on its floor and is picked
+  -- up by stepping on it; a vendor's panel opens each time you walk in.
+  if room and room.kind == "side" and code == T.FLOOR and self.TakeLoot then
+    if room.icon == "chest" then
+      local at = room.lootAt
+      if at and at.x == p.x and at.y == p.y and not self.run.cleared[roomId] then self:TakeLoot(roomId, events) end
     elseif room.icon == "vendor" and fromRoom ~= roomId then
       self:Shop(roomId)
       events[#events + 1] = { type = "vendor", room = roomId }
@@ -209,7 +210,7 @@ function State:onEnter(fromRoom)
       self.run.floorIndex = self.run.floorIndex + 1
       self.run.explored, self.run.cleared = {}, {}
       self.run.camped = false
-      self.run.shops = {}
+      self.run.shops, self.run.loot = {}, {}
       self:enterFloor(true)
       events[#events + 1] = { type = "floor", index = self.run.floorIndex }
       local due = self:DueTier()

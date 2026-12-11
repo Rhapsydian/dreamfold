@@ -104,12 +104,23 @@ test("walking into a vendor opens it; Buy needs gold, then the find card asks wh
   eq(DreamfoldVendorPanel:IsShown(), false)
 end)
 
-test("a chest opens on its threshold and logs what it held", function()
+test("a chest room's find shows on its tile; stepping on it picks it up and logs it", function()
   local ns = boot()
   local game, id = runWith(ns, "chest")
   enter(ns, game, id)
+  eq(game.run.cleared[id], nil, "walking in takes nothing")
+  local at = game.floor.rooms[id].lootAt
+  eq(ns.GridRenderer.LootIcon(game:Loot(id)) ~= nil, true)
+  for _, dir in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+    local x, y = at.x - dir[1], at.y - dir[2]
+    if game:tile(x, y) == ns.MapGen.T.FLOOR then
+      game.run.player = { x = x, y = y }
+      ns.Explore.Step(dir[1], dir[2])
+      break
+    end
+  end
   ok(game.run.cleared[id])
-  ok(logHas(ns, "The chest holds"))
+  ok(logHas(ns, "You pick up") or logHas(ns, "You find"))
   if game.run.pending then
     eq(DreamfoldFindPanel:IsShown(), true)
     DreamfoldFindLeave:Click()
