@@ -278,33 +278,35 @@ test("the rest site offers Temper for each worn piece; Rare can't go higher", fu
   game.run.gear.armor.q = 3
   ns.Act.Update()
   eq(ns.Act.restPanel:IsShown(), true)
-  -- The slot, the next rarity by name in its color, and the gain (session 14).
-  local text = DreamfoldRestTemper1:GetText()
-  ok(text:find("Weapon to", 1, true), text)
-  ok(text:find("|cff1eff00Uncommon|r", 1, true), text)
-  ok(text:find("+1 dmg", 1, true), text)
+  -- The item, the next rarity by name in its color, and the gain (session 14).
+  ok(DreamfoldRestTemper1.name:GetText():find("Dreamwood Staff", 1, true))
+  local text = DreamfoldRestTemper1.text:GetText()
+  ok(text:find("Common|r to |cff1eff00Uncommon|r", 1, true), text)
+  ok(text:find(ns.L.restTemperDmgTip:format(0, 1), 1, true), text)
   eq(DreamfoldRestTemper2:IsEnabled(), false)
-  ok(DreamfoldRestTemper2:GetText():find("|cff0070ddRare|r (max)", 1, true))
+  ok(DreamfoldRestTemper2.text:GetText():find("|cff0070ddRare|r", 1, true))
+  DreamfoldRestTemper2:Click() -- maxed: nothing happens
+  eq(game.run.stage, "rest")
   DreamfoldRestTemper1:Click()
   eq(game.run.gear.weapon.q, 2); eq(game.run.stage, "bossDoor")
   ok(logHas(ns, "temper"))
 end)
 
-test("Temper's tooltip names the item and the stat change; armor also says it heals", function()
+test("the rest site's cards: Rest, Forage (greyed when full), and armor's Temper says it heals", function()
   local ns = boot()
   ns.Explore.StartRun("gearui")
   local run = ns.Explore.GetGame().run
-  local _, can, lines = ns.Act.TemperInfo(run, "weapon")
-  eq(can, true)
-  ok(lines[1]:find("Dreamwood Staff", 1, true))
-  ok(lines[2]:find("Common|r to |cff1eff00Uncommon", 1, true), lines[2])
-  eq(lines[3], ns.L.restTemperDmgTip:format(0, 1))
-  local text, _, alines = ns.Act.TemperInfo(run, "armor")
-  ok(text:find("+6 HP", 1, true), text)
-  eq(alines[3], ns.L.restTemperHpTip:format(0, 6))
-  eq(alines[4], ns.L.restTemperHeal:format(6))
+  local cards = ns.Act.RestCards(run)
+  eq(cards[1].choice, "rest"); eq(cards[2].choice, "forage")
+  eq(cards[2].enabled, #run.rations < ns.Balance.run.ration.cap)
+  run.rations = { "normal", "normal", "normal" }
+  cards = ns.Act.RestCards(run)
+  eq(cards[2].enabled, false); eq(cards[2].text, ns.L.restForageFullText:format(3, 3))
+  eq(cards[4].slot, "armor")
+  ok(cards[4].text:find(ns.L.restTemperHpTip:format(0, 6), 1, true))
+  ok(cards[4].text:find(ns.L.restTemperHeal:format(6), 1, true))
   run.gear.weapon = nil
-  eq(ns.Act.TemperInfo(run, "weapon"), nil)
+  eq(ns.Act.RestCards(run)[3], nil)
 end)
 
 test("the floor gate's tooltip says where it leads and whether it's open", function()

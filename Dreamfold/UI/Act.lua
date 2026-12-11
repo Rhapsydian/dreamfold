@@ -4,8 +4,9 @@
 --
 --   FLOOR MAP block:  Floor 2/3 · Rations 2/3 (1 conjured)
 --   bar (exploring):                                  [Eat] [Camp] [Conjure]
---   grid overlay at the rest site:   Rest site — [Rest +24 HP] [Forage +1 ration]
---                                   [Weapon to Uncommon: +1 dmg] [Armor to Uncommon: +6 HP]
+--   grid overlay at the rest site:   Rest site, four cards in a 2x2:
+--                                      [Rest]                  [Forage]
+--                                      [Temper Dreamwood Staff] [Temper Initiate's Robe]
 --   grid overlay at the boss door:   The boss door — [Enter]
 --   grid overlay after the boss:     The Heart of the Vault breaks — [End the run]
 
@@ -87,29 +88,41 @@ local function button(parent, name, text, w, h)
   return b
 end
 
--- What tempering a worn piece would do (session 14): the button's text, and the tooltip's
--- lines (the item, the quality step in rarity colors, the stat change). nil text = no piece.
-function Act.TemperInfo(run, slot)
-  local item = run and run.gear and run.gear[slot]
-  if not item then return nil end
-  local G, Q = ns.Gear, ns.Balance.economy.quality
-  local slotName = L.slotNames[slot] or slot
-  if item.q >= ns.Balance.economy.maxQuality then
-    return L.restTemperMax:format(slotName, G.QualityName(item.q)), false,
-      { G.ItemName(item), L.refusal.maxed }
+-- The rest site's four choices as cards (session 14, like the Reverie pick's): Rest, Forage,
+-- then Temper for the worn weapon and armor. Each is { choice, slot, icon, name, text, enabled },
+-- or nil where there's no piece to temper.
+function Act.RestCards(run)
+  local cap = ns.Balance.run.ration.cap
+  local full = #run.rations >= cap
+  local cards = {
+    { choice = "rest", icon = "rest.rest", name = L.restRestName, enabled = true,
+      text = L.restRestText:format(ns.State.RestHeal(run)) },
+    { choice = "forage", icon = "rest.forage", name = L.restForageName, enabled = not full,
+      text = full and L.restForageFullText:format(#run.rations, cap) or L.restForageText:format(cap) },
+  }
+  local G, E = ns.Gear, ns.Balance.economy
+  for i, slot in ipairs({ "weapon", "armor" }) do
+    local item = run.gear and run.gear[slot]
+    if item then
+      local c = { choice = "temper", slot = slot, icon = ns.Items.bases[item.base].icon,
+                  name = L.restTemperName:format(G.ItemName(item)) }
+      if item.q >= E.maxQuality then
+        c.enabled, c.text = false, L.restTemperMaxText:format(G.QualityName(item.q))
+      else
+        local now, nxt = E.quality[item.q], E.quality[item.q + 1]
+        local lines = { L.restTemperStep:format(G.QualityName(item.q), G.QualityName(item.q + 1)) }
+        if slot == "weapon" then
+          lines[2] = L.restTemperDmgTip:format(now.damage, nxt.damage)
+        else
+          lines[2] = L.restTemperHpTip:format(now.hp, nxt.hp)
+          lines[3] = L.restTemperHeal:format(nxt.hp - now.hp)
+        end
+        c.enabled, c.text = true, table.concat(lines, "\n")
+      end
+      cards[2 + i] = c
+    end
   end
-  local now, nxt = Q[item.q], Q[item.q + 1]
-  local gain, lines
-  lines = { G.ItemName(item), L.restTemperStep:format(G.QualityName(item.q), G.QualityName(item.q + 1)) }
-  if slot == "weapon" then
-    gain = L.restTemperDmg:format(nxt.damage - now.damage)
-    lines[3] = L.restTemperDmgTip:format(now.damage, nxt.damage)
-  else
-    gain = L.restTemperHp:format(nxt.hp - now.hp)
-    lines[3] = L.restTemperHpTip:format(now.hp, nxt.hp)
-    lines[4] = L.restTemperHeal:format(nxt.hp - now.hp)
-  end
-  return L.restTemper:format(slotName, G.QualityName(item.q + 1), gain), true, lines
+  return cards
 end
 
 -- A small panel in the middle of the grid, above the floor.
@@ -176,38 +189,46 @@ function Act.Build()
     tip(self, lines)
   end)
 
-  -- The rest site (D40).
+  -- The rest site (D40): four cards in a 2x2 (session 14), styled like the Reverie pick's.
+  local CW, CH, GAP = 210, 116, 10
   Act.restPanel = panel(L.restTitle, L.restText)
-  Act.restPanel:SetSize(440, 150)
-  Act.rest = button(Act.restPanel, "DreamfoldRestRest", "", 205, 26)
-  Act.rest:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 46)
-  Act.rest:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "rest") end)
-  Act.rest:SetScript("OnEnter", function(self)
-    local g = game(); if g then tip(self, { L.restRestTip:format(ns.State.RestHeal(g.run)) }) end
-  end)
-  Act.forage = button(Act.restPanel, "DreamfoldRestForage", "", 205, 26)
-  Act.forage:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 46)
-  Act.forage:SetScript("OnClick", function() ns.Input.Safe(Act.Rest, "forage") end)
-  Act.forage:SetScript("OnEnter", function(self) tip(self, { L.restForageTip }) end)
-  -- Temper (session 13, D143): one button per worn piece.
-  Act.temper = {}
-  for i, slot in ipairs({ "weapon", "armor" }) do
-    local b = button(Act.restPanel, "DreamfoldRestTemper" .. i, "", 205, 26)
-    if i == 1 then b:SetPoint("BOTTOMRIGHT", Act.restPanel, "BOTTOM", -6, 14)
-    else b:SetPoint("BOTTOMLEFT", Act.restPanel, "BOTTOM", 6, 14) end
-    b.slot = slot
-    b:SetScript("OnClick", function(self) ns.Input.Safe(Act.Rest, "temper", self.slot) end)
-    b:SetScript("OnEnter", function(self)
-      local g = game()
-      local text, _, lines = Act.TemperInfo(g and g.run, self.slot)
-      if not text then return end
-      GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      for n, line in ipairs(lines) do
-        if n <= 2 then GameTooltip:AddLine(line, 1, 1, 1, true) else GameTooltip:AddLine(line, 0.6, 0.8, 1, true) end
-      end
-      GameTooltip:Show()
+  Act.restPanel:SetSize(2 * CW + GAP + 40, 2 * CH + GAP + 76)
+  Act.restPanel:EnableMouse(true) -- clicks don't fall through to the floor beneath
+  Act.restPanel.hint = Act.restPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  Act.restPanel.hint:SetPoint("BOTTOM", 0, 10)
+  Act.restPanel.hint:SetText(L.restCardHint)
+  Act.restCards = {}
+  local names = { "DreamfoldRestRest", "DreamfoldRestForage", "DreamfoldRestTemper1", "DreamfoldRestTemper2" }
+  for i = 1, 4 do
+    local c = CreateFrame("Button", names[i], Act.restPanel, "BackdropTemplate")
+    c:SetSize(CW, CH)
+    c:SetPoint("TOPLEFT", 20 + ((i - 1) % 2) * (CW + GAP), -56 - math.floor((i - 1) / 2) * (CH + GAP))
+    if c.SetBackdrop then
+      c:SetBackdrop({
+        bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
+        tile = true, tileSize = 16, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
+      })
+      c:SetBackdropColor(0.08, 0.1, 0.16, 0.95)
+    end
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetSize(32, 32)
+    c.icon:SetPoint("TOP", 0, -8)
+    c.name = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    c.name:SetPoint("TOP", c.icon, "BOTTOM", 0, -4)
+    c.name:SetWidth(CW - 12)
+    c.text = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.text:SetPoint("TOP", c.name, "BOTTOM", 0, -3)
+    c.text:SetWidth(CW - 16)
+    c:SetScript("OnClick", function(self)
+      if self.card and self.card.enabled then ns.Input.Safe(Act.Rest, self.card.choice, self.card.slot) end
     end)
-    Act.temper[i] = b
+    c:SetScript("OnEnter", function(self)
+      if self.card and self.card.enabled and self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.75, 1, 1) end
+    end)
+    c:SetScript("OnLeave", function(self)
+      if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9) end
+    end)
+    Act.restCards[i] = c
   end
 
   -- The boss door, and the panel after the boss falls (session 11).
@@ -286,14 +307,18 @@ function Act.Update()
     Act.wonPanel.text:SetText(L.actWonText:format(run.bossRounds or 0, run.hp, ns.State.MaxHp(run)))
   end
   if stage == "rest" then
-    Act.rest:SetText(L.restRest:format(ns.State.RestHeal(run)))
-    Act.forage:SetText(#run.rations >= cap and L.restForageFull or L.restForage)
-    for _, b in ipairs(Act.temper) do
-      local text, can = Act.TemperInfo(run, b.slot)
-      b:SetShown(text ~= nil)
-      if text then
-        b:SetText(text)
-        enable(b, can)
+    local cards = Act.RestCards(run)
+    for i, c in ipairs(Act.restCards) do
+      local d = cards[i]
+      c.card = d
+      c:SetShown(d ~= nil)
+      if d then
+        c.icon:SetTexture(ns.Assets.Get(d.icon))
+        c.icon:SetDesaturated(not d.enabled)
+        c.name:SetText(d.name)
+        c.text:SetText(d.text)
+        c:SetAlpha(d.enabled and 1 or 0.55)
+        enable(c, d.enabled)
       end
     end
   end

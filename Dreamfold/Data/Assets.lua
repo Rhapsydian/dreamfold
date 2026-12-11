@@ -91,6 +91,8 @@ ns.AssetData = {
   ["reverie.bloom"]       = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
   ["mark.flower"]         = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
   ["icon.ration"]         = { "Interface\\ICONS\\INV_Misc_Food_02", "@Fallback" },
+  ["rest.rest"]           = { "Interface\\ICONS\\Spell_Nature_Sleep", "@Fallback" },
+  ["rest.forage"]         = { "Interface\\ICONS\\INV_Misc_Herb_02", "@Fallback" },
   ["icon.bag"]            = { "Interface\\ICONS\\INV_Misc_Bag_01", "@Fallback" },
   -- A vendor's counter (session 13 refinement): mine planks, Shadowfang's planks as the fallback
   ["ground.vault.counter"] = { 127915, 127757, "@Solid" }, -- MM_MINEPLANKS_01, BM_SHDWFANG_WOODPLANKS_01

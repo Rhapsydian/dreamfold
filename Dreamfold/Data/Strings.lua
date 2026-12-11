@@ -100,11 +100,13 @@ ns.L = {
   logRationFull  = "A ration lies here, but you can't carry more.",
   restTitle      = "Rest site",
   restText       = "A quiet alcove before the Vault's heart. Choose one.",
-  restRest       = "Rest  +%d HP",
-  restForage     = "Forage  +1 ration",
-  restForageFull = "Forage  (rations full)",
-  restRestTip    = "Restore %d HP (40%% of your max).",
-  restForageTip  = "Gain a ration (up to 3).",
+  -- The rest site's cards (session 14).
+  restRestName   = "Rest",
+  restRestText   = "Restore %d HP (40%% of your max).",
+  restForageName = "Forage",
+  restForageText = "Gain a ration (up to %d).",
+  restForageFullText = "Your rations are full (%d/%d).",
+  restCardHint   = "Click a card to choose.",
   logRested      = "You rest. +%d HP.",
   logForaged     = "You forage a ration.",
   logForagedFull = "You forage, but can't carry more.",
@@ -385,11 +387,9 @@ ns.L = {
   gearBagTip     = "Click: wear it.  Right-click: %s.",
   gearSellWord   = "sell for %dg",
   gearDropWord   = "throw it away",
-  -- The rest site's Temper buttons (session 14): WoW's font has no arrow glyph, so "to".
-  restTemper     = "%s to %s: %s",        -- Weapon to Uncommon: +1 dmg
-  restTemperDmg  = "+%d dmg",
-  restTemperHp   = "+%d HP",
-  restTemperMax  = "%s at %s (max)",
+  -- The rest site's Temper cards (session 14): WoW's font has no arrow glyph, so "to".
+  restTemperName = "Temper %s",
+  restTemperMaxText = "Already %s, the highest quality for now.",
   restTemperStep = "%s to %s",
   restTemperDmgTip = "Damage on every hit: +%d to +%d",
   restTemperHpTip  = "Max HP: +%d to +%d",

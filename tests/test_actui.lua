@@ -113,7 +113,7 @@ test("floor 3's exit opens the rest site; Rest heals and leads to the boss door"
   eq(ns.Act.restPanel:IsShown(), true)
   ok(logHas(ns, ns.L.logRestSite))
   eq(DreamfoldCamp:IsShown(), false, "no camping at the rest site")
-  eq(DreamfoldRestRest:GetText(), ns.L.restRest:format(24))
+  eq(DreamfoldRestRest.text:GetText(), ns.L.restRestText:format(24))
   DreamfoldRestRest:Click()
   eq(game.run.hp, 44)
   eq(ns.Act.restPanel:IsShown(), false); eq(ns.Act.doorPanel:IsShown(), true)
