@@ -9,8 +9,8 @@
 -- floor = {
 --   w, h, seed,
 --   tiles[i]  = T.VOID | T.WALL | T.FLOOR | T.CORRIDOR | T.DOOR | T.EXIT   (i = (y-1)*w + x)
---               | T.COUNTER | T.KEEPER (a vendor room's counter and the goblin's tile: not
---               walkable, see-through)
+--               | T.COUNTER | T.KEEPER (a vendor room's counter, and the tiles behind it: the
+--               goblin's and the shelves'; not walkable, see-through)
 --   roomAt[i] = room id for a room's interior AND its wall ring (D77 reveals both)
 --   doors[i]  = { room = id }   (the room whose wall the doorway is cut in)
 --   rooms[id] = { id, kind = "entry"|"fight"|"exit"|"side", x, y, w, h (interior),
@@ -290,11 +290,16 @@ local function placeCorpses(rng, floor, r)
   for i = 1, math.min(n, #candidates) do r.corpses[i] = candidates[i] end
 end
 
--- A vendor room's goblin and counter (session 13 refinement). The goblin stands mid-way along
--- the wall facing the doorway; the counter wraps his sides and front:
---   #..=G=..#
---   #..===..#
--- Sets r.keeper = {x,y} and r.counter = { {x,y}... }.
+-- A vendor room's goblin and counter (session 13 refinement). The counter is a U, 5 wide and
+-- 3 deep, against the wall facing the doorway; the goblin stands in it one row out from that
+-- wall, with shelves (s) around him that show the stock:
+--   #.=sss=.#
+--   #.=sGs=.#
+--   #.=====.#
+--   #.......#
+--   #.......#
+-- Sets r.keeper = {x,y}, r.counter and r.shelf (lists of {x,y}), r.facing (+1/-1: the step
+-- from the far wall toward the door).
 function MapGen.BuildShop(floor, r, id)
   local doorY
   for i, d in pairs(floor.doors) do
@@ -303,13 +308,23 @@ function MapGen.BuildShop(floor, r, id)
   local back = (doorY and doorY < r.y) and (r.y + r.h - 1) or r.y -- the far row
   local front = back == r.y and 1 or -1                          -- toward the door
   local gx = r.x + math.floor(r.w / 2)
-  r.keeper = { x = gx, y = back }
-  floor.tiles[floor.index(gx, back)] = T.KEEPER
-  r.counter = {}
-  for _, c in ipairs({ { gx - 1, back }, { gx + 1, back }, { gx - 1, back + front }, { gx, back + front }, { gx + 1, back + front } }) do
-    floor.tiles[floor.index(c[1], c[2])] = T.COUNTER
-    r.counter[#r.counter + 1] = { x = c[1], y = c[2] }
+  local function set(list, x, y, code)
+    floor.tiles[floor.index(x, y)] = code
+    if list then list[#list + 1] = { x = x, y = y } end
   end
+  r.facing = front
+  r.keeper = { x = gx, y = back + front }
+  set(nil, gx, back + front, T.KEEPER)
+  r.shelf = {}
+  for _, c in ipairs({ { gx - 1, back }, { gx, back }, { gx + 1, back }, { gx - 1, back + front }, { gx + 1, back + front } }) do
+    set(r.shelf, c[1], c[2], T.KEEPER)
+  end
+  r.counter = {}
+  for d = 0, 2 do -- the sides
+    set(r.counter, gx - 2, back + d * front, T.COUNTER)
+    set(r.counter, gx + 2, back + d * front, T.COUNTER)
+  end
+  for x = gx - 1, gx + 1 do set(r.counter, x, back + 2 * front, T.COUNTER) end -- the front
 end
 
 ---------------------------------------------------------------------------

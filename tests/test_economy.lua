@@ -282,12 +282,21 @@ local function toCounter(game, id)
   return ev
 end
 
-test("a vendor room: the goblin behind a U of counter on the far wall, open floor to the door", function()
+test("a vendor room: the goblin inside a U of counter on the far wall, shelves of stock behind", function()
   local game, id = gameWith("vendor")
   local r, T = game.floor.rooms[id], ns.MapGen.T
   eq(r.w, 7); eq(r.h, 5)
   eq(game:tile(r.keeper.x, r.keeper.y), T.KEEPER)
-  eq(#r.counter, 5)
+  local far = r.facing == 1 and r.y or r.y + r.h - 1
+  eq(r.keeper.y, far + r.facing, "one row out from the far wall")
+  eq(#r.counter, 9); eq(#r.shelf, 5)
+  for _, s in ipairs(r.shelf) do eq(game:tile(s.x, s.y), T.KEEPER) end
+  -- The shelves show the stock, and a sold item leaves its shelf.
+  local stock = game:Shop(id)
+  eq(game:ShelfEntry(id, r.shelf[1].x, r.shelf[1].y), stock[1])
+  stock[1].sold = true
+  eq(game:ShelfEntry(id, r.shelf[1].x, r.shelf[1].y), nil)
+  stock[1].sold = nil
   for _, c in ipairs(r.counter) do eq(game:tile(c.x, c.y), T.COUNTER) end
   eq(game:IsWalkable(r.keeper.x, r.keeper.y), false)
   local x, y = game:CounterFront(id)

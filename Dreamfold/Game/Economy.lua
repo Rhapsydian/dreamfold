@@ -257,9 +257,20 @@ end
 -- the door's side: x, y, dy.
 function State:CounterFront(roomId)
   local r = self.floor.rooms[roomId]
-  local k = r.keeper
-  local f = k.y == r.y and 1 or -1
+  local k, f = r.keeper, r.facing
   return k.x, k.y + 2 * f, -f
+end
+
+-- The shelf tile showing stock entry i (cosmetic: the shelves behind the goblin), or nil.
+function State:ShelfEntry(roomId, x, y)
+  local r = self.floor.rooms[roomId]
+  for i, s in ipairs(r and r.shelf or {}) do
+    if s.x == x and s.y == y then
+      local e = self:Shop(roomId)[i]
+      if e and not e.sold then return e end
+      return nil
+    end
+  end
 end
 
 -- The vendor room you can trade in: you're standing at its counter (session 13 refinement).

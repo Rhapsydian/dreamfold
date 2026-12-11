@@ -343,9 +343,10 @@ local GROUND_KEY = {
   [T.CORRIDOR] = "ground.vault.path",
   [T.DOOR] = "ground.vault.path",
   [T.WALL] = "ground.vault.wall",
-  [T.COUNTER] = "ground.vault.counter", -- a vendor's counter (session 13 refinement)
+  [T.COUNTER] = "ground.vault.counter", -- a vendor's counter (session 13 refinement; /dreamfold planks)
   [T.KEEPER] = "ground.vault.floor",
 }
+GR.GROUND_KEY = GROUND_KEY
 
 local function drawCell(c, x, y)
   local code = game:tile(x, y)
@@ -391,6 +392,10 @@ local function drawCell(c, x, y)
       local loot = game:Loot(rid)
       if loot then iconKey = GR.LootIcon(loot) end
     end
+    if code == T.KEEPER and game.ShelfEntry then -- a vendor's shelf shows its stock
+      local e = game:ShelfEntry(rid, x, y)
+      if e then iconKey = GR.StockIcon(e) end
+    end
   end
   if iconKey then
     c.icon:SetTexture(ns.Assets.Get(iconKey))
@@ -402,6 +407,13 @@ local function drawCell(c, x, y)
 
   c.fog:SetShown(not game:IsVisible(x, y))
   GR.DrawFightCell(c, x, y)
+end
+
+-- The icon key for a vendor's stock entry on a shelf.
+function GR.StockIcon(e)
+  if e.kind == "item" then return ns.Items.bases[e.item.base].icon end
+  if e.kind == "reverie" then return ns.Reveries[e.id].icon end
+  return "icon.ration"
 end
 
 -- The icon key for a chest room's find on the floor.

@@ -209,6 +209,31 @@ test("each trader is a seeded pick of the male or female goblin; /dreamfold gobl
   ns.GridRenderer.goblinOverride = nil
 end)
 
+test("the shelves show the stock with tooltips; /dreamfold planks swaps the counter's wood", function()
+  local ns = boot()
+  local game, id = runWith(ns, "vendor")
+  local r = game.floor.rooms[id]
+  local s = r.shelf[1]
+  game.run.explored[game:index(s.x, s.y)] = true
+  local e = ns.Gear.StockAt(game, s.x, s.y)
+  eq(e, game:Shop(id)[1])
+  eq(ns.GridRenderer.StockIcon(e), ns.Items.bases[e.item.base].icon)
+  local GR, vp = ns.GridRenderer, ns.GridRenderer.viewport
+  local over, tile = vp.IsMouseOver, GR.TileAtCursor
+  vp.IsMouseOver = function() return true end
+  GR.TileAtCursor = function() return s.x, s.y end
+  local lines, add = {}, GameTooltip.AddLine
+  GameTooltip.AddLine = function(self, text) lines[#lines + 1] = text end
+  ns.Gear.PollLoot()
+  eq(lines[#lines], ns.L.shelfHint:format(e.price))
+  vp.IsMouseOver, GR.TileAtCursor, GameTooltip.AddLine = over, tile, add
+  local T = ns.MapGen.T
+  wow.slash("planks")
+  eq(GR.GROUND_KEY[T.COUNTER], "ground.vault.counter.alt")
+  wow.slash("planks")
+  eq(GR.GROUND_KEY[T.COUNTER], "ground.vault.counter")
+end)
+
 test("an elite's Reverie offer shows as cards; a click takes it", function()
   local ns = boot()
   ns.Explore.StartRun("gearui")

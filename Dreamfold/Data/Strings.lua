@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin.",
+  help           = "/dreamfold — open or close the game. Also: mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -53,6 +53,7 @@ ns.L = {
   devFloor       = "Jumped to floor %d.",
   devBadFloor    = "Floor must be 1 to %d, outside a fight.",
   devBoss        = "At the boss door.",
+  devPlanks      = "The counter shows %s until you reload.",
   devGoblin      = "The goblin trader wears portrait %d until you reload.",
   devBossPortrait = "At the boss door. Moroes wears portrait %d until you reload.",
   devBadBoss     = "Usage: /dreamfold boss, or boss <display ID> to try a portrait. Not during a fight.",
@@ -396,6 +397,8 @@ ns.L = {
   logReverieOffer = "The fallen elite leaves a Reverie behind. Choose one.",
   logVendor      = "The goblin trader leans over the counter.",
   goblinName     = "Goblin trader",
+  shelfHint      = "%dg. Step up to the counter to buy.",
+  shelfRation    = "Ration",
   goblinTip      = "Step up to the counter to trade.",
   logBought      = "Bought for %d gold.",
   logSold        = "Sold %s for %d gold.",

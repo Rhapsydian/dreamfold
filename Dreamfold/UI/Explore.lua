@@ -294,6 +294,16 @@ ns.commands.goblin = function(arg)
   ns.Print(L.devGoblin:format(id))
 end
 
+-- Dev only (session 13): swaps the counter between mine planks and Shadowfang's planks, to
+-- compare. Until /reload.
+ns.commands.planks = function()
+  local T, keys = ns.MapGen.T, GR.GROUND_KEY
+  local alt = keys[T.COUNTER] ~= "ground.vault.counter.alt"
+  keys[T.COUNTER] = alt and "ground.vault.counter.alt" or "ground.vault.counter"
+  GR.Refresh()
+  ns.Print(L.devPlanks:format(alt and "Shadowfang's planks" or "mine planks"))
+end
+
 -- Provisional until the Gate exists (M4): drop the current run.
 ns.commands.abandon = function()
   if not ns.runDB.run then ns.Print(L.noRun) return end

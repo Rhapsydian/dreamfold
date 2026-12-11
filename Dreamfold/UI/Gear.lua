@@ -98,19 +98,41 @@ function Gear.LootAt(game, x, y)
   if at and at.x == x and at.y == y then return game:Loot(rid) end
 end
 
+-- A vendor's stock entry on the shelf tile at x, y (explored), or nil.
+function Gear.StockAt(game, x, y)
+  local f = game.floor
+  if x < 1 or y < 1 or x > f.w or y > f.h or not game:IsExplored(x, y) or not game.ShelfEntry then return nil end
+  if game:tile(x, y) ~= ns.MapGen.T.KEEPER then return nil end
+  return game:ShelfEntry(f.roomAt[game:index(x, y)], x, y)
+end
+
 -- Hovering a find on the floor shows what it is (outside fights; polled while the mouse is
 -- over the grid).
 function Gear.PollLoot()
   local GR = ns.GridRenderer
   local vp, game = GR.viewport, ns.Explore.GetGame()
-  local loot
+  local loot, stock
   if vp and game and not game.run.fight and vp:IsMouseOver() then
     local x, y = GR.TileAtCursor()
-    if x then loot = Gear.LootAt(game, x, y) end
+    if x then
+      loot = Gear.LootAt(game, x, y)
+      stock = not loot and Gear.StockAt(game, x, y) or nil
+    end
   end
-  if loot == Gear.hoverLoot then return end
-  Gear.hoverLoot = loot
-  if not loot then GameTooltip:Hide(); return end
+  local hover = loot or stock
+  if hover == Gear.hoverLoot then return end
+  Gear.hoverLoot = hover
+  if not hover then GameTooltip:Hide(); return end
+  if stock then -- a vendor's shelf
+    local hint = L.shelfHint:format(stock.price)
+    if stock.kind == "item" then tipItem(vp, stock.item, hint, "ANCHOR_CURSOR")
+    else
+      if stock.kind == "reverie" then tipReverie(vp, stock.id, "ANCHOR_CURSOR")
+      else GameTooltip:SetOwner(vp, "ANCHOR_CURSOR"); GameTooltip:AddLine(L.shelfRation) end
+      GameTooltip:AddLine(hint, 0.6, 0.8, 1, true); GameTooltip:Show()
+    end
+    return
+  end
   local hint = L.lootHint
   if loot.kind == "item" then tipItem(vp, loot.item, hint, "ANCHOR_CURSOR")
   elseif loot.kind == "reverie" and loot.id then
