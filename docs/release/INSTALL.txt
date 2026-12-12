@@ -1,0 +1,94 @@
+Dreamfold of Karazhan - installing the test build
+=================================================
+
+Dreamfold is a fan-made, non-canon add-on for World of Warcraft: Forever.
+It is not made or endorsed by Blizzard Entertainment. It is free, and it
+always will be.
+
+This is an early test build. Expect rough edges, and thank you for trying it.
+
+
+1. Install
+----------
+
+1. Close World of Warcraft (or be ready to log out fully afterwards).
+
+2. Unzip the download. Inside is a folder called "Dreamfold".
+
+3. Copy the "Dreamfold" folder into your Forever AddOns folder:
+
+     Windows:
+       C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\
+
+     Mac:
+       /Applications/World of Warcraft/_forever_/Interface/AddOns/
+
+   If you installed the game somewhere else, find your "World of Warcraft"
+   folder and follow the same path from there. If "Interface" or "AddOns"
+   doesn't exist yet, create it.
+
+   When you're done, this file should exist:
+     ...\_forever_\Interface\AddOns\Dreamfold\Dreamfold.toc
+
+   Watch out: unzipping sometimes makes a folder inside a folder
+   (AddOns\Dreamfold\Dreamfold\...). If so, move the inner "Dreamfold" up
+   one level, or the game won't find it.
+
+4. Start the game. On the character select screen, click "AddOns" in the
+   lower left and make sure "Dreamfold of Karazhan" is ticked. If it says
+   "out of date", tick "Load out of date AddOns" at the top.
+
+
+2. Play
+-------
+
+Log in to any character and type:
+
+  /dreamfold
+
+That opens the game window. Click "Enter the fold" to start a run. Your
+first run is a short teaching floor, and Merrow will explain things as
+they come up.
+
+The window can be moved by its title bar and resized from the corner.
+The cog in its title bar has settings: tile size, animation speed,
+mirrored layout and the hints.
+
+Useful commands:
+  /dreamfold          open or close the game
+  /dreamfold summary  reopen the last run's summary
+  /dreamfold help     list every command
+
+If you get into a fight in the world while the game is open, it pauses
+and gets out of the way. Click "Resume" (or type /dreamfold) afterwards.
+
+
+3. Your progress
+----------------
+
+Your run is saved when you /reload, log out or quit the game normally.
+If the game crashes or disconnects, you'll go back to where you were at
+your last reload or login.
+
+
+4. Sending feedback
+-------------------
+
+When a run ends (win or lose), a summary appears with a line of text in a
+box at the bottom. Click the box, press Ctrl+C (Cmd+C on a Mac) to copy
+it, and paste it into your message along with what you thought. That line
+tells me exactly which build, class, seed and run you played, so I can
+replay it. /dreamfold summary brings it back if you closed it.
+
+For a bug, tell me what you did, what you expected and what happened
+instead. A screenshot helps a lot. If WoW showed an error popup, copy
+its text too.
+
+
+5. Updating or removing
+-----------------------
+
+To update: delete the old "Dreamfold" folder from AddOns, then copy in the
+new one. Your saved runs and settings are kept.
+
+To remove: delete the "Dreamfold" folder from AddOns.

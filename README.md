@@ -50,6 +50,10 @@ New media files (TGAs) need a full client restart; code changes only need `/relo
 
 In game: `/dreamfold` opens or closes the game; `/dreamfold summary` reopens the last finished run's summary (with a line to copy into a bug report); `/dreamfold mirror` flips the layout; `/dreamfold speed normal|fast|instant` sets the fight animation speed (also in the cog menu); `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1, `shop1` a vendor, a chest and a side fight); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold goblin [display ID]` and `/dreamfold planks` compare the trader's portrait and the counter's wood; `/dreamfold assets` lists registry candidates that weren't found.
 
+## Packaging a test build
+
+`powershell -ExecutionPolicy Bypass -File Tools\package.ps1` builds `dist\Dreamfold-<version>.zip`, using the version from `Dreamfold.toc`. The zip holds the `Dreamfold` folder and the testers' install guide, [docs/release/INSTALL.txt](docs/release/INSTALL.txt).
+
 ## Dev tools
 
 Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). `Tools\luajit\luajit.exe` (built from source, not committed) runs the tests and sims 2–4× faster with the same results.

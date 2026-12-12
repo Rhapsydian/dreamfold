@@ -5,10 +5,10 @@
 --
 --   ┌──────────────────────────── You fell ─────────────────────────────┐
 --   │        The dream lets you go. (Placeholder until the Gate.)        │
---   │  Frost Mage · seed 1765432109 · Dreamfold 0.1.0-dev                │
+--   │  Frost Mage · seed 1765432109 · Dreamfold 0.2.0-ff1                │
 --   │  Fell on floor 2, fight 2, round 4                                 │
 --   │  Talents / Gear / Reveries / Gold and rations                      │
---   │  [ Dreamfold 0.1.0-dev | frost | seed ... | fell F2 fight2 R4 ...] │
+--   │  [ Dreamfold 0.2.0-ff1 | frost | seed ... | fell F2 fight2 R4 ...] │
 --   │       Click the box, then Ctrl+C to copy it for a bug report.      │
 --   │                [ Enter the fold ]      [ Close ]                   │
 --   └────────────────────────────────────────────────────────────────────┘
