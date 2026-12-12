@@ -40,6 +40,7 @@ end
 function Act.Do(name)
   local g = game()
   if not g then return false end
+  if ns.Hints then ns.Hints.OnAction() end
   local okDo, result = g[name](g)
   if not okDo then
     UI.Log(L.refusal[result] or tostring(result))
@@ -298,6 +299,7 @@ function Act.Update()
   if run and (run.pending or run.offer) then stage = "economy" end -- a find or a Reverie pick first
   Act.restPanel:SetShown(stage == "rest")
   Act.doorPanel:SetShown(stage == "bossDoor")
+  if stage == "bossDoor" and ns.Hints then ns.Hints.Fire("bossDoor") end
   -- The act is won: the run's summary stands in for the victory screen (session 14).
   if stage == "won" and ns.Summary and not ns.Summary.IsShown() then
     ns.Summary.Show(ns.Summary.Build(run, "won"), true)

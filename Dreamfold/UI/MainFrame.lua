@@ -52,6 +52,10 @@ local function openMenu(owner)
       root:CreateCheckbox(L.mirrorLayout,
         function() return settings().mirror end,
         function() UI.SetMirror(not settings().mirror) end)
+      root:CreateCheckbox(L.menuHints,
+        function() return settings().hints ~= false end,
+        function() ns.Hints.SetEnabled(settings().hints == false) end)
+      root:CreateButton(L.menuReplay, function() ns.Hints.Reset() end)
       root:CreateDivider()
       root:CreateTitle(L.tileSize)
       for _, size in ipairs(UI.TILE_SIZES) do

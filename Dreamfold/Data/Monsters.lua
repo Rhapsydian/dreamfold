@@ -63,4 +63,7 @@ ns.Encounters = {
     { "necromancer", "skirmisher" }, -- the Skirmisher keeps the pressure on (D116)
   },
   boss = { { "moroes" } }, -- his guests arrive mid-fight (Game/Boss.lua)
+  -- The teaching floor's two path fights (D71), in order: a lone Brute, then a Brute with two
+  -- Swarmers.
+  teaching = { { "brute" }, { "brute", "swarmer", "swarmer" } },
 }

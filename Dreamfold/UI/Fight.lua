@@ -55,8 +55,17 @@ end
 -- Events -> the log
 ---------------------------------------------------------------------------
 
+-- Merrow's hints (D150): the first time each comes up.
+local function hint(id) if ns.Hints then ns.Hints.Fire(id) end end
+
 function Fight.Report(fight, events)
   local function name(id) return Fight.Name(fight, fight.units[id]) end
+  for _, e in ipairs(events) do
+    local u = e.unit and fight.units[e.unit]
+    if e.type == "chill" and u and u.side == "enemy" then hint("chill")
+    elseif e.type == "frozen" and u and u.side == "enemy" then hint("frozen")
+    elseif e.type == "unravelMark" then hint("unravel") end
+  end
   for _, e in ipairs(events) do
     local t = e.type
     if t == "use" then
@@ -138,6 +147,7 @@ function Fight.Send(cmd)
   end
   armed = false
   Fight.targeting = nil
+  if ns.Hints then ns.Hints.OnAction() end
   local function finish(logged)
     if not logged then Fight.Report(fight, events) end
     for _, e in ipairs(events) do
@@ -149,6 +159,9 @@ function Fight.Send(cmd)
     else
       GR.Follow(false) -- back to exploring: glide back toward the player
       ns.Explore.UpdateLocation()
+      local run = g.run
+      if not run.dead and run.hp < ns.State.MaxHp(run) then hint("rations") end
+      if not run.dead and run.stage == "floor" then hint("camp") end
     end
     changed()
   end
@@ -186,6 +199,7 @@ function Fight.Select(id)
   local name = L.abilityNames[id] or id
   local kind = ns.Abilities[id].target
   UI.Log((kind == "self" and L.targetSelf or kind == "dir" and L.targetAim or L.targetPick):format(name))
+  hint(kind == "self" and "selfCast" or "pick")
   GR.Refresh()
   changed()
 end
@@ -209,6 +223,7 @@ function Fight.EndTurn()
   if hero and not hero.action and not armed then
     armed = true
     UI.Log(L.logEndConfirm)
+    hint("endTurn")
     changed()
     return
   end

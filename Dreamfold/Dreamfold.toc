@@ -30,6 +30,7 @@ UI\Panels.lua
 UI\GridRenderer.lua
 UI\MainFrame.lua
 UI\Pause.lua
+UI\Hints.lua
 UI\Explore.lua
 UI\Fight.lua
 UI\FightPanels.lua

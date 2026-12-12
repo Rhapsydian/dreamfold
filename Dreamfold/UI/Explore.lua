@@ -46,11 +46,15 @@ Explore.UpdateEnterButton = function() updateEnterButton() end
 -- Events from the game -> log lines (and whether to stop walking)
 ---------------------------------------------------------------------------
 
+-- Merrow's hints (D150): the first time each comes up.
+local function hint(id) if ns.Hints then ns.Hints.Fire(id) end end
+
 local function handle(events)
   local stop = false
   for _, e in ipairs(events) do
     if e.type == "fightStart" then
       ns.Fight.Begin()
+      hint("intents")
       stop = true
     elseif e.type == "fightStub" then
       UI.Log(L.logFightStub)
@@ -64,11 +68,15 @@ local function handle(events)
       stop = true
     elseif e.type == "restSite" then
       UI.Log(L.logRestSite)
+      hint("rest")
       stop = true
     elseif e.type == "talentDue" then
       UI.Log(L.logTalentDue)
+      hint("talent")
       stop = true
     elseif ns.Gear and ns.Gear.LogOne(e) then -- chests, vendors (session 13)
+      if e.type == "chest" or e.type == "gold" then hint("find") end
+      if e.type == "vendor" then hint("vendor") end
       -- a find or the trader stops a walk; gold piles are picked up on the way
       if (e.type == "chest" and e.contents ~= "gold") or e.type == "vendor" then stop = true end
     end
@@ -102,6 +110,7 @@ end
 -- Walks to a known tile along the shortest path; replaces any walk in progress.
 function Explore.WalkTo(x, y)
   if not game then return end
+  if ns.Hints then ns.Hints.OnAction() end
   local path = game:PathTo(x, y)
   if not path or #path == 0 then return end
   Explore.StopWalking()
@@ -115,6 +124,7 @@ end
 -- One step from the keyboard (cancels a click-walk).
 function Explore.Step(dx, dy)
   if not game then return end
+  if ns.Hints then ns.Hints.OnAction() end
   Explore.StopWalking()
   local floorBefore = game.run.floorIndex
   local okStep, events = game:Step(dx, dy)
@@ -137,10 +147,15 @@ local function attach(g)
   updateEnterButton()
 end
 
+-- The account's first run (no seed given) starts on the teaching floor (D71); the flag is set
+-- at once, so it happens once even if that run is lost.
 function Explore.StartRun(seed)
+  local meta = ns.db and ns.db.meta
+  local teaching = seed == nil and meta ~= nil and not meta.tutorialDone
+  if teaching then meta.tutorialDone = true end
   seed = seed or tostring(GetServerTime())
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end
-  ns.runDB.run = ns.State.NewRun(seed)
+  ns.runDB.run = ns.State.NewRun(seed, { teaching = teaching })
   attach(ns.State.Load(ns.runDB.run))
   UI.Log(L.logEnterFold)
 end

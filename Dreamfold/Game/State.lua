@@ -35,8 +35,10 @@ local FALLBACK_RUN = { floorsPerAct = 3, ration = { heal = 0.33, start = 2, cap 
 local function R() return ns.Balance and ns.Balance.run or FALLBACK_RUN end
 
 -- A fresh run on floor 1.
-function State.NewRun(seed)
+-- opts.teaching: the account's first run starts on the teaching floor (D71, session 14).
+function State.NewRun(seed, opts)
   local run = { seed = seed, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
+  if opts and opts.teaching then run.teaching = true end
   run.rngState = ns.RNG.new(seed):state()
   State.FillRunDefaults(run)
   run.hp = State.MaxHp(run)
@@ -91,6 +93,8 @@ function State:enterFloor(placeAtEntry)
   local run = self.run
   if run.stage == "boss" or run.stage == "won" then
     self.floor = ns.MapGen.BossFloor()
+  elseif self:IsTeachingFloor() then -- one side room, a chest (D71)
+    self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex), { sides = 1, sideIcons = { "chest" } })
   else
     self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex))
   end
@@ -98,6 +102,12 @@ function State:enterFloor(placeAtEntry)
     run.player = { x = self.floor.entry.x, y = self.floor.entry.y }
   end
   self:updateSight()
+end
+
+-- The teaching run's first floor (D71): fixed path fights and one chest room.
+function State:IsTeachingFloor()
+  local run = self.run
+  return run.teaching == true and run.floorIndex == 1 and (run.stage == "floor" or run.stage == nil)
 end
 
 function State:index(x, y)
@@ -332,6 +342,9 @@ function State:FightGroup(roomId)
   local pool = self:IsBoss(roomId) and ns.Encounters.boss or self:IsElite(roomId) and ns.Encounters.elite
     or State.Groups(run.floorIndex)
   local group = ns.RNG.new(seed .. "/group"):pick(pool)
+  if self:IsTeachingFloor() and room.kind == "fight" then -- rooms 2 and 3: fixed groups (D71)
+    group = ns.Encounters.teaching[roomId - 1] or group
+  end
   local enemies = {}
   for i = 1, math.min(#group, #room.spots) do
     enemies[i] = { kind = group[i], x = room.spots[i].x, y = room.spots[i].y }

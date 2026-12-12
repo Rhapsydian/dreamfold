@@ -13,6 +13,7 @@ local function boot(runDB)
     { "brute", "caster", "swarmer" }, { "swarmer", "swarmer", "swarmer" },
   }
   wow.fire("ADDON_LOADED", "Dreamfold")
+  ns.db.settings.hints = false -- these tests read the 3-line log; Merrow's hints have their own (test_hints)
   wow.slash("")
   ns.GridRenderer.viewport:SetSize(600, 440)
   ns.GridRenderer.Rebuild()

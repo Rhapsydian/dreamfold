@@ -19,10 +19,14 @@ Save.defaults = {
     settings = {
       mirror = false,      -- D55: right column on the left
       tileSize = 40,       -- D67: 32 / 40 / 48
+      hints = true,        -- Merrow's hints (D71, D150)
     },
     window = {},           -- point, relativePoint, x, y, width, height (UI/MainFrame.lua)
     pausedButton = {},     -- point, relativePoint, x, y
-    meta = {},             -- Lucidity, unlocks (M6)
+    meta = {               -- Lucidity, unlocks (M6)
+      hintsSeen = {},      -- Merrow's hints already shown, by id (D150)
+      tutorialDone = false, -- the teaching floor has been played (D71)
+    },
     history = {},          -- finished runs (M6)
   },
   DreamfoldRunDB = {

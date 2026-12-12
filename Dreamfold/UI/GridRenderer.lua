@@ -491,6 +491,10 @@ function GR.Refresh()
   -- A blow that ends the fight still plays out on the fight's board (GR.playFight).
   local fight = game:Fight() or (GR.playing and GR.playFight) or nil
   GR.marks = fight and GR.FightMarks(fight) or nil
+  local m = GR.marks -- a telegraphed or locked attack on the board: Merrow's hint (D150)
+  if m and ns.Hints and (next(m.bolt) or next(m.echoArea) or next(m.vanish) or next(m.chime)) then
+    ns.Hints.Fire("telegraph")
+  end
   for i = 1, GR.cols * GR.rows do
     local col, row = (i - 1) % GR.cols, math.floor((i - 1) / GR.cols)
     drawCell(cells[i], GR.camX + col, GR.camY + row)

@@ -343,6 +343,7 @@ function MapGen.Generate(seedOrRng, opts)
     for _, icon in ipairs(rng:shuffle({ unpack(MapGen.SIDE_ICONS) })) do
       if MapGen.SIDE_IN_USE[icon] then icons[#icons + 1] = icon end
     end
+    if opts.sideIcons then icons = opts.sideIcons end -- the teaching floor's one chest (D71)
     local placed, tries = 0, 0
     while placed < want and tries < 40 do
       tries = tries + 1
