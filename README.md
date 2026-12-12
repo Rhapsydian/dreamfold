@@ -12,7 +12,8 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 - **The act 1 boss, Echo of Moroes,** ends the act: a 2×2 boss in three phases (Vanish, dinner guests, midnight chimes), tuned so a Decent player beats him about 75% of the time (D117–D127).
 - **Frost's talents T1–T2** are picked in the run (T1 after floor 1; T2 at the rest site in the slice): Ice Shards or Arctic Reach, then Cone of Cold or Ice Barrier. Abilities are now data, so the Echo copies any spell, telegraphing area ones (D128–D135).
 - **The economy (session 13):** gold, weapon and armor from white to blue with a 6-slot bag, seven spec-neutral Reveries, Temper at the rest site, and side rooms for optional fights, elites, chests (the find lies on the floor) and a goblin trader behind a counter (D136–D144).
-- **Next:** the rest of M4, which ends with the first friends-and-family build. Then a CurseForge beta with three specs and full three-act runs ([release gates](DESIGN.md#release-gates-d146d149-session-14)). Notes for later sessions: [open questions §9](docs/design/open-questions.md#9-future-notes-open-raised-2026-12-11-session-13).
+- **The first friends-and-family build (session 14), `0.2.0-ff1`:** a teaching floor with Merrow's hints, a run summary with a line to copy for bug reports, an animation speed setting, rest-site cards, a 2×2 floor gate, and save and resume checked. Testers install it from a zip ([install guide](docs/release/INSTALL.txt)).
+- **Next:** feedback from F&F 1, then the rest of M4. After that, a second F&F round and a CurseForge beta with three specs and full three-act runs ([release gates](DESIGN.md#release-gates-d146d149-session-14)). Notes for later sessions: [open questions §9](docs/design/open-questions.md#9-future-notes-open-raised-2026-12-11-session-13).
 - Milestone details: [DESIGN.md §12](DESIGN.md#12-milestones). What happened each session: [docs/session-logs/](docs/session-logs/).
 
 ## Documentation
