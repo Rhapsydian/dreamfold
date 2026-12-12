@@ -116,7 +116,6 @@ ns.L = {
   bossDoorEnter  = "Enter",
   -- Merrow's hints (session 14, D150; UI/Hints.lua): one line, once per account.
   hintSpeaker    = "|cff7fe08fMerrow:|r",
-  hintLog        = "|cff7fe08fMerrow: %s|r",
   hintReplay     = "Replay tutorial: Merrow's hints are back, and your next run starts on the teaching floor.",
   menuHints      = "Merrow's hints",
   menuReplay     = "Replay tutorial",

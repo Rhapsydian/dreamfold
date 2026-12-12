@@ -1,7 +1,8 @@
 -- Merrow's hints (D71, refined by D150 in session 14): one line the first time each mechanic
 -- comes up, once per account. A small bubble from her portrait at the grid's top-left; it
--- closes on its ×, when the next hint replaces it, or 12 s after your next action. Every hint
--- is also logged in her colour, and hints that fire together queue up. Only the × takes clicks.
+-- closes on its ×, when the next hint replaces it, or 12 s after your next action. Hints go to
+-- the bubble only, not the log (the user's call); ones that fire together queue up. Only the ×
+-- takes clicks.
 --
 --   ┌────┐╭──────────────────────────────────────╮ [×]
 --   │ M  ││ Merrow: Each enemy shows what it will │
@@ -102,15 +103,14 @@ end
 -- Firing
 ---------------------------------------------------------------------------
 
--- The first time `id` comes up on this account (and hints are on): mark it seen, log it in
--- Merrow's colour, and show it (or queue it behind the one on screen).
+-- The first time `id` comes up on this account (and hints are on): mark it seen and show it
+-- (or queue it behind the one on screen).
 function Hints.Fire(id)
   if not Hints.Enabled() or Hints.Seen(id) then return false end
   local m = meta()
   if not m then return false end
   m.hintsSeen = type(m.hintsSeen) == "table" and m.hintsSeen or {}
   m.hintsSeen[id] = true
-  UI.Log(L.hintLog:format(L.hints[id] or id))
   if Hints.current then
     table.insert(Hints.queue, id)
   else

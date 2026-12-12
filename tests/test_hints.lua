@@ -23,12 +23,12 @@ test("every hint has a line", function()
   for _, id in ipairs(ns.Hints.IDS) do ok(type(ns.L.hints[id]) == "string", id) end
 end)
 
-test("a hint shows once, is logged, and stays seen after a reload", function()
+test("a hint shows once, only in the bubble, and stays seen after a reload", function()
   local ns = boot()
   eq(ns.Hints.Fire("chill"), true)
   eq(ns.Hints.IsShown(), true)
   ok(DreamfoldHint.text:GetText():find(ns.L.hints.chill, 1, true))
-  ok(logHas(ns, ns.L.hints.chill))
+  eq(logHas(ns, ns.L.hints.chill), nil, "bubble only, not the log")
   eq(ns.Hints.Fire("chill"), false, "only once")
   local saved = DreamfoldDB
   local ns2 = boot(saved)
