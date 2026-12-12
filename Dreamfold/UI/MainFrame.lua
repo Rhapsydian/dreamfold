@@ -63,6 +63,13 @@ local function openMenu(owner)
           function() return settings().tileSize == size end,
           function() UI.SetTileSize(size) end)
       end
+      root:CreateDivider()
+      root:CreateTitle(L.speedTitle)
+      for _, s in ipairs(UI.SPEEDS) do
+        root:CreateRadio(L.speedNames[s],
+          function() return (settings().speed or "normal") == s end,
+          function() settings().speed = s end)
+      end
     end)
   else
     UI.SetMirror(not settings().mirror) -- no menu API: the cog just toggles mirror
@@ -190,6 +197,20 @@ ns.commands.tiles = function(arg)
     end
   end
   ns.Print(L.tileSizeUsage)
+end
+
+-- The fight animation speed (D72): /dreamfold speed normal | fast | instant.
+UI.SPEEDS = { "normal", "fast", "instant" }
+ns.commands.speed = function(arg)
+  arg = arg and arg:lower()
+  for _, s in ipairs(UI.SPEEDS) do
+    if s == arg then
+      settings().speed = s
+      ns.Print(L.speedSet:format(L.speedNames[s]))
+      return
+    end
+  end
+  ns.Print(L.speedUsage)
 end
 
 ns.commands.mirror = function()

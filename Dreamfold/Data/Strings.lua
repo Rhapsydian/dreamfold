@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
+  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, speed normal/fast/instant, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -26,6 +26,10 @@ ns.L = {
   tileSizeOption = "%d px",
   tileSizeSet    = "Tile size set to %d px.",
   tileSizeUsage  = "Usage: /dreamfold tiles 32 | 40 | 48",
+  speedTitle     = "Animation speed",
+  speedNames     = { normal = "Normal", fast = "Fast", instant = "Instant" },
+  speedSet       = "Animation speed: %s.",
+  speedUsage     = "Usage: /dreamfold speed normal | fast | instant",
   locationNone   = "The Slumbering Gate",
   gridEmpty      = "The fold is quiet.",
   goldRationsNone = "Gold —  ·  Rations —",

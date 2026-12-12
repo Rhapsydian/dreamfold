@@ -102,6 +102,7 @@ To settle when the second spec is designed. Until then Frost is the only one, so
 
 The user's notes for later sessions; nothing decided yet.
 
-- **The floor gate (the exit between floors):** a mouse-over tooltip, and make it 2×2. Today it's one tile with an icon (`floor.exit` in `Data/Assets.lua`, drawn by `GridRenderer`), grey until it opens.
-- **The rest site's Temper buttons need fixing** (seen in the client): the "→" in `restTemper` ("Temper %s  → %s", `Data/Strings.lua`) draws as a missing-glyph box in WoW's font, and the label ("Temper Dreamwood Staff → green") overflows its button in the 400×150 rest panel (`UI/Act.lua`).
+- ~~**The floor gate (the exit between floors):** a mouse-over tooltip, and make it 2×2.~~ → **Done in session 14:** a 2×2 gate in the middle of an always-6×6 exit room, with a tooltip saying where it leads and whether it's open.
+- ~~**The rest site's Temper buttons need fixing.**~~ → **Done in session 14:** the rest site is four cards in a 2×2 (Rest, Forage, Temper weapon, Temper armor). Temper shows the rarity step by name in its colour, and the stat change. Item quality uses WoW's rarity names.
+- ~~**The vendor counter's planks:** mine or Shadowfang's (`/dreamfold planks`).~~ → **Settled in session 14:** mine planks (`MM_MINEPLANKS_01`), as built. They may be revisited later.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.

@@ -289,6 +289,13 @@ Fight.PLAYBACK = true
 Fight.BEAT_STEP = 0.14 -- a tile of movement, the same pace as walking
 Fight.BEAT_HIT = 0.35  -- an attack, bolt, collapse or echo
 Fight.BEAT_CAST = 0.2  -- a spell on its way: Frostbolt's flight, Nova's spread, Blink's fade
+-- The animation speed setting (D72, session 14): scales every beat. Instant plays the beats
+-- at once, so the board jumps to where it ends. Walking and the camera keep their pace.
+Fight.SPEEDS = { normal = 1, fast = 0.5, instant = 0 }
+function Fight.SpeedFactor()
+  local s = ns.db and ns.db.settings.speed
+  return Fight.SPEEDS[s] or 1
+end
 Fight.busy = false
 local play -- { beats, i, timer, view, fight, finish }
 
@@ -482,10 +489,11 @@ local function step()
   if not b then stop() return end
   applyBeat(b)
   GR.Refresh()
-  GR.ShowMissile(GR.missile, b.dur)
+  local dur = b.dur * Fight.SpeedFactor()
+  GR.ShowMissile(GR.missile, dur)
   if ns.FightPanels then ns.FightPanels.UpdatePanels() end
-  if b.dur > 0 then
-    p.timer = C_Timer.NewTimer(b.dur, step)
+  if dur > 0 then
+    p.timer = C_Timer.NewTimer(dur, step)
   else
     step()
   end
