@@ -183,6 +183,7 @@ function Explore.EndWonRun()
   Explore.StopWalking()
   ns.runDB.run = nil
   attach(nil)
+  if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end -- not an earlier death's line
   UI.logLines = {}
   UI.Log(L.logActEnded)
 end
@@ -191,6 +192,7 @@ function Explore.Abandon()
   Explore.StopWalking()
   ns.runDB.run = nil
   attach(nil)
+  if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end
   UI.logLines = {}
   UI.Log(L.logAbandoned)
 end

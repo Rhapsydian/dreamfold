@@ -221,8 +221,10 @@ test("the last blow plays out, then the summary; Close goes back to the start", 
   ok(ns.db.lastSummary.copy:find("won R" .. game.run.bossRounds, 1, true))
   eq(DreamfoldEat:IsShown(), false); eq(DreamfoldConjure:IsShown(), false)
   ok(logHas(ns, ns.L.logActWon))
+  ns.UI.blocks.grid.empty:SetText(ns.L.gridFell) -- as if an earlier run had died (session 14 bug)
   DreamfoldSummaryClose:Click()
   eq(DreamfoldRunDB.run, nil); eq(DreamfoldEnterButton:IsShown(), true); eq(ns.Summary.IsShown(), false)
+  eq(ns.UI.blocks.grid.empty:GetText(), ns.L.gridEmpty, "a win doesn't say you fell")
 end)
 
 test("what stops an ability is named only for the control your spec has", function()
