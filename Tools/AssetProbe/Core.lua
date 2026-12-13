@@ -164,6 +164,6 @@ SlashCmdList.ASSETPROBE = function(msg)
     AssetProbeDB.schemaVersion, AssetProbeDB.meta = 1, meta
     ns.Print("results cleared.")
   else
-    ns.Print("commands: /probe auto [r2] | models [r2] | portraits | tiles [r2] | cost <city|zone> | clip | ground | tint | dress | hub | hide | reset")
+    ns.Print("commands: /probe auto [r2] | models [r2] | portraits | tiles [r2] | cost <city|zone> | clip | ground | tint | dress | hub | gate | hide | reset")
   end
 end
