@@ -31,6 +31,7 @@ Death or victory → meta currency → Hub unlocks
   - The first 2–3 fights of each act come from an **easier pool**, so players returning from a break don't start with a wall.
   - A **rest site** always comes right before the act boss ([rooms.md](rooms.md#rest-sites-d40)).
   - Boss rewards come from a separate pool (see [progression.md](progression.md#relics)).
+- **Between acts** (D160): the next act starts at **full HP**. Rations carry over; Conjure resets per act. An ascension tier may cut the heal.
 
 ## Floors
 

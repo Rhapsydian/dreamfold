@@ -32,6 +32,11 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - **Fights run 8–12 rounds**, and each boss uses its biome's mechanic.
   - **Every boss is its fold's Heart:** the circle's anchor for that fold. It takes the form of that memory's echo: a canon figure where one fits naturally, an original form where none does. The name follows the pattern *"Echo of X, Heart of the Y."* Medivh is kept out of the boss pool and saved for the story reveal.
   - Destroying the Heart collapses the fold and ends the act.
+- **The Unformed Heart, a placeholder boss** (D159): a reusable template for any new biome or act until its real Heart exists; it ends acts 2 and 3 in B1.
+  - A 2×2 body; its name and display ID come from the act's data (a neutral default).
+  - Three **additive** phases: phase 1 a strike or bolt; phase 2 adds summoning adds at the act's rank; phase 3 keeps both and adds a telegraphed area attack.
+  - Tunable **per biome and per act** in data: HP, damage, the add count and types, the area's shape, the cooldowns.
+  - A real Heart replaces it by pointing the act at its own boss data or module; the act-end hooks (the Heart falls → the boss relic pick → the next act) are shared.
 
 ## Base stats, in relative units (D62)
 
@@ -63,10 +68,10 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 | **Skirmisher** | Hits, then steps back 2 tiles | **Pounce:** leaps up to 3 tiles to a marked tile, then hits | **Hamstring:** its hit roots you for your next turn |
 | **Caster** | A bolt at you, tracked within 1 of the marked tile (D85) | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Pack Tactics:** +1 damage for each other Swarmer next to you | **Rally:** when one dies, the rest gain +1 Move next turn |
-| **Warden** | Guards a room or objective and won't chase past it | **Bulwark:** allies next to it take 3 less damage | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
+| **Warden** | Guards a room or objective and won't chase past it | **A short ranged attack:** 3 tiles, when you're out of melee (D158; replaced Bulwark) | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
 | **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your movement ability | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |
 
-**Possible later: Warden variety** (the user's idea, session 10; not scheduled). At rank I the Warden mostly delays the kill on the ally it shields, which is fine for act 1. Later tiers could still shield but fight differently: a **ranged attack**, or **Skirmisher-style movement** (hit, then step back). These could replace or sit beside Bulwark and Taunting Roar above; decide when rank II is built.
+~~**Possible later: Warden variety**~~ → **Decided in D158:** rank II is a short ranged attack instead of Bulwark, rank III keeps Taunting Roar. (The user's session-10 idea: at rank I the Warden mostly delays the kill on the ally it shields; Skirmisher-style movement was the other option.)
 
 ## Vault of Echoes (act 1 · Memories)
 

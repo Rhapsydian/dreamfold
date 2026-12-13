@@ -55,6 +55,8 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 **M4 (session 13):** weapon and armor only, white to blue: a weapon adds damage to every damaging hit (+0/+1/+2), armor adds max HP (+0/+6/+12) (D136, D137). The trinket slot waits for M5.
 
+**B1 (D162):** Epic quality, +3 damage / +18 HP, with a spec-neutral dormant effect on each of the 6 items; Temper caps at Epic. 4 spec-neutral trinkets (on-use, the Instant, one limit each). The effects are drafted for the user's review before they're built.
+
 ## Relics
 
 - **Run-defining passives,** found rarely: from elites, bosses, chests and vendors. They can be strange ("Your Frost Nova also plants flowers. Flowers heal you.").
@@ -63,6 +65,8 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 - **Name:** **Reveries**: dream-memories made solid ([hub-and-story.md](hub-and-story.md#names-d46)).
 
 **M4 (session 13):** seven spec-neutral Reveries (D141, D142); an elite offers 1 of 3, chests and the vendor carry one. Boss relic picks are M5.
+
+**B1 (D162):** a boss relic pool of 6, pick 1 of 3 when the act 1 and act 2 Hearts fall; Reveries grow to about 12.
 
 ## Consumables
 

@@ -107,7 +107,7 @@ The user's notes for later sessions; nothing decided yet.
 - ~~**The vendor counter's planks:** mine or Shadowfang's (`/dreamfold planks`).~~ → **Settled in session 14:** mine planks (`MM_MINEPLANKS_01`), as built. They may be revisited later.
 - ~~**The add-on's icon (session 16):** use Dreamless Waking's for the **minimap button** when one is built.~~ → **Done in session 17 (D156):** the minimap button uses it, and the add-on list's `## IconTexture` uses its file, `INV_Legion_Faction_DreamWeavers` (1394953).
 - **The Unraveling, set aside (session 17, D156):** it barely came up in fights and added nothing, so it's switched off (`Balance.unraveling`), with its code and tests kept. It may come back as **a boss mechanic or an ascension modifier**.
-- **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again.
+- **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
 ## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)

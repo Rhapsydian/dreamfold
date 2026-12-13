@@ -52,7 +52,7 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 - ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff or wand. *(Run context: weapon; the +2 waits for gear in M5.)*
 - **Winter's Chill** *(quest; unlocked by the mastery track, M6)*: Shatter 5 enemies. Reward: Frostbolt applies +2 Chill.
 
-### T2: Learn (after the act 1 boss; in the M4 slice, at the rest site, D128)
+### T2: Learn (after the act 1 boss; the M4 slice picked it at the rest site, D128, until B1, D158)
 
 - ★ **Cone of Cold** (Action, cooldown 4; was 3 until D156): 5 damage and +2 Chill (freezing a normal enemy; was +1 until D156) to every enemy in a cone you aim at one of the 4 tiles beside you: that tile, then 2 rows of 3 beyond it (7 tiles). A tile is hit only if you can see it (D130).
 
@@ -73,7 +73,7 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 
 ### T4: Capstone, a learned ability (after the act 2 boss)
 
-- ★ **Icy Veins** (Instant): for 3 turns, Frost spells cost half and Frostbolt applies +2 Chill. Once per fight.
+- ★ **Icy Veins** (Instant): for 3 turns, Frostbolt costs no Move and applies +2 Chill. Once per fight. (D161: the draft's "Frost spells cost half" did nothing without Mana, D114.)
 - ★ **Blizzard** (Action, channeled): a 3×3 area for 2 turns, damage and +1 Chill each turn.
 - **Cold Snap** (Instant): resets all your Frost cooldowns. Once per fight.
 
