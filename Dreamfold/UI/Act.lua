@@ -19,8 +19,9 @@ ns.Act = Act
 
 local function game() return ns.Explore.GetGame() end
 
-local function tip(owner, lines)
+local function tip(owner, lines, title)
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+  if title then GameTooltip:AddLine(title, 1, 0.82, 0) end -- icon buttons have no label (session 16)
   for i, line in ipairs(lines) do
     if i == 1 then GameTooltip:AddLine(line, 1, 1, 1, true) else GameTooltip:AddLine(line, 1, 0.3, 0.3, true) end
   end
@@ -154,13 +155,10 @@ function Act.Build()
   if Act.built or not UI.blocks then return end
   local bar = UI.blocks.bar
 
-  -- Eat / Camp / Conjure: top right of the bar, where End Turn sits during fights.
-  Act.conjure = button(bar, "DreamfoldConjure", L.conjure, 80, 22)
-  Act.conjure:SetPoint("TOPRIGHT", -10, -8)
-  Act.camp = button(bar, "DreamfoldCamp", L.camp, 80, 22)
-  Act.camp:SetPoint("RIGHT", Act.conjure, "LEFT", -6, 0)
-  Act.eat = button(bar, "DreamfoldEat", L.eat, 80, 22)
-  Act.eat:SetPoint("RIGHT", Act.camp, "LEFT", -6, 0)
+  -- Eat / Camp / Conjure: icon buttons, top right of the bar (session 16); Act.FlowIcons places them.
+  Act.eat = UI.IconButton(bar, "DreamfoldEat", "bar.eat")
+  Act.camp = UI.IconButton(bar, "DreamfoldCamp", "bar.camp")
+  Act.conjure = UI.IconButton(bar, "DreamfoldConjure", "bar.conjure")
 
   Act.eat:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Eat") end)
   Act.camp:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Camp") end)
@@ -173,21 +171,21 @@ function Act.Build()
     local lines = { (kind == "conjured" and L.eatTipConj or L.eatTip):format(heal) }
     local okE, why = g:CanEat()
     if not okE then lines[2] = L.refusal[why] end
-    tip(self, lines)
+    tip(self, lines, L.eat)
   end)
   Act.camp:SetScript("OnEnter", function(self)
     local g = game(); if not g then return end
     local lines = { L.campTip:format(ns.State.WarmGlow(g.run)) }
     local okC, why = g:CanCamp()
     if not okC then lines[2] = L.refusal[why] end
-    tip(self, lines)
+    tip(self, lines, L.camp)
   end)
   Act.conjure:SetScript("OnEnter", function(self)
     local g = game(); if not g then return end
     local lines = { L.conjureTip:format(ns.State.RationHeal(g.run, "conjured")) }
     local okC, why = g:CanConjure()
     if not okC then lines[2] = L.refusal[why] end
-    tip(self, lines)
+    tip(self, lines, L.conjure)
   end)
 
   -- The rest site (D40): four cards in a 2x2 (session 14), styled like the Reverie pick's.
@@ -259,27 +257,21 @@ function Act.Update()
   local inFight = g ~= nil and (g:Fight() ~= nil or ns.Fight.IsPlaying())
   local cap = ns.Balance.run.ration.cap
 
-  local status = UI.blocks.map.status
+  local status = UI.blocks.you.status
   local setText = status.SetText
   if run then -- gold leads the line (session 13)
     local gold = L.goldPrefix:format(run.gold or 0)
-    status = { SetText = function(_, t) setText(UI.blocks.map.status, gold .. t) end }
+    status = { SetText = function(_, t) setText(UI.blocks.you.status, gold .. t) end }
   end
   if not run then
     status:SetText(L.goldRationsNone)
   else
     local n, conj = #run.rations, 0
     for _, kind in ipairs(run.rations) do if kind == "conjured" then conj = conj + 1 end end
-    if run.stage == "rest" then
-      status:SetText(L.actStatusRest:format(n, cap))
-    elseif run.stage == "bossDoor" then
-      status:SetText(L.actStatusDoor:format(n, cap))
-    elseif run.stage == "boss" or run.stage == "won" then
-      status:SetText(L.actStatusBoss:format(n, cap))
-    elseif conj > 0 then
-      status:SetText(L.actStatusConj:format(run.floorIndex, ns.Balance.run.floorsPerAct, n, cap, conj))
+    if conj > 0 then
+      status:SetText(L.actStatusConj:format(n, cap, conj))
     else
-      status:SetText(L.actStatus:format(run.floorIndex, ns.Balance.run.floorsPerAct, n, cap))
+      status:SetText(L.actStatus:format(n, cap))
     end
   end
 
@@ -319,6 +311,40 @@ function Act.Update()
     end
   end
   if ns.Gear then ns.Gear.Update() end
+  Act.FlowIcons()
+  Act.UpdateInstruction()
+end
+
+-- The shown icon buttons (Gear, Eat, Camp, Conjure), right-aligned in that order along the top
+-- of the bar: at its right edge between fights, left of Undo Move and End Turn's column in one.
+Act.ICON_GAP = 6
+function Act.FlowIcons()
+  if not Act.built then return end
+  local inFight = ns.FightPanels and ns.FightPanels.endTurn and ns.FightPanels.endTurn:IsShown()
+  local x = inFight and -(10 + 110 + 12) or -10
+  local order = { Act.conjure, Act.camp, Act.eat, ns.Gear and ns.Gear.button }
+  for _, b in ipairs(order) do
+    if b and b:IsShown() then
+      b:ClearAllPoints()
+      b:SetPoint("TOPRIGHT", x, -8)
+      x = x - UI.ICON - Act.ICON_GAP
+    end
+  end
+end
+
+-- The bar's instruction line (session 16): how to use the ability you've picked, else blank.
+-- FightPanels.Update runs Act.Update as the fight changes.
+function Act.Instruction()
+  local g = game()
+  local id = g and g:Fight() and ns.Fight.targeting
+  if not id then return "" end
+  local name = L.abilityNames[id] or id
+  local kind = ns.Abilities[id].target
+  return (kind == "self" and L.targetSelf or kind == "dir" and L.targetAim or L.targetPick):format(name)
+end
+
+function Act.UpdateInstruction()
+  if Act.built then UI.SetInstruction(Act.Instruction()) end
 end
 
 table.insert(UI.showHooks, function()

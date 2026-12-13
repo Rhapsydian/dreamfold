@@ -198,7 +198,7 @@ function Fight.Select(id)
   Fight.targeting = id
   local name = L.abilityNames[id] or id
   local kind = ns.Abilities[id].target
-  UI.Log((kind == "self" and L.targetSelf or kind == "dir" and L.targetAim or L.targetPick):format(name))
+  -- Its how-to shows on the bar's instruction line while it's picked (session 16; Act.Instruction).
   hint(kind == "self" and "selfCast" or "pick")
   GR.Refresh()
   changed()

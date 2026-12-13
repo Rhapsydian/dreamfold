@@ -33,7 +33,7 @@ local function started(seed)
 end
 
 local function logHas(ns, text)
-  return (ns.UI.blocks.bar.log:GetText() or ""):find(text, 1, true) ~= nil
+  return (table.concat(ns.UI.logLines, "\n") or ""):find(text, 1, true) ~= nil
 end
 
 -- Walks onto the exit of a floor whose path fights are already cleared.
@@ -44,15 +44,15 @@ local function takeExit(ns, game)
   ns.Explore.Step(1, 0)
 end
 
-test("a run shows its floor and rations in the map block", function()
+test("a run shows its gold and rations in YOU", function()
   local ns = started()
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(1, 3, 2, 3))
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
 end)
 
 test("with no run the status line is the empty one and the buttons hide", function()
   local ns = boot()
   open(ns)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldRationsNone)
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldRationsNone)
   eq(DreamfoldEat:IsShown(), false); eq(DreamfoldCamp:IsShown(), false)
 end)
 
@@ -66,7 +66,7 @@ test("Conjure adds a conjured ration and then greys out", function()
   local ns, game = started()
   DreamfoldConjure:Click()
   eq(#game.run.rations, 3)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusConj:format(1, 3, 3, 3, 1))
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusConj:format(3, 3, 1))
   eq(DreamfoldConjure:IsEnabled(), false)
   ok(logHas(ns, ns.L.logConjured))
 end)
@@ -106,7 +106,7 @@ test("floor 3's exit opens the rest site; Rest heals and leads to the boss door"
   local ns, game = started()
   takeExit(ns, game); takeExit(ns, game)
   eq(game.run.floorIndex, 3)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(3, 3, 2, 3))
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
   game.run.hp = 20
   takeExit(ns, game)
   eq(game.run.stage, "rest")
@@ -117,7 +117,7 @@ test("floor 3's exit opens the rest site; Rest heals and leads to the boss door"
   DreamfoldRestRest:Click()
   eq(game.run.hp, 44)
   eq(ns.Act.restPanel:IsShown(), false); eq(ns.Act.doorPanel:IsShown(), true)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusDoor:format(2, 3))
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
 end)
 
 test("Forage at the rest site adds a ration", function()
@@ -174,4 +174,20 @@ test("after Save & Reload UI the window comes back up by itself", function()
   ok(ns2.UI.frame and ns2.UI.frame:IsShown(), "reopened")
   eq(DreamfoldDB.reopen, nil, "only once")
   ok(ns2.Explore.GetGame(), "the run is back")
+end)
+
+test("between fights the bar's icons sit right-aligned at its edge (session 16)", function()
+  local ns = started()
+  local bar = ns.UI.blocks.bar
+  eq(bar.instruction:GetText(), "", "no ability picked: no instruction")
+  eq(select(2, DreamfoldConjure:GetPoint(1)), -10, "at the bar's right edge")
+  -- Conjure (Frost has it) sits rightmost, then Camp, Eat and Gear to its left.
+  local x = {}
+  for _, n in ipairs({ "DreamfoldConjure", "DreamfoldCamp", "DreamfoldEat", "DreamfoldGearButton" }) do
+    ok(_G[n]:IsShown(), n)
+    x[#x + 1] = select(2, _G[n]:GetPoint(1))
+  end
+  for i = 2, #x do eq(x[i], x[i - 1] - ns.UI.ICON - ns.Act.ICON_GAP) end
+  ns.Explore.Abandon()
+  eq(bar.instruction:GetText(), "")
 end)

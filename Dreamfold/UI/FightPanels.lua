@@ -17,7 +17,7 @@ local C = ns.Combat
 local FP = {}
 ns.FightPanels = FP
 
-FP.BUTTON = 30 -- ability button size in pixels
+FP.BUTTON = UI.ICON -- ability button size in pixels (40 since session 16, like the bar's other icons)
 
 local bar -- UI.blocks.bar
 
@@ -311,10 +311,6 @@ function FP.Build()
   end)
   FP.undo:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-  -- The log keeps clear of the buttons on the right.
-  bar.log:ClearAllPoints()
-  bar.log:SetPoint("BOTTOMLEFT", 10, 8)
-  bar.log:SetPoint("RIGHT", -130, 0)
   FP.BuildPanels()
   FP.built = true
   FP.Update()
@@ -326,7 +322,6 @@ function FP.Update()
   local f = fight()
   local hero = f and C.Hero(f)
   local inFight = f ~= nil and f.phase == "player" and not ns.Fight.Locked()
-  if bar.label then bar.label:SetShown(not f) end
   local ids = FP.BarIds(f)
   for i, b in ipairs(FP.abilities) do
     setAbility(b, f and ids[i] or nil)

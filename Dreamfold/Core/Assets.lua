@@ -15,10 +15,24 @@ Assets.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Textures\\"
 local cache = {}
 Assets.misses = {}   -- { key = ..., candidate = ... } in the order they happened
 
--- Turns "@Name" into the bundled file's path; anything else is returned as is.
+-- An item's icon file ID ("item:279981"), asked of the client (session 16), or nil.
+local function itemIcon(candidate)
+  local id = tonumber(candidate:match("^item:(%d+)$") or "")
+  if not id then return nil end
+  local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  local icon = get and get(id)
+  if icon == 0 then return nil end
+  return icon
+end
+
+-- Turns "@Name" into the bundled file's path and "item:<id>" into that item's icon; anything
+-- else is returned as is.
 function Assets.Expand(candidate)
   if type(candidate) == "string" and candidate:sub(1, 1) == "@" then
     return Assets.MEDIA .. candidate:sub(2) .. ".tga"
+  end
+  if type(candidate) == "string" and candidate:sub(1, 5) == "item:" then
+    return itemIcon(candidate) or Assets.Expand("@Fallback")
   end
   return candidate
 end
@@ -27,6 +41,7 @@ local probe -- one hidden texture reused for every check
 function Assets.Exists(candidate)
   if type(candidate) == "number" then return true end            -- trusted file ID
   if candidate:sub(1, 1) == "@" then return true end              -- shipped with the add-on
+  if candidate:sub(1, 5) == "item:" then return itemIcon(candidate) ~= nil end
   if not probe then
     local holder = CreateFrame("Frame")
     holder:Hide()

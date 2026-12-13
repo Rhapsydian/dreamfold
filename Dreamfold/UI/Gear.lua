@@ -453,16 +453,14 @@ function Gear.Build()
   Gear.poll:SetScript("OnUpdate", Gear.PollLoot)
   Gear.find = buildFind()
   Gear.vendor = buildVendor()
-  -- A Gear button on the bar, left of Eat (UI/Act.lua builds Eat first).
-  Gear.button = button(UI.blocks.bar, "DreamfoldGearButton", L.gearButton, 70, 22)
-  if ns.Act and ns.Act.eat then
-    Gear.button:SetPoint("RIGHT", ns.Act.eat, "LEFT", -6, 0)
-  else
-    Gear.button:SetPoint("TOPRIGHT", -280, -8)
-  end
+  -- A Gear icon on the bar, left of Eat (session 16; UI/Act.lua's FlowIcons places it).
+  Gear.button = UI.IconButton(UI.blocks.bar, "DreamfoldGearButton", "bar.gear", "B")
   Gear.button:SetScript("OnClick", function() Gear.Toggle() end)
   Gear.button:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L.gearButtonTip, 1, 1, 1, true); GameTooltip:Show()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(L.gearButton, 1, 0.82, 0)
+    GameTooltip:AddLine(L.gearButtonTip, 1, 1, 1, true)
+    GameTooltip:Show()
   end)
   Gear.built = true
 end
@@ -545,6 +543,7 @@ function Gear.Update()
   local run = g and g.run
   local inFight = g ~= nil and (g:Fight() ~= nil or (ns.Fight and ns.Fight.IsPlaying()))
   Gear.button:SetShown(run ~= nil)
+  if ns.Act and ns.Act.FlowIcons then ns.Act.FlowIcons() end
   local paneOn = Gear.open and run ~= nil
   Gear.pane:SetShown(paneOn and true or false)
   if paneOn then updatePane(run) end

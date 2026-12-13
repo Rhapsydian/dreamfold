@@ -27,7 +27,7 @@ local function cellFor(GR, x, y)
 end
 
 local function logHas(ns, text)
-  return ns.UI.blocks.bar.log:GetText():find(text, 1, true) ~= nil
+  return table.concat(ns.UI.logLines, "\n"):find(text, 1, true) ~= nil
 end
 
 local function press(key) _G[wow.bindings[key]]:Click() end
@@ -886,4 +886,24 @@ test("an Echo's copied Cone puts the Cone icon on the shape's middle line", func
   for _ in pairs(m.echoAreaIcon) do icons = icons + 1 end
   eq(icons, 3)
   ok(ns.FightPanels.IntentBody(f, e):find("1 Chill"))
+end)
+
+test("the picked ability's how-to is the bar's instruction, not a log line (session 16)", function()
+  local ns = boot()
+  intoFight(ns)
+  local line = ns.UI.blocks.bar.instruction
+  eq(line:GetText(), "")
+  press("1")
+  local id = ns.Fight.targeting
+  ok(id, "an ability is picked")
+  local name = ns.L.abilityNames[id]
+  local kind = ns.Abilities[id].target
+  local want = (kind == "self" and ns.L.targetSelf or kind == "dir" and ns.L.targetAim or ns.L.targetPick):format(name)
+  eq(line:GetText(), want)
+  ok(not logHas(ns, want), "not in the log")
+  ns.Fight.Cancel()
+  eq(line:GetText(), "")
+  -- In a fight, Gear sits left of the Undo Move / End Turn column.
+  eq(DreamfoldEat:IsShown(), false); ok(DreamfoldGearButton:IsShown())
+  eq(select(2, DreamfoldGearButton:GetPoint(1)), -(10 + 110 + 12))
 end)

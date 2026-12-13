@@ -35,8 +35,7 @@ ns.L = {
   goldRationsNone = "Gold —  ·  Rations —",
   blockYou       = "YOU",
   blockTarget    = "TARGET",
-  blockMap       = "FLOOR MAP",
-  blockBar       = "ABILITIES  ·  TRINKET  ·  BELT  ·  LOG",
+  blockLog       = "LOG",
 
   -- Exploring (UI/Explore.lua)
   locationRun    = "Act %d  ·  Floor %d  ·  %s",
@@ -63,11 +62,9 @@ ns.L = {
   devBadBoss     = "Usage: /dreamfold boss, or boss <display ID> to try a portrait. Not during a fight.",
 
   -- Between fights (UI/Act.lua, M4 session 08)
-  actStatus      = "Floor %d/%d  ·  Rations %d/%d",
-  actStatusConj  = "Floor %d/%d  ·  Rations %d/%d (%d conjured)",
-  actStatusRest  = "Rest site  ·  Rations %d/%d",
-  actStatusDoor  = "Boss door  ·  Rations %d/%d",
-  actStatusBoss  = "Heart of the Vault  ·  Rations %d/%d",
+  -- YOU's status line: gold and rations only (session 16: the strip already names the place).
+  actStatus      = "Rations %d/%d",
+  actStatusConj  = "Rations %d/%d (%d conjured)",
   eat            = "Eat",
   camp           = "Camp",
   conjure        = "Conjure",

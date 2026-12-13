@@ -1,12 +1,14 @@
 -- The §10.1 blocks inside the main window, as empty named panels (D55, D75).
--- Later milestones fill them: ns.UI.blocks.you, .target, .map, .grid, .bar, .strip.
+-- Later milestones fill them: ns.UI.blocks.you, .target, .log, .grid, .bar, .strip.
 --
 --   ┌ strip (location · cog · close) ───────────────┐
 --   │ grid (grows with the window) │ you    (fixed)  │
---   │                              │ target          │
---   ├ bar (abilities, log, End Turn)┤ map (rest)      │
+--   │                              │ target (fixed)  │
+--   ├ bar (the player's controls)  ┤ log    (rest)   │
 --   └──────────────────────────────┴─────────────────┘
 -- Mirror (D55) only swaps which side the column anchors to.
+-- Session 16: the floor map (never used; the camera pans) became the log, gold/floor/rations
+-- moved into YOU, TARGET grew for intent text, and the bar holds only controls.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -15,7 +17,7 @@ local UI = ns.UI or {}
 ns.UI = UI
 
 -- Fixed chrome sizes in pixels (D75: only the grid pane grows).
-UI.CHROME = { pad = 12, strip = 28, gap = 4, column = 240, bar = 88, you = 150, target = 186 }
+UI.CHROME = { pad = 12, strip = 28, gap = 4, column = 240, bar = 74, you = 128, target = 240 }
 UI.ROOM = { w = 15, h = 11 }  -- the largest fight room (D67) must always fit
 
 -- Smallest window that still shows a whole fight room at this tile size.
@@ -52,10 +54,10 @@ function UI.BuildPanels(main)
   b.strip  = CreateFrame("Frame", nil, main)
   b.column = CreateFrame("Frame", nil, main)
   b.grid   = makeBlock(main, nil)
-  b.bar    = makeBlock(main, L.blockBar)
+  b.bar    = makeBlock(main, nil)
   b.you    = makeBlock(b.column, L.blockYou)
   b.target = makeBlock(b.column, L.blockTarget)
-  b.map    = makeBlock(b.column, L.blockMap)
+  b.log    = makeBlock(b.column, L.blockLog)
 
   -- A layer above the grid viewport for messages and the "Enter the fold" button.
   b.grid.overlay = CreateFrame("Frame", nil, b.grid)
@@ -72,13 +74,28 @@ function UI.BuildPanels(main)
   b.top:SetAllPoints()
   b.top:SetFrameLevel((main.GetFrameLevel and main:GetFrameLevel() or 1) + 100)
 
-  -- The log: the last 3 lines, bottom-left of the bar (§10.1).
-  b.bar.log = b.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.bar.log:SetPoint("BOTTOMLEFT", 10, 8)
-  b.bar.log:SetPoint("RIGHT", -10, 0)
-  b.bar.log:SetJustifyH("LEFT")
-  b.bar.log:SetJustifyV("BOTTOM")
-  b.bar.log:SetSpacing(2)
+  -- The log (session 16): its own panel under TARGET, newest at the bottom; the wheel scrolls back.
+  local lines = CreateFrame("ScrollingMessageFrame", "DreamfoldLog", b.log)
+  lines:SetPoint("TOPLEFT", b.log.label, "BOTTOMLEFT", 0, -6)
+  lines:SetPoint("BOTTOMRIGHT", -8, 8)
+  if lines.SetFontObject then lines:SetFontObject(GameFontHighlightSmall) end
+  lines:SetJustifyH("LEFT")
+  if lines.SetFading then lines:SetFading(false) end
+  if lines.SetMaxLines then lines:SetMaxLines(UI.LOG_MAX) end
+  if lines.SetSpacing then lines:SetSpacing(2) end
+  lines:EnableMouseWheel(true)
+  lines:SetScript("OnMouseWheel", function(self, delta)
+    if delta > 0 then self:ScrollUp() else self:ScrollDown() end
+  end)
+  b.log.lines = lines
+
+  -- The instruction line: bottom-left of the bar, clear of Undo Move and End Turn on the right.
+  b.bar.instruction = b.bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.bar.instruction:SetPoint("BOTTOMLEFT", 10, 10)
+  b.bar.instruction:SetPoint("RIGHT", -(10 + 110 + 12), 0)
+  b.bar.instruction:SetJustifyH("LEFT")
+  b.bar.instruction:SetJustifyV("BOTTOM")
+  if b.bar.instruction.SetMaxLines then b.bar.instruction:SetMaxLines(1) end
 
   b.strip.fanMade = b.strip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   b.strip.fanMade:SetPoint("LEFT", 4, 0)
@@ -93,21 +110,58 @@ function UI.BuildPanels(main)
   b.target:SetPoint("TOPLEFT", b.you, "BOTTOMLEFT", 0, -c.gap)
   b.target:SetPoint("TOPRIGHT", b.you, "BOTTOMRIGHT", 0, -c.gap)
   b.target:SetHeight(c.target)
-  b.map:SetPoint("TOPLEFT", b.target, "BOTTOMLEFT", 0, -c.gap)
-  b.map:SetPoint("BOTTOMRIGHT")
-  b.map.status = b.map:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.map.status:SetPoint("TOPLEFT", b.map.label, "BOTTOMLEFT", 0, -4)
-  b.map.status:SetText(L.goldRationsNone)
+  b.log:SetPoint("TOPLEFT", b.target, "BOTTOMLEFT", 0, -c.gap)
+  b.log:SetPoint("BOTTOMRIGHT")
+  -- Gold, floor and rations: the foot of YOU (session 16; UI/Act.lua fills it).
+  b.you.status = b.you:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.you.status:SetPoint("BOTTOMLEFT", 10, 10)
+  b.you.status:SetPoint("RIGHT", -10, 0)
+  b.you.status:SetJustifyH("LEFT")
+  b.you.status:SetText(L.goldRationsNone)
 
   return b
 end
 
--- Adds a line to the log, keeping the last 3 (the bar shows only those).
+-- A square icon button for the bar (session 16), styled like the ability buttons: the icon
+-- fills it, a hover highlight, a small key letter, and grey while disabled. Tooltips are the
+-- caller's (OnEnter); the name goes in the tooltip, as there's no label.
+UI.ICON = 40 -- session 16: the bar is just Undo Move + End Turn tall; icons fill it above the instruction
+function UI.IconButton(parent, name, iconKey, key)
+  local b = CreateFrame("Button", name, parent)
+  b:SetSize(UI.ICON, UI.ICON)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  ns.Assets.SetTexture(b.icon, iconKey)
+  if b.SetHighlightTexture then b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD") end
+  if key then
+    b.key = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    b.key:SetPoint("TOPLEFT", 2, -2)
+    b.key:SetText(key)
+  end
+  b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false); self.icon:SetVertexColor(1, 1, 1) end)
+  b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true); self.icon:SetVertexColor(0.6, 0.6, 0.6) end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
+-- The bar's instruction line (session 16): what to do now, under the buttons (UI/Act.lua sets it).
+function UI.SetInstruction(text)
+  if UI.blocks then UI.blocks.bar.instruction:SetText(text or "") end
+end
+
+-- Adds a line to the log. UI.logLines mirrors what the panel holds (the last LOG_MAX).
+UI.LOG_MAX = 100
 UI.logLines = {}
 function UI.Log(text)
   table.insert(UI.logLines, text)
-  while #UI.logLines > 3 do table.remove(UI.logLines, 1) end
-  if UI.blocks then UI.blocks.bar.log:SetText(table.concat(UI.logLines, "\n")) end
+  while #UI.logLines > UI.LOG_MAX do table.remove(UI.logLines, 1) end
+  if UI.blocks then UI.blocks.log.lines:AddMessage(text) end
+end
+
+-- Empties the log (a run ended or was abandoned).
+function UI.ClearLog()
+  UI.logLines = {}
+  if UI.blocks then UI.blocks.log.lines:Clear() end
 end
 
 function UI.SetLocation(text)

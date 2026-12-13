@@ -15,7 +15,7 @@ local function boot(runDB)
 end
 
 local function logHas(ns, text)
-  return (ns.UI.blocks.bar.log:GetText() or ""):find(text, 1, true) ~= nil
+  return (table.concat(ns.UI.logLines, "\n") or ""):find(text, 1, true) ~= nil
 end
 
 local function settle(ns)
@@ -80,7 +80,7 @@ test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall s
   local game = ns.Explore.GetGame()
   eq(game.run.stage, "boss"); eq(ns.Act.doorPanel:IsShown(), false)
   eq(ns.UI.blocks.strip.location:GetText(), ns.L.locationBoss)
-  eq(ns.UI.blocks.map.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusBoss:format(2, 3))
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
   eq(DreamfoldCamp:IsShown(), false); eq(DreamfoldEat:IsShown(), true)
   eq(ns.UI.blocks.strip.boss:IsShown(), false)
   local ns2, _, f = intoBoss()

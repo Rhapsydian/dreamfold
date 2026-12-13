@@ -14,7 +14,7 @@ local function boot(runDB)
 end
 
 local function logHas(ns, text)
-  return (ns.UI.blocks.bar.log:GetText() or ""):find(text, 1, true) ~= nil
+  return (table.concat(ns.UI.logLines, "\n") or ""):find(text, 1, true) ~= nil
 end
 
 local function count(set) local n = 0 for _ in pairs(set) do n = n + 1 end return n end
@@ -125,7 +125,7 @@ test("Cone of Cold: its aims are marked, hovering one shows the cone, a click ca
   local C, h = ns.Combat, ns.Combat.Hero(fight)
   ns.Fight.Select("coneofcold")
   eq(ns.Fight.targeting, "coneofcold")
-  ok(logHas(ns, "beside you"), "the log says how to aim")
+  ok(ns.UI.blocks.bar.instruction:GetText():find("beside you", 1, true), "the bar says how to aim")
   local aims = {}
   for _, d in ipairs(C.AIMS) do
     local t = { x = h.x + d[1], y = h.y + d[2] }

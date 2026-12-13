@@ -85,3 +85,11 @@ test("check_assets catches typos, unknown IDs, missing bundles and open chains",
   }, inventory, function(path) return path:find("Solid", 1, true) ~= nil end)
   eq(#problems, 5, table.concat(problems, " | "))
 end)
+
+test("an item: candidate is that item's icon, and is skipped when the client has none (session 16)", function()
+  local ns = setup({ ["c.d"] = { "item:279981", "Interface\\Y", "@Solid" } }, { ["Interface\\Y"] = 12 })
+  eq(ns.Assets.Get("c.d"), 900000 + 279981)
+  C_Item.GetItemIconByID = function() return nil end
+  ns.Assets.ClearCache()
+  eq(ns.Assets.Get("c.d"), "Interface\\Y")
+end)

@@ -64,7 +64,7 @@ test("B opens and closes the gear pane; it shows the starting gear, an empty bag
   eq(DreamfoldGearPane.gold:GetText(), "Gold 0")
   DreamfoldGearClose:Click()
   eq(DreamfoldGearPane:IsShown(), false)
-  ok(ns.UI.blocks.map.status:GetText():find("^Gold 0"))
+  ok(ns.UI.blocks.you.status:GetText():find("^Gold 0"))
 end)
 
 test("the bag: a click wears an item, a right-click away from a vendor throws it away", function()
