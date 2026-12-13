@@ -43,7 +43,7 @@ ns.L = {
   biomeVault     = "Vault of Echoes",
   locationBoss   = "Echo of Moroes, Heart of the Vault",
   locationWon    = "Act %d  ·  Heart of the Vault",
-  enterFold      = "Enter the fold",
+  enterFold      = "Enter the Dreamfold",
   logEnterFold   = "You step into the Vault of Echoes.",
   logResume      = "The fold remembers you. Floor %d.",
   logFightStub   = "The echoes here fade before they take shape.",
@@ -143,7 +143,7 @@ ns.L = {
   },
 
   -- The Slumbering Gate (session 15, D152, UI/Gate.lua)
-  gateChoose     = "Who will you be?",
+  gateChoose     = "Whose dream will you walk?",
   gateSpecs      = {
     frost      = { name = "Frost Mage", role = "Ranged control: Chill, Frozen and Shatter." },
     arms       = { name = "Arms Warrior", role = "Melee: heavy blows and Mortal Strike." },
@@ -164,7 +164,7 @@ ns.L = {
   -- The end-of-run summary (session 14, UI/Summary.lua): a placeholder for the waking screens.
   summaryTitleWon  = "The Heart of the Vault breaks",
   summaryTitleFell = "You fell",
-  summaryPlaceholder = "You wake at the Slumbering Gate.",
+  summaryPlaceholder = "You emerge from the Slumbering Gate.",
   summaryHead      = "%s  ·  seed %s  ·  Dreamfold %s",
   summaryWon       = "Act 1 cleared in %d rounds, with HP %d/%d.",
   summaryFellPath  = "Fell on floor %d, fight %d, round %d.",

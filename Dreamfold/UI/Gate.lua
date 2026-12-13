@@ -93,6 +93,11 @@ end
 
 local function buildRoom(f)
   f.room = { strips = {} }
+  -- Solid black behind the whole room (session 16): the floor's farthest strip stops a few px
+  -- short of the horizon, and the window showed through that band.
+  f.room.back = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  f.room.back:SetAllPoints(f)
+  f.room.back:SetColorTexture(0, 0, 0, 1)
   f.room.wall = f:CreateTexture(nil, "BACKGROUND", nil, -7)
   for i = 1, STRIPS do f.room.strips[i] = f:CreateTexture(nil, "BACKGROUND", nil, -6) end
   local fog = f:CreateTexture(nil, "BACKGROUND", nil, -5)
@@ -381,25 +386,20 @@ local function buildControls(f)
   f.enter = enter
 
   -- The locked links (G5), bottom right.
-  local function link(name, label, tip, iconKey)
+  local function link(name, label, tip)
     local b = CreateFrame("Button", name, f, "UIPanelButtonTemplate")
     b:SetFrameLevel(level)
     b:SetSize(150, 26)
-    b:SetText(label)
-    b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(18, 18)
-    b.icon:SetPoint("LEFT", 6, 0)
-    ns.Assets.SetTexture(b.icon, iconKey)
-    b.icon:SetDesaturated(true)
+    b:SetText(label) -- no icon (session 16: icons don't sit well in the standard button)
     b:SetEnabled(false)
     b:SetScript("OnEnter", function(self) tooltip(self, label, tip .. "\n" .. L.gateComing) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
     return b
   end
-  f.lucidity = link("DreamfoldGateLucidity", L.gateLucidity, L.gateLucidityTip, "icon.lucidity")
+  f.lucidity = link("DreamfoldGateLucidity", L.gateLucidity, L.gateLucidityTip)
   f.lucidity:SetPoint("BOTTOMRIGHT", -10, 10)
-  f.journal = link("DreamfoldGateJournal", L.gateJournal, L.gateJournalTip, "icon.journal")
+  f.journal = link("DreamfoldGateJournal", L.gateJournal, L.gateJournalTip)
   f.journal:SetPoint("BOTTOMRIGHT", f.lucidity, "TOPRIGHT", 0, 4)
 
   -- The last run (G5): one line, and its summary again.

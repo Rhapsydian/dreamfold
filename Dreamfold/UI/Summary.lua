@@ -4,7 +4,7 @@
 -- `/dreamfold summary` reopen it after a /reload.
 --
 --   ┌──────────────────────────── You fell ─────────────────────────────┐
---   │                 You wake at the Slumbering Gate.                   │
+--   │                 You emerge from the Slumbering Gate.               │
 --   │  Frost Mage · seed 1765432109 · Dreamfold 0.2.0-ff1                │
 --   │  Fell on floor 2, fight 2, round 4                                 │
 --   │  Talents / Gear / Reveries / Gold and rations                      │
@@ -162,25 +162,19 @@ function Summary.Build_UI()
   p.close = button(p, "DreamfoldSummaryClose", L.summaryClose)
   p.close:SetPoint("BOTTOMLEFT", p, "BOTTOM", 8, 14)
   p.close:SetScript("OnClick", function() ns.Input.Safe(Summary.Dismiss, false) end)
-  -- The slide in: up SLIDE px and from clear to solid; it ends anchored in its usual place.
-  local g = p:CreateAnimationGroup()
-  local move = g:CreateAnimation("Translation")
-  move:SetOffset(0, Summary.SLIDE)
-  move:SetDuration(0.35)
-  if move.SetSmoothing then move:SetSmoothing("OUT") end
-  local fade = g:CreateAnimation("Alpha")
-  fade:SetFromAlpha(0); fade:SetToAlpha(1); fade:SetDuration(0.35)
-  g:SetScript("OnFinished", function() anchor(p) end)
-  p.slide = g
   p:Hide()
   Summary.panel = p
 end
 Summary.SLIDE = 40
+Summary.SLIDE_TIME = 0.35
 
 -- Shows a summary (and remembers it as the last one, across /reload).
 -- The panel's final place: centred near the top of the Gate when it's up (session 15, the
 -- user's ask: clear of your character), else over the grid. dy shifts it (the slide in).
-Summary.GATE_TOP = 8 -- px below the Gate's top edge
+-- Session 16: the user's pick is the spot a run's end showed it at. The old Translation slide
+-- came to rest SLIDE px below its 8 px anchor (its re-anchor on finish didn't stick in the
+-- client), while the Summary button used the anchor itself; now both use this one spot.
+Summary.GATE_TOP = 48 -- px below the Gate's top edge
 local function anchor(p, dy)
   p:ClearAllPoints()
   local gate = ns.Gate and ns.Gate.IsShown() and ns.Gate.frame
@@ -202,14 +196,25 @@ function Summary.Show(data, save, slide)
   p.body:SetText(table.concat(data.lines, "\n"))
   p.copy:SetText(data.copy)
   if p.copy.SetCursorPosition then p.copy:SetCursorPosition(0) end
-  if slide and p.slide then
+  p:SetScript("OnUpdate", nil)
+  p:SetAlpha(1)
+  if slide then
+    -- Rise SLIDE px and fade in, by script (session 16), so it ends exactly on its anchor.
+    local t = 0
     anchor(p, -Summary.SLIDE)
-    p:Show()
-    p.slide:Play()
+    p:SetAlpha(0)
+    p:SetScript("OnUpdate", function(self, dt)
+      t = t + (dt or 0)
+      local k = math.min(1, t / Summary.SLIDE_TIME)
+      local e = 1 - (1 - k) * (1 - k) -- ease out
+      anchor(self, -Summary.SLIDE * (1 - e))
+      self:SetAlpha(e)
+      if k >= 1 then self:SetScript("OnUpdate", nil) end
+    end)
   else
     anchor(p)
-    p:Show()
   end
+  p:Show()
   if ns.Explore.UpdateEnterButton then ns.Explore.UpdateEnterButton() end
 end
 
@@ -220,6 +225,7 @@ end
 -- Closes the summary. A won run still on the board ends here; Enter starts a new run.
 function Summary.Dismiss(enter)
   if Summary.panel then
+    Summary.panel:SetScript("OnUpdate", nil)
     Summary.panel.copy:ClearFocus()
     Summary.panel:Hide()
   end

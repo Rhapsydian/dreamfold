@@ -103,8 +103,6 @@ ns.AssetData = {
   ["spec.frost"]          = { "Interface\\ICONS\\Spell_Frost_FrostBolt02", "@Fallback" },
   ["spec.arms"]           = { "Interface\\ICONS\\Ability_Warrior_SavageBlow", "@Fallback" },
   ["spec.affliction"]     = { "Interface\\ICONS\\Spell_Shadow_DeathCoil", "@Fallback" },
-  ["icon.journal"]        = { "Interface\\ICONS\\INV_Misc_Book_09", "@Fallback" },
-  ["icon.lucidity"]       = { "Interface\\ICONS\\INV_Enchant_EssenceEternalLarge", "@Fallback" },
   ["gate.circle"]         = { "Interface\\CharacterFrame\\TempPortraitAlphaMask", "@Ring" }, -- the gate's blob shadow
   ["mask.circle.out"]     = { "@CircleOut" }, -- rounds off the hero's live model on the grid (session 15)
 
