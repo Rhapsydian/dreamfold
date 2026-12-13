@@ -96,6 +96,7 @@ Widget.methods = {
     self._anims = self._anims or {}; table.insert(self._anims, id); self._anim = id
   end,
   IsEnabled = function(self) return not self._disabled end,
+  GetCenter = function(self) local c = self._center or { 0, 0 }; return c[1], c[2] end,
 }
 
 function M.newWidget(kind, name, parent)
@@ -119,6 +120,13 @@ function M.install()
 
   UIParent = M.newWidget("Frame", "UIParent")
   GameTooltip = M.newWidget("GameTooltip", "GameTooltip")
+  GameTooltip._lines = {}
+  GameTooltip.AddLine = function(self, text) table.insert(self._lines, text) end
+  GameTooltip.ClearLines = function(self) self._lines = {} end
+  GameTooltip.SetOwner = function(self) self._lines = {} end
+  Minimap = M.newWidget("Frame", "Minimap") -- the minimap button's parent: 140 wide, centred at 1000, 600
+  Minimap._GetWidth, Minimap._center = 140, { 1000, 600 }
+  AddonCompartmentFrame = nil
   CreateFrame = function(kind, name, parent) return M.newWidget(kind, name, parent) end
   print = function(...)
     local parts = {}

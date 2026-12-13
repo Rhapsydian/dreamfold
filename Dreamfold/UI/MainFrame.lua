@@ -73,6 +73,11 @@ local function openMenu(owner)
         function() return settings().hints ~= false end,
         function() ns.Hints.SetEnabled(settings().hints == false) end)
       root:CreateButton(L.menuReplay, function() ns.Hints.Reset() end)
+      if ns.MinimapButton and ns.MinimapButton.button then -- session 17, D156
+        root:CreateCheckbox(L.menuMinimap,
+          function() return ns.MinimapButton.IsShown() end,
+          function() ns.MinimapButton.SetShown(not ns.MinimapButton.IsShown()) end)
+      end
       -- Save & Reload UI (D153): the run is saved as you play; a reload writes it to disk.
       root:CreateButton(L.menuSaveReload, function() UI.SaveReload() end)
       root:CreateDivider()
@@ -94,6 +99,9 @@ local function openMenu(owner)
     UI.SetMirror(not settings().mirror) -- no menu API: the cog just toggles mirror
   end
 end
+
+-- The cog's menu, also opened by the minimap button's right-click (UI/Minimap.lua).
+function UI.OpenMenu(owner) openMenu(owner) end
 
 local function build()
   main = CreateFrame("Frame", "DreamfoldMainFrame", UIParent, "BackdropTemplate")

@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, speed normal/fast/instant, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
+  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, speed normal/fast/instant, minimap, assets, abandon. Dev: seed <text>, floor <n>, boss, goblin, planks.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -119,6 +119,16 @@ ns.L = {
   hintSpeaker    = "|cff7fe08fMerrow:|r",
   hintReplay     = "Replay tutorial: Merrow's hints are back, and your next run starts on the teaching floor.",
   menuHints      = "Merrow's hints",
+  menuMinimap    = "Minimap button",
+  -- The minimap button (UI/Minimap.lua, session 17)
+  minimapRun      = "Run in progress: Act %d, Floor %d",
+  minimapTeaching = "Run in progress: the teaching floor",
+  minimapNoRun    = "No run: the Gate awaits",
+  minimapTipLeft  = "Left-click: open / close",
+  minimapTipRight = "Right-click: settings",
+  minimapTipDrag  = "Drag: move around the minimap",
+  minimapShown    = "Minimap button shown.",
+  minimapHidden   = "Minimap button hidden. /dreamfold minimap brings it back.",
   menuSaveReload = "Save & Reload UI",
   menuReplay     = "Replay tutorial",
   hints = {

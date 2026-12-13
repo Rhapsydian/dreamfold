@@ -24,8 +24,7 @@ ns.AssetData = {
   ["icon.settings"]       = { "Interface\\ICONS\\INV_Misc_Gear_01", "@Fallback" },
   ["ui.resize.grip"]      = { "@Grip" },
 
-  -- The add-on's own icon (paused button; minimap icon in M9)
-  -- The add-on's own icon: Dreamless Waking (Nythus the Dreambound's ability, spell 1270648 in
+  -- The add-on's own icon (paused button, minimap button, window portrait): Dreamless Waking (Nythus the Dreambound's ability, spell 1270648 in
   -- Forever; the user's pick, session 16), asked of the client
   ["icon.addon"]          = { "spell:1270648", "Interface\\ICONS\\Ability_Druid_Dreamstate", "Interface\\ICONS\\INV_Enchant_DustDream", "@Fallback" },
 

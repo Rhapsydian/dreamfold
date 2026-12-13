@@ -25,6 +25,7 @@ Save.defaults = {
     },
     window = {},           -- point, relativePoint, x, y, width, height (UI/MainFrame.lua)
     pausedButton = {},     -- point, relativePoint, x, y
+    minimap = { angle = 225, hide = false }, -- the minimap button (UI/Minimap.lua): degrees on the rim, 0 = east
     meta = {               -- Lucidity, unlocks (M6)
       hintsSeen = {},      -- Merrow's hints already shown, by id (D150)
       tutorialDone = false, -- the teaching floor has been played (D71)
