@@ -206,27 +206,6 @@ end
 ---------------------------------------------------------------------------
 
 UI.CHROMES = { "classic", "refined", "modern" }
-local function blocks()
-  local b = UI.blocks
-  return { b.grid, b.bar, b.you, b.target, b.log }
-end
-
--- A panel's backdrop: the tooltip border (classic, refined), or a flat 1 px line from a solid
--- texture (modern; Blizzard's inset NineSlice stretched badly over panels this big, and its
--- piece names are the backdrop's own, so the two can't share a frame).
-local function blockBackdrop(f, edge)
-  if edge then
-    f:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 12,
-      insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-  else
-    local solid = ns.Assets.Get("fallback.solid")
-    f:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1,
-                    insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-  end
-end
 
 local function mainBackdrop(solid)
   main:SetBackdrop({
@@ -285,22 +264,8 @@ function UI.ApplyChrome(style, quiet)
   UI.chromeTop = modern and 14 or 0   -- under the title bar
   UI.chromeLeft = modern and 46 or 0  -- clear of the portrait
 
-  -- The panels.
-  for _, f in ipairs(blocks()) do
-    if style == "classic" then
-      blockBackdrop(f, true)
-      f:SetBackdropColor(0.05, 0.05, 0.09, 0.85)
-      f:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
-    elseif style == "refined" then
-      blockBackdrop(f, true)
-      f:SetBackdropColor(0.07, 0.07, 0.1, 1)
-      f:SetBackdropBorderColor(0.32, 0.3, 0.27, 0.8)
-    else
-      blockBackdrop(f, false)
-      f:SetBackdropColor(0.04, 0.04, 0.05, 1)
-      f:SetBackdropBorderColor(0.24, 0.24, 0.26, 1)
-    end
-  end
+  -- The panels, cards and bubbles (UI/Panels.lua's skin).
+  UI.Reskin()
 
   if not quiet then
     UI.ApplyBounds()
@@ -320,6 +285,73 @@ ns.commands.chrome = function(arg)
   end
   ns.Print(L.chromeUsage)
 end
+
+---------------------------------------------------------------------------
+-- Fade through black (session 16): over the window's inside (below the strip), fade to black,
+-- swap what's shown, and fade back. Used between the Gate and a run, both ways. Fast halves
+-- it; Instant, or a window that isn't on screen, swaps at once. Clicks are held while it runs.
+---------------------------------------------------------------------------
+
+UI.FADE = 0.25 -- seconds each way at Normal speed
+
+local curtain
+local function getCurtain()
+  if curtain then return curtain end
+  local c = CreateFrame("Frame", "DreamfoldCurtain", main)
+  c:SetPoint("TOPLEFT", UI.blocks.strip, "BOTTOMLEFT", -UI.chromeLeft, -UI.CHROME.gap)
+  c:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -UI.CHROME.pad, UI.CHROME.pad)
+  c:SetFrameLevel(main:GetFrameLevel() + 60) -- over the Gate and the grid, under the summary
+  c.tex = c:CreateTexture(nil, "OVERLAY")
+  c.tex:SetAllPoints()
+  c.tex:SetColorTexture(0, 0, 0, 1)
+  c:Hide()
+  curtain = c
+  return c
+end
+
+-- Runs swap() behind a fade to black and back. A second call while one runs swaps at once
+-- and lets the running fade finish.
+function UI.FadeThrough(swap)
+  local factor = ns.Fight and ns.Fight.SpeedFactor() or 1
+  local t = UI.FADE * factor
+  if t <= 0 or not main or not main:IsVisible() then swap() return end
+  local c = getCurtain()
+  c:ClearAllPoints() -- the strip's inset can change with the chrome
+  c:SetPoint("TOPLEFT", UI.blocks.strip, "BOTTOMLEFT", -UI.chromeLeft, -UI.CHROME.gap)
+  c:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -UI.CHROME.pad, UI.CHROME.pad)
+  if c._swap then swap() return end
+  c._swap, c._time, c._t = swap, t, 0
+  c:SetAlpha(0)
+  c:EnableMouse(true)
+  c:Show()
+  c:SetScript("OnUpdate", function(self, dt)
+    self._t = self._t + (dt or 0)
+    local p = self._t / self._time -- 0..1 to black, then 1..2 back
+    if self._swap and p >= 1 then
+      local fn = self._swap
+      self._swap = false
+      fn()
+    end
+    if p >= 2 then UI.EndFade() return end
+    self:SetAlpha(p < 1 and p or 2 - p)
+  end)
+end
+
+-- Ends a fade now: its swap if still due, then the curtain away. The window hiding mid-fade
+-- (Esc, combat) calls it, so a run is never left half-swapped.
+function UI.EndFade()
+  local c = curtain
+  if not c or c._swap == nil then return end
+  local fn = c._swap
+  c._swap = nil
+  c:SetScript("OnUpdate", nil)
+  c:EnableMouse(false)
+  c:Hide()
+  if fn then fn() end
+end
+
+function UI.IsFading() return curtain ~= nil and curtain._swap ~= nil end
+table.insert(UI.hideHooks, function() UI.EndFade() end)
 
 function UI.Show()
   if not main then build() end

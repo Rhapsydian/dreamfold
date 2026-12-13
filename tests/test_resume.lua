@@ -133,7 +133,7 @@ test("a reload during a win's pause still wakes you; settings and seen hints are
   ns.Act.Update()
   eq(ns.Summary.IsShown(), false, "a moment on the cleared board first")
   local ns2 = reload()
-  for _ = 1, 10 do if ns2.Summary.IsShown() then break end wow.tick() end
+  for _ = 1, 10 do if ns2.Summary.IsShown() then break end wow.tick(); ns2.UI.EndFade() end
   eq(ns2.Summary.IsShown(), true)
   eq(ns2.Gate.IsShown(), true)
   eq(ns2.db.lastSummary.title, ns2.L.summaryTitleWon)

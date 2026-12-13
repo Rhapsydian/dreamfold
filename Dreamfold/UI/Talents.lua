@@ -62,13 +62,7 @@ end
 local function card(parent, index)
   local c = CreateFrame("Button", "DreamfoldTalentCard" .. index, parent, "BackdropTemplate")
   c:SetSize(CARD_W, CARD_H)
-  if c.SetBackdrop then
-    c:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
-    })
-    c:SetBackdropColor(0.08, 0.1, 0.16, 0.95)
-  end
+  UI.Skin(c, "card")
   c.icon = c:CreateTexture(nil, "ARTWORK")
   c.icon:SetSize(36, 36)
   c.icon:SetPoint("TOP", 0, -10)
@@ -83,10 +77,10 @@ local function card(parent, index)
     elseif self.talentId and self.available then ns.Input.Safe(Talents.Pick, self.talentId) end
   end)
   c:SetScript("OnEnter", function(self)
-    if self.available and self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.75, 1, 1) end
+    if self.available then UI.SkinHover(self, true) end
   end)
   c:SetScript("OnLeave", function(self)
-    if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9) end
+    UI.SkinHover(self, false)
   end)
   return c
 end
@@ -96,14 +90,7 @@ function Talents.Build()
   local p = CreateFrame("Frame", "DreamfoldTalentPanel", UI.blocks.grid.overlay, "BackdropTemplate")
   p:SetSize(3 * CARD_W + 4 * GAP + 20, CARD_H + 90)
   p:SetPoint("CENTER", 0, 10)
-  if p.SetBackdrop then
-    p:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    p:SetBackdropColor(0.05, 0.05, 0.09, 0.95)
-    p:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
-  end
+  UI.Skin(p, "panel", 0.95)
   p:EnableMouse(true) -- clicks don't fall through to the floor beneath
   p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   p.title:SetPoint("TOP", 0, -12)

@@ -361,14 +361,14 @@ end
 --                                Will move 2 and hit you for 12.
 --                                Acts 2nd in the enemy phase.
 -- * only for a spec with Mana; Frost has none (D114), and the pips move up into its place.
--- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling"
--- A boss fight:             Phase 2 of 3, over [HP ▓▓▓▓|▓▓░░|░░░░ 41/72]
+-- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling" (a boss fight has none, D56)
+-- The boss as TARGET (session 16; the strip's boss bar is gone):
+--   Moroes  /  Boss · Phase 2 of 3  /  [HP ▓▓▓▓|▓▓░░|░░░░ 41/72], a mark where each phase begins
 ---------------------------------------------------------------------------
 
 FP.hoverId, FP.selectedId = nil, nil
 
 local BAR_W = 216
-local BOSS_W = 150 -- the strip has this much room right of the title plate at 32 px tiles
 
 -- A bar: a mouse-aware frame with a background, a fill, an optional marker and centered text.
 local function makeBar(parent, h, r, g, b, tip, w)
@@ -453,8 +453,19 @@ function FP.BuildPanels()
   t.name:SetPoint("TOPLEFT", t.portrait, "TOPRIGHT", 10, -4)
   t.kind = t:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   t.kind:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -3)
-  t.hp = makeBar(t, 12, 0.85, 0.2, 0.2, function() return { L.hpTip } end)
+  t.hp = makeBar(t, 12, 0.85, 0.2, 0.2, function()
+    local e = FP.TargetUnit(fight())
+    return { (e and ns.Boss.Is(e)) and L.bossTip or L.hpTip }
+  end)
   t.hp:SetPoint("TOPLEFT", 10, -70)
+  -- A boss's phase marks on his HP bar: mark i is where phase i + 1 begins.
+  t.marks = {}
+  for i = 1, ns.Boss.PHASES - 1 do
+    local m = t.hp:CreateTexture(nil, "OVERLAY")
+    m:SetColorTexture(1, 0.8, 0.2, 1); m:SetSize(2, 12)
+    m:Hide()
+    t.marks[i] = m
+  end
   t.status = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   t.status:SetPoint("TOPLEFT", t.hp, "BOTTOMLEFT", 0, -5)
   t.intent = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -494,22 +505,6 @@ function FP.BuildPanels()
   u:SetScript("OnLeave", function() GameTooltip:Hide() end)
   s.unravel = u
 
-  -- A boss fight has no Unraveling (D56): his phase and HP take its place, with a mark where
-  -- each phase begins. His name is in the strip's location line.
-  local bf = CreateFrame("Frame", nil, s)
-  bf:SetSize(BOSS_W, 28); bf:SetPoint("RIGHT", s.cog or s, s.cog and "LEFT" or "RIGHT", s.cog and -10 or -56, 0)
-  bf.phase = bf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  bf.phase:SetPoint("TOP", 0, -1)
-  bf.hp = makeBar(bf, 12, 0.85, 0.2, 0.2, function() return { L.bossTip } end, BOSS_W)
-  bf.hp:SetPoint("BOTTOM", 0, 1)
-  bf.marks = {}
-  for i = 1, ns.Boss.PHASES - 1 do
-    local m = bf.hp:CreateTexture(nil, "OVERLAY")
-    m:SetColorTexture(1, 0.8, 0.2, 1); m:SetSize(2, 12)
-    bf.marks[i] = m
-  end
-  bf:Hide()
-  s.boss = bf
   FP.panelsBuilt = true
 end
 
@@ -643,6 +638,20 @@ function FP.UpdatePanels()
     t.kind:SetText(L.monsterKinds[e.kind] or e.kind)
     local shownE = ns.GridRenderer.positions and ns.GridRenderer.positions[e.id]
     setBar(t.hp, shownE and shownE.hp or e.hp, e.maxHp)
+    -- A boss: his phase beside his kind, and where each phase begins on his HP bar (session 16,
+    -- moved here from the strip). During playback the phase follows what's on screen.
+    local boss = ns.Boss.Is(e)
+    if boss then
+      local phase = (shownE and shownE.phase) or e.phase or 1
+      t.kind:SetText(t.kind:GetText() .. "  ·  " .. L.bossPhase:format(phase, ns.Boss.PHASES))
+    end
+    for i, m in ipairs(t.marks) do
+      m:SetShown(boss)
+      if boss then
+        m:ClearAllPoints()
+        m:SetPoint("CENTER", t.hp, "LEFT", BAR_W * ns.Boss.PhaseHp(e, i + 1) / e.maxHp, 0)
+      end
+    end
     if e.frozen then
       t.status:SetText(L.unitFrozen)
     elseif e.tier ~= "normal" and (FP.CanFreeze(f) or (e.chill or 0) > 0) then
@@ -675,23 +684,5 @@ function FP.UpdatePanels()
       p:SetShown(i <= calm)
       if i <= left then p:SetColorTexture(0.6, 0.6, 1, 0.9) else p:SetColorTexture(0.25, 0.1, 0.3, 0.9) end
     end
-  end
-
-  -- The boss's phase and HP. During playback they follow what's on screen, his last moment included.
-  local bf = b.strip.boss
-  local shownFight = f or ns.GridRenderer.playFight
-  local boss
-  for _, un in ipairs(shownFight and shownFight.units or {}) do
-    if ns.Boss.Is(un) and (not un.dead or ns.GridRenderer.positions) then boss = un end
-  end
-  bf:SetShown(boss ~= nil)
-  if boss then
-    local seen = ns.GridRenderer.positions and ns.GridRenderer.positions[boss.id] or boss
-    bf.phase:SetText(L.bossPhase:format(seen.phase or 1, ns.Boss.PHASES))
-    for i, m in ipairs(bf.marks) do -- mark i is where phase i + 1 begins
-      m:ClearAllPoints()
-      m:SetPoint("CENTER", bf.hp, "LEFT", BOSS_W * ns.Boss.PhaseHp(boss, i + 1) / boss.maxHp, 0)
-    end
-    setBar(bf.hp, seen.hp, boss.maxHp)
   end
 end

@@ -31,14 +31,7 @@ local function build()
   button:SetMovable(true)
   button:RegisterForDrag("LeftButton")
   button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  button:SetBackdrop({
-    bgFile = ns.Assets.Get("frame.panel.bg"),
-    edgeFile = ns.Assets.Get("frame.panel.border"),
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-  })
-  button:SetBackdropColor(0.05, 0.05, 0.09, 0.9)
-  button:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+  UI.Skin(button, "panel", 0.9)
 
   button.icon = button:CreateTexture(nil, "ARTWORK")
   button.icon:SetSize(22, 22)

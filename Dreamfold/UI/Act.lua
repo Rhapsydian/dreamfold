@@ -132,14 +132,7 @@ local function panel(title, text)
   local p = CreateFrame("Frame", nil, UI.blocks.grid.overlay, "BackdropTemplate")
   p:SetSize(360, 120)
   p:SetPoint("CENTER", 0, 10)
-  if p.SetBackdrop then
-    p:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    p:SetBackdropColor(0.05, 0.05, 0.09, 0.95)
-    p:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
-  end
+  UI.Skin(p, "panel", 0.95)
   p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   p.title:SetPoint("TOP", 0, -12)
   p.title:SetText(title)
@@ -202,13 +195,7 @@ function Act.Build()
     local c = CreateFrame("Button", names[i], Act.restPanel, "BackdropTemplate")
     c:SetSize(CW, CH)
     c:SetPoint("TOPLEFT", 20 + ((i - 1) % 2) * (CW + GAP), -56 - math.floor((i - 1) / 2) * (CH + GAP))
-    if c.SetBackdrop then
-      c:SetBackdrop({
-        bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-        tile = true, tileSize = 16, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
-      })
-      c:SetBackdropColor(0.08, 0.1, 0.16, 0.95)
-    end
+    UI.Skin(c, "card")
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(32, 32)
     c.icon:SetPoint("TOP", 0, -8)
@@ -222,10 +209,10 @@ function Act.Build()
       if self.card and self.card.enabled then ns.Input.Safe(Act.Rest, self.card.choice, self.card.slot) end
     end)
     c:SetScript("OnEnter", function(self)
-      if self.card and self.card.enabled and self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.4, 0.75, 1, 1) end
+      if self.card and self.card.enabled then UI.SkinHover(self, true) end
     end)
     c:SetScript("OnLeave", function(self)
-      if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9) end
+      UI.SkinHover(self, false)
     end)
     Act.restCards[i] = c
   end

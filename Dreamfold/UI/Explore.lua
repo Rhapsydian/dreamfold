@@ -179,26 +179,30 @@ end
 function Explore.RunLost()
   Explore.StopWalking()
   local data = game and ns.Summary and ns.Summary.Build(game.run, "fell")
-  ns.runDB.run = nil
-  attach(nil)
-  if UI.blocks then UI.blocks.grid.empty:SetText(L.gridFell) end
-  if data then ns.Gate.Wake("fell", data) end
+  ns.runDB.run = nil -- saved at once; the board goes behind a fade to black (session 16)
+  UI.FadeThrough(function()
+    attach(nil)
+    if UI.blocks then UI.blocks.grid.empty:SetText(L.gridFell) end
+    if data then ns.Gate.Wake("fell", data) end
+  end)
 end
 
--- The act is won (Act.lua sees the stage): a moment on the cleared board, then the run ends and
--- you wake calmly at the Gate (D66). Instant speed skips the pause.
-Explore.WIN_PAUSE = 1.2
+-- The act is won (Act.lua sees the stage): once the last hit has played, the run ends behind a
+-- fade to black and you come back through the Gate (D66). WIN_PAUSE can hold the board first.
+Explore.WIN_PAUSE = 0 -- session 16: was 1.2; the last hit's own beat (0.35 s) holds the board, then the fade
 function Explore.WinRun()
   if Explore.winning or not game then return end
   local data = ns.Summary.Build(game.run, "won")
   Explore.winning = true
-  local function wake()
-    Explore.winning = nil
-    Explore.EndWonRun()
-    ns.Gate.Wake("won", data)
+  local function wake() -- through black back to the Gate (session 16)
+    UI.FadeThrough(function()
+      Explore.winning = nil
+      Explore.EndWonRun()
+      ns.Gate.Wake("won", data)
+    end)
   end
   local factor = ns.Fight.SpeedFactor()
-  if factor <= 0 or not (C_Timer and C_Timer.NewTimer) then wake() return end
+  if factor <= 0 or Explore.WIN_PAUSE <= 0 or not (C_Timer and C_Timer.NewTimer) then wake() return end
   C_Timer.NewTimer(Explore.WIN_PAUSE * factor, wake)
 end
 

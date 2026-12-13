@@ -138,3 +138,18 @@ test("the add-on's icon is Dreamless Waking's, asked of the client (session 16)"
   local ns = boot()
   eq(ns.Assets.Get("icon.addon"), 800000 + 1270648)
 end)
+
+test("the skin follows the chrome: flat 1 px edges in modern, the tooltip border in classic; cards light on hover (session 16)", function()
+  local ns = boot()
+  wow.slash("")
+  local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+  f.SetBackdrop = function(self, t) self.bd = t end
+  f.SetBackdropBorderColor = function(self, r, g, b, a) self.edge = { r, g, b, a } end
+  ns.UI.Skin(f, "card")
+  eq(f.bd.edgeSize, 1)
+  ns.UI.SkinHover(f, true); eq(f.edge[3], ns.UI.HOVER[3])
+  ns.UI.SkinHover(f, false); eq(f.edge[1], ns.UI.SKINS.modern.card.edge[1])
+  wow.slash("chrome classic")
+  eq(f.bd.edgeSize, 10, "repainted with the window")
+  eq(f.edge[1], ns.UI.SKINS.classic.card.edge[1])
+end)

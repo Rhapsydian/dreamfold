@@ -32,17 +32,84 @@ function UI.MinSize(tile)
   return w, h
 end
 
--- One block: tooltip-style backdrop plus a dim label in its top-left corner.
+---------------------------------------------------------------------------
+-- The skin (session 16): every panel, card and bubble takes its backdrop from here, by role,
+-- in the window's chrome style (UI/MainFrame.lua). Modern: flat fills with a 1 px edge drawn
+-- from a solid texture. Classic and refined: the tooltip border, as in M1.
+--   block: the window's five panels    panel: overlays (summary, gear, vendor, picks, Gate)
+--   card:  a pick's choices            hint:  Merrow's bubble
+---------------------------------------------------------------------------
+
+UI.SKINS = {
+  modern = {
+    block = { bg = { 0.04, 0.04, 0.05, 1 },    edge = { 0.24, 0.24, 0.26, 1 } },
+    panel = { bg = { 0.05, 0.05, 0.06, 0.96 }, edge = { 0.32, 0.32, 0.34, 1 } },
+    card  = { bg = { 0.08, 0.09, 0.12, 0.95 }, edge = { 0.3, 0.3, 0.34, 1 } },
+    hint  = { bg = { 0.06, 0.1, 0.08, 0.95 },  edge = { 0.45, 0.8, 0.55, 0.9 } },
+  },
+  classic = {
+    block = { bg = { 0.05, 0.05, 0.09, 0.85 }, edge = { 0.6, 0.55, 0.45, 0.9 } },
+    panel = { bg = { 0.05, 0.05, 0.09, 0.96 }, edge = { 0.6, 0.55, 0.45, 0.9 } },
+    card  = { bg = { 0.08, 0.1, 0.16, 0.95 },  edge = { 0.6, 0.55, 0.45, 0.9 }, small = true },
+    hint  = { bg = { 0.06, 0.1, 0.08, 0.95 },  edge = { 0.45, 0.8, 0.55, 0.9 }, small = true },
+  },
+}
+UI.SKINS.refined = setmetatable({
+  block = { bg = { 0.07, 0.07, 0.1, 1 }, edge = { 0.32, 0.3, 0.27, 0.8 } },
+}, { __index = UI.SKINS.classic })
+UI.HOVER = { 0.4, 0.75, 1, 1 } -- a card's edge under the mouse
+
+local skinned = setmetatable({}, { __mode = "k" }) -- frame -> { role, alpha }
+
+local function style()
+  local st = ns.db and ns.db.settings and ns.db.settings.chrome or "modern"
+  return UI.SKINS[st] and st or "modern"
+end
+
+local function paint(f, role, alpha)
+  if not f.SetBackdrop then return end
+  local st = style()
+  local s = UI.SKINS[st][role]
+  if st == "modern" then
+    local solid = ns.Assets.Get("fallback.solid")
+    f:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+  else
+    local n = s.small and 2 or 3
+    f:SetBackdrop({
+      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
+      tile = true, tileSize = 16, edgeSize = s.small and 10 or 12,
+      insets = { left = n, right = n, top = n, bottom = n },
+    })
+  end
+  f:SetBackdropColor(s.bg[1], s.bg[2], s.bg[3], alpha or s.bg[4])
+  f:SetBackdropBorderColor(unpack(s.edge))
+end
+
+-- Gives f the role's backdrop (alpha: the fill's, if not the role's) and keeps it for Reskin.
+function UI.Skin(f, role, alpha)
+  skinned[f] = { role = role, alpha = alpha }
+  paint(f, role, alpha)
+  return f
+end
+
+-- Repaints every skinned frame (the chrome style changed).
+function UI.Reskin()
+  for f, k in pairs(skinned) do paint(f, k.role, k.alpha) end
+end
+
+-- A card's edge: lit under the mouse, else its role's.
+function UI.SkinHover(f, on)
+  if not f.SetBackdropBorderColor then return end
+  local k = skinned[f]
+  local edge = on and UI.HOVER or UI.SKINS[style()][k and k.role or "card"].edge
+  f:SetBackdropBorderColor(unpack(edge))
+end
+
+-- One block: the skin's backdrop plus a dim label in its top-left corner.
 local function makeBlock(parent, label)
   local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  f:SetBackdrop({
-    bgFile = ns.Assets.Get("frame.panel.bg"),
-    edgeFile = ns.Assets.Get("frame.panel.border"),
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-  })
-  f:SetBackdropColor(0.05, 0.05, 0.09, 0.85)
-  f:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+  UI.Skin(f, "block")
   if label then
     f.label = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.label:SetPoint("TOPLEFT", 8, -7)

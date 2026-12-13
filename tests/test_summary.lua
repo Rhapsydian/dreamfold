@@ -85,6 +85,7 @@ test("Enter the fold on the summary starts a new run", function()
   DreamfoldSummaryEnter:Click()
   eq(ns.Summary.IsShown(), false)
   wow.tick(2) -- at the Gate, you depart first (session 15)
+  ns.UI.EndFade() -- the fade through black (session 16; the stub runs no OnUpdate)
   ok(ns.Explore.GetGame() ~= nil)
 end)
 

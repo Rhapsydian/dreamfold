@@ -241,15 +241,7 @@ end
 -- Building
 ---------------------------------------------------------------------------
 
-local function backdrop(f, edge)
-  if not f.SetBackdrop then return end
-  f:SetBackdrop({
-    bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-    tile = true, tileSize = 16, edgeSize = edge or 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-  })
-  f:SetBackdropColor(0.05, 0.05, 0.09, 0.96)
-  f:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
-end
+local function backdrop(f) UI.Skin(f, "panel") end
 
 local function button(parent, name, text, w, h)
   local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")

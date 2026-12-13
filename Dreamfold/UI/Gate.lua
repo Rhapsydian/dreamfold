@@ -325,15 +325,7 @@ end
 
 local function panel(parent)
   local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  if p.SetBackdrop then
-    p:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    p:SetBackdropColor(0.05, 0.05, 0.09, 0.82)
-    p:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
-  end
-  return p
+  return UI.Skin(p, "panel", 0.82) -- see-through a little, over the Gate's room
 end
 
 local function buildControls(f)
@@ -630,13 +622,19 @@ function Gate.FinishDepart()
     f:SetScript("OnMouseDown", nil)
     f.you:SetScript("OnUpdate", nil)
     if UIFrameFadeRemoveFrame then UIFrameFadeRemoveFrame(f.you) end
-    f.you:SetAlpha(1)
-    pcall(f.you.SetFacing, f.you, d.facing)
+    f.you:SetAlpha(0) -- you've gone through: stay gone while the window fades to black
   end
-  setAnim(0)
-  Gate.youLift = 0
-  Gate.PlaceYou()
-  ns.Explore.StartRun()
+  -- Through black into the run (session 16). Your figure is put back, unseen, behind the black.
+  UI.FadeThrough(function()
+    if f then
+      f.you:SetAlpha(1)
+      pcall(f.you.SetFacing, f.you, d.facing)
+    end
+    setAnim(0)
+    Gate.youLift = 0
+    Gate.PlaceYou()
+    ns.Explore.StartRun()
+  end)
 end
 
 -- Enter: the departure, then the run (Instant speed starts it at once).

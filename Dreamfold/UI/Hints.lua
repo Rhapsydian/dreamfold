@@ -54,14 +54,7 @@ function Hints.Build()
   f.bubble = CreateFrame("Frame", nil, f, "BackdropTemplate")
   f.bubble:SetPoint("TOPLEFT", f.portrait, "TOPRIGHT", 6, 2)
   f.bubble:SetPoint("BOTTOMRIGHT", -24, 2)
-  if f.bubble.SetBackdrop then
-    f.bubble:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 },
-    })
-    f.bubble:SetBackdropColor(0.06, 0.1, 0.08, 0.95)
-    f.bubble:SetBackdropBorderColor(0.45, 0.8, 0.55, 0.9)
-  end
+  UI.Skin(f.bubble, "hint")
   f.bubble:EnableMouse(false)
   f.text = f.bubble:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.text:SetPoint("TOPLEFT", 8, -6)

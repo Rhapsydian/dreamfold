@@ -82,7 +82,7 @@ test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall s
   eq(ns.UI.blocks.strip.location:GetText(), ns.L.locationBoss)
   eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
   eq(DreamfoldCamp:IsShown(), false); eq(DreamfoldEat:IsShown(), true)
-  eq(ns.UI.blocks.strip.boss:IsShown(), false)
+  eq(rawget(ns.UI.blocks.strip, "boss"), nil, "no boss bar on the strip (session 16)")
   local ns2, _, f = intoBoss()
   ok(f and f.kind == "boss"); ok(logHas(ns2, ns2.L.logBossStart))
 end)
@@ -106,14 +106,17 @@ test("he's drawn over 2x2 tiles with a gold ring, waiting in the hall and in the
   eq(unitFrame(ns, 1):GetWidth(), size, "you stay one tile")
 end)
 
-test("the strip shows his phase and HP in place of the calm bar", function()
+test("as TARGET he shows his phase and HP, with a mark where each phase begins; no calm bar (session 16)", function()
   local ns, _, f, e = intoBoss()
-  local s = ns.UI.blocks.strip
-  eq(s.boss:IsShown(), true); eq(s.unravel:IsShown(), false)
-  eq(s.boss.phase:GetText(), "Phase 1 of 3"); eq(s.boss.hp.text:GetText(), e.hp .. " / " .. e.maxHp)
+  local t = ns.UI.blocks.target
+  eq(ns.UI.blocks.strip.unravel:IsShown(), false)
+  ns.FightPanels.selectedId = e.id
+  ns.FightPanels.UpdatePanels()
+  ok(t.kind:GetText():find("Phase 1 of 3", 1, true)); eq(t.hp.text:GetText(), e.hp .. " / " .. e.maxHp)
+  for _, m in ipairs(t.marks) do ok(m:IsShown(), "phase mark") end
   e.hp, e.phase = 41, 2
   ns.FightPanels.UpdatePanels()
-  eq(s.boss.phase:GetText(), "Phase 2 of 3"); eq(s.boss.hp.text:GetText(), "41 / " .. e.maxHp)
+  ok(t.kind:GetText():find("Phase 2 of 3", 1, true)); eq(t.hp.text:GetText(), "41 / " .. e.maxHp)
 end)
 
 test("a Vanish marks its 2x2 landing and the ring it strikes; text and threat zone agree", function()
@@ -153,10 +156,11 @@ test("phase 2 marks the guests' tiles; then they arrive, at full strength on the
   eq(ns.FightPanels.IntentText(f, e), ns.L.intentPhase[2] .. " " .. ns.L.controlNothing)
   eq(count(ns.FightHover.Threat(e)), 0)
   ns.Combat.Hero(f).action = true
+  ns.FightPanels.selectedId = e.id -- him in TARGET
   ns.Fight.EndTurn()
-  eq(ns.UI.blocks.strip.boss.phase:GetText(), "Phase 1 of 3", "not before it's shown")
+  ok(ns.UI.blocks.target.kind:GetText():find("Phase 1 of 3", 1, true), "not before it's shown")
   settle(ns)
-  eq(ns.UI.blocks.strip.boss.phase:GetText(), "Phase 2 of 3")
+  ok(ns.UI.blocks.target.kind:GetText():find("Phase 2 of 3", 1, true))
   local guests = 0
   for _, u in ipairs(f.units) do
     if u.side == "enemy" and ns.Monsters[u.kind].guest then
@@ -213,17 +217,18 @@ test("the last blow plays out, then the summary; Close goes back to the start", 
   arrange(ns, f, e, { 3, 3 }, { 7, 4 }, { hp = 1, phase = 3 })
   ns.Fight.Click(e.x + 1, e.y + 1, "LeftButton") -- any of his tiles
   eq(game.run.stage, "won")
-  eq(ns.Summary.IsShown(), false, "not while it plays"); eq(ns.UI.blocks.strip.boss:IsShown(), true)
+  eq(ns.Summary.IsShown(), false, "not while it plays")
   settle(ns)
   -- A moment on the cleared board, then the run ends and you wake calmly at the Gate.
   eq(ns.Summary.IsShown(), false); eq(game.run.stage, "won")
   ok(logHas(ns, ns.L.logActWon))
-  wow.tick(); eq(ns.Explore.GetGame(), nil); eq(ns.Gate.IsWaking(), true)
+  wow.tick(); ns.UI.EndFade() -- then the fade through black (session 16)
+  eq(ns.Explore.GetGame(), nil); eq(ns.Gate.IsWaking(), true)
   eq(DreamfoldGateYou._anim, 40, "falling back through the portal")
   wow.tick(); eq(DreamfoldGateYou._anim, 39, "landing")
   wow.tick(); eq(DreamfoldGateYou._anim, 68, "cheering")
   wow.tick(); wow.tick()
-  eq(ns.Summary.IsShown(), true); eq(ns.UI.blocks.strip.boss:IsShown(), false)
+  eq(ns.Summary.IsShown(), true)
   eq(ns.Summary.panel.title:GetText(), ns.L.summaryTitleWon)
   ok(ns.Summary.panel.body:GetText():find(ns.L.summaryWon:format(game.run.bossRounds, game.run.hp, 60), 1, true))
   ok(ns.db.lastSummary.copy:find("won R" .. game.run.bossRounds, 1, true))

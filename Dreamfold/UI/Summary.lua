@@ -118,14 +118,7 @@ function Summary.Build_UI()
   if p.SetFrameLevel and UI.blocks.top.GetFrameLevel then
     p:SetFrameLevel(UI.blocks.top:GetFrameLevel() + 20) -- above the Gate and the grid
   end
-  if p.SetBackdrop then
-    p:SetBackdrop({
-      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
-      tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    p:SetBackdropColor(0.05, 0.05, 0.09, 0.97)
-    p:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
-  end
+  UI.Skin(p, "panel", 0.97)
   p:EnableMouse(true)
   p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   p.title:SetPoint("TOP", 0, -12)

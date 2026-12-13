@@ -36,6 +36,9 @@ test("Enter starts a run in the selected spec and swaps the Gate for the grid", 
   wow.tick(); eq(DreamfoldGateYou._anim, 37, "the jump")
   wow.tick()
   eq(ns.Gate.IsDeparting(), false)
+  eq(ns.UI.IsFading(), true, "through black into the run")
+  eq(DreamfoldGateYou:GetAlpha(), 0, "you stay gone while it fades to black")
+  ns.UI.EndFade() -- the fade through black (session 16; the stub runs no OnUpdate)
   ok(ns.Explore.GetGame(), "a run started")
   eq(ns.Explore.GetGame().run.spec, "frost")
   eq(ns.Gate.IsShown(), false)
@@ -169,6 +172,7 @@ test("a click skips the departure; Instant speed starts the run at once", functi
   open(ns)
   DreamfoldEnterButton:Click()
   ns.Gate.frame:GetScript("OnMouseDown")(ns.Gate.frame, "LeftButton")
+  ns.UI.EndFade() -- the fade through black (session 16; the stub runs no OnUpdate)
   ok(ns.Explore.GetGame(), "skipped straight in")
   eq(DreamfoldGateYou:GetAlpha(), 1); eq(ns.Gate.youLift, 0)
   wow.tick(5) -- no late beat starts a second run
@@ -197,4 +201,24 @@ test("the summary ends in one spot, after a wake and from the Summary button ali
   DreamfoldGateSummary:Click()
   local _, _, _, _, clicked = p:GetPoint(1)
   eq(woke, -ns.Summary.GATE_TOP); eq(clicked, woke)
+end)
+
+test("the fade through black: swaps at black, back by twice the time; a hidden window swaps at once (session 16)", function()
+  local ns = boot()
+  open(ns)
+  local UI, ran = ns.UI, 0
+  UI.FadeThrough(function() ran = ran + 1 end)
+  local c = DreamfoldCurtain
+  ok(c:IsShown()); eq(UI.IsFading(), true); eq(ran, 0)
+  local step = c:GetScript("OnUpdate")
+  step(c, UI.FADE * 0.5); eq(ran, 0); eq(c._GetAlpha, 0.5)
+  step(c, UI.FADE * 0.6); eq(ran, 1, "swapped at black")
+  step(c, UI.FADE); eq(c:IsShown(), false); eq(UI.IsFading(), false); eq(ran, 1)
+  -- The window closing mid-fade still swaps.
+  UI.FadeThrough(function() ran = ran + 1 end)
+  UI.Hide(); eq(ran, 2); eq(UI.IsFading(), false)
+  -- Instant speed: no fade.
+  UI.Show(); ns.db.settings.speed = "instant"
+  UI.FadeThrough(function() ran = ran + 1 end)
+  eq(ran, 3); eq(UI.IsFading(), false)
 end)
