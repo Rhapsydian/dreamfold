@@ -150,3 +150,28 @@ test("after /reload the rest site is still waiting", function()
   eq(ns2.Explore.GetGame().run.stage, "rest")
   eq(ns2.Act.restPanel:IsShown(), true)
 end)
+
+test("Save & Reload UI (the cog menu) stops walking and reloads; the run is the saved table", function()
+  local ns, game = started("savereload")
+  local before = wow.reloads
+  ns.UI.SaveReload()
+  eq(wow.reloads, before + 1)
+  ok(DreamfoldRunDB.run == game.run)
+end)
+
+test("after Save & Reload UI the window comes back up by itself", function()
+  local ns = started("reopen")
+  ns.UI.SaveReload()
+  local db, run = DreamfoldDB, DreamfoldRunDB
+  wow.install()
+  DreamfoldDB, DreamfoldRunDB = db, run
+  local ns2 = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  wow.flushTimers()
+  ok(not (ns2.UI.frame and ns2.UI.frame:IsShown()), "not before the world is in")
+  wow.fire("PLAYER_ENTERING_WORLD", false, true)
+  wow.flushTimers()
+  ok(ns2.UI.frame and ns2.UI.frame:IsShown(), "reopened")
+  eq(DreamfoldDB.reopen, nil, "only once")
+  ok(ns2.Explore.GetGame(), "the run is back")
+end)

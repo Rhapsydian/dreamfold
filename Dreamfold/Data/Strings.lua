@@ -122,6 +122,7 @@ ns.L = {
   hintSpeaker    = "|cff7fe08fMerrow:|r",
   hintReplay     = "Replay tutorial: Merrow's hints are back, and your next run starts on the teaching floor.",
   menuHints      = "Merrow's hints",
+  menuSaveReload = "Save & Reload UI",
   menuReplay     = "Replay tutorial",
   hints = {
     intents   = "Each echo shows what it will do next and whom it will hit. Read them before you move.",

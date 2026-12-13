@@ -45,6 +45,23 @@ function UI.SetMirror(on)
   if main then UI.Layout(main, settings().mirror) end
 end
 
+-- Stops walking (so you're saved standing on a tile) and reloads the interface. A note in the
+-- saved settings reopens the window once the add-on loads again.
+function UI.SaveReload()
+  if ns.Explore and ns.Explore.StopWalking then ns.Explore.StopWalking() end
+  if ns.db then ns.db.reopen = true end
+  ReloadUI()
+end
+
+-- Reopens once the world is in: earlier, the player's model isn't ready and the hero's token
+-- dresses an empty model (session 15). Half a second more for the model to load.
+UI.REOPEN_DELAY = 0.5
+ns.On("PLAYER_ENTERING_WORLD", function()
+  if not (ns.db and ns.db.reopen) then return end
+  ns.db.reopen = nil
+  if C_Timer and C_Timer.After then C_Timer.After(UI.REOPEN_DELAY, UI.Show) else UI.Show() end
+end)
+
 local function openMenu(owner)
   if MenuUtil and MenuUtil.CreateContextMenu then
     MenuUtil.CreateContextMenu(owner, function(_, root)
@@ -56,6 +73,8 @@ local function openMenu(owner)
         function() return settings().hints ~= false end,
         function() ns.Hints.SetEnabled(settings().hints == false) end)
       root:CreateButton(L.menuReplay, function() ns.Hints.Reset() end)
+      -- Save & Reload UI (D153): the run is saved as you play; a reload writes it to disk.
+      root:CreateButton(L.menuSaveReload, function() UI.SaveReload() end)
       root:CreateDivider()
       root:CreateTitle(L.tileSize)
       for _, size in ipairs(UI.TILE_SIZES) do

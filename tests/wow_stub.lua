@@ -148,6 +148,8 @@ function M.install()
   M.cursor = { 0, 0 }
   GetCursorPosition = function() return M.cursor[1], M.cursor[2] end
   IsAltKeyDown = function() return M.alt end
+  M.reloads = 0
+  ReloadUI = function() M.reloads = M.reloads + 1 end
   SetPortraitTexture = function(tex, unit) tex._portrait = unit end
   SetPortraitTextureFromCreatureDisplayID = function(tex, id) tex._portrait = id end
   -- Timers don't run on their own: tests advance them with M.tick() / M.flushTimers().
