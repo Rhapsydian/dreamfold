@@ -106,3 +106,10 @@ The user's notes for later sessions; nothing decided yet.
 - ~~**The rest site's Temper buttons need fixing.**~~ → **Done in session 14:** the rest site is four cards in a 2×2 (Rest, Forage, Temper weapon, Temper armor). Temper shows the rarity step by name in its colour, and the stat change. Item quality uses WoW's rarity names.
 - ~~**The vendor counter's planks:** mine or Shadowfang's (`/dreamfold planks`).~~ → **Settled in session 14:** mine planks (`MM_MINEPLANKS_01`), as built. They may be revisited later.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
+
+## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)
+
+Route doors (D38) were dropped from M4 (D151). The user's idea in their place: **at the start of acts 2 and 3, choose 1 of 2 biomes, each with a modifier for the whole act.** It waits until there are enough biomes to choose from (after the Mana Rift, D147).
+
+- **Open:** whether it adds enough to the game to build; how the two biomes are drawn; whether the modifier pays (more gold, a better reward) or is just flavour.
+- **Candidate modifiers** (from the route-door twists): **Elite on the Path** (an elite on the required path, with the usual elite drop); **Bounty** (+1 enemy in every fight, gold ×2; later "enemies one rank up" once rank II exists); **Lean Times** (rations and Warm Glow halved). **Darkness** doesn't work as written: rooms light whole and fights show everything. **Echoing** later. **Haunted** is out (the Vault mechanic, D102).

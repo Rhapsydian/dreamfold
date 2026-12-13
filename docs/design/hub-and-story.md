@@ -17,13 +17,15 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 - **Your own character stands at the Gate** (the user's idea), as a live player model. It's one model, off the grid, so it costs almost nothing to draw.
   - **The story reason:** the Dreamfold lets you take on roles your character could never hold. A Warrior can wake as a Frost Mage. This is the in-world reason for "any spec on any character" (D5).
   - **When you choose a spec,** the model is dressed in that class's Dungeon Set 2 (T0.5), using the dressing-room "try on" function. *M0b: Forever loads Dungeon Set 2 (T0.5) for all five launch classes; T1 and T2 aren't in the client yet. So the model wears the spec's T0.5 set, with the class-colored aura as the fallback (D91).*
-  - **Waking up (D66):** the death and victory screens open on this model waking at the Gate. On a death you jolt awake; on a win you wake calmly. Then the run summary slides in.
+  - ~~**Waking up (D66):** the death and victory screens open on this model waking at the Gate. On a death you jolt awake; on a win you wake calmly. Then the run summary slides in.~~ → **D152:** you come back through the portal instead (below).
 - **The beta's Gate (D148, session 14):** a simpler screen than the stations above.
   - Your character stands in the middle, dressed for the selected spec.
   - Beside them: spec select, and links to the Dungeon Journal (the Bestiary) and the Lucidity shop.
   - Behind them floats a stone ring, with layered, rotating circles inside it.
   - It carries the full Lucidity loop, the mastery tracks and run history. Merrow's lines, campfire tiers and events wait for v1.
-  - Its layout gets its own decision session when it's built. How it maps onto the stations above is part of that session.
+  - **Built in session 15 (D152).** The window shows the Great Tree's Emerald Dream portal inside three turning rune rings, in a Vault room; your character stands before it in the selected spec's T0.5 set. On the left, "Who will you be?": spec icons (Frost; Arms and Affliction locked, "Coming in the beta") and **Enter the fold**. Bottom right: Dungeon Journal and Lucidity, locked for now. Bottom left: the last run, with a Summary button.
+  - **Stations, mapped:** Waking Stone → Enter; Spec Altar → the spec row; Quartermaster and Workshop → Lucidity; Archive → Journal and Last run.
+  - **Coming back and leaving.** After a run you fade in falling out of the portal, land, and cheer (a win) or cry (a death); then the summary rises in. Enter turns you to the portal and you jump into it. This replaces the waking below, which didn't blend well on the dressed model.
 - **The host** stands beside the Gate and speaks a line after every run.
 - **She's also the tutorial (D71).** On the account's first run, the first floor is a **teaching floor**: the required path's 2 fights (a Brute, then a Brute with 2 Swarmers), no twists, and one chest room. Merrow gives a **one-line hint the first time each mechanic appears**: the first intent, Chill stack, ration prompt, Camp, pair of doors and Unraveling tick. Each hint is a small speech bubble from her portrait. It never blocks a click and appears once per account. A "hints off" setting silences them, and **Replay tutorial** in the Hub's settings resets them. *Built in session 14 (D150): 15 hints, the bubble at the grid's top-left, and the cog menu's "Merrow's hints" and Replay tutorial until the Hub exists.* Her lines change with your progress and with the logs you've found.
 
@@ -96,7 +98,7 @@ Settled live on 2026-12-07 (Decisions D42–D46 in [DESIGN.md §13](../../DESIGN
 - A green dragon portrait for Somnaris's true form (shared with the Emeriss check).
 - A human portrait or model for Merrow.
 - A Hub backdrop: our own art, or Classic UI art from the inventory.
-- Can the Hub's player model play sleep and stand animations (`SetAnimation`) for the waking screens? The fallback is a fade from dark.
+- ~~Can the Hub's player model play sleep and stand animations (`SetAnimation`) for the waking screens?~~ → Yes (D91), but the sleep-to-wake blend looked poor on the dressed model; session 15 uses falling, landing, cheer and cry instead (D152).
 
 ## Still open
 

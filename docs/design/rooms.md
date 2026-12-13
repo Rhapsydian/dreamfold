@@ -89,6 +89,8 @@ Each choice has its own identity: Rest is the biggest heal right now, Forage is 
 
 ## Route doors (D38)
 
+> **Superseded, pending (D151, session 15).** Route doors are out of M4; the exit stays a single portal. The proposed replacement is a choice of biome, with an act-long modifier, at the start of acts 2 and 3 (open-questions §10). This section is kept for the reward and twist ideas.
+
 The exit offers **2 doors.** Each door shows **one guaranteed reward**, and may carry **one twist**: a rule for that floor that adds risk. **A door with a twist pays more:** it gives a second reward, or a better version of the same one.
 
 **Rewards:**

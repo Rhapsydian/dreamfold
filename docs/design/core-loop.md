@@ -16,7 +16,7 @@ Settled in the design session on 2026-12-07 (decisions D13–D26 in [DESIGN.md �
 Hub → pick an unlocked spec (+ starting gear option) → Run
   Run   = 3 acts × ~3 floors, an act boss at the end of each act   (30–45 min)
   Floor = a required path (2 fights) + 1–3 optional side rooms     (3–5 min)
-          → exit: choose 1 of 2 route doors with visible modifiers
+          → exit: the portal to the next floor (route doors dropped, D151)
   Fight = full enemy intent; each turn Move + Action + Instant
           ends when every enemy is dead → loot + gold
   Between fights: eat rations; Camp once per floor; resources reset each fight
@@ -89,7 +89,7 @@ Death or victory → meta currency → Hub unlocks
 
 - **Death is permanent for that run.** Death or victory pays out meta currency, **Lucidity**, plus logs and unlocks.
 - **Abandoning a run** (pause menu, with a confirm step) counts as dying on the current floor, with normal Lucidity (D66). Landing mid-run shouldn't feel punished.
-- **The death and victory screens open on your character waking at the Slumbering Gate** (D66). On a death you jolt awake; on a win you wake calmly. Then the summary slides in: what killed you and with which intent, the floor reached, Lucidity, mastery progress, Logs and Notes found, the seed and the share line. A victory adds the text for the ending tier.
+- **The death and victory screens open on your character coming back through the Slumbering Gate's portal** (D66, D152): they fall out of it and land, then cry after a death or cheer after a win. Then the summary slides in: what killed you and with which intent, the floor reached, Lucidity, mastery progress, Logs and Notes found, the seed and the share line. A victory adds the text for the ending tier.
 - **Saving:** the run state is saved every turn (D2), and each fight's random rolls come from its own seed, so a `/reload` can't reroll an outcome.
 
 ## Pressure
