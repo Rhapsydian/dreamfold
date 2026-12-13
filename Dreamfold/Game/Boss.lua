@@ -31,7 +31,7 @@ local key = Combat.Key
 
 Boss.PHASES = 3
 
-local function stats(e) return ns.Balance.monsters[e.kind] end
+local function stats(e) return ns.Combat.Stats(e) end
 
 function Boss.Is(u)
   local m = u.side == "enemy" and ns.Monsters[u.kind]

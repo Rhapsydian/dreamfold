@@ -391,6 +391,7 @@ function State:StartFight(roomId)
     rules = E and E.FightRules(run) or nil,
     kind = self:IsBoss(roomId) and "boss" or elite and "elite" or "normal", seed = seed,
     corpses = elite and (room.corpses or {}) or nil,
+    rank = math.min(run.act or 1, 3), -- act n's enemies are rank n (B1, D33)
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
                  maxHp = State.MaxHp(run), shield = run.shield, talents = State.TalentList(run),

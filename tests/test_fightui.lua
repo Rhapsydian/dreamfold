@@ -910,3 +910,27 @@ test("the picked ability's how-to is the bar's instruction, not a log line (sess
   eq(DreamfoldEat:IsShown(), false); ok(DreamfoldGearButton:IsShown())
   eq(select(2, DreamfoldGearButton:GetPoint(1)), -(10 + 110 + 12))
 end)
+
+test("rank II tricks: charge, pounce and twin-bolt marks; intent text; rank on the kind line (B1)", function()
+  local ns = boot()
+  local C, T = ns.Combat, ns.Turn
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 7, rank = 2,
+    heroes = { { spec = "frost", x = 4, y = 6 } },
+    enemies = { { kind = "brute", x = 7, y = 6 }, { kind = "skirmisher", x = 8, y = 10 }, { kind = "caster", x = 10, y = 6 },
+                { kind = "warden", x = 13, y = 2 } } })
+  local brute, skirm, caster = f.units[2], f.units[3], f.units[4]
+  eq(brute.intent.kind, "charge"); eq(skirm.intent.kind, "pounce"); ok(caster.intent.tile2 ~= nil)
+  local m = ns.GridRenderer.FightMarks(f)
+  for _, t in ipairs(brute.intent.tiles) do ok(m.charge[C.Key(t.x, t.y)], "the charge line is marked") end
+  ok(m.pounce[C.Key(skirm.intent.tile.x, skirm.intent.tile.y)], "the pounce tile is marked")
+  ok(m.bolt[C.Key(caster.intent.tile2.x, caster.intent.tile2.y)], "the second bolt tile is marked")
+  ok(ns.FightPanels.IntentText(f, brute):find("Charges down the marked line and hits you for"), ns.FightPanels.IntentText(f, brute))
+  ok(ns.FightPanels.IntentText(f, skirm):find("Pounces onto the marked tile"))
+  ok(ns.FightPanels.IntentText(f, caster):find("Bolts both marked tiles"))
+  eq(ns.FightPanels.KindText(brute), ns.L.monsterKinds.brute .. " II")
+  eq(#ns.FightPanels.TrickLines(brute), 1)
+  eq(#ns.FightPanels.TrickLines(f.units[5]), 1, "the Warden's shot")
+  local _, ev = T.EndTurn(f)
+  ns.Fight.Report(f, ev)
+  ok(logHas(ns, "charges!"), table.concat(ns.UI.logLines, "\n"))
+end)

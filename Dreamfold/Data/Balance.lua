@@ -128,6 +128,25 @@ ns.Balance = {
     guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
   },
 
+  -- Ranks II and III (B1, D33, D158): each act's normal enemies fight at its rank, elites one
+  -- above (capped at III, D62). A rank's table overrides the type's monsters entry, on top of
+  -- the ranks below it, read through Combat.Stats. Starting numbers: damage +25% a rank, HP
+  -- in step with the hero's damage (D110). CP7 tunes them.
+  --   charge    Brute: rushes up to `length` tiles down a marked line at you, hits for `damage`
+  --   pounce    Skirmisher: leaps up to `range` tiles to a marked tile beside you, hits for `damage`
+  --   twin      Caster: marks a second tile `spread` from yours; each bolt hits for `damage`
+  --   pack      Swarmer: +this damage for each other Swarmer next to you when it hits
+  --   shot      Warden: out of melee, shoots you within `range` (in sight) for `damage`
+  --   copyMove  Echo: when you use a movement ability, it copies that too
+  ranks = {
+    brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20 } } },
+    caster     = { [2] = { hp = 19, damage = 11, twin = { spread = 3, damage = 8 } } },
+    swarmer    = { [2] = { hp = 10, damage = 5, pack = 1 } },
+    skirmisher = { [2] = { hp = 19, damage = 6, pounce = { range = 3, damage = 9 } } },
+    warden     = { [2] = { hp = 29, damage = 8, shield = 7, shot = { range = 3, damage = 6 } } },
+    echo       = { [2] = { hp = 19, copyMove = true } },
+  },
+
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the
   -- same name (e.g. caster = { ..., bolt = { track = 2 } }), read through AI.SpellStat (D85).
   enemySpells = {

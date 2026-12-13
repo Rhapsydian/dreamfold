@@ -11,6 +11,7 @@ local Combat = ns.Combat
 -- Resets every friendly unit's slots; from round 2 on, regen Mana (if the spec has it) and tick cooldowns.
 function Turn.StartPlayerPhase(fight, events)
   fight.phase = "player"
+  fight.heroMove = nil -- the movement ability you used this phase, if any (a rank II Echo copies it)
   Combat.ExpireShields(fight, "friend", events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
     u.moveLeft = Combat.MoveOf(u)

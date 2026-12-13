@@ -101,6 +101,25 @@ function FP.StopText(f, ability)
   return #names > 0 and L.controlStops:format(table.concat(names, ", ")) or nil
 end
 
+-- An enemy's type, with its rank from II up (B1): "Brute II".
+function FP.KindText(u)
+  local kind = L.monsterKinds[u.kind] or u.kind
+  local rank = u.rank and L.rankNames[u.rank]
+  return rank and L.monsterRank:format(kind, rank) or kind
+end
+
+-- The rank tricks an enemy has, one line each, for Alt inspect (B1).
+function FP.TrickLines(u)
+  local s, lines = C.Stats(u), {}
+  if s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.length, s.charge.damage) end
+  if s.pounce then lines[#lines + 1] = L.trickPounce:format(s.pounce.range, s.pounce.damage) end
+  if s.twin then lines[#lines + 1] = L.trickTwin:format(s.twin.spread, s.twin.damage) end
+  if s.pack then lines[#lines + 1] = L.trickPack:format(s.pack) end
+  if s.shot then lines[#lines + 1] = L.trickShot:format(s.shot.range, s.shot.damage) end
+  if s.copyMove then lines[#lines + 1] = L.trickCopyMove end
+  return lines
+end
+
 -- What an enemy's intent means, in words, with what stops it.
 function FP.IntentText(f, e)
   local i = e.intent
@@ -118,6 +137,7 @@ function FP.IntentBody(f, e)
   if i.kind == "phase" then return L.intentPhase[i.phase] end
   if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
+    local copy = i.blink and (L.intentBlink:format(L.abilityNames[i.blink] or i.blink) .. " ") or ""
     -- One line per delivery (session 12); the extra comes from the ability's effects.
     local name = L.abilityNames[i.mimic] or i.mimic
     local extra = ""
@@ -128,6 +148,7 @@ function FP.IntentBody(f, e)
       local steps = i.path and #i.path or 0
       local text = steps > 0 and L.intentMimicAreaMove:format(name, steps, i.damage or 0, extra)
                    or L.intentMimicArea:format(name, i.damage or 0, extra)
+      text = copy .. text
       return i.short and (text .. " " .. L.intentMimicShort) or text
     elseif i.kind == "bolt" then
       return L.intentMimic:format(name, i.damage or 0, extra)
@@ -138,15 +159,30 @@ function FP.IntentBody(f, e)
   if ns.Monsters[e.kind].mimic and i.kind ~= "bolt" and i.kind ~= "attack" and not f.lastAction then
     return L.intentMimicWait
   end
+  local copy = i.blink and (L.intentBlink:format(L.abilityNames[i.blink] or i.blink) .. " ") or ""
   if i.kind == "attack" then
     local steps = i.path and #i.path or 0
-    local text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
+    local text
+    if i.ranged then
+      text = steps > 0 and L.intentShotMove:format(steps, i.damage) or L.intentShot:format(i.damage)
+    else
+      text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
+    end
+    if i.pack then text = text .. " " .. L.intentPack:format(i.pack) end
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
     return text
+  elseif i.kind == "charge" then
+    return i.hit and L.intentCharge:format(i.damage) or L.intentChargeMiss
+  elseif i.kind == "pounce" then
+    local text = i.hit and L.intentPounce:format(i.damage) or L.intentPounceMiss
+    if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
+    return text
+  elseif i.kind == "bolt" and i.tile2 then
+    return L.intentTwin:format(i.damage, i.track or 0)
   elseif i.kind == "bolt" then
     return L.intentBolt:format(i.damage, i.track or 0)
   elseif i.kind == "move" then
-    return ns.Monsters[e.kind].archetype == "caster" and L.intentMoveCaster or L.intentMove
+    return copy .. (ns.Monsters[e.kind].archetype == "caster" and L.intentMoveCaster or L.intentMove)
   elseif i.kind == "raise" then
     return (i.tile and C.UnitAt(f, i.tile.x, i.tile.y)) and L.intentRaiseBlocked or L.intentRaise
   end
@@ -160,7 +196,7 @@ function FP.UnitTooltip(owner, unitId, full)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   GameTooltip:AddLine(ns.Fight.Name(f, u), 1, 1, 1)
   if u.side == "enemy" then
-    GameTooltip:AddLine(L.monsterKinds[u.kind] or u.kind, 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(FP.KindText(u), 0.7, 0.7, 0.7)
   end
   GameTooltip:AddLine(L.unitHp:format(u.hp, u.maxHp), 0.3, 1, 0.3)
   if u.side == "friend" then
@@ -212,7 +248,7 @@ function FP.UnitTooltip(owner, unitId, full)
     elseif u.summoned then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
     if (u.shield or 0) > 0 then GameTooltip:AddLine(L.unitShield:format(u.shield), 0.6, 0.8, 1, true) end
     if full then -- Alt inspect (D84)
-      local s = ns.Balance.monsters[u.kind]
+      local s = C.Stats(u)
       if ns.Monsters[u.kind].mimic then
         GameTooltip:AddLine(L.inspectEcho:format(C.MoveOf(u), math.floor((s.mimic or 0.5) * 100 + 0.5)), 0.9, 0.9, 0.9, true)
       elseif ns.Monsters[u.kind].archetype == "caster" then
@@ -220,6 +256,7 @@ function FP.UnitTooltip(owner, unitId, full)
       else
         GameTooltip:AddLine(L.inspectMelee:format(C.MoveOf(u), s.damage, s.reach), 0.9, 0.9, 0.9, true)
       end
+      for _, line in ipairs(FP.TrickLines(u)) do GameTooltip:AddLine(line, 1, 0.6, 0.3, true) end
       if (u.armor or 0) > 0 then GameTooltip:AddLine(L.inspectArmor:format(u.armor, u.armor), 0.9, 0.9, 0.9, true) end
       if FP.CanFreeze(f) then GameTooltip:AddLine(L.inspectFreeze:format(C.FreezeAt(u)), 0.5, 0.8, 1) end
       GameTooltip:AddLine(L.inspectZone, 1, 0.4, 0.3, true)
@@ -635,7 +672,7 @@ function FP.UpdatePanels()
     local ring = e.tier ~= "normal" and ns.GridRenderer.RING.elite or ns.GridRenderer.RING.hostile
     t.ring:SetVertexColor(ring[1], ring[2], ring[3])
     t.name:SetText(ns.Fight.Name(f, e))
-    t.kind:SetText(L.monsterKinds[e.kind] or e.kind)
+    t.kind:SetText(FP.KindText(e))
     local shownE = ns.GridRenderer.positions and ns.GridRenderer.positions[e.id]
     setBar(t.hp, shownE and shownE.hp or e.hp, e.maxHp)
     -- A boss: his phase beside his kind, and where each phase begins on his HP bar (session 16,

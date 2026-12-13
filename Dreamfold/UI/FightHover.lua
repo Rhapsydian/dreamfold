@@ -104,9 +104,10 @@ function H.Threat(e)
   elseif plan == "area" then -- an Echo's copied area spell: exactly the tiles it will strike
     for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
   elseif plan ~= "phase" then
-    local s = ns.Balance.monsters[e.kind]
+    local s = C.Stats(e)
     local caster = ns.Monsters[e.kind].archetype == "caster"
     local r = caster and s.range or s.reach
+    if s.shot and s.shot.range > r then r, caster = s.shot.range, true end -- a rank II Warden shoots (B1)
     local far = (e.size or 1) - 1
     local move = C.MoveOf(e)
     if C.WillThaw(f, e) then move = math.max(0, s.move - (e.chill or 0)) end

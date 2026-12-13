@@ -753,7 +753,11 @@ GR.MARK_ICON.vanish, GR.MARK_ICON.guest, GR.MARK_ICON.chime = "intent.vanish", "
 -- An Echo's copied area spell (session 12): the shape at the spot it walks to. The copied
 -- ability's icon sits on the shape's middle line (none for a shape without an aim).
 GR.WASH.echoArea   = { 0.85, 0.2, 0.55, 0.34 }
-local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "vanish", "guest",
+-- Rank II tricks (B1): a Brute's charge line, a Skirmisher's pounce tile.
+GR.WASH.charge     = { 1, 0.45, 0.1, 0.34 }
+GR.WASH.pounce     = { 1, 0.45, 0.1, 0.42 }
+GR.MARK_ICON.charge, GR.MARK_ICON.pounce = "intent.charge", "intent.pounce"
+local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "charge", "vanish", "guest",
                    "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "threat", "flower", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
@@ -792,7 +796,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -841,13 +845,19 @@ function GR.FightMarks(fight)
   for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
     local i = e.intent
     if i and i.kind == "bolt" and i.tile then
-      m.bolt[key(i.tile.x, i.tile.y)] = true
-      local r = i.track or 0 -- D85: the target is still hit anywhere in this square
-      for y = i.tile.y - r, i.tile.y + r do
-        for x = i.tile.x - r, i.tile.x + r do m.boltZone[key(x, y)] = true end
+      for _, tile in ipairs({ i.tile, i.tile2 }) do -- a rank II Caster marks two (B1)
+        m.bolt[key(tile.x, tile.y)] = true
+        local r = i.track or 0 -- D85: the target is still hit anywhere in this square
+        for y = tile.y - r, tile.y + r do
+          for x = tile.x - r, tile.x + r do m.boltZone[key(x, y)] = true end
+        end
       end
     end
-    if i and (i.kind == "attack" or i.kind == "move" or i.kind == "area") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
+    if i and i.kind == "charge" then
+      for _, t in ipairs(i.tiles or {}) do m.charge[key(t.x, t.y)] = true end
+    end
+    if i and i.kind == "pounce" and i.tile then m.pounce[key(i.tile.x, i.tile.y)] = true end
+    if i and (i.kind == "attack" or i.kind == "move" or i.kind == "area" or i.kind == "charge" or i.kind == "pounce") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
       markSquare(m.ends, i.dest.x, i.dest.y, e.size)
     end
     if i and i.kind == "area" then -- its route is drawn with the others (GR.DrawPaths)
@@ -937,7 +947,7 @@ function GR.DisplayFor(fight, u)
 end
 
 local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle",
-                      raise = "intent.raise", vanish = "intent.vanish" }
+                      raise = "intent.raise", vanish = "intent.vanish", charge = "intent.charge", pounce = "intent.pounce" }
 local PHASE_ICON = { [2] = "mark.guest", [3] = "mark.chime" } -- the boss's phase changes
 
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
@@ -986,13 +996,16 @@ function GR.DrawUnitExtras(u, size, info, width)
     b:SetSize(size, iconSize)
     b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(iconSize, iconSize)
     -- An Echo's intent shows the ability of yours it will copy (D66).
-    local icon = info.intent.mimic and ("ability." .. info.intent.mimic) or INTENT_ICON[info.intent.kind]
-      or PHASE_ICON[info.intent.phase] or "intent.idle"
+    local icon = info.intent.mimic and ("ability." .. info.intent.mimic) or (info.intent.ranged and "intent.shot")
+      or (info.intent.blink and info.intent.kind == "move" and ("ability." .. info.intent.blink))
+      or INTENT_ICON[info.intent.kind] or PHASE_ICON[info.intent.phase] or "intent.idle"
     b.icon:SetTexture(ns.Assets.Get(icon))
     b.order:ClearAllPoints(); b.order:SetPoint("RIGHT", b.icon, "LEFT", -1, 0)
     b.order:SetText(info.intent.order and tostring(info.intent.order) or "")
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 1, 0)
-    b.text:SetText(info.intent.damage and tostring(info.intent.damage) or "")
+    -- A charge or pounce that will miss you shows no number (B1).
+    local trick = info.intent.kind == "charge" or info.intent.kind == "pounce"
+    b.text:SetText(info.intent.damage and not (trick and not info.intent.hit) and tostring(info.intent.damage) or "")
     if changedIntent then b.text:SetTextColor(1, 1, 0.3) else b.text:SetTextColor(1, 1, 1) end
     b:Show()
   else

@@ -99,6 +99,10 @@ function Fight.Report(fight, events)
     elseif t == "death" and fight.units[e.unit].side == "enemy" then UI.Log((e.crumble and L.logCrumbles or L.logDies):format(name(e.unit)))
     elseif t == "bolt" and not e.hit then
       UI.Log(L.logBoltMiss:format(name(e.unit)))
+    elseif t == "charge" then UI.Log(L.logCharge:format(name(e.unit)))
+    elseif t == "move" and e.blink then
+      UI.Log(L.logCopyMove:format(name(e.unit), L.abilityNames[e.blink] or e.blink))
+    elseif t == "move" and e.leap then UI.Log(L.logPounce:format(name(e.unit)))
     elseif t == "surprised" then UI.Log(L.logSurprised)
     elseif t == "unravelMark" and fight.unravel and fight.unravel.step == 1 then UI.Log(L.logUnravel)
     elseif t == "collapse" then UI.Log(L.logCollapse)
@@ -350,6 +354,11 @@ function Fight.Beats(fight, events, before, own)
       add({ kind = "flash", tiles = e.tiles, color = "frost" })
     elseif t == "attack" then
       local v = sim[e.target]
+      local from = sim[e.unit]
+      if e.ranged and from and v then -- a rank II Warden's shot flies (B1)
+        beat(Fight.BEAT_CAST)
+        add({ kind = "missile", icon = "intent.shot", from = middle(fight.units[e.unit], from), to = { x = v.x, y = v.y } })
+      end
       beat(Fight.BEAT_HIT, true)
       if v then add({ kind = "flash", tiles = { { x = v.x, y = v.y } } }) end
     elseif t == "bolt" then

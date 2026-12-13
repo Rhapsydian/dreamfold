@@ -1,0 +1,203 @@
+-- Enemy ranks and the rank II tricks (B1 CP2, D33, D158): Combat.Stats, the fight's rank, and
+-- each trick's lock, intent and outcome.
+
+local wow = require("wow_stub")
+local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/FrostMage.lua", "Data/Monsters.lua",
+  "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/Combat.lua", "Game/AI.lua", "Game/Turn.lua")
+local C, Turn, AI = ns.Combat, ns.Turn, ns.AI
+
+-- Fixed numbers, so tuning Data/Balance.lua never breaks these.
+ns.Balance.monsters = {
+  brute   = { hp = 24, damage = 9, move = 3, reach = 1 },
+  caster  = { hp = 16, damage = 7, move = 3, range = 6 },
+  swarmer = { hp = 8,  damage = 3, move = 4, reach = 1 },
+  skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
+  warden = { hp = 32, damage = 6, move = 2, reach = 1, shield = 6 },
+  echo = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
+  necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
+}
+ns.Balance.ranks = {
+  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20 } } },
+  caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } } },
+  swarmer    = { [2] = { damage = 5, pack = 1 } },
+  skirmisher = { [2] = { pounce = { range = 3, damage = 9 } } },
+  warden     = { [2] = { shot = { range = 3, damage = 6 } } },
+  echo       = { [2] = { copyMove = true } },
+  necromancer = { [2] = { hp = 40 } },
+}
+
+-- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
+local function fight(enemies, opts)
+  opts = opts or {}
+  local list = {}
+  for _, e in ipairs(enemies or {}) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3] } end
+  return C.New({
+    arena = { x = 2, y = 2, w = 10, h = 8 }, blocked = opts.blocked, seed = 7, rank = opts.rank or 2,
+    heroes = { { spec = "frost", x = opts.hx or 3, y = opts.hy or 5 } },
+    enemies = list,
+  })
+end
+local function hero(f) return C.Hero(f) end
+
+-- The rank layer -------------------------------------------------------------
+
+test("Combat.Stats: rank I is the monsters entry; rank II lays its overrides over it", function()
+  eq(C.Stats({ kind = "brute" }), ns.Balance.monsters.brute)
+  local s = C.Stats({ kind = "brute", rank = 2 })
+  eq(s.hp, 30); eq(s.damage, 11); eq(s.move, 3); eq(s.charge.length, 3)
+  eq(C.Stats({ kind = "brute", rank = 3 }).damage, 11, "no rank III table yet: rank II's numbers")
+  eq(C.Stats({ kind = "guest", rank = 2 }), ns.Balance.monsters.guest, "a type with no ranks")
+  eq(AI.Stats, C.Stats)
+end)
+
+test("a fight's enemies join at its rank; elites one higher, capped at III; summons at the fight's", function()
+  local f = fight({ { "brute", 8, 5 }, { "necromancer", 9, 7 } })
+  eq(f.units[2].rank, 2); eq(f.units[2].maxHp, 30)
+  eq(f.units[3].rank, 3); eq(f.units[3].maxHp, 40, "rank III falls back to rank II's table")
+  local s = C.AddEnemy(f, { kind = "swarmer", x = 10, y = 3, summoned = true })
+  eq(s.rank, 2)
+  local f1 = fight({ { "brute", 8, 5 }, { "necromancer", 9, 7 } }, { rank = 1 })
+  eq(f1.units[2].rank, nil, "act 1: rank I, stored as nil"); eq(f1.units[2].maxHp, 24)
+  eq(f1.rank, nil)
+  eq(f1.units[3].rank, 2, "an act 1 elite fights a rank up")
+  local f3 = fight({ { "necromancer", 9, 7 } }, { rank = 3 })
+  eq(f3.units[2].rank, 3, "capped at III (D62)")
+end)
+
+test("rank I enemies don't use the tricks", function()
+  local f = fight({ { "brute", 6, 5 } }, { rank = 1 })
+  eq(f.units[2].intent.kind, "attack"); eq(f.units[2].intent.damage, 9)
+end)
+
+-- Brute: Charge --------------------------------------------------------------
+
+test("a rank II Brute in line 2-3 tiles away locks a charge line and hits you down it", function()
+  local f = fight({ { "brute", 6, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "charge"); eq(#i.tiles, 3); eq(i.tiles[1].x, 5); eq(i.tiles[3].x, 3)
+  ok(i.hit); eq(i.damage, 20); eq(i.dest.x, 4)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 40); eq(f.units[2].x, 4)
+end)
+
+test("step off the charge line and it rushes the whole line for nothing", function()
+  local f = fight({ { "brute", 6, 5 } })
+  ok(C.Do(f, { op = "move", x = 3, y = 6 }))
+  local i = f.units[2].intent
+  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.dest.x, 3); eq(i.dest.y, 5)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60); eq(f.units[2].x, 3); eq(f.units[2].y, 5)
+end)
+
+test("no charge off a straight line, or with someone in the way", function()
+  local f = fight({ { "brute", 6, 6 } })
+  ok(f.units[2].intent.kind ~= "charge")
+  local f2 = fight({ { "brute", 6, 5 }, { "swarmer", 5, 5 } })
+  ok(f2.units[2].intent.kind ~= "charge")
+end)
+
+test("a Frozen Brute's charge is stopped", function()
+  local f = fight({ { "brute", 6, 5 } })
+  C.Freeze(f, f.units[2], {})
+  AI.Refresh(f, {})
+  eq(f.units[2].intent.kind, "idle")
+  ok(C.Stopped(f.units[2], "charge"))
+end)
+
+-- Skirmisher: Pounce ---------------------------------------------------------
+
+test("a rank II Skirmisher out of reach marks a pounce tile beside you, leaps there and hits", function()
+  local f = fight({ { "skirmisher", 7, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "pounce"); eq(i.tile.x, 4); eq(i.tile.y, 4); ok(i.hit); eq(i.damage, 9)
+  ok(i.retreat ~= nil, "then steps back, as at rank I")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 51)
+end)
+
+test("move out of reach of the pounce tile and it lands for nothing", function()
+  local f = fight({ { "skirmisher", 7, 5 } })
+  ok(C.Do(f, { op = "move", x = 3, y = 7 }))
+  local i = f.units[2].intent
+  eq(i.kind, "pounce"); eq(i.hit, nil)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60); eq(f.units[2].x, 4); eq(f.units[2].y, 4)
+end)
+
+test("a pounce tile someone stands on: it closes in as at rank I", function()
+  local f = fight({ { "skirmisher", 7, 5 } })
+  local tile = f.units[2].intent.tile
+  C.AddEnemy(f, { kind = "swarmer", x = tile.x, y = tile.y })
+  AI.Refresh(f, {})
+  ok(f.units[2].intent.kind ~= "pounce")
+end)
+
+-- Caster: two marked tiles ---------------------------------------------------
+
+test("a rank II Caster marks a second tile 3 from yours; each bolt is tracked on its own", function()
+  local f = fight({ { "caster", 9, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "bolt"); eq(i.tile.x, 3); ok(i.tile2 ~= nil); eq(i.damage, 8)
+  eq(C.Dist(i.tile2.x, i.tile2.y, 3, 5), 3)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 52, "one zone hits")
+end)
+
+test("fleeing into the second zone still gets you bolted", function()
+  local f = fight({ { "caster", 9, 5 } })
+  local t2 = f.units[2].intent.tile2
+  ok(C.Do(f, { op = "move", x = t2.x, y = t2.y }))
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 52)
+end)
+
+-- Swarmer: Pack Tactics ------------------------------------------------------
+
+test("a rank II Swarmer adds +1 for each other Swarmer beside you", function()
+  local f = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 5 }, { "swarmer", 4, 6 } })
+  for id = 2, 4 do eq(f.units[id].intent.damage, 7); eq(f.units[id].intent.pack, 2) end
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 39)
+  local f1 = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 5 } }, { rank = 1 })
+  eq(f1.units[2].intent.damage, 3); eq(f1.units[2].intent.pack, nil)
+end)
+
+-- Warden: a short ranged attack ----------------------------------------------
+
+test("a rank II Warden out of melee shoots you within 3", function()
+  local f = fight({ { "warden", 7, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); ok(i.ranged); eq(i.damage, 6)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 54)
+  local f1 = fight({ { "warden", 7, 5 } }, { rank = 1 })
+  eq(f1.units[2].intent.kind, "move")
+end)
+
+test("a rank II Warden guarding a Caster shoots from beside its ward", function()
+  local f = fight({ { "warden", 8, 5 }, { "caster", 7, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); ok(i.ranged); eq(i.ward, 3)
+end)
+
+-- Echo: copies your movement ability ------------------------------------------
+
+test("a rank II Echo copies your Blink: it may jump to a tile in sight within Blink's range", function()
+  -- Chilled to a standstill (not rooted), so only a copied Blink gets it into position.
+  local f = fight({ { "echo", 11, 5 } })
+  f.units[2].chill = 3
+  ok(C.Use(f, nil, "blink", { x = 2, y = 2 }))
+  eq(f.heroMove, "blink")
+  local i = f.units[2].intent
+  eq(i.blink, "blink"); ok(C.Dist(i.dest.x, i.dest.y, 11, 5) <= ns.Balance.abilities.blink.range)
+  Turn.EndTurn(f)
+  eq(f.units[2].x, i.dest.x); eq(f.units[2].y, i.dest.y)
+  eq(f.heroMove, nil, "cleared at your next phase")
+end)
+
+test("a rank I Echo doesn't copy movement", function()
+  local f = fight({ { "echo", 11, 5 } }, { rank = 1 })
+  f.units[2].chill = 3
+  ok(C.Use(f, nil, "blink", { x = 2, y = 2 }))
+  eq(f.units[2].intent.blink, nil)
+end)

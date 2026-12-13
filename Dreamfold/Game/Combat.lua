@@ -26,7 +26,7 @@
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
 --            mana, maxMana (nil for a spec with no resource, D114), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
---   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua)
+--   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1)
 -- }
 --
 -- Commands return true, events or false, reason. Events are { type = ..., ... } tables for
@@ -79,6 +79,7 @@ function Combat.New(spec)
     rng = ns.RNG.new(spec.seed or 1):state(),
     surprised = spec.surprised or nil,
     objective = spec.objective, -- {x, y}: what a Warden guards first (session 09); none yet
+    rank = spec.rank and spec.rank > 1 and spec.rank or nil, -- the act's enemy rank (B1)
   }
   for _, b in ipairs(spec.blocked or {}) do fight.blocked[key(b.x or b[1], b.y or b[2])] = true end
   if spec.corpses then
@@ -128,11 +129,36 @@ function Combat.AddHero(fight, h)
   return u
 end
 
+-- An enemy's numbers at its rank (B1): its type's monsters entry, with each rank's overrides
+-- from II up to its own laid over it. Rank I (and any type with no ranks) is the entry itself.
+function Combat.Stats(u)
+  local base = B().monsters[u.kind]
+  local rank, ranks = u.rank or 1, B().ranks and B().ranks[u.kind]
+  if rank <= 1 or not ranks then return base end
+  local s = {}
+  for k, v in pairs(base) do s[k] = v end
+  for r = 2, rank do
+    for k, v in pairs(ranks[r] or {}) do s[k] = v end
+  end
+  return s
+end
+
+-- The rank an enemy joins a fight at: its own, else the fight's (the act's), one higher for an
+-- elite (capped at III, D62). Summoned and raised enemies take the fight's.
+local function rankFor(fight, e, tier)
+  if e.rank then return e.rank end
+  local r = fight.rank or 1
+  if tier == "elite" then r = math.min(r + 1, 3) end
+  return r
+end
+
 function Combat.AddEnemy(fight, e)
-  local stats = B().monsters[e.kind]
+  local tier = e.tier or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].tier) or "normal"
+  local rank = rankFor(fight, e, tier)
+  local stats = Combat.Stats({ kind = e.kind, rank = rank })
   local u = {
     id = #fight.units + 1, side = "enemy", kind = e.kind,
-    tier = e.tier or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].tier) or "normal",
+    tier = tier, rank = rank > 1 and rank or nil,
     x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
     chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, summoned = e.summoned or nil,
     raisedBy = e.raisedBy, size = e.size or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].size),
@@ -276,7 +302,7 @@ end
 -- A unit's Move this turn: the base, less 1 per Chill stack; 0 while Frozen (D27).
 function Combat.MoveOf(u)
   if u.frozen then return 0 end
-  local base = u.side == "friend" and B().move or B().monsters[u.kind].move
+  local base = u.side == "friend" and B().move or Combat.Stats(u).move
   return math.max(0, base - (u.chill or 0))
 end
 
@@ -821,6 +847,7 @@ function Combat.Use(fight, uid, id, target)
   if bal.freeCast then u.freeCastUsed = true end
   u[ab.slot] = true
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
+  if ab.delivery == "move" and u.side == "friend" then fight.heroMove = id end -- a rank II Echo, too (B1)
   if bal.cooldown then u.cd[id] = bal.cooldown end
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }
