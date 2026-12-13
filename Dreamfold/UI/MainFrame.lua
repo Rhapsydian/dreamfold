@@ -259,7 +259,10 @@ function UI.ApplyChrome(style, quiet)
   if modern then strip.cog:SetPoint("RIGHT", strip, "RIGHT", -4, 0)
   else strip.cog:SetPoint("RIGHT", main.close, "LEFT", -2, 0) end
   strip.location:ClearAllPoints()
-  if modern then strip.location:SetPoint("CENTER", strip, "CENTER", 0, 0)
+  -- Centred under the title (session 16). The title is centred on its bar (58 px in from the
+  -- left, 24 from the right: 17 px right of the window's middle) and the strip on itself (58 in,
+  -- 12 from the right: 23 px right), so the line moves 6 px left to match.
+  if modern then strip.location:SetPoint("CENTER", strip, "CENTER", -6, 0)
   else strip.location:SetPoint("BOTTOM", strip, "BOTTOM", 0, 1) end -- below the header plate
   UI.chromeTop = modern and 14 or 0   -- under the title bar
   UI.chromeLeft = modern and 46 or 0  -- clear of the portrait
