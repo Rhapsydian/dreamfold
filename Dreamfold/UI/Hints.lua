@@ -41,11 +41,11 @@ end
 
 function Hints.Build()
   if Hints.frame or not UI.blocks then return end
-  local f = CreateFrame("Frame", "DreamfoldHint", UI.blocks.grid.overlay, "BackdropTemplate")
+  local f = CreateFrame("Frame", "DreamfoldHint", UI.blocks.top, "BackdropTemplate")
   f:SetSize(360, 52)
-  f:SetPoint("TOPLEFT", 8, -8)
-  if f.SetFrameLevel and UI.blocks.grid.overlay.GetFrameLevel then
-    f:SetFrameLevel(UI.blocks.grid.overlay:GetFrameLevel() + 30)
+  f:SetPoint("TOPLEFT", UI.blocks.grid, "TOPLEFT", 8, -8)
+  if f.SetFrameLevel and UI.blocks.top.GetFrameLevel then
+    f:SetFrameLevel(UI.blocks.top:GetFrameLevel() + 30)
   end
   f:EnableMouse(false) -- clicks fall through to the grid; only the × takes them
   f.portrait = f:CreateTexture(nil, "ARTWORK")

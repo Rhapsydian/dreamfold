@@ -141,6 +141,22 @@ ns.L = {
     endTurn   = "Your Action is still unused. Press End Turn again if you mean it.",
   },
 
+  -- The Slumbering Gate (session 15, D152, UI/Gate.lua)
+  gateChoose     = "Who will you be?",
+  gateSpecs      = {
+    frost      = { name = "Frost Mage", role = "Ranged control: Chill, Frozen and Shatter." },
+    arms       = { name = "Arms Warrior", role = "Melee: heavy blows and Mortal Strike." },
+    affliction = { name = "Affliction Warlock", role = "Curses and damage over time." },
+  },
+  gateComing     = "Coming in the beta.",
+  gateJournal    = "Dungeon Journal",
+  gateJournalTip = "Every echo you've met and how it fights.",
+  gateLucidity   = "Lucidity",
+  gateLucidityTip = "Spend what the dream leaves you on new specs, items and camp features.",
+  gateLastRun    = "Last run: %s",
+  gateNoRun      = "No runs yet.",
+  gateSummary    = "Summary",
+
   -- The end-of-run summary (session 14, UI/Summary.lua): a placeholder for the waking screens.
   summaryTitleWon  = "The Heart of the Vault breaks",
   summaryTitleFell = "You fell",

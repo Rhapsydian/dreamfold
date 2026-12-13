@@ -125,7 +125,29 @@ test("the player is drawn with a green ring; enemies only when in sight", functi
   local ns, GR, game = boot()
   local u = GR.units[1]
   eq(u:IsShown(), true)
-  eq(u.portrait._portrait, "player")
+  -- The hero is a live model in the run's spec set, over a dark disc (session 15).
+  local m = GR.HeroModelOf(u)
+  ok(m and m:IsShown(), "the hero's live model")
+  eq(m._unit, "player")
+  eq(#m._tried, #ns.Specs.frost.outfit)
+  eq(m.disc._texture, ns.Assets.Get("gate.circle"))
+  eq(u.portrait._texture, nil, "the token's own portrait stays empty")
+  -- Its corners are rounded off by masked copies of the hero's tile (floor and grid line).
+  local c = GR.HeroCoversOf(u)
+  ok(c and c.ground:IsShown(), "floor patch over the corners")
+  eq(c.ground._masks[1], c.mask); eq(c.grid._masks[1], c.mask)
+  eq(c.mask._texture, ns.Assets.Get("mask.circle.out"))
+  local code = game:tile(game.run.player.x, game.run.player.y)
+  eq(c.ground._texture, ns.Assets.Get(GR.GROUND_KEY[code]))
+  -- A wash on the hero's tile (an area, a lock) reaches the patches; other tiles' don't.
+  local px, py = game.run.player.x, game.run.player.y
+  eq(c.tele:IsShown(), false)
+  GR.HeroWash(px + 1, py, { 1, 0, 0, 0.4 })
+  eq(c.tele:IsShown(), false)
+  GR.HeroWash(px, py, { 1, 0, 0, 0.4 })
+  eq(c.tele:IsShown(), true)
+  GR.HeroWash(px, py, nil)
+  eq(c.tele:IsShown(), false)
   eq(u.ring._color[2] > u.ring._color[1], true, "green ring")
   local visibleEnemies = 0
   for _, e in ipairs(game:Enemies()) do

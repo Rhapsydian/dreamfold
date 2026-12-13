@@ -99,6 +99,15 @@ ns.AssetData = {
   ["ground.vault.counter.alt"] = { 127757, "@Solid" },     -- Shadowfang's planks, to compare (/dreamfold planks)
   ["loot.gold"]           = { "Interface\\ICONS\\INV_Misc_Coin_01", "@Fallback" },
 
+  -- The Slumbering Gate (session 15, D152, UI/Gate.lua): spec icons and the locked links
+  ["spec.frost"]          = { "Interface\\ICONS\\Spell_Frost_FrostBolt02", "@Fallback" },
+  ["spec.arms"]           = { "Interface\\ICONS\\Ability_Warrior_SavageBlow", "@Fallback" },
+  ["spec.affliction"]     = { "Interface\\ICONS\\Spell_Shadow_DeathCoil", "@Fallback" },
+  ["icon.journal"]        = { "Interface\\ICONS\\INV_Misc_Book_09", "@Fallback" },
+  ["icon.lucidity"]       = { "Interface\\ICONS\\INV_Enchant_EssenceEternalLarge", "@Fallback" },
+  ["gate.circle"]         = { "Interface\\CharacterFrame\\TempPortraitAlphaMask", "@Ring" }, -- the gate's blob shadow
+  ["mask.circle.out"]     = { "@CircleOut" }, -- rounds off the hero's live model on the grid (session 15)
+
   -- Last resorts, referenced directly by the resolver
   ["fallback.texture"]    = { "@Fallback" },
   ["fallback.solid"]      = { "@Solid" },
@@ -110,6 +119,26 @@ ns.AssetData = {
 -- /dreamfold goblin steps through them (or takes any ID) to compare.
 ns.NpcData = {
   ["npc.goblin"] = { 7093, 7909 }, -- a male and a female goblin
+}
+
+-- The Gate's portal and rune rings (session 15, D152): picked by the user in /probe gate, set by
+-- FileDataID (spell-effect textures and doodad models don't resolve by path in Forever). Not in
+-- the M0 inventory, so check_assets leaves them out. Positions are in the probe's 520x420 stage
+-- and scale with the Gate's height. Rings: speed is seconds per turn (+ clockwise), size px.
+ns.GateArt = {
+  portal = { model = 197068, -- WorldTreePortal01, the Great Tree Emerald Dream portal
+             zoom = 12.4, facing = 0, pitch = math.pi / 2, roll = -0.075, x = 0.25, y = 2, z = 6.5 },
+  rings = {
+    { tex = 165638, size = 224, speed = 40,  color = { 0.75, 0.5, 1 },   add = true },  -- AuraRune_A, violet
+    { tex = 165639, size = 240, speed = -25, color = { 0.5, 0.75, 1 },   add = true },  -- AuraRune_B, blue
+    { tex = 165624, size = 296, speed = 15,  color = { 0.45, 1, 0.55 },  add = false }, -- AURARUNE1, green
+  },
+  ringsY = 0,
+  room = { floor = "ground.vault.floor", wall = "ground.vault.wall", horizon = 120, tile = 80,
+           wallTile = 72, wallShade = 0.3 },
+  shadow = { width = 520, y = 55, alpha = 0.7 },
+  you = { w = 180, h = 260, y = -20 }, -- your character's frame, bottom-anchored
+  stage = { w = 520, h = 420 },
 }
 
 -- Creature display IDs for grid portraits (D1: SetPortraitTextureFromCreatureDisplayID).

@@ -112,11 +112,11 @@ end
 
 function Summary.Build_UI()
   if Summary.panel or not UI.blocks then return end
-  local p = CreateFrame("Frame", "DreamfoldSummary", UI.blocks.grid.overlay, "BackdropTemplate")
+  local p = CreateFrame("Frame", "DreamfoldSummary", UI.blocks.top, "BackdropTemplate")
   p:SetSize(540, 300)
-  p:SetPoint("CENTER", 0, 10)
-  if p.SetFrameLevel and UI.blocks.grid.overlay.GetFrameLevel then
-    p:SetFrameLevel(UI.blocks.grid.overlay:GetFrameLevel() + 20) -- above the Enter button
+  p:SetPoint("CENTER", UI.blocks.grid, "CENTER", 0, 10)
+  if p.SetFrameLevel and UI.blocks.top.GetFrameLevel then
+    p:SetFrameLevel(UI.blocks.top:GetFrameLevel() + 20) -- above the Gate and the grid
   end
   if p.SetBackdrop then
     p:SetBackdrop({

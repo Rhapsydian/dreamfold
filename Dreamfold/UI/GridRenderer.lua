@@ -458,9 +458,11 @@ local function drawUnit(n, x, y, ring, setPortrait, info, span)
   u.portrait:SetPoint("TOPLEFT", inset, -inset)
   u.portrait:SetPoint("BOTTOMRIGHT", -inset, inset)
   if u.portraitKey ~= setPortrait.key then
+    u.portrait:SetVertexColor(1, 1, 1) -- the hero's dark disc is tinted; portraits aren't
     setPortrait.fn(u.portrait)
     u.portraitKey = setPortrait.key
   end
+  GR.HeroModel(u, setPortrait.model, inset, x, y)
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
   u:SetAlpha((info and info.alpha or 1) * (info and info.alphaOver or 1))
   u.tileX, u.tileY = x, y
@@ -469,10 +471,133 @@ local function drawUnit(n, x, y, ring, setPortrait, info, span)
   u:Show()
 end
 
+-- The hero's token (session 15, an exception to D1 the user chose): a live model of your
+-- character in the run's spec set, zoomed to head and shoulders and frozen, over a dark disc.
+-- One live model costs about 1-6% of frame rate (M0 probe); enemies stay static portraits.
+-- The model sits one frame level BELOW the token, so the ring and the fight extras draw over
+-- it. A model can't be masked, so it fills a square out to the middle of the ring's band and
+-- four "corner" patches cover what lies outside the circle: copies of the hero's tile (its
+-- floor slice and grid line) masked by an inverted circle, drawn on the token above the model
+-- and under the ring. A mark on the hero's own tile shows plain floor in those slivers. The
+-- token's own portrait texture stays empty.
 local playerPortrait = {
   key = "player",
-  fn = function(tex) SetPortraitTexture(tex, "player") end,
+  model = true,
+  fn = function(tex) tex:SetTexture(nil) end,
 }
+local HERO_SQUARE = 29 / 32 -- the model's side as a share of the token: the ring band's middle
+                            -- (Ring.tga: inner radius 26.5, outer 31.5 of 32)
+
+local function freezeModel(m)
+  if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, 1) end
+  if m.FreezeAnimation then pcall(m.FreezeAnimation, m, 0, 0, 0)
+  elseif m.SetPaused then pcall(m.SetPaused, m, true) end
+end
+
+-- Shows the hero's model on unit u (or hides it when u is someone else), dressing it again
+-- only when the run's spec changes.
+local heroModels = {} -- unit frame -> its DressUpModel (made the first time it holds the hero)
+local dressedFor = {} -- model -> the spec it wears
+function GR.HeroModelOf(u) return heroModels[u] end
+local covers = {} -- unit frame -> { ground, grid, tele, mask }: the tile copies over the corners
+local heroTile    -- { u, x, y }: where the patches are, so a cell's wash can follow onto them
+
+-- Copies a wash (r, g, b, a, or nil for none) onto the hero's patches if (x, y) is the hero's
+-- tile. GR.DrawFightCell calls it for every cell, so hover previews reach the patches too.
+function GR.HeroWash(x, y, w)
+  if not heroTile or heroTile.x ~= x or heroTile.y ~= y then return end
+  local c = covers[heroTile.u]
+  if not c then return end
+  if w then c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show() else c.tele:Hide() end
+end
+
+local function makeCovers(u)
+  local c = { mask = u:CreateMaskTexture() }
+  c.mask:SetTexture(ns.Assets.Get("mask.circle.out"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  c.ground = u:CreateTexture(nil, "BORDER", nil, -1)
+  c.grid = u:CreateTexture(nil, "BORDER", nil, 0)
+  c.grid:SetTexture(ns.Assets.Get("grid.soft"))
+  c.grid:SetAlpha(GRID_ALPHA)
+  c.tele = u:CreateTexture(nil, "BORDER", nil, 1) -- the tile's wash (an area, a lock...), as on the cell
+  if c.mask then
+    c.ground:AddMaskTexture(c.mask)
+    c.grid:AddMaskTexture(c.mask)
+    c.tele:AddMaskTexture(c.mask)
+  end
+  covers[u] = c
+  return c
+end
+
+-- Lays the corner patches over the square [o, o + side] of the hero's tile (x, y).
+local function drawCovers(u, x, y, o, side)
+  local c = covers[u] or makeCovers(u)
+  local size = u:GetWidth()
+  local code = game and game:tile(x, y)
+  local key = code and GROUND_KEY[code]
+  if not key or size <= 0 then
+    c.ground:Hide(); c.grid:Hide(); c.tele:Hide()
+    heroTile = nil
+    return
+  end
+  heroTile = { u = u, x = x, y = y }
+  GR.HeroWash(x, y, GR.WashAt(x, y))
+  for _, t in ipairs({ c.ground, c.grid, c.tele, c.mask }) do
+    if t then
+      t:ClearAllPoints()
+      t:SetPoint("TOPLEFT", u, "TOPLEFT", o, -o)
+      t:SetSize(side, side)
+    end
+  end
+  local a, b = o / size, (o + side) / size -- the square, as a share of the tile
+  c.ground:SetTexture(ns.Assets.Get(key))
+  local u0, v0 = ((x - 1) % GROUND_REPEAT) / GROUND_REPEAT, ((y - 1) % GROUND_REPEAT) / GROUND_REPEAT
+  c.ground:SetTexCoord(u0 + a / GROUND_REPEAT, u0 + b / GROUND_REPEAT, v0 + a / GROUND_REPEAT, v0 + b / GROUND_REPEAT)
+  c.ground:SetVertexColor(1, 1, 1)
+  c.ground:Show()
+  c.grid:SetTexCoord(a, b, a, b)
+  c.grid:SetShown(code ~= T.WALL and code ~= T.COUNTER)
+end
+GR.HeroCoversOf = function(u) return covers[u] end
+
+function GR.HeroModel(u, isHero, inset, x, y)
+  local m = heroModels[u]
+  if not isHero then
+    if m then m:Hide() end
+    local c = covers[u]
+    if c then c.ground:Hide(); c.grid:Hide(); c.tele:Hide() end
+    if heroTile and heroTile.u == u then heroTile = nil end
+    return
+  end
+  if not m then
+    m = CreateFrame("DressUpModel", nil, u)
+    m:SetFrameLevel(math.max(0, u:GetFrameLevel() - 1)) -- under the ring and the extras
+    if m.EnableMouse then m:EnableMouse(false) end -- hover and clicks reach the token
+    m:SetScript("OnModelLoaded", freezeModel)
+    -- The dark disc behind the head: the model frame's own background, full ring size.
+    m.disc = m:CreateTexture(nil, "BACKGROUND")
+    ns.Assets.SetTexture(m.disc, "gate.circle")
+    m.disc:SetVertexColor(0.08, 0.08, 0.12)
+    heroModels[u] = m
+  end
+  -- Whole pixels, with an even side so the margin is whole too: a fractional edge rounds
+  -- differently for the model and the patches and leaves a 1 px seam (seen at 32 and 48).
+  local size = u:GetWidth()
+  local side = 2 * math.floor(size * HERO_SQUARE / 2)
+  local o = (size - side) / 2
+  m:ClearAllPoints()
+  m:SetSize(side, side)
+  m:SetPoint("TOPLEFT", u, "TOPLEFT", o, -o)
+  m.disc:ClearAllPoints()
+  m.disc:SetAllPoints(m)
+  m:Show()
+  -- The patches reach 1 px past the model on every side, so its edge pixels stay covered.
+  drawCovers(u, x, y, o - 1, side + 2)
+  local spec = game and game.run and game.run.spec or "frost"
+  if dressedFor[m] ~= spec and ns.Gate then
+    dressedFor[m] = spec
+    ns.Gate.DressModel(m, spec, freezeModel)
+  end
+end
 
 -- The creature drawn at an enemy spot: stable per floor, room and spot.
 function GR.StubDisplay(floorIndex, room, spot)
@@ -748,8 +873,22 @@ function GR.FightMarks(fight)
   return m
 end
 
+-- The wash colour a tile shows (the highest-priority mark on it), and that mark's kind.
+function GR.WashAt(x, y)
+  local m = GR.marks
+  if not m then return nil end
+  local k = key(x, y)
+  for _, kind in ipairs(PRIORITY) do
+    if m[kind][k] then
+      if kind == "flash" and m.flash[k] == "frost" then return GR.WASH.frost, kind end
+      return GR.WASH[kind], kind
+    end
+  end
+end
+
 function GR.DrawFightCell(c, x, y)
   local m = GR.marks
+  if GR.HeroWash then GR.HeroWash(x, y, GR.WashAt(x, y)) end
   if not m then c.tele:Hide(); c.mark:Hide(); return end
   local k = key(x, y)
   for _, kind in ipairs(PRIORITY) do

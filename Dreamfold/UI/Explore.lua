@@ -36,9 +36,10 @@ function Explore.UpdateLocation()
   end
 end
 
+-- With no run, the Slumbering Gate fills the window (session 15, D152); its Enter button
+-- hides while a run's summary is open over it.
 local function updateEnterButton()
-  local summary = ns.Summary and ns.Summary.IsShown()
-  if Explore.enterButton then Explore.enterButton:SetShown(game == nil and not summary) end
+  if ns.Gate then ns.Gate.Update() end
 end
 Explore.UpdateEnterButton = function() updateEnterButton() end
 
@@ -156,6 +157,7 @@ function Explore.StartRun(seed)
   seed = seed or tostring(GetServerTime())
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end
   ns.runDB.run = ns.State.NewRun(seed, { teaching = teaching })
+  if ns.Gate then ns.runDB.run.spec = ns.Gate.SelectedSpec() end -- the Gate's pick (G4)
   attach(ns.State.Load(ns.runDB.run))
   UI.Log(L.logEnterFold)
 end
@@ -217,14 +219,6 @@ end
 ---------------------------------------------------------------------------
 
 table.insert(UI.showHooks, function()
-  if not Explore.enterButton then
-    local b = CreateFrame("Button", "DreamfoldEnterButton", UI.blocks.grid.overlay, "UIPanelButtonTemplate")
-    b:SetSize(160, 28)
-    b:SetPoint("CENTER", 0, -16)
-    b:SetText(L.enterFold)
-    b:SetScript("OnClick", function() Explore.StartRun() end)
-    Explore.enterButton = b
-  end
   ns.FightPanels.Build()
   resume()
   updateEnterButton()

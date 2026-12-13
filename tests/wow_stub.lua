@@ -72,6 +72,9 @@ Widget.methods = {
   GetParent = function(self) return self._parent end,
   CreateTexture = function(self) return M.newWidget("Texture", nil, self) end,
   CreateFontString = function(self) return M.newWidget("FontString", nil, self) end,
+  CreateMaskTexture = function(self) return M.newWidget("MaskTexture", nil, self) end,
+  AddMaskTexture = function(self, mask) self._masks = self._masks or {}; table.insert(self._masks, mask) end,
+  SetTexCoord = function(self, ...) self._texCoord = { ... } end,
   CreateLine = function(self) return M.newWidget("Line", nil, self) end,
   SetStartPoint = function(self, point, rel, x, y) self._start = { x = x, y = y } end,
   SetEndPoint = function(self, point, rel, x, y) self._end = { x = x, y = y } end,
@@ -84,6 +87,14 @@ Widget.methods = {
     local f = self._scripts.OnClick; if f then f(self, button or "LeftButton") end
   end,
   SetEnabled = function(self, v) self._disabled = not v end,
+  -- Models (session 15, the Gate): what was loaded, tried on and played
+  SetModel = function(self, id) self._model = id end,
+  SetUnit = function(self, unit) self._unit = unit; self._tried = {} end,
+  Undress = function(self) self._tried = {} end,
+  TryOn = function(self, link) self._tried = self._tried or {}; table.insert(self._tried, link) end,
+  SetAnimation = function(self, id)
+    self._anims = self._anims or {}; table.insert(self._anims, id); self._anim = id
+  end,
   IsEnabled = function(self) return not self._disabled end,
 }
 

@@ -39,3 +39,4 @@ UI\Act.lua
 UI\Talents.lua
 UI\Gear.lua
 UI\Summary.lua
+UI\Gate.lua

@@ -45,6 +45,14 @@ writeTGA("Ring.tga", 64, 64, function(x, y)
   return 255, 255, 255, math.floor(a * 255 + 0.5)
 end)
 
+-- Inverted circle mask (session 15): opaque outside a circle touching the edges, clear inside,
+-- anti-aliased. Masks the floor patches that round off the hero's live model (UI/GridRenderer.lua).
+writeTGA("CircleOut.tga", 64, 64, function(x, y)
+  local d = math.sqrt((x - 31.5) ^ 2 + (y - 31.5) ^ 2)
+  local a = math.max(0, math.min(1, d - 31.5 + 0.5))
+  return 255, 255, 255, math.floor(a * 255 + 0.5)
+end)
+
 -- Resize grip: diagonal stripes in the bottom-right triangle (no Classic grip art was verified in M0).
 writeTGA("Grip.tga", 16, 16, function(x, y)
   local d = x + y

@@ -65,6 +65,13 @@ function UI.BuildPanels(main)
   b.grid.empty:SetPoint("CENTER", 0, 20)
   b.grid.empty:SetText(L.gridEmpty)
 
+  -- A layer above everything in the window (session 15): the run summary and Merrow's bubble
+  -- live here, so they show over the Gate as well as over the grid. They still anchor to the
+  -- grid, which keeps its place (only hidden) while the Gate is up.
+  b.top = CreateFrame("Frame", nil, main)
+  b.top:SetAllPoints()
+  b.top:SetFrameLevel((main.GetFrameLevel and main:GetFrameLevel() or 1) + 100)
+
   -- The log: the last 3 lines, bottom-left of the bar (§10.1).
   b.bar.log = b.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.bar.log:SetPoint("BOTTOMLEFT", 10, 8)
