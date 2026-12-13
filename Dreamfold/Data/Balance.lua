@@ -27,14 +27,16 @@ ns.Balance = {
 
   -- The run between fights (core-loop.md; M4, session 08). Shares are of max HP.
   run = {
+    acts = 3,               -- a run's acts (B1, D158); the last Heart wins the run
     floorsPerAct = 3,       -- path floors before the rest site and the boss door
     ration = { heal = 0.33, start = 2, cap = 3, conjuredHeal = 0.5 }, -- conjured heals half (D57)
     rationDrop = 0,         -- chance a won path fight drops a ration (swept by Tools/runsim.lua)
     warmGlow = 0.10,        -- Camp's shield for the next fight (D59)
     rest = 0.40,            -- the rest site's Rest (D40)
-    -- When each talent tier is picked (State:DueTier). T1 after floor 1 as D30 says; T2 at the
-    -- rest site, a slice-only change (session 12): D30 puts it after the act 1 boss.
-    talentPicks = { { tier = 1, floor = 2 }, { tier = 2, stage = "rest" } },
+    -- When each talent tier is picked (State:DueTier): D30's points, back in B1 (D158). T1 after
+    -- act 1's floor 1, T2 at act 2's start (after act 1's Heart). The M4 slice picked T2 at the
+    -- rest site (D128). T3-T6 join when Frost's later tiers exist.
+    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 } },
   },
 
   -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is

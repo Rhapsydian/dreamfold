@@ -95,7 +95,7 @@ test("the last run's line and summary come back on the Gate", function()
   run.endedAt = { floor = 2, where = "path", path = 1, round = 3, kind = "normal" }
   ns.db.lastSummary = ns.Summary.Build(run, "fell")
   ns.Gate.Refresh()
-  eq(f.last.text:GetText(), ns.L.gateLastRun:format(ns.L.summaryFellPath:format(2, 1, 3)))
+  eq(f.last.text:GetText(), ns.L.gateLastRun:format(ns.L.summaryFellPath:format(1, 2, 1, 3)))
   eq(DreamfoldGateSummary:IsShown(), true)
   DreamfoldGateSummary:Click()
   eq(ns.Summary.IsShown(), true)

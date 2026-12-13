@@ -27,10 +27,10 @@ function Explore.UpdateLocation()
   local stage = game and game.run.stage
   if stage == "boss" then
     UI.SetLocation(L.locationBoss)
-  elseif stage == "won" then
-    UI.SetLocation(L.locationWon:format(1))
+  elseif stage == "won" or stage == "actDone" then
+    UI.SetLocation(L.locationWon:format(game.run.act or 1))
   elseif game then
-    UI.SetLocation(L.locationRun:format(1, game.run.floorIndex, L.biomeVault))
+    UI.SetLocation(L.locationRun:format(game.run.act or 1, game.run.floorIndex, L.biomeVault))
   else
     UI.SetLocation(L.locationNone)
   end
@@ -168,7 +168,7 @@ local function resume()
   local okLoad, result = pcall(ns.State.Load, ns.runDB.run)
   if okLoad then
     attach(result)
-    UI.Log(L.logResume:format(result.run.floorIndex))
+    UI.Log(L.logResume:format(result.run.act or 1, result.run.floorIndex))
   else
     ns.Print(L.runUnreadable)
     ns.runDB.run = nil
@@ -204,6 +204,24 @@ function Explore.WinRun()
   local factor = ns.Fight.SpeedFactor()
   if factor <= 0 or Explore.WIN_PAUSE <= 0 or not (C_Timer and C_Timer.NewTimer) then wake() return end
   C_Timer.NewTimer(Explore.WIN_PAUSE * factor, wake)
+end
+
+-- An act's Heart fell and the run goes on (Act.lua sees the stage "actDone"; B1, D158): once the
+-- last hit has played, a fade through black to the next act's floor 1, at full HP (D160).
+function Explore.NextAct()
+  if Explore.advancing or not game then return end
+  Explore.advancing = true
+  Explore.StopWalking()
+  UI.FadeThrough(function()
+    Explore.advancing = nil
+    if not game then return end
+    local okNext, events = game:NextAct()
+    if not okNext then return end
+    attach(game)
+    UI.Log(L.logActStart:format(game.run.act))
+    handle(events)
+    GR.Follow(true)
+  end)
 end
 
 -- Through the boss door (Act.lua's Enter button), into the antechamber.
@@ -295,6 +313,29 @@ ns.commands.floor = function(arg)
   run.stage = "floor"
   attach(ns.State.Load(run))
   ns.Print(L.devFloor:format(n))
+end
+
+-- Dev only (B1): jump to act n's floor 1, rest site or boss door, starting a run if there's
+-- none. Earlier tiers' picks stay due, so the pick screens show up as they would in play.
+ns.commands.act = function(arg)
+  local n, where = (arg or ""):match("^(%d+)%s*(%a*)$")
+  n = tonumber(n)
+  local max = ns.Balance.run.acts
+  if (game and game:Fight()) or not n or n < 1 or n > max or not (where == "" or where == "rest" or where == "boss") then
+    ns.Print(L.devBadAct:format(max))
+    return
+  end
+  Explore.StopWalking()
+  local run = ns.runDB.run or ns.State.NewRun(tostring(GetServerTime()))
+  ns.runDB.run = run
+  run.act, run.teaching = n, nil
+  run.floorIndex = where == "" and 1 or ns.Balance.run.floorsPerAct
+  run.stage = where == "rest" and "rest" or where == "boss" and "bossDoor" or "floor"
+  run.explored, run.cleared, run.camped, run.conjured, run.player = {}, {}, false, false, nil
+  run.shops, run.loot, run.offer, run.pending = {}, {}, nil, nil
+  run.hp = ns.State.MaxHp(run)
+  attach(ns.State.Load(run))
+  ns.Print(L.devAct:format(n, where == "" and "floor 1" or where))
 end
 
 -- Dev only (session 11): jump to the boss door, starting a run if there's none. A number

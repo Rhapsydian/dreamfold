@@ -346,17 +346,21 @@ test("a tier offers its star talents; locked, wrong-tier and unknown picks are r
   eq(select(2, game:PickTalent("arcticreach")), "none", "nothing due now")
 end)
 
-test("T2 is due at the rest site: Rest and Forage wait for it; the boss door needs it too", function()
+test("T2 is due at act 2's start (D158), not at act 1's rest site; it blocks act 2 until picked", function()
   local game = State.Load(State.NewRun("picks"))
   game.run.talents[1] = "arcticreach"
   game.run.floorIndex = ns.Balance.run.floorsPerAct
   game:enterFloor(true)
   local ev = takeExit(game)
-  eq(game.run.stage, "rest"); eq(has(ev, "talentDue").tier, 2)
-  eq(select(2, game:RestChoice("rest")), "talent")
-  ok(game:PickTalent("icebarrier"))
+  eq(game.run.stage, "rest"); eq(has(ev, "talentDue"), nil); eq(game:DueTier(), nil)
   ok(game:RestChoice("rest")); eq(game.run.stage, "bossDoor")
   ok(game:EnterBoss())
+  game.run.stage = "actDone" -- the Heart fell (test_bossrun.lua plays it)
+  eq(game:DueTier(), nil, "not while the act is ending")
+  local okNext, next = game:NextAct()
+  ok(okNext); eq(has(next, "talentDue").tier, 2); eq(game:DueTier(), 2)
+  eq(game:Step(1, 0), false, "the pick comes first")
+  ok(game:PickTalent("icebarrier")); eq(game:DueTier(), nil)
 end)
 
 test("fights get the run's talents in tier order, without passed-over tiers", function()

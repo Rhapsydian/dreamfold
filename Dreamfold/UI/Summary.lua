@@ -33,19 +33,21 @@ end
 -- Where the run ended: shown and copied forms.
 local function ending(run, outcome)
   if outcome == "won" then
-    return L.summaryWon:format(run.bossRounds or 0, run.hp or 0, ns.State.MaxHp(run)),
-      ("won R%d hp%d/%d"):format(run.bossRounds or 0, run.hp or 0, ns.State.MaxHp(run))
+    local acts = run.act or 1
+    return L.summaryWon:format(acts, run.bossRounds or 0, run.hp or 0, ns.State.MaxHp(run)),
+      ("won A%d R%d hp%d/%d"):format(acts, run.bossRounds or 0, run.hp or 0, ns.State.MaxHp(run))
   end
   local e = run.endedAt or {}
-  local floor, round = e.floor or run.floorIndex or 1, e.round or 0
+  local act, floor, round = e.act or run.act or 1, e.floor or run.floorIndex or 1, e.round or 0
   if e.where == "boss" then
-    return L.summaryFellBoss:format(e.phase or 1, round), ("fell boss P%d R%d"):format(e.phase or 1, round)
+    return L.summaryFellBoss:format(act, e.phase or 1, round), ("fell A%d boss P%d R%d"):format(act, e.phase or 1, round)
   elseif e.where == "side" then
     local what = e.kind == "elite" and L.summaryElite or L.summarySideFight
-    return L.summaryFellSide:format(floor, what, round),
-      ("fell F%d %s R%d"):format(floor, e.kind == "elite" and "elite" or "side", round)
+    return L.summaryFellSide:format(act, floor, what, round),
+      ("fell A%dF%d %s R%d"):format(act, floor, e.kind == "elite" and "elite" or "side", round)
   end
-  return L.summaryFellPath:format(floor, e.path or 1, round), ("fell F%d fight%d R%d"):format(floor, e.path or 1, round)
+  return L.summaryFellPath:format(act, floor, e.path or 1, round),
+    ("fell A%dF%d fight%d R%d"):format(act, floor, e.path or 1, round)
 end
 
 -- The summary of a finished run: { outcome, title, lines (shown), copy (one plain line) }.

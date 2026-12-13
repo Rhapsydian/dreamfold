@@ -30,14 +30,14 @@ end
 
 -- The run's between-fight numbers (Data/Balance.lua run). Like MaxHp, State still works
 -- without Balance loaded (the M2 explore tests): the fallback is the same numbers.
-local FALLBACK_RUN = { floorsPerAct = 3, ration = { heal = 0.33, start = 2, cap = 3, conjuredHeal = 0.5 },
+local FALLBACK_RUN = { acts = 3, floorsPerAct = 3, ration = { heal = 0.33, start = 2, cap = 3, conjuredHeal = 0.5 },
                        rationDrop = 0, warmGlow = 0.10, rest = 0.40, talentPicks = {} }
 local function R() return ns.Balance and ns.Balance.run or FALLBACK_RUN end
 
 -- A fresh run on floor 1.
 -- opts.teaching: the account's first run starts on the teaching floor (D71, session 14).
 function State.NewRun(seed, opts)
-  local run = { seed = seed, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
+  local run = { seed = seed, act = 1, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
   if opts and opts.teaching then run.teaching = true end
   run.rngState = ns.RNG.new(seed):state()
   State.FillRunDefaults(run)
@@ -49,11 +49,14 @@ end
 --   rations   list of "normal" / "conjured" (D57), at most R().ration.cap
 --   conjured  Conjure used this act;  camped  Camped on this floor
 --   shield    a pending Warm Glow for the next fight (D59), in HP
+--   act       1-3 (B1, D158); floorIndex counts floors within the act
 --   stage     "floor" (exploring), "rest" (the rest site), "bossDoor", "boss" (his antechamber
---             and hall, MapGen.BossFloor), "won" (act 1 cleared: the run's end for now)
+--             and hall, MapGen.BossFloor), "actDone" (an act's Heart fell; State:NextAct goes on),
+--             "won" (the last act's Heart fell: the run is won)
 --   bossRounds  how many rounds the boss took, once he's beaten
 --   talents   { [tier] = talent id } (session 12); a pick that's due blocks the run (DueTier)
 function State.FillRunDefaults(run)
+  run.act = run.act or 1 -- saves from before B1 are in act 1
   run.talents = run.talents or {}
   if run.rations == nil then
     run.rations = {}
@@ -71,6 +74,21 @@ function State.FillRunDefaults(run)
     run.gear = {}
     for _, slot in ipairs(ns.Items.slots) do run.gear[slot] = { base = ns.Items.start[slot], q = 1 } end
   end
+end
+
+-- A floor's seed key (B1, D158). Act 1 keeps its plain floor number, so its runs replay as
+-- they did before acts 2 and 3 existed; later acts use "a2f1" and so on.
+function State.FloorKey(run, floorIndex)
+  floorIndex = floorIndex or run.floorIndex
+  local act = run.act or 1
+  if act == 1 then return floorIndex end
+  return "a" .. act .. "f" .. floorIndex
+end
+
+-- The floor counted across the whole run (act 2's floor 1 is 4). Per-floor tables (encounter
+-- budgets, shop and chest quality) use it, so later acts take their last row.
+function State.RunFloor(run)
+  return ((run.act or 1) - 1) * R().floorsPerAct + (run.floorIndex or 1)
 end
 
 -- The hero's max HP for this run: the spec's, plus armor and Reveries (Game/Economy.lua).
@@ -91,12 +109,12 @@ end
 
 function State:enterFloor(placeAtEntry)
   local run = self.run
-  if run.stage == "boss" or run.stage == "won" then
+  if run.stage == "boss" or run.stage == "actDone" or run.stage == "won" then
     self.floor = ns.MapGen.BossFloor()
   elseif self:IsTeachingFloor() then -- one side room, a chest (D71)
-    self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex), { sides = 1, sideIcons = { "chest" } })
+    self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, State.FloorKey(run)), { sides = 1, sideIcons = { "chest" } })
   else
-    self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, run.floorIndex))
+    self.floor = ns.MapGen.Generate(State.FloorSeed(run.seed, State.FloorKey(run)))
   end
   if placeAtEntry then
     run.player = { x = self.floor.entry.x, y = self.floor.entry.y }
@@ -107,7 +125,7 @@ end
 -- The teaching run's first floor (D71): fixed path fights and one chest room.
 function State:IsTeachingFloor()
   local run = self.run
-  return run.teaching == true and run.floorIndex == 1 and (run.stage == "floor" or run.stage == nil)
+  return run.teaching == true and (run.act or 1) == 1 and run.floorIndex == 1 and (run.stage == "floor" or run.stage == nil)
 end
 
 function State:index(x, y)
@@ -254,10 +272,13 @@ function State:IsFightRoom(roomId)
 end
 
 -- A room's fight seed. The boss floor shares its floorIndex and room ids with the act's last
--- floor, so it gets a seed of its own.
+-- floor, so it gets a seed of its own ("boss" in act 1, "a2boss" after it; B1).
 function State:FightSeed(roomId)
   local run = self.run
-  return ns.Combat.FightSeed(run.seed, self:IsBoss(roomId) and "boss" or run.floorIndex, roomId)
+  local act = run.act or 1
+  local key = State.FloorKey(run)
+  if self:IsBoss(roomId) then key = act == 1 and "boss" or ("a" .. act .. "boss") end
+  return ns.Combat.FightSeed(run.seed, key, roomId)
 end
 
 -- Enemies still waiting in uncleared fight rooms: { {x, y, room, kind, index}, ... }.
@@ -340,7 +361,7 @@ function State:FightGroup(roomId)
   local room = self.floor.rooms[roomId]
   local seed = self:FightSeed(roomId)
   local pool = self:IsBoss(roomId) and ns.Encounters.boss or self:IsElite(roomId) and ns.Encounters.elite
-    or State.Groups(run.floorIndex)
+    or State.Groups(State.RunFloor(run))
   local group = ns.RNG.new(seed .. "/group"):pick(pool)
   if self:IsTeachingFloor() and room.kind == "fight" then -- rooms 2 and 3: fixed groups (D71)
     group = ns.Encounters.teaching[roomId - 1] or group
@@ -520,6 +541,30 @@ function State:RestChoice(choice, slot)
   return true, events
 end
 
+-- After an act's Heart falls (stage "actDone"; B1, D158, D160): the next act's floor 1, at full
+-- HP. Rations carry over except conjured ones, which go with the act, and Conjure is ready again.
+-- A boss relic pick (run.offer) is settled first.
+function State:NextAct()
+  local run = self.run
+  if not self:idle() or run.stage ~= "actDone" then return false, "stage" end
+  if run.pending or run.offer then return false, "pending" end
+  run.act = (run.act or 1) + 1
+  run.floorIndex, run.stage = 1, "floor"
+  run.explored, run.cleared = {}, {}
+  run.camped, run.conjured, run.shield = false, false, 0
+  run.shops, run.loot = {}, {}
+  run.bossRounds = nil
+  for i = #run.rations, 1, -1 do
+    if run.rations[i] == "conjured" then table.remove(run.rations, i) end
+  end
+  run.hp = State.MaxHp(run)
+  self:enterFloor(true)
+  local events = { { type = "actStart", act = run.act } }
+  local due = self:DueTier()
+  if due then events[#events + 1] = { type = "talentDue", tier = due } end
+  return true, events
+end
+
 -- Through the boss door, into his antechamber. Rations still work there; Camp doesn't.
 function State:EnterBoss()
   local run = self.run
@@ -537,14 +582,18 @@ end
 -- its picks too.
 ---------------------------------------------------------------------------
 
-local STAGE_ORDER = { floor = 1, rest = 2, bossDoor = 3, boss = 4, won = 5 }
+local STAGE_ORDER = { floor = 1, rest = 2, bossDoor = 3, boss = 4, actDone = 5, won = 6 }
 
--- Has the run reached this pick point?
+-- Has the run reached this pick point? A pick names its act (default 1) and either a floor or
+-- a stage of that act; with neither, the act's start. Compared as (act, stage, floor).
 local function reached(run, pick)
+  local act, pact = run.act or 1, pick.act or 1
+  if act ~= pact then return act > pact end
   local at = STAGE_ORDER[run.stage or "floor"] or 1
-  if pick.floor then return at > 1 or (run.floorIndex or 1) >= pick.floor end
-  if pick.stage then return at >= (STAGE_ORDER[pick.stage] or 99) end
-  return false
+  local pat = pick.stage and (STAGE_ORDER[pick.stage] or 99) or 1
+  if at ~= pat then return at > pat end
+  if at > 1 then return true end
+  return (run.floorIndex or 1) >= (pick.floor or 1)
 end
 
 -- The lowest tier whose pick point the run has reached and that isn't picked, or nil.
@@ -616,9 +665,11 @@ function State:EndFight(events)
     run.player = { x = hero.x, y = hero.y }
     self:updateSight()
     events[#events + 1] = { type = "fightWon", room = fight.room, rounds = fight.round }
-    if fight.kind == "boss" then -- the act is cleared; its rewards and act 2 come later
-      run.stage, run.bossRounds = "won", fight.round
-      events[#events + 1] = { type = "actWon", rounds = fight.round, hp = run.hp }
+    if fight.kind == "boss" then -- the act's Heart fell (B1): the next act, or the run is won
+      run.bossRounds = fight.round
+      local final = (run.act or 1) >= R().acts
+      run.stage = final and "won" or "actDone"
+      events[#events + 1] = { type = "actWon", act = run.act, final = final, rounds = fight.round, hp = run.hp }
       return
     end
     if self.FightGold then
@@ -635,7 +686,7 @@ function State:EndFight(events)
         events[#events + 1] = { type = "rationFound", elite = true, full = true }
       end
       local ids = ns.Economy and ns.Economy.RollReveries(run,
-        ns.RNG.new(ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/reverie"),
+        ns.RNG.new(self:FightSeed(fight.room) .. "/reverie"),
         ns.Balance.economy.reverieOffer) or {}
       if #ids > 0 then
         run.offer = { ids = ids, source = "elite" }
@@ -646,7 +697,7 @@ function State:EndFight(events)
     end
     -- A ration drop, rolled from the fight's own seed so a reload can't reroll it.
     local drop = R().rationDrop or 0
-    if drop > 0 and ns.RNG.new(ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/loot"):chance(drop) then
+    if drop > 0 and ns.RNG.new(self:FightSeed(fight.room) .. "/loot"):chance(drop) then
       if #run.rations < R().ration.cap then
         run.rations[#run.rations + 1] = "normal"
         events[#events + 1] = { type = "rationFound" }
@@ -661,7 +712,7 @@ function State:EndFight(events)
     local boss
     for _, u in ipairs(fight.units) do if u.side == "enemy" and ns.Boss and ns.Boss.Is(u) then boss = u end end
     run.endedAt = {
-      floor = run.floorIndex, round = fight.round, kind = fight.kind,
+      act = run.act or 1, floor = run.floorIndex, round = fight.round, kind = fight.kind,
       where = fight.kind == "boss" and "boss" or (room and room.kind == "side") and "side" or "path",
       path = fight.room - 1, -- path fights are rooms 2 and 3: fight 1 and 2
       phase = boss and (boss.phase or 1) or nil,

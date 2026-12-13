@@ -262,7 +262,7 @@ function Act.Update()
     end
   end
 
-  local showButtons = run ~= nil and not inFight and not run.dead and run.stage ~= "won"
+  local showButtons = run ~= nil and not inFight and not run.dead and run.stage ~= "won" and run.stage ~= "actDone"
   Act.eat:SetShown(showButtons)
   Act.camp:SetShown(showButtons and run.stage == "floor")
   Act.conjure:SetShown(showButtons and ns.State.CONJURE[run.spec or "frost"] == true)
@@ -281,6 +281,8 @@ function Act.Update()
   if stage == "bossDoor" and ns.Hints then ns.Hints.Fire("bossDoor") end
   -- The act is won: you wake at the Gate, then its summary (D66; session 15).
   if stage == "won" then ns.Explore.WinRun() end
+  -- An earlier act's Heart fell: on to the next act (B1, D158).
+  if stage == "actDone" then ns.Explore.NextAct() end
   if stage == "rest" then
     local cards = Act.RestCards(run)
     for i, c in ipairs(Act.restCards) do

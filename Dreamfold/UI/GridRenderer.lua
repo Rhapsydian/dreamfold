@@ -694,7 +694,7 @@ function GR.GoblinDisplay(g, roomId)
   local list = ns.NpcData["npc.goblin"]
   if not (g and roomId) then return list[1] end
   local run = g.run
-  return ns.RNG.new(ns.State.FloorSeed(run.seed, run.floorIndex) .. "/goblin/" .. roomId):pick(list)
+  return ns.RNG.new(ns.State.FloorSeed(run.seed, ns.State.FloorKey(run)) .. "/goblin/" .. roomId):pick(list)
 end
 
 -- Shows a game (or nothing, with nil). The pane's "quiet" text shows only without one.

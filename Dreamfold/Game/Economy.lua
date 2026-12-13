@@ -105,7 +105,7 @@ function State:FightGold(fight)
   if fight.kind == "elite" then
     amount = g.elite
   else
-    local seed = ns.Combat.FightSeed(run.seed, run.floorIndex, fight.room) .. "/gold"
+    local seed = ns.Combat.FightSeed(run.seed, State.FloorKey(run), fight.room) .. "/gold"
     amount = ns.RNG.new(seed):int(g.fight[1], g.fight[2])
     local r = self.floor.rooms[fight.room]
     if r and r.kind == "side" then amount = amount * g.sideFight end
@@ -299,14 +299,14 @@ function State:Loot(roomId)
   run.loot = run.loot or {}
   if run.loot[roomId] then return run.loot[roomId] end
   local c = E().chest
-  local rng = ns.RNG.new(State.FloorSeed(run.seed, run.floorIndex) .. "/chest/" .. roomId)
+  local rng = ns.RNG.new(State.FloorSeed(run.seed, State.FloorKey(run)) .. "/chest/" .. roomId)
   local kind = ({ "gold", "item", "reverie" })[weighted(rng, { c.gold, c.gear, c.reverie })]
   local loot = { kind = kind, gold = rng:int(c.goldAmount[1], c.goldAmount[2]) }
   if kind == "reverie" then
     loot.id = Economy.RollReveries(run, rng, 1)[1]
     if not loot.id then loot.kind = "gold" end -- every Reverie held: gold instead
   elseif kind == "item" then
-    loot.item = rollItem(rng, floorRow(E().findQuality, run.floorIndex))
+    loot.item = rollItem(rng, floorRow(E().findQuality, State.RunFloor(run)))
   end
   if loot.kind == "gold" then
     local r = self.floor.rooms[roomId]
@@ -388,8 +388,8 @@ function State:Shop(roomId)
   local run = self.run
   run.shops = run.shops or {}
   if run.shops[roomId] then return run.shops[roomId] end
-  local rng = ns.RNG.new(State.FloorSeed(run.seed, run.floorIndex) .. "/shop/" .. roomId)
-  local q = floorRow(E().shopQuality, run.floorIndex)
+  local rng = ns.RNG.new(State.FloorSeed(run.seed, State.FloorKey(run)) .. "/shop/" .. roomId)
+  local q = floorRow(E().shopQuality, State.RunFloor(run))
   local stock = {}
   for _, slot in ipairs(ns.Items.slots) do
     local item = Economy.NewItem(rng:pick(ns.Items.bySlot[slot]), weighted(rng, q))

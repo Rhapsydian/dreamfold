@@ -1,5 +1,7 @@
--- Full-run sim (D63, M4 session 08): plays act 1's required path with the fight sim's bots.
---   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>] [build=random|none|shards+cone|...] [jobs=<n>]
+-- Full-run sim (D63, M4 session 08): plays whole runs (3 acts since B1) with the fight sim's bots.
+--   Tools\lua\lua5.1.exe Tools\runsim.lua [runs=100] [bot=both|basic|good] [drop=0|sweep|<p>] [build=random|none|shards+cone|...] [acts=<n>] [jobs=<n>]
+-- acts=<n> stops runs after n acts (default all, Balance.run.acts). Act 1's report and targets
+-- are as before; later acts get a line each, counted from the runs that started them.
 -- Faster: Tools\luajit\luajit.exe in place of lua5.1.exe (3-4x, the same reports; built from
 -- source, not committed). Batches split across worker processes (Tools/par.lua).
 -- Run from the repository root. Each run is a real State: 3 floors x 2 path fights, entered
@@ -241,12 +243,37 @@ function Run.RestPick(game)
   return restWorth >= forageWorth and "rest" or "forage"
 end
 
+-- One act's record (B1): the fields act 1's report has always read.
+function Run.NewAct()
+  return { fights = 0, eaten = 0, hpLost = {}, door = false, spent = 0, chests = 0, vendors = 0, sideFights = 0 }
+end
+
+Run.acts = B.run.acts -- acts=<n>
+
+-- A whole run: act 1's record is the result itself (so act 1's report reads it as before), and
+-- later acts' records are in res.later. After a Heart falls: the next act, then its picks.
 function Run.Play(seed, botName)
   local run = State.NewRun(seed)
   local game = State.Load(run)
   game.realFights = true
-  local res = { fights = 0, eaten = 0, hpLost = {}, door = false,
-                spent = 0, chests = 0, vendors = 0, sideFights = 0 }
+  local res = Run.NewAct()
+  res.later = {}
+  local act = res
+  while true do
+    Run.PlayAct(game, botName, act)
+    if not (act.boss and act.boss.won) or run.act >= Run.acts then break end
+    assert(game:NextAct())
+    Run.Picks(game) -- T2 at act 2's start (D158)
+    act = Run.NewAct()
+    res.later[#res.later + 1] = act
+  end
+  res.runWon = run.stage == "won"
+  return res
+end
+
+-- Plays the run's current act into res: its path, side rooms, the rest site and its boss.
+function Run.PlayAct(game, botName, res)
+  local run = game.run
   game:Conjure()
   for floor = 1, B.run.floorsPerAct do
     for _, roomId in ipairs({ 2, 3 }) do
@@ -275,7 +302,7 @@ function Run.Play(seed, botName)
     local e = game.floor.exit
     run.player = { x = e.x - 1, y = e.y }
     game:Step(1, 0)
-    Run.Picks(game) -- T1 after floor 1, T2 at the rest site
+    Run.Picks(game) -- T1 after act 1's floor 1
   end
   assert(run.stage == "rest", "the act should end at the rest site")
   res.eaten = res.eaten + Run.EatPolicy(game, botName)
@@ -303,7 +330,7 @@ end
 -- these settings; anything else it needs (DREAMFOLD_SET) comes through the environment.
 function Run.Batch(n, botName)
   return Par.Batch(n, function(i) return Run.Play("run" .. i, botName) end, "Tools/runsim.lua",
-    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build, Run.economy and "on" or "off" })
+    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build, Run.economy and "on" or "off", Run.acts })
 end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
@@ -419,6 +446,30 @@ function Run.Report(results, label)
         quantile(hpd, 0.5), pct(bs.wins, bs.n), quantile(bs.rounds, 0.5)))
     end
   end
+  -- Later acts (B1): each counted from the runs that started it (D163's targets, from CP7).
+  local later = {}
+  for _, r in ipairs(results) do
+    for a, rec in ipairs(r.later or {}) do
+      later[a] = later[a] or {}
+      local list = later[a]
+      list[#list + 1] = rec
+    end
+  end
+  local runWins = 0
+  for _, r in ipairs(results) do if r.runWon then runWins = runWins + 1 end end
+  for a, list in ipairs(later) do
+    local doorN, hpd = 0, {}
+    for _, rec in ipairs(list) do
+      if rec.door then doorN = doorN + 1; hpd[#hpd + 1] = rec.hp end
+    end
+    local bs = Run.BossStats(list)
+    write(("  act %d: %d runs started; reached the door %d%% (HP median %d); Heart won %d%% of %d%s\n"):format(
+      a + 1, #list, pct(doorN, #list), quantile(hpd, 0.5), pct(bs.wins, bs.n), bs.n,
+      bs.wins > 0 and (" (rounds median %d)"):format(quantile(bs.rounds, 0.5)) or ""))
+  end
+  if Run.acts == B.run.acts and Run.acts > 1 then
+    write(("  whole run won  %d%%\n"):format(pct(runWins, n)))
+  end
   local lossSum, lossN = 0, 0
   for i = 1, 6 do lossSum, lossN = lossSum + lossByFight[i].sum, lossN + lossByFight[i].n end
   return { n = n, door = door, boss = boss, eaten = eaten / n, lossPerFight = lossN > 0 and lossSum / lossN / maxHp or 0 }
@@ -455,9 +506,10 @@ end
 if mode == "lib" then return Run end
 
 if arg and arg[1] == "__worker" then -- a worker's share of one batch (Par.Batch)
-  local k, jobs, n, botName, slip, blind, drop, build, econ = unpack(arg, 2)
+  local k, jobs, n, botName, slip, blind, drop, build, econ, acts = unpack(arg, 2)
   Sim.slip, Sim.blind, B.run.rationDrop, Run.build = tonumber(slip), blind, tonumber(drop), build
   Run.economy = econ ~= "off"
+  Run.acts = tonumber(acts) or Run.acts
   Par.Worker(k, jobs, n, function(i) return Run.Play("run" .. i, botName) end)
 end
 Par.TakeArg(arg)
@@ -465,7 +517,9 @@ Par.TakeArg(arg)
 -- build=<name> may come anywhere on the command line (see Run.build).
 for i = #(arg or {}), 1, -1 do
   local b = arg[i]:match("^build=(.+)$")
+  local a = arg[i]:match("^acts=(%d+)$")
   if b then Run.build = b; table.remove(arg, i)
+  elseif a then Run.acts = math.max(1, math.min(B.run.acts, tonumber(a))); table.remove(arg, i)
   elseif arg[i] == "econ=off" then Run.economy = false; table.remove(arg, i) end
 end
 local n = tonumber(arg and arg[1]) or 100
@@ -484,8 +538,8 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
-write(("talent builds: %s; economy %s; %d worker process%s\n"):format(Run.build, Run.economy and "on" or "off",
-  Par.jobs, Par.jobs == 1 and "" or "es"))
+write(("talent builds: %s; economy %s; acts %d; %d worker process%s\n"):format(Run.build, Run.economy and "on" or "off",
+  Run.acts, Par.jobs, Par.jobs == 1 and "" or "es"))
 local t0, w0 = os.clock(), os.time()
 local failed = 0
 for _, p in ipairs(drops) do

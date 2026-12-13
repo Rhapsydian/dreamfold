@@ -29,14 +29,14 @@ test("a death's summary says where it happened, and its copy line is plain", fun
   run.endedAt = { floor = 2, where = "path", path = 2, round = 4, kind = "normal" }
   local d = ns.Summary.Build(run, "fell")
   eq(d.title, ns.L.summaryTitleFell)
-  eq(d.lines[2], ns.L.summaryFellPath:format(2, 2, 4))
+  eq(d.lines[2], ns.L.summaryFellPath:format(1, 2, 2, 4))
   ok(d.lines[3]:find("Ice Shards, Cone of Cold", 1, true), d.lines[3])
   ok(d.lines[4]:find("Uncommon", 1, true), d.lines[4])
   ok(d.lines[5]:find("Dreamer's Mantle", 1, true), d.lines[5])
   eq(d.lines[6], ns.L.summaryPurse:format(42, 1, 3))
   eq(d.copy:find("|c", 1, true), nil, "no color codes")
   ok(d.copy:find("seed summary", 1, true))
-  ok(d.copy:find("fell F2 fight2 R4", 1, true), d.copy)
+  ok(d.copy:find("fell A1F2 fight2 R4", 1, true), d.copy)
   ok(d.copy:find("talents iceshards,coneofcold", 1, true))
   ok(d.copy:find("staff:2", 1, true))
   ok(d.copy:find("reveries mantle,opening", 1, true))
@@ -47,12 +47,12 @@ test("deaths in a side room, an elite's room and the boss fight read differently
   local run = sampleRun(ns)
   run.endedAt = { floor = 1, where = "side", kind = "elite", round = 3 }
   local d = ns.Summary.Build(run, "fell")
-  eq(d.lines[2], ns.L.summaryFellSide:format(1, ns.L.summaryElite, 3))
-  ok(d.copy:find("fell F1 elite R3", 1, true))
+  eq(d.lines[2], ns.L.summaryFellSide:format(1, 1, ns.L.summaryElite, 3))
+  ok(d.copy:find("fell A1F1 elite R3", 1, true))
   run.endedAt = { floor = 3, where = "boss", kind = "boss", phase = 2, round = 7 }
   d = ns.Summary.Build(run, "fell")
-  eq(d.lines[2], ns.L.summaryFellBoss:format(2, 7))
-  ok(d.copy:find("fell boss P2 R7", 1, true))
+  eq(d.lines[2], ns.L.summaryFellBoss:format(1, 2, 7))
+  ok(d.copy:find("fell A1 boss P2 R7", 1, true))
 end)
 
 test("an empty run says none, not blanks", function()
