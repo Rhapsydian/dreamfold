@@ -8,6 +8,20 @@ always will be.
 This is an early test build. Expect rough edges, and thank you for trying it.
 
 
+What's new in 0.2.1
+-------------------
+
+- The Slumbering Gate: between runs your character stands before the
+  Emerald Dream portal. Runs start by jumping in and end by falling out.
+- A reworked window: a scrolling log, a bigger Target panel, an icon bar
+  that explains the picked ability, and WoW's modern window frame.
+- A button on the minimap's edge opens the game.
+- Balance: Ice Barrier is now an emergency shield (10, until your next
+  turn, cooldown 7); Cone of Cold adds 2 Chill and freezes normal enemies
+  (cooldown 4); the trader no longer stocks white gear; and the
+  "Unraveling" timer in fights is gone for now.
+
+
 1. Install
 ----------
 
@@ -46,17 +60,20 @@ Log in to any character and type:
 
   /dreamfold
 
-That opens the game window. Click "Enter the fold" to start a run. Your
-first run is a short teaching floor, and Merrow will explain things as
-they come up.
+or click the Dreamfold button on the edge of your minimap. That opens the
+game window. Click "Enter the Dreamfold" to start a run. Your first run is
+a short teaching floor, and Merrow will explain things as they come up.
 
 The window can be moved by its title bar and resized from the corner.
 The cog in its title bar has settings: tile size, animation speed,
-mirrored layout and the hints.
+mirrored layout, the hints and the minimap button. Right-clicking the
+minimap button opens the same settings; drag it to move it around the
+minimap.
 
 Useful commands:
   /dreamfold          open or close the game
   /dreamfold summary  reopen the last run's summary
+  /dreamfold minimap  hide or show the minimap button
   /dreamfold help     list every command
 
 If you get into a fight in the world while the game is open, it pauses
@@ -67,6 +84,7 @@ and gets out of the way. Click "Resume" (or type /dreamfold) afterwards.
 ----------------
 
 Your run is saved when you /reload, log out or quit the game normally.
+"Save & Reload UI" in the cog menu does the first for you.
 If the game crashes or disconnects, you'll go back to where you were at
 your last reload or login.
 

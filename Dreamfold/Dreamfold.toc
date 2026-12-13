@@ -3,7 +3,7 @@
 ## Notes: A fan-made, non-canon turn-based roguelike in the dreams beneath Karazhan.
 ## Author: Rhapsydian
 ## IconTexture: Interface\ICONS\INV_Legion_Faction_DreamWeavers
-## Version: 0.2.0-ff1
+## Version: 0.2.1-ff1
 ## SavedVariables: DreamfoldDB, DreamfoldRunDB
 
 Data\Strings.lua
