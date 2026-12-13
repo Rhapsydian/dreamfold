@@ -163,6 +163,7 @@ function M.install()
   end
   -- Item icons (session 16: the Assets registry's "item:<id>" candidates): any item has one.
   C_Item = { GetItemIconByID = function(id) return 900000 + id end }
+  C_Spell = { GetSpellTexture = function(id) return 800000 + id end }
   C_Timer = {
     After = function(_, fn) table.insert(M.timers, fn) end,
     NewTimer = function(_, fn) return newHandle(fn, false) end,

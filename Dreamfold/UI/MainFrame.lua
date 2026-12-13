@@ -114,12 +114,14 @@ local function build()
 
   -- Classic header plate with the title, sitting on the top edge.
   local header = main:CreateTexture(nil, "ARTWORK")
+  main.header = header
   ns.Assets.SetTexture(header, "frame.dialog.header")
   header:SetSize(320, 64)
   header:SetPoint("TOP", 0, 12)
   local title = main:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOP", header, "TOP", 0, -14)
   title:SetText(L.title)
+  main.titleText = title
 
   local blocks = UI.BuildPanels(main)
   ns.GridRenderer.Attach(blocks.grid)
@@ -142,11 +144,14 @@ local function build()
   handle:SetPoint("TOP", header, "TOP", 0, 0)
   handle:SetSize(240, 40)
   makeDraggable(handle)
+  main.handle = handle
+  main.makeDraggable = makeDraggable
 
   -- Close and settings cog on the right of the strip.
   local close = CreateFrame("Button", nil, strip, "UIPanelCloseButton")
   close:SetPoint("RIGHT", -4, 0) -- clear of the frame border
   close:SetScript("OnClick", function() UI.Hide() end)
+  main.close = close
 
   local cog = CreateFrame("Button", nil, strip)
   cog:SetSize(20, 20)
@@ -157,6 +162,7 @@ local function build()
   cog:SetHighlightTexture(ns.Assets.Get("fallback.solid"), "ADD")
   cog:GetHighlightTexture():SetAlpha(0.2)
   cog:SetScript("OnClick", openMenu)
+  strip.cog = cog -- the Unraveling and the boss bar sit left of it (UI/FightPanels.lua)
   cog:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
     GameTooltip:SetText(L.settings)
@@ -183,10 +189,136 @@ local function build()
     for _, fn in ipairs(UI.hideHooks) do fn() end
   end)
 
+  UI.frame = main
+  UI.ApplyChrome(settings().chrome or "modern", true)
   restoreGeometry()
   UI.ApplyBounds()
   UI.Layout(main, settings().mirror)
-  UI.frame = main
+end
+
+---------------------------------------------------------------------------
+-- Chrome styles (session 16, a preview to choose from): /dreamfold chrome classic | refined | modern
+--   classic: the Classic dialog frame, see-through, panels in gold-edged tooltip borders (M1).
+--   refined: the same frame, solid behind, panels quieter (dim edges, solid fills).
+--   modern:  Blizzard's current PortraitFrameTemplate (metal NineSlice, title bar, round
+--            portrait), panels as dark wells with a flat 1 px edge. The user's pick (session 16).
+-- All flat textures: no frame cost to speak of.
+---------------------------------------------------------------------------
+
+UI.CHROMES = { "classic", "refined", "modern" }
+local function blocks()
+  local b = UI.blocks
+  return { b.grid, b.bar, b.you, b.target, b.log }
+end
+
+-- A panel's backdrop: the tooltip border (classic, refined), or a flat 1 px line from a solid
+-- texture (modern; Blizzard's inset NineSlice stretched badly over panels this big, and its
+-- piece names are the backdrop's own, so the two can't share a frame).
+local function blockBackdrop(f, edge)
+  if edge then
+    f:SetBackdrop({
+      bgFile = ns.Assets.Get("frame.panel.bg"), edgeFile = ns.Assets.Get("frame.panel.border"),
+      tile = true, tileSize = 16, edgeSize = 12,
+      insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+  else
+    local solid = ns.Assets.Get("fallback.solid")
+    f:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1,
+                    insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+  end
+end
+
+local function mainBackdrop(solid)
+  main:SetBackdrop({
+    bgFile = ns.Assets.Get(solid and "fallback.solid" or "frame.dialog.bg"),
+    edgeFile = ns.Assets.Get("frame.dialog.border"),
+    tile = true, tileSize = 32, edgeSize = 32,
+    insets = { left = 11, right = 12, top = 12, bottom = 11 },
+  })
+  main:SetBackdropColor(solid and 0.03 or 1, solid and 0.03 or 1, solid and 0.045 or 1, 1)
+end
+
+-- The modern frame: built once, behind everything else in the window.
+local function modernFrame()
+  if main._modern ~= nil then return main._modern or nil end
+  local okF, f = pcall(CreateFrame, "Frame", "DreamfoldChromeModern", main, "PortraitFrameTemplate")
+  if not okF or not f then main._modern = false; return nil end
+  f:SetAllPoints(main)
+  f:SetFrameLevel(main:GetFrameLevel())
+  -- The template's parts are plain fields (rawget: the test stub answers every name).
+  local titleBox, portrait, closeB = rawget(f, "TitleContainer"), rawget(f, "PortraitContainer"), rawget(f, "CloseButton")
+  if f.SetTitle then f:SetTitle(L.title)
+  elseif titleBox and titleBox.TitleText then titleBox.TitleText:SetText(L.title) end
+  local icon = ns.Assets.Get("icon.addon")
+  if f.SetPortraitToAsset then pcall(f.SetPortraitToAsset, f, icon)
+  elseif portrait and portrait.portrait then portrait.portrait:SetTexture(icon) end
+  if closeB then closeB:SetScript("OnClick", function() UI.Hide() end) end
+  if titleBox then main.makeDraggable(titleBox) end
+  main._modern = f
+  return f
+end
+
+function UI.ApplyChrome(style, quiet)
+  if not main then settings().chrome = style; return true end
+  local modern = style == "modern" and modernFrame() or nil
+  if style == "modern" and not modern then return false end
+  settings().chrome = style
+  if main._modern then main._modern:SetShown(modern ~= nil) end
+
+  -- The window itself.
+  if modern then
+    main:SetBackdrop(nil)
+  else
+    mainBackdrop(style == "refined")
+  end
+  main.header:SetShown(not modern); main.titleText:SetShown(not modern); main.handle:SetShown(not modern)
+  main.close:SetShown(not modern)
+  -- The cog takes the close button's place when the frame has its own (modern), and the
+  -- location line sits level with the fan-made note and the cog, as no header plate is there.
+  local strip = UI.blocks.strip
+  strip.cog:ClearAllPoints()
+  if modern then strip.cog:SetPoint("RIGHT", strip, "RIGHT", -4, 0)
+  else strip.cog:SetPoint("RIGHT", main.close, "LEFT", -2, 0) end
+  strip.location:ClearAllPoints()
+  if modern then strip.location:SetPoint("CENTER", strip, "CENTER", 0, 0)
+  else strip.location:SetPoint("BOTTOM", strip, "BOTTOM", 0, 1) end -- below the header plate
+  UI.chromeTop = modern and 14 or 0   -- under the title bar
+  UI.chromeLeft = modern and 46 or 0  -- clear of the portrait
+
+  -- The panels.
+  for _, f in ipairs(blocks()) do
+    if style == "classic" then
+      blockBackdrop(f, true)
+      f:SetBackdropColor(0.05, 0.05, 0.09, 0.85)
+      f:SetBackdropBorderColor(0.6, 0.55, 0.45, 0.9)
+    elseif style == "refined" then
+      blockBackdrop(f, true)
+      f:SetBackdropColor(0.07, 0.07, 0.1, 1)
+      f:SetBackdropBorderColor(0.32, 0.3, 0.27, 0.8)
+    else
+      blockBackdrop(f, false)
+      f:SetBackdropColor(0.04, 0.04, 0.05, 1)
+      f:SetBackdropBorderColor(0.24, 0.24, 0.26, 1)
+    end
+  end
+
+  if not quiet then
+    UI.ApplyBounds()
+    UI.Layout(main, settings().mirror)
+    if ns.Gate and ns.Gate.Anchor then ns.Gate.Anchor() end
+  end
+  return true
+end
+
+ns.commands.chrome = function(arg)
+  arg = arg and arg:lower()
+  for _, s in ipairs(UI.CHROMES) do
+    if s == arg then
+      if UI.ApplyChrome(s) then ns.Print(L.chromeSet:format(s)) else ns.Print(L.chromeMissing:format(s)) end
+      return
+    end
+  end
+  ns.Print(L.chromeUsage)
 end
 
 function UI.Show()

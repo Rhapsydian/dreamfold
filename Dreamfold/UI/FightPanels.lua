@@ -469,10 +469,10 @@ function FP.BuildPanels()
   t.empty = t:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   t.empty:SetPoint("CENTER", 0, -6)
 
-  -- The Unraveling, on the strip's right, left of the cog and close button.
+  -- The Unraveling, on the strip's right, left of the cog (and the close button, in classic).
   local s = b.strip
   local u = CreateFrame("Frame", nil, s)
-  u:SetSize(150, 18); u:SetPoint("RIGHT", s, "RIGHT", -56, 0)
+  u:SetSize(150, 18); u:SetPoint("RIGHT", s.cog or s, s.cog and "LEFT" or "RIGHT", s.cog and -10 or -56, 0)
   u.text = u:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   u.text:SetPoint("LEFT")
   u.pips = {}
@@ -497,7 +497,7 @@ function FP.BuildPanels()
   -- A boss fight has no Unraveling (D56): his phase and HP take its place, with a mark where
   -- each phase begins. His name is in the strip's location line.
   local bf = CreateFrame("Frame", nil, s)
-  bf:SetSize(BOSS_W, 28); bf:SetPoint("RIGHT", s, "RIGHT", -56, 0)
+  bf:SetSize(BOSS_W, 28); bf:SetPoint("RIGHT", s.cog or s, s.cog and "LEFT" or "RIGHT", s.cog and -10 or -56, 0)
   bf.phase = bf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   bf.phase:SetPoint("TOP", 0, -1)
   bf.hp = makeBar(bf, 12, 0.85, 0.2, 0.2, function() return { L.bossTip } end, BOSS_W)

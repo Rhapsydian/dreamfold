@@ -25,7 +25,9 @@ ns.AssetData = {
   ["ui.resize.grip"]      = { "@Grip" },
 
   -- The add-on's own icon (paused button; minimap icon in M9)
-  ["icon.addon"]          = { "Interface\\ICONS\\Ability_Druid_Dreamstate", "Interface\\ICONS\\INV_Enchant_DustDream", "@Fallback" },
+  -- The add-on's own icon: Dreamless Waking (Nythus the Dreambound's ability, spell 1270648 in
+  -- Forever; the user's pick, session 16), asked of the client
+  ["icon.addon"]          = { "spell:1270648", "Interface\\ICONS\\Ability_Druid_Dreamstate", "Interface\\ICONS\\INV_Enchant_DustDream", "@Fallback" },
 
   -- Vault of Echoes ground (D87: Karazhan indoor textures from the M0b probe; D78 used Duskwood). File IDs,
   -- because ground tilesets don't resolve by path (M0). Walls are tinted darker in code.

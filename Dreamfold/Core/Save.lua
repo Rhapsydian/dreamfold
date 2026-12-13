@@ -21,6 +21,7 @@ Save.defaults = {
       tileSize = 40,       -- D67: 32 / 40 / 48
       hints = true,        -- Merrow's hints (D71, D150)
       speed = "normal",    -- fight animation speed: normal / fast / instant (D72)
+      chrome = "modern",   -- the window's style: modern (the user's pick, session 16) / refined / classic
     },
     window = {},           -- point, relativePoint, x, y, width, height (UI/MainFrame.lua)
     pausedButton = {},     -- point, relativePoint, x, y

@@ -7,7 +7,7 @@
 --   * a path candidate must be in the inventory (case-insensitive, as WoW is)
 --   * a file-ID candidate must be in the inventory
 --   * an "@Name" candidate must exist as Dreamfold/Media/Textures/Name.tga
---   * an "item:<id>" candidate (that item's icon, asked of the client at run time) is taken on
+--   * an "item:<id>" or "spell:<id>" candidate (its icon, asked of the client at run time) is taken on
 --     trust: the inventory lists files, not items, so it must be followed by a checked candidate
 --   * every chain ends with an "@" bundled file, so it can never come up empty
 --   * every creature display in ns.CreatureData is one M0 verified as a usable portrait
@@ -48,7 +48,7 @@ local function check(data, inventory, exists)
       for i, c in ipairs(chain) do
         if type(c) == "number" then
           if not ids[c] then bad(key, ("candidate %d: file ID %d not in the inventory"):format(i, c)) end
-        elseif type(c) == "string" and c:match("^item:%d+$") then
+        elseif type(c) == "string" and (c:match("^item:%d+$") or c:match("^spell:%d+$")) then
           if i == #chain then bad(key, ("candidate %d: an item icon can't end a chain"):format(i)) end
         elseif type(c) == "string" and c:sub(1, 1) == "@" then
           local file = "Dreamfold/Media/Textures/" .. c:sub(2) .. ".tga"

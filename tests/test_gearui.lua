@@ -342,3 +342,14 @@ test("no shown string uses a glyph WoW's font lacks", function()
   end
   scan(ns.L, "L")
 end)
+
+test("the gear pane shows an empty trinket slot under the worn gear (session 16)", function()
+  local ns = boot()
+  ns.Explore.StartRun("trinket")
+  ns.State.SkipTalents(ns.Explore.GetGame().run)
+  ns.Gear.Toggle()
+  ok(ns.Gear.pane:IsShown())
+  local tr = DreamfoldGearTrinket
+  eq(tr.name:GetText(), ns.L.gearTrinket); eq(tr.effect:GetText(), ns.L.gearTrinketEmpty)
+  eq(select(3, tr:GetPoint(1)), -36 - #ns.Items.slots * 42, "the row after the last worn slot")
+end)

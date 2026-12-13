@@ -458,16 +458,25 @@ end
 -- Showing and hiding with the run
 ---------------------------------------------------------------------------
 
+-- Under the strip, filling the window to its inner edge (a chrome style's portrait inset on
+-- the strip doesn't move it; session 16).
+function Gate.Anchor()
+  local f, main, b, c = Gate.frame, UI.frame, UI.blocks, UI.CHROME
+  if not f then return end
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", b.strip, "BOTTOMLEFT", -UI.chromeLeft, -c.gap)
+  f:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -c.pad, c.pad)
+end
+
 function Gate.Build()
   if Gate.frame or not UI.blocks or not UI.frame then return end
   local main, b, c = UI.frame, UI.blocks, UI.CHROME
   local f = CreateFrame("Frame", "DreamfoldGate", main)
-  f:SetPoint("TOPLEFT", b.strip, "BOTTOMLEFT", 0, -c.gap)
-  f:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -c.pad, c.pad)
+  Gate.frame = f
+  Gate.Anchor()
   f:SetFrameLevel((main.GetFrameLevel and main:GetFrameLevel() or 1) + 5)
   if f.SetClipsChildren then f:SetClipsChildren(true) end
   f:EnableMouse(true) -- clicks don't fall through to the hidden grid
-  Gate.frame = f
   buildRoom(f)
   buildArt(f)
   buildControls(f)

@@ -20,11 +20,15 @@ ns.UI = UI
 UI.CHROME = { pad = 12, strip = 28, gap = 4, column = 240, bar = 74, you = 128, target = 240 }
 UI.ROOM = { w = 15, h = 11 }  -- the largest fight room (D67) must always fit
 
+-- Extra room a chrome style needs (session 16, UI/MainFrame.lua's ApplyChrome): above the
+-- strip for a title bar, and at the strip's left for a corner portrait.
+UI.chromeTop, UI.chromeLeft = 0, 0
+
 -- Smallest window that still shows a whole fight room at this tile size.
 function UI.MinSize(tile)
   local c = UI.CHROME
   local w = c.pad + UI.ROOM.w * tile + c.gap + c.column + c.pad
-  local h = c.pad + c.strip + c.gap + UI.ROOM.h * tile + c.gap + c.bar + c.pad
+  local h = UI.chromeTop + c.pad + c.strip + c.gap + UI.ROOM.h * tile + c.gap + c.bar + c.pad
   return w, h
 end
 
@@ -173,11 +177,12 @@ function UI.Layout(main, mirror)
   local b, c = UI.blocks, UI.CHROME
   for _, f in ipairs({ b.strip, b.column, b.grid, b.bar }) do f:ClearAllPoints() end
 
-  b.strip:SetPoint("TOPLEFT", c.pad, -c.pad)
-  b.strip:SetPoint("TOPRIGHT", -c.pad, -c.pad)
+  local t = c.pad + UI.chromeTop
+  b.strip:SetPoint("TOPLEFT", c.pad + UI.chromeLeft, -t)
+  b.strip:SetPoint("TOPRIGHT", -c.pad, -t)
   b.strip:SetHeight(c.strip)
 
-  local top = -(c.pad + c.strip + c.gap)
+  local top = -(t + c.strip + c.gap)
   local side, other = "RIGHT", "LEFT"
   local sign = 1
   if mirror then side, other, sign = "LEFT", "RIGHT", -1 end

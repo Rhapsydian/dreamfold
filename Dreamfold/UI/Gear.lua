@@ -290,7 +290,7 @@ local function buildPane()
   p.title:SetPoint("TOP", 0, -10)
   p.title:SetText(L.gearTitle)
 
-  -- Worn gear: two rows.
+  -- Worn gear: a row per slot, then the empty trinket slot.
   p.worn = {}
   for i, s in ipairs(ns.Items.slots) do
     local row = slot(p, "DreamfoldGearWorn" .. i, 32)
@@ -308,13 +308,31 @@ local function buildPane()
     p.worn[i] = row
   end
 
+  -- The trinket slot (session 16): shown empty until trinkets arrive (M5, D17).
+  local tr = slot(p, "DreamfoldGearTrinket", 32)
+  tr:SetPoint("TOPLEFT", 12, -36 - #ns.Items.slots * 42)
+  tr.icon:Hide()
+  tr.name = text(p, "GameFontDisableSmall")
+  tr.name:SetPoint("TOPLEFT", tr, "TOPRIGHT", 8, -2)
+  tr.name:SetText(L.gearTrinket)
+  tr.effect = text(p, "GameFontDisableSmall")
+  tr.effect:SetPoint("TOPLEFT", tr.name, "BOTTOMLEFT", 0, -2)
+  tr.effect:SetText(L.gearTrinketEmpty)
+  tr:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(L.gearTrinket, 1, 1, 1)
+    GameTooltip:AddLine(L.gearTrinketTip, 0.7, 0.7, 0.7, true)
+    GameTooltip:Show()
+  end)
+  p.trinket = tr
+
   -- The bag: 6 slots in a row.
   p.bagLabel = text(p, "GameFontNormal")
-  p.bagLabel:SetPoint("TOPLEFT", 12, -126)
+  p.bagLabel:SetPoint("TOPLEFT", 12, -168)
   p.bag = {}
   for i = 1, E().bag do
     local b = slot(p, "DreamfoldGearBag" .. i, 28)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 33, -146)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 33, -188)
     b.index = i
     b:SetScript("OnEnter", function(self)
       local g = game(); local item = g and g.run.bag[self.index]
@@ -336,15 +354,15 @@ local function buildPane()
 
   -- Reveries: a wrapping row of icons.
   p.revLabel = text(p, "GameFontNormal")
-  p.revLabel:SetPoint("TOPLEFT", 12, -186)
+  p.revLabel:SetPoint("TOPLEFT", 12, -228)
   p.revLabel:SetText(L.gearReveries)
   p.none = text(p, "GameFontDisableSmall")
-  p.none:SetPoint("TOPLEFT", 12, -206)
+  p.none:SetPoint("TOPLEFT", 12, -248)
   p.none:SetText(L.gearNoReveries)
   p.revs = {}
   for i = 1, #ns.Reveries.order do
     local r = slot(p, "DreamfoldGearReverie" .. i, 28)
-    r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -206 - math.floor((i - 1) / 6) * 33)
+    r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -248 - math.floor((i - 1) / 6) * 33)
     r:SetScript("OnEnter", function(self) if type(self.id) == "string" then tipReverie(self, self.id) end end)
     p.revs[i] = r
   end
