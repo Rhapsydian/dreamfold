@@ -105,7 +105,9 @@ The user's notes for later sessions; nothing decided yet.
 - ~~**The floor gate (the exit between floors):** a mouse-over tooltip, and make it 2×2.~~ → **Done in session 14:** a 2×2 gate in the middle of an always-6×6 exit room, with a tooltip saying where it leads and whether it's open.
 - ~~**The rest site's Temper buttons need fixing.**~~ → **Done in session 14:** the rest site is four cards in a 2×2 (Rest, Forage, Temper weapon, Temper armor). Temper shows the rarity step by name in its colour, and the stat change. Item quality uses WoW's rarity names.
 - ~~**The vendor counter's planks:** mine or Shadowfang's (`/dreamfold planks`).~~ → **Settled in session 14:** mine planks (`MM_MINEPLANKS_01`), as built. They may be revisited later.
-- **The add-on's icon (session 16):** Dreamless Waking's (spell 1270648) is the window's portrait and the paused button's icon. Use it for the **minimap button** when one is built, and the add-on list's `## IconTexture` uses its file, `INV_Legion_Faction_DreamWeavers` (1394953).
+- ~~**The add-on's icon (session 16):** use Dreamless Waking's for the **minimap button** when one is built.~~ → **Done in session 17 (D156):** the minimap button uses it, and the add-on list's `## IconTexture` uses its file, `INV_Legion_Faction_DreamWeavers` (1394953).
+- **The Unraveling, set aside (session 17, D156):** it barely came up in fights and added nothing, so it's switched off (`Balance.unraveling`), with its code and tests kept. It may come back as **a boss mechanic or an ascension modifier**.
+- **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
 ## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)

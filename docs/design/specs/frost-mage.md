@@ -54,14 +54,14 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 
 ### T2: Learn (after the act 1 boss; in the M4 slice, at the rest site, D128)
 
-- ★ **Cone of Cold** (Action, cooldown 3): 5 damage and +1 Chill to every enemy in a cone you aim at one of the 4 tiles beside you: that tile, then 2 rows of 3 beyond it (7 tiles). A tile is hit only if you can see it (D130).
+- ★ **Cone of Cold** (Action, cooldown 4; was 3 until D156): 5 damage and +2 Chill (freezing a normal enemy; was +1 until D156) to every enemy in a cone you aim at one of the 4 tiles beside you: that tile, then 2 rows of 3 beyond it (7 tiles). A tile is hit only if you can see it (D130).
 
   ```
       . # #
     @ # # #
       . # #
   ```
-- ★ **Ice Barrier** (Instant, cooldown 5): a 15-point shield until it breaks or the fight ends. It shares the Instant slot with Blink.
+- ★ **Ice Barrier** (Instant, cooldown 7): a 10-point shield until your next turn (D156; was 15 for the fight, cooldown 5), an emergency answer to a dangerous enemy turn. It shares the Instant slot with Blink.
 - **Frostfire Bolt** *(unlocked through meta progression; built once damage over time exists)*: Forever's hybrid bolt, damage over time plus Chill.
 - *Moved to Arcane (D129):* **Evocation**, which only refilled Mana.
 
