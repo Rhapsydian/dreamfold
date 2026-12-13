@@ -573,6 +573,20 @@ function GR.HeroModel(u, isHero, inset, x, y)
     m:SetFrameLevel(math.max(0, u:GetFrameLevel() - 1)) -- under the ring and the extras
     if m.EnableMouse then m:EnableMouse(false) end -- hover and clicks reach the token
     m:SetScript("OnModelLoaded", freezeModel)
+    -- A model frame coming back into view (the grid returns after the Gate, a new run) shows
+    -- the player in their own gear again (session 15): dress it once more, a frame later.
+    m:SetScript("OnShow", function(self)
+      dressedFor[self] = nil
+      if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+          if dressedFor[self] == nil and self:IsVisible() and ns.Gate then
+            local g = ns.Explore.GetGame()
+            dressedFor[self] = g and g.run.spec or "frost"
+            ns.Gate.DressModel(self, dressedFor[self], freezeModel)
+          end
+        end)
+      end
+    end)
     -- The dark disc behind the head: the model frame's own background, full ring size.
     m.disc = m:CreateTexture(nil, "BACKGROUND")
     ns.Assets.SetTexture(m.disc, "gate.circle")

@@ -156,11 +156,14 @@ ns.L = {
   gateLastRun    = "Last run: %s",
   gateNoRun      = "No runs yet.",
   gateSummary    = "Summary",
+  animUsage      = "Dev: /dreamfold anim <id> plays an animation on the Gate's figure (the Gate must be up).",
+  animPlaying    = "Gate figure: animation %d.",
+  wakeNeedsGate  = "Dev: /dreamfold wake plays at the Gate; end or abandon the run first.",
 
   -- The end-of-run summary (session 14, UI/Summary.lua): a placeholder for the waking screens.
   summaryTitleWon  = "The Heart of the Vault breaks",
   summaryTitleFell = "You fell",
-  summaryPlaceholder = "You wake. (A placeholder until the Gate is built.)",
+  summaryPlaceholder = "You wake at the Slumbering Gate.",
   summaryHead      = "%s  ·  seed %s  ·  Dreamfold %s",
   summaryWon       = "Act 1 cleared in %d rounds, with HP %d/%d.",
   summaryFellPath  = "Fell on floor %d, fight %d, round %d.",

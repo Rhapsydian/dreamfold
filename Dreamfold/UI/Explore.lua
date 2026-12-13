@@ -175,14 +175,31 @@ local function resume()
   end
 end
 
--- The hero died: the run is over. Its summary stands in for the waking screen (session 14).
+-- The hero died: the run is over, and you wake at the Gate with a jolt (D66).
 function Explore.RunLost()
   Explore.StopWalking()
   local data = game and ns.Summary and ns.Summary.Build(game.run, "fell")
   ns.runDB.run = nil
   attach(nil)
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridFell) end
-  if data then ns.Summary.Show(data, true) end
+  if data then ns.Gate.Wake("fell", data) end
+end
+
+-- The act is won (Act.lua sees the stage): a moment on the cleared board, then the run ends and
+-- you wake calmly at the Gate (D66). Instant speed skips the pause.
+Explore.WIN_PAUSE = 1.2
+function Explore.WinRun()
+  if Explore.winning or not game then return end
+  local data = ns.Summary.Build(game.run, "won")
+  Explore.winning = true
+  local function wake()
+    Explore.winning = nil
+    Explore.EndWonRun()
+    ns.Gate.Wake("won", data)
+  end
+  local factor = ns.Fight.SpeedFactor()
+  if factor <= 0 or not (C_Timer and C_Timer.NewTimer) then wake() return end
+  C_Timer.NewTimer(Explore.WIN_PAUSE * factor, wake)
 end
 
 -- Through the boss door (Act.lua's Enter button), into the antechamber.

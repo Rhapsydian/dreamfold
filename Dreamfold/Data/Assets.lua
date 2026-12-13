@@ -137,7 +137,8 @@ ns.GateArt = {
   room = { floor = "ground.vault.floor", wall = "ground.vault.wall", horizon = 120, tile = 80,
            wallTile = 72, wallShade = 0.3 },
   shadow = { width = 520, y = 55, alpha = 0.7 },
-  you = { w = 180, h = 260, y = -20 }, -- your character's frame, bottom-anchored
+  you = { w = 180, h = 260, y = -20,   -- your character's frame, bottom-anchored
+          top = 90, side = 50 },         -- headroom the model may draw into (raised arms, a cheer)
   stage = { w = 520, h = 420 },
 }
 

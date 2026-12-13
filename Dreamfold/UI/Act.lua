@@ -300,10 +300,8 @@ function Act.Update()
   Act.restPanel:SetShown(stage == "rest")
   Act.doorPanel:SetShown(stage == "bossDoor")
   if stage == "bossDoor" and ns.Hints then ns.Hints.Fire("bossDoor") end
-  -- The act is won: the run's summary stands in for the victory screen (session 14).
-  if stage == "won" and ns.Summary and not ns.Summary.IsShown() then
-    ns.Summary.Show(ns.Summary.Build(run, "won"), true)
-  end
+  -- The act is won: you wake at the Gate, then its summary (D66; session 15).
+  if stage == "won" then ns.Explore.WinRun() end
   if stage == "rest" then
     local cards = Act.RestCards(run)
     for i, c in ipairs(Act.restCards) do

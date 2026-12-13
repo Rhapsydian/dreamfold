@@ -16,6 +16,8 @@
 --
 -- The art sits in a box with the probe stage's 520x420 shape, scaled to the Gate's height and
 -- centred; the room runs the full width. Only the rings move (three rotation animations).
+-- Coming back (D66, reworked in session 15): when a run ends you drop back through the portal,
+-- land, and cheer (a win) or cry (a death); then the run's summary slides in. See Gate.Wake.
 -- G3: the Enter button starts a run; the art is cosmetic. G5: the Journal and Lucidity are
 -- shown locked until the beta builds them. Spec icons other than Frost are locked too (G4).
 
@@ -158,6 +160,10 @@ local function buildArt(f)
 
   f.you = CreateFrame("DressUpModel", "DreamfoldGateYou", f)
   f.you:SetFrameLevel(level + 8)
+  -- Dressing reloads the model, which resets its animation: a wake in progress re-applies it.
+  f.you:SetScript("OnModelLoaded", function(m)
+    if Gate.wakeAnim then pcall(m.SetAnimation, m, Gate.wakeAnim) end
+  end)
 end
 
 -- Places the art for the Gate's current size: k scales the probe's pixels to this height.
@@ -192,9 +198,65 @@ function Gate.Layout()
     ring.tex:SetSize(ring.def.size * k, ring.def.size * k)
     ring.tex:SetPoint("CENTER", f.box, "CENTER", 0, a.ringsY * k)
   end
+  -- The frame is larger than the figure by headroom above and to the sides; view insets keep the
+  -- camera framed on the inner area, so the figure stays the same size and place but a raised
+  -- hand (a Tauren's cheer, session 15) draws into the headroom instead of clipping.
+  local top, side = (a.you.top or 0) * k, (a.you.side or 0) * k
+  if f.you.SetViewInsets then
+    f.you:SetSize(a.you.w * k + 2 * side, a.you.h * k + top)
+    -- Setting insets reloads the model as the player in their own gear (session 15), so only
+    -- when they change, and then dress again a frame later.
+    local key = math.floor(side) .. ":" .. math.floor(top)
+    if Gate.insetKey ~= key then
+      Gate.insetKey = key
+      pcall(f.you.SetViewInsets, f.you, side, side, top, 0)
+      if C_Timer and C_Timer.After then
+        C_Timer.After(0, function() if Gate.IsShown() then Gate.Dress() end end)
+      end
+    end
+  else
+    f.you:SetSize(a.you.w * k, a.you.h * k)
+  end
+  Gate.k = k
+  Gate.PlaceYou()
+end
+
+-- Your character's place: its spot on the floor, raised by Gate.youLift px (the drop out of
+-- the portal while coming back, session 15).
+Gate.youLift = 0
+function Gate.PlaceYou()
+  local f, k = Gate.frame, Gate.k
+  if not f or not k then return end
+  local a = art()
   f.you:ClearAllPoints()
-  f.you:SetSize(a.you.w * k, a.you.h * k)
-  f.you:SetPoint("BOTTOM", f.box, "BOTTOM", 0, a.you.y * k)
+  f.you:SetPoint("BOTTOM", f.box, "BOTTOM", 0, a.you.y * k + Gate.youLift)
+end
+
+-- How far above its spot your character starts so its middle sits on the portal's centre.
+function Gate.PortalLift()
+  local a, k = art(), Gate.k
+  if not k then return 0 end
+  local youMid = (a.you.y + a.you.h / 2) * k
+  local portalMid = (a.stage.h / 2 + a.ringsY) * k
+  return math.max(0, portalMid - youMid)
+end
+
+-- Slides your character from the portal's centre down to its spot over `time` seconds
+-- (ease-in, like a fall). The figure is one frame, so this is one anchor change a frame.
+function Gate.DropFromPortal(time)
+  local f = Gate.frame
+  local lift = Gate.PortalLift()
+  if not f or lift <= 0 or time <= 0 then return end
+  local t = 0
+  Gate.youLift = lift
+  Gate.PlaceYou()
+  f.you:SetScript("OnUpdate", function(self, dt)
+    t = t + dt
+    local p = math.min(1, t / time)
+    Gate.youLift = lift * (1 - p * p)
+    Gate.PlaceYou()
+    if p >= 1 then self:SetScript("OnUpdate", nil) end
+  end)
 end
 
 -- Dresses a DressUpModel as your character in a spec's set (D91): the Gate's figure and the
@@ -315,7 +377,7 @@ local function buildControls(f)
   enter:SetSize(170, 28)
   enter:SetPoint("BOTTOM", 0, 14)
   enter:SetText(L.enterFold)
-  enter:SetScript("OnClick", function() ns.Explore.StartRun() end)
+  enter:SetScript("OnClick", function() Gate.Depart() end)
   f.enter = enter
 
   -- The locked links (G5), bottom right.
@@ -433,7 +495,193 @@ function Gate.Update()
   b.bar:SetShown(not up)
   if up and not f:IsShown() then f:Show() elseif not up and f:IsShown() then f:Hide() end
   if up then Gate.Refresh() end
-  f.enter:SetShown(up and not (ns.Summary and ns.Summary.IsShown()))
+  f.enter:SetShown(up and not Gate.waking and not Gate.departing
+    and not (ns.Summary and ns.Summary.IsShown()))
 end
 
 function Gate.IsShown() return Gate.frame ~= nil and Gate.frame:IsShown() == true end
+
+---------------------------------------------------------------------------
+-- Coming back (D66, session 15): fall, land, cheer or cry, then the summary
+---------------------------------------------------------------------------
+
+-- Seconds at Normal speed; Fast halves them, Instant skips straight to the summary.
+Gate.WAKE = {
+  -- Back through the portal (the user's design, session 15, replacing the sleep-and-wake):
+  -- you fade in mid-fall (40), land (39), then cheer (68) after a win or cry (77) after a
+  -- death, then stand (0) and the summary slides in.
+  fadeIn = 0.6,                             -- runs on past the fall, through the landing
+  fall   = { 40, 0.2 },                     -- while sliding down out of the portal
+  land   = { 39, 0.6 },
+  won    = { 68, 2.2 },
+  fell   = { 77, 2.6 },
+  stand  = 0.4,
+}
+
+local function setAnim(id)
+  Gate.wakeAnim = id
+  local f = Gate.frame
+  if f then pcall(f.you.SetAnimation, f.you, id) end
+end
+
+local function cancelWake()
+  for _, t in ipairs(Gate.wakeTimers or {}) do t:Cancel() end
+  Gate.wakeTimers = {}
+end
+
+-- Ends a wake now: standing, the summary in, Enter back. A click on the Gate skips to here.
+function Gate.FinishWake()
+  if not Gate.waking then return end
+  local data = Gate.waking.data
+  cancelWake()
+  Gate.waking = nil
+  setAnim(0)
+  Gate.wakeAnim = nil
+  if Gate.frame then
+    Gate.frame:SetScript("OnMouseDown", nil)
+    Gate.frame.you:SetAlpha(1)
+    Gate.frame.you:SetScript("OnUpdate", nil) -- a skip lands you at once
+  end
+  Gate.youLift = 0
+  Gate.PlaceYou()
+  if data and ns.Summary then ns.Summary.Show(data, false, true) end
+  Gate.Update()
+end
+
+-- Opens the Gate on a finished run: kind "fell" or "won", data its summary (saved at once, so
+-- the last-run line is right even if the wake is skipped or the window closed).
+function Gate.Wake(kind, data)
+  cancelWake()
+  if data and ns.db then ns.db.lastSummary = data end
+  Gate.waking = { kind = kind, data = data }
+  Gate.Update()
+  local factor = ns.Fight and ns.Fight.SpeedFactor() or 1
+  if factor <= 0 or not Gate.frame or not C_Timer or not C_Timer.NewTimer then
+    Gate.FinishWake()
+    return
+  end
+  Gate.frame:SetScript("OnMouseDown", function() Gate.FinishWake() end)
+  local W = Gate.WAKE
+  local emote = W[kind] or W.won
+  local you = Gate.frame.you
+  local beats = {
+    { W.fall[1], W.fall[2], function()
+        you:SetAlpha(0)
+        if UIFrameFadeIn then UIFrameFadeIn(you, W.fadeIn * factor, 0, 1) else you:SetAlpha(1) end
+        Gate.DropFromPortal(W.fall[2] * factor)
+      end },
+    { W.land[1], W.land[2] },
+    { emote[1], emote[2] },
+    { 0, W.stand },
+  }
+  local function beat(i)
+    local b = beats[i]
+    if not b then Gate.FinishWake() return end
+    setAnim(b[1])
+    if b[3] then b[3]() end
+    Gate.wakeTimers = { C_Timer.NewTimer(b[2] * factor, function() beat(i + 1) end) }
+  end
+  beat(1)
+end
+
+function Gate.IsWaking() return Gate.waking ~= nil end
+
+---------------------------------------------------------------------------
+-- Departing (session 15): Enter turns you to face the portal, you jump (37) and rise into it,
+-- fading out; then the run starts. The mirror of coming back.
+---------------------------------------------------------------------------
+
+Gate.DEPART = {
+  turn = 0.4,   -- turning round to face the portal
+  jump = 0.7,   -- the jump: rising toward the portal and fading out
+  walk = 4,     -- the animation while turning (a few steps round, not a slide)
+  rise = 0.6,   -- how far up the jump goes, as a share of the way to the portal's centre
+}
+
+-- Runs fn(p) each frame for p from 0 to 1 over `time` seconds on your figure.
+local function tween(time, fn)
+  local you, t = Gate.frame.you, 0
+  fn(0)
+  you:SetScript("OnUpdate", function(self, dt)
+    t = t + dt
+    local p = math.min(1, t / time)
+    fn(p)
+    if p >= 1 then self:SetScript("OnUpdate", nil) end
+  end)
+end
+
+-- Ends a departure now and starts the run. A click on the Gate skips to here.
+function Gate.FinishDepart()
+  local d = Gate.departing
+  if not d then return end
+  cancelWake()
+  Gate.departing = nil
+  local f = Gate.frame
+  if f then
+    f:SetScript("OnMouseDown", nil)
+    f.you:SetScript("OnUpdate", nil)
+    if UIFrameFadeRemoveFrame then UIFrameFadeRemoveFrame(f.you) end
+    f.you:SetAlpha(1)
+    pcall(f.you.SetFacing, f.you, d.facing)
+  end
+  setAnim(0)
+  Gate.youLift = 0
+  Gate.PlaceYou()
+  ns.Explore.StartRun()
+end
+
+-- Enter: the departure, then the run (Instant speed starts it at once).
+function Gate.Depart()
+  if Gate.departing or Gate.waking then return end
+  local factor = ns.Fight and ns.Fight.SpeedFactor() or 1
+  local f = Gate.frame
+  if factor <= 0 or not f or not f:IsShown() or not (C_Timer and C_Timer.NewTimer) then
+    ns.Explore.StartRun()
+    return
+  end
+  local you, D = f.you, Gate.DEPART
+  local facing = you.GetFacing and you:GetFacing() or 0
+  if type(facing) ~= "number" then facing = 0 end
+  Gate.departing = { facing = facing }
+  Gate.Update()
+  f:SetScript("OnMouseDown", function() Gate.FinishDepart() end)
+  -- Turn round (half a turn) to face the portal behind you, walking.
+  setAnim(D.walk)
+  tween(D.turn * factor, function(p) pcall(you.SetFacing, you, facing + math.pi * p) end)
+  Gate.wakeTimers = { C_Timer.NewTimer(D.turn * factor, function()
+    -- Jump up into the portal, fading out (ease-out: fast off the floor, slowing at the top).
+    local lift = Gate.PortalLift() * D.rise
+    setAnim(37)
+    if UIFrameFadeOut then UIFrameFadeOut(you, D.jump * factor, 1, 0) else you:SetAlpha(0) end
+    tween(D.jump * factor, function(p)
+      Gate.youLift = lift * (1 - (1 - p) * (1 - p))
+      Gate.PlaceYou()
+    end)
+    Gate.wakeTimers = { C_Timer.NewTimer(D.jump * factor, Gate.FinishDepart) }
+  end) }
+end
+
+function Gate.IsDeparting() return Gate.departing ~= nil end
+
+-- Dev only (session 15): /dreamfold anim <id> plays one animation on the Gate's figure, as the
+-- probe's Dress page did, to find the death's wake by hand (e.g. 100, then 8, then 0).
+ns.commands.anim = function(arg)
+  local id = tonumber(arg)
+  if not id or not Gate.IsShown() then ns.Print(L.animUsage) return end
+  cancelWake()
+  Gate.waking, Gate.wakeAnim = nil, nil
+  Gate.frame.you:SetAlpha(1)
+  setAnim(id)
+  Gate.wakeAnim = nil -- don't re-apply it on a reload of the model
+  ns.Print(L.animPlaying:format(id))
+end
+
+-- Dev only (session 15): /dreamfold wake fell | won replays a wake on the Gate (no run going),
+-- with the last summary, to judge the animations without ending a run.
+ns.commands.wake = function(arg)
+  local kind = (arg == "won") and "won" or "fell"
+  if ns.Explore.GetGame() then ns.Print(L.wakeNeedsGate) return end
+  if not UI.frame or not UI.frame:IsShown() then UI.Show() end
+  if ns.Summary and ns.Summary.IsShown() then ns.Summary.Dismiss(false) end
+  Gate.Wake(kind, ns.db and ns.db.lastSummary)
+end

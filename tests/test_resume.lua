@@ -122,7 +122,7 @@ test("a chest room's piles already taken stay taken", function()
   ok(before >= 0)
 end)
 
-test("after a win the summary is back; settings and seen hints are kept", function()
+test("a reload during a win's pause still wakes you; settings and seen hints are kept", function()
   local ns = boot()
   ns.db.settings.speed = "fast"
   ns.Hints.Fire("rest")
@@ -131,9 +131,12 @@ test("after a win the summary is back; settings and seen hints are kept", functi
   ns.State.SkipTalents(game.run)
   game.run.stage, game.run.bossRounds = "won", 10
   ns.Act.Update()
-  eq(ns.Summary.IsShown(), true)
+  eq(ns.Summary.IsShown(), false, "a moment on the cleared board first")
   local ns2 = reload()
+  for _ = 1, 10 do if ns2.Summary.IsShown() then break end wow.tick() end
   eq(ns2.Summary.IsShown(), true)
+  eq(ns2.Gate.IsShown(), true)
+  eq(ns2.db.lastSummary.title, ns2.L.summaryTitleWon)
   eq(ns2.db.settings.speed, "fast")
   eq(ns2.Hints.Seen("rest"), true)
 end)

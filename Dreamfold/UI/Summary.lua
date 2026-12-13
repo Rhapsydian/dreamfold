@@ -1,10 +1,10 @@
--- The end-of-run summary (session 14, F&F 1): a placeholder for the waking death and victory
--- screens, which wait for the Gate (D148). It shows how the run went and a one-line copy box
--- testers paste into a bug report. The last summary is kept in DreamfoldDB, so
--- `/dreamfold summary` reopens it after a /reload.
+-- The end-of-run summary (session 14, F&F 1): how the run went and a one-line copy box testers
+-- paste into a bug report. Since session 15 it slides in at the Gate once you've woken (D66,
+-- UI/Gate.lua). The last summary is kept in DreamfoldDB, so the Gate's Summary button and
+-- `/dreamfold summary` reopen it after a /reload.
 --
 --   ┌──────────────────────────── You fell ─────────────────────────────┐
---   │        The dream lets you go. (Placeholder until the Gate.)        │
+--   │                 You wake at the Slumbering Gate.                   │
 --   │  Frost Mage · seed 1765432109 · Dreamfold 0.2.0-ff1                │
 --   │  Fell on floor 2, fight 2, round 4                                 │
 --   │  Talents / Gear / Reveries / Gold and rations                      │
@@ -162,12 +162,37 @@ function Summary.Build_UI()
   p.close = button(p, "DreamfoldSummaryClose", L.summaryClose)
   p.close:SetPoint("BOTTOMLEFT", p, "BOTTOM", 8, 14)
   p.close:SetScript("OnClick", function() ns.Input.Safe(Summary.Dismiss, false) end)
+  -- The slide in: up SLIDE px and from clear to solid; it ends anchored in its usual place.
+  local g = p:CreateAnimationGroup()
+  local move = g:CreateAnimation("Translation")
+  move:SetOffset(0, Summary.SLIDE)
+  move:SetDuration(0.35)
+  if move.SetSmoothing then move:SetSmoothing("OUT") end
+  local fade = g:CreateAnimation("Alpha")
+  fade:SetFromAlpha(0); fade:SetToAlpha(1); fade:SetDuration(0.35)
+  g:SetScript("OnFinished", function() anchor(p) end)
+  p.slide = g
   p:Hide()
   Summary.panel = p
 end
+Summary.SLIDE = 40
 
 -- Shows a summary (and remembers it as the last one, across /reload).
-function Summary.Show(data, save)
+-- The panel's final place: centred near the top of the Gate when it's up (session 15, the
+-- user's ask: clear of your character), else over the grid. dy shifts it (the slide in).
+Summary.GATE_TOP = 8 -- px below the Gate's top edge
+local function anchor(p, dy)
+  p:ClearAllPoints()
+  local gate = ns.Gate and ns.Gate.IsShown() and ns.Gate.frame
+  if gate then
+    p:SetPoint("TOP", gate, "TOP", 0, -Summary.GATE_TOP + (dy or 0))
+  else
+    p:SetPoint("CENTER", UI.blocks.grid, "CENTER", 0, 10 + (dy or 0))
+  end
+end
+
+-- slide: rise and fade in (after a wake, session 15) instead of appearing at once.
+function Summary.Show(data, save, slide)
   Summary.Build_UI()
   if not Summary.panel or not data then return end
   if save and ns.db then ns.db.lastSummary = data end
@@ -177,7 +202,14 @@ function Summary.Show(data, save)
   p.body:SetText(table.concat(data.lines, "\n"))
   p.copy:SetText(data.copy)
   if p.copy.SetCursorPosition then p.copy:SetCursorPosition(0) end
-  p:Show()
+  if slide and p.slide then
+    anchor(p, -Summary.SLIDE)
+    p:Show()
+    p.slide:Play()
+  else
+    anchor(p)
+    p:Show()
+  end
   if ns.Explore.UpdateEnterButton then ns.Explore.UpdateEnterButton() end
 end
 
@@ -194,7 +226,9 @@ function Summary.Dismiss(enter)
   Summary.shown = nil
   local g = ns.Explore.GetGame()
   if g and g.run.stage == "won" then ns.Explore.EndWonRun() end
-  if enter then ns.Explore.StartRun() end
+  if enter then
+    if ns.Gate and ns.Gate.IsShown() then ns.Gate.Depart() else ns.Explore.StartRun() end
+  end
   if ns.Explore.UpdateEnterButton then ns.Explore.UpdateEnterButton() end
 end
 

@@ -84,6 +84,7 @@ test("Enter the fold on the summary starts a new run", function()
   ns.Summary.Show(ns.Summary.Build(sampleRun(ns), "fell"), true)
   DreamfoldSummaryEnter:Click()
   eq(ns.Summary.IsShown(), false)
+  wow.tick(2) -- at the Gate, you depart first (session 15)
   ok(ns.Explore.GetGame() ~= nil)
 end)
 
