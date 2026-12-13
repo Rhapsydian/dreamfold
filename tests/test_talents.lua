@@ -119,12 +119,13 @@ test("the cone stops at the arena edge and at props, and needs line of sight", f
   ok(not set["6,6"], "a prop"); ok(not set["7,6"], "behind the prop: out of sight")
 end)
 
-test("Cone of Cold damages and Chills every enemy in it, and goes on cooldown", function()
+test("Cone of Cold damages and Chills every enemy in it (2 Chill freezes a normal one), and goes on cooldown", function()
   local f = fight({ { "brute", 5, 6 }, { "swarmer", 6, 7 }, { "caster", 7, 5 }, { "caster", 9, 6 } },
     { "coneofcold" })
   local okUse, ev = C.Use(f, nil, "coneofcold", { x = 5, y = 6 })
   ok(okUse)
-  eq(f.units[2].hp, 24 - AB.coneofcold.damage); eq(f.units[2].chill, 1)
+  eq(f.units[2].hp, 24 - AB.coneofcold.damage)
+  eq(AB.coneofcold.chill >= ns.Balance.freezeAt, true); ok(f.units[2].frozen, "frozen by the cone's Chill")
   eq(f.units[3].hp, 8 - AB.coneofcold.damage)
   eq(f.units[4].hp, 16 - AB.coneofcold.damage)
   eq(f.units[5].hp, 16, "depth 5: outside"); ok(has(ev, "damage"))
@@ -143,15 +144,15 @@ end)
 
 -- Ice Barrier -----------------------------------------------------------------
 
-test("Ice Barrier is an Instant shield of 15 that lasts the fight", function()
+test("Ice Barrier is an Instant shield that lasts until your next turn (D156)", function()
   local f = fight({ { "brute", 5, 6 } }, { "icebarrier" })
   local h = C.Hero(f)
   local okUse, ev = C.Use(f, nil, "icebarrier")
   ok(okUse); eq(h.shield, AB.icebarrier.shield); eq(h.instant, true); eq(h.action, false)
   eq(has(ev, "shield").amount, AB.icebarrier.shield)
   eq(select(2, C.CanUse(f, nil, "blink", { x = 4, y = 8 })), "slot", "shares the Instant with Blink")
-  Turn.EndTurn(f) -- the brute hits for 9: all absorbed
-  eq(h.hp, 60); eq(h.shield, AB.icebarrier.shield - 9)
+  local _, ev2 = Turn.EndTurn(f) -- the brute hits for 9: all absorbed; the rest fades as your turn begins
+  eq(h.hp, 60); eq(h.shield, 0); ok(has(ev2, "shieldLost"), "what's left is lost")
   eq(h.cd.icebarrier, AB.icebarrier.cooldown - 1)
 end)
 
@@ -180,14 +181,14 @@ test("an Echo's copied Cone locks a reachable spot and 7 tiles covering you, few
   eq(#e.intent.path, C.Dist(e.x, e.y, e.lock.dest.x, e.lock.dest.y), "it walks the fewest steps")
 end)
 
-test("the copied Cone strikes the marked tiles for half damage and +1 Chill", function()
+test("the copied Cone strikes the marked tiles for half damage and its Chill", function()
   local f, h, e = echoFight()
   local hp, dest = h.hp, e.lock.dest
   ok(dest.x ~= e.x or dest.y ~= e.y, "it has to walk (a fair test of the fizzle rule too)")
   ns.Balance.monsters = real
   Turn.EndTurn(f) -- stand still
   fixedMonsters()
-  eq(hp - h.hp, ns.AI.MimicDamage(e, "coneofcold")); eq(h.chill, 1)
+  eq(hp - h.hp, ns.AI.MimicDamage(e, "coneofcold")); eq(h.chill, AB.coneofcold.chill)
   eq(e.x, dest.x); eq(e.y, dest.y)
 end)
 

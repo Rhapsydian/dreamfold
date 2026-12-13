@@ -20,8 +20,8 @@ Hints.PORTRAIT = 109   -- Merrow Vale (D91)
 Hints.FADE = 12        -- seconds after your next action
 Hints.queue = {}
 
--- The hint ids, in the order D150 lists them.
-Hints.IDS = { "intents", "chill", "frozen", "telegraph", "rations", "camp", "unravel", "talent",
+-- The hint ids, in the order D150 lists them ("unravel" left out while it's set aside, D156).
+Hints.IDS = { "intents", "chill", "frozen", "telegraph", "rations", "camp", "talent",
               "find", "vendor", "rest", "bossDoor", "pick", "selfCast", "endTurn" }
 
 local function meta() return ns.db and ns.db.meta end

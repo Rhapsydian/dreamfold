@@ -23,8 +23,10 @@ local key = Combat.Key
 Unraveling.COLLAPSE_SHARE = 0.25
 Unraveling.ECHO_KIND = "swarmer"
 
--- The calm rounds this fight gets, or nil (bosses: no timer).
+-- The calm rounds this fight gets, or nil (bosses: no timer; and none at all while the
+-- Unraveling is set aside, D156: Balance.unraveling).
 function Unraveling.Calm(fight)
+  if not ns.Balance.unraveling then return nil end
   return ns.Balance.calm[fight.kind]
 end
 

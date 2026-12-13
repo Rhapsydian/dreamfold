@@ -14,6 +14,7 @@ ns.Balance = {
   resolve = { elite = 3, boss = 4 }, -- Chill to freeze elites and bosses; +1 per freeze (D53)
   novaResolveChill = 2,     -- Frost Nova adds this much Chill to elites and bosses instead
   calm = { normal = 6, elite = 8 }, -- Unraveling calm rounds (D56); bosses have none
+  unraveling = false,       -- the Unraveling is set aside (D156); true brings it back
 
   -- Fight budgets in Actions to kill (session 10): the hero has one Action a turn, so a group's
   -- cost is about how many rounds it lasts (Combat.GroupCost). { least, most }, by floor.
@@ -60,7 +61,7 @@ ns.Balance = {
     chest = { gold = 50, gear = 35, reverie = 15, goldAmount = { 20, 30 }, piles = { 3, 4 } },
     -- Gear quality found in chests and sold by vendors, by floor: weights for steps 1, 2, 3.
     findQuality = { { 50, 50, 0 }, { 25, 65, 10 }, { 0, 70, 30 } },
-    shopQuality = { { 50, 50, 0 }, { 40, 60, 0 }, { 0, 70, 30 } },
+    shopQuality = { { 0, 100, 0 }, { 0, 100, 0 }, { 0, 70, 30 } }, -- no white in shops (D156)
     reverieOffer = 3,       -- an elite's Reverie pick: 1 of this many (replaces D107's relic placeholder)
     rarity = { common = 50, uncommon = 33, rare = 17 }, -- Reverie weights (progression.md)
   },
@@ -90,8 +91,8 @@ ns.Balance = {
     frostnova = { damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
     -- Learned at T2 (session 12; D114 took their Mana costs, cooldowns stand in).
-    coneofcold = { damage = 5, chill = 1, cooldown = 3 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
-    icebarrier = { shield = 15, cooldown = 5 },           -- a "fight" shield layer
+    coneofcold = { damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
+    icebarrier = { shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)
   },
 
   -- Talents that modify an ability (session 12; frost-mage.md). Learned ones are abilities above.

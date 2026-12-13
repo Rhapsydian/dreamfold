@@ -702,7 +702,7 @@ Combat.EFFECTS = {
     else Combat.Freeze(fight, t, events) end
   end,
   shield = function(fight, src, t, bal, events)
-    local gain = Combat.AddShield(fight, t, bal.shield, "fight")
+    local gain = Combat.AddShield(fight, t, bal.shield, bal.lifetime or "fight")
     events[#events + 1] = { type = "shield", unit = t.id, source = src.id, amount = gain }
   end,
 }

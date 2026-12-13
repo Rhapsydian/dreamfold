@@ -5,6 +5,7 @@ local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/Fro
   "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/Combat.lua", "Game/AI.lua", "Game/Turn.lua",
   "Game/Unraveling.lua")
 local C, Turn, U = ns.Combat, ns.Turn, ns.Unraveling
+ns.Balance.unraveling = true -- set aside in play (D156); these tests keep it working
 
 -- A sturdy hero (so stalling is possible) and one far, boxed-in Swarmer that can't reach.
 local function fight(kind, seed)
@@ -124,4 +125,13 @@ test("Preview of End Turn includes the collapse", function()
   f.unravel.pending.tiles = { { x = h.x, y = h.y } }
   local _, p = C.Preview(f, { op = "end" })
   eq(p.damage[1], 250); eq(h.hp, 1000)
+end)
+
+test("set aside (D156): with the flag off a normal fight has no calm and marks nothing", function()
+  ns.Balance.unraveling = false
+  local f = fight()
+  eq(U.Calm(f), nil); eq(U.CalmLeft(f), nil)
+  local ev = endTurns(f, 12)
+  ok(not has(ev, "unravelMark")); ok(not has(ev, "collapse")); eq(f.unravel, nil)
+  ns.Balance.unraveling = true
 end)

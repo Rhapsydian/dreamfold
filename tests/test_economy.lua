@@ -353,6 +353,20 @@ test("a vendor rolls its stock once: a weapon, an armor, a Reverie and rations",
   ok(game:Shop(id) == stock, "the same stock on the next visit")
 end)
 
+test("vendors never stock white gear (D156); chests still can", function()
+  local game = gameWith("vendor")
+  for floor = 1, 3 do
+    game.run.floorIndex, game.run.shops = floor, {}
+    for i = 1, 40 do
+      local stock = game:Shop("probe" .. i)
+      for _, e in ipairs(stock) do
+        if e.kind == "item" then ok(e.item.q >= 2, "floor " .. floor .. " shop " .. i) end
+      end
+    end
+  end
+  ok(B.economy.findQuality[1][1] > 0, "whites stay in chests, to sell")
+end)
+
 test("buying needs the gold; an item waits as a find, a ration goes in the pack", function()
   local game, id = gameWith("vendor")
   toCounter(game, id)

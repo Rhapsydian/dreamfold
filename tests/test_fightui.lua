@@ -398,6 +398,7 @@ end)
 
 test("the Unraveling bar counts calm rounds, then reads Unraveling", function()
   local ns = boot()
+  ns.Balance.unraveling = true -- set aside in play (D156)
   local game, fight = intoFight(ns)
   local u = ns.UI.blocks.strip.unravel
   ok(u:IsShown())
