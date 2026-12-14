@@ -317,17 +317,31 @@ end
 
 -- Dev only (B1): jump to act n's floor 1, rest site or boss door, starting a run if there's
 -- none. Earlier tiers' picks stay due, so the pick screens show up as they would in play.
+-- Each jump rolls a fresh seed (the time plus a count, so two in the same second differ);
+-- "keep" stays on the current run's seed instead.
+local actJumps = 0
 ns.commands.act = function(arg)
-  local n, where = (arg or ""):match("^(%d+)%s*(%a*)$")
-  n = tonumber(n)
+  local words = {}
+  for w in (arg or ""):gmatch("%S+") do words[#words + 1] = w end
+  local n, where, keep = tonumber(words[1]), "", false
+  local bad = #words > 3
+  for i = 2, #words do
+    if words[i] == "keep" then keep = true
+    elseif (words[i] == "rest" or words[i] == "boss") and where == "" then where = words[i]
+    else bad = true end
+  end
   local max = ns.Balance.run.acts
-  if (game and game:Fight()) or not n or n < 1 or n > max or not (where == "" or where == "rest" or where == "boss") then
+  if (game and game:Fight()) or bad or not n or n < 1 or n > max then
     ns.Print(L.devBadAct:format(max))
     return
   end
   Explore.StopWalking()
   local run = ns.runDB.run or ns.State.NewRun(tostring(GetServerTime()))
   ns.runDB.run = run
+  if not keep then
+    actJumps = actJumps + 1
+    run.seed = tostring(GetServerTime()) .. "-" .. actJumps
+  end
   run.act, run.teaching = n, nil
   run.floorIndex = where == "" and 1 or ns.Balance.run.floorsPerAct
   run.stage = where == "rest" and "rest" or where == "boss" and "bossDoor" or "floor"
@@ -335,7 +349,7 @@ ns.commands.act = function(arg)
   run.shops, run.loot, run.offer, run.pending = {}, {}, nil, nil
   run.hp = ns.State.MaxHp(run)
   attach(ns.State.Load(run))
-  ns.Print(L.devAct:format(n, where == "" and "floor 1" or where))
+  ns.Print(L.devAct:format(n, where == "" and "floor 1" or where, tostring(run.seed)))
 end
 
 -- Dev only (session 11): jump to the boss door, starting a run if there's none. A number
