@@ -50,9 +50,9 @@ function Act.Do(name)
   end
   for _, e in ipairs(result) do
     if e.type == "ate" then
-      UI.Log((e.kind == "conjured" and L.logAteConj or L.logAte):format(e.amount))
+      UI.Log(L.logAte:format(e.amount))
     elseif e.type == "camped" then UI.Log(L.logCamped:format(e.shield))
-    elseif e.type == "conjured" then UI.Log(L.logConjured)
+    elseif e.type == "conjured" then UI.Log(L.logConjured:format(e.amount))
     end
   end
   refresh()
@@ -159,9 +159,7 @@ function Act.Build()
 
   Act.eat:SetScript("OnEnter", function(self)
     local g = game(); if not g then return end
-    local _, kind = g:NextRation()
-    local heal = ns.State.RationHeal(g.run, kind or "normal")
-    local lines = { (kind == "conjured" and L.eatTipConj or L.eatTip):format(heal) }
+    local lines = { L.eatTip:format(ns.State.RationHeal(g.run, "normal")) }
     local okE, why = g:CanEat()
     if not okE then lines[2] = L.refusal[why] end
     tip(self, lines, L.eat)
@@ -253,13 +251,7 @@ function Act.Update()
   if not run then
     status:SetText(L.goldRationsNone)
   else
-    local n, conj = #run.rations, 0
-    for _, kind in ipairs(run.rations) do if kind == "conjured" then conj = conj + 1 end end
-    if conj > 0 then
-      status:SetText(L.actStatusConj:format(n, cap, conj))
-    else
-      status:SetText(L.actStatus:format(n, cap))
-    end
+    status:SetText(L.actStatus:format(#run.rations, cap))
   end
 
   local showButtons = run ~= nil and not inFight and not run.dead and run.stage ~= "won" and run.stage ~= "actDone"

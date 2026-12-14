@@ -61,13 +61,13 @@ test("gold, gear, the bag, Reveries and talents survive a reload", function()
   run.bag = { { base = "wand", q = 2 } }
   run.reveries = { "mantle", "bloom" }
   run.talents = { [1] = "iceshards" }
-  run.rations = { "normal", "conjured" }
+  run.rations, run.conjured = { "normal", "normal" }, true
   run.camped, run.shield = true, 9
   local ns2 = reload()
   local r2 = ns2.Explore.GetGame().run
   eq(r2.gold, 77); eq(r2.gear.weapon.q, 3); eq(r2.bag[1].base, "wand")
   deepEq(r2.reveries, { "mantle", "bloom" }); eq(r2.talents[1], "iceshards")
-  deepEq(r2.rations, { "normal", "conjured" }); eq(r2.camped, true); eq(r2.shield, 9)
+  deepEq(r2.rations, { "normal", "normal" }); eq(r2.conjured, true); eq(r2.camped, true); eq(r2.shield, 9)
   eq(ns2.State.MaxHp(r2), ns.State.MaxHp(run))
 end)
 

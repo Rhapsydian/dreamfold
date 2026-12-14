@@ -329,7 +329,8 @@ test("T1 is due after floor 1: the exit says so, and you can't walk until you pi
   for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do moved = moved or game:Step(d[1], d[2]) end
   ok(not moved, "walking waits for the pick")
   eq(game.run.player.x, p.x)
-  ok(game:CanEat() or game:CanConjure(), "rations still work while you choose")
+  game.run.hp = 1
+  ok(game:CanEat() and game:CanConjure(), "rations and Conjure still work while you choose")
 end)
 
 test("a tier offers its star talents; locked, wrong-tier and unknown picks are refused", function()

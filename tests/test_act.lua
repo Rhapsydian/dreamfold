@@ -64,25 +64,25 @@ test("Eat refuses at full HP and during a fight", function()
   eq(no, false); eq(why, "busy")
 end)
 
-test("Conjure adds one conjured ration per act, never past the cap", function()
+test("Conjure is a free half-strength Eat, once per act; it uses and adds no ration (D168)", function()
   local game = newGame()
-  local okC, ev = game:Conjure()
-  ok(okC); ok(has(ev, "conjured")); eq(#game.run.rations, 3); eq(game.run.rations[3], "conjured")
   local no, why = game:Conjure()
+  eq(no, false); eq(why, "full", "nothing to heal at full HP")
+  game.run.hp = 30
+  local okC, ev = game:Conjure()
+  ok(okC); eq(has(ev, "conjured").amount, 10); eq(game.run.hp, 40)
+  eq(#game.run.rations, 2, "no ration added or used")
+  no, why = game:Conjure()
   eq(no, false); eq(why, "used")
-  local g2 = newGame("cap")
-  g2.run.rations[3] = "normal"
-  no, why = g2:Conjure()
-  eq(no, false); eq(why, "cap")
+  local okE = game:Eat()
+  ok(okE, "and a normal ration right after"); eq(game.run.hp, 60)
 end)
 
-test("the conjured ration is eaten first", function()
-  local game = newGame()
-  game:Conjure()
-  game.run.hp = 10
-  local _, ev = game:Eat()
-  eq(has(ev, "ate").kind, "conjured"); eq(game.run.hp, 20)
-  eq(game.run.rations[1], "normal"); eq(game.run.rations[2], "normal")
+test("a save holding an old conjured ration gets Conjure back instead (D168)", function()
+  local run = State.NewRun("old")
+  run.rations, run.conjured = { "normal", "conjured" }, true
+  State.FillRunDefaults(run)
+  eq(table.concat(run.rations, ","), "normal"); eq(run.conjured, false)
 end)
 
 test("Camp gives a Warm Glow shield, once per floor", function()
@@ -167,13 +167,11 @@ test("Forage adds a ration, or nothing at the cap", function()
   eq(#g2.run.rations, 3); eq(has(ev, "foraged").full, true)
 end)
 
-test("rations can still be eaten at the boss door, conjured ones included", function()
+test("rations and Conjure still work at the boss door", function()
   local game = newGame()
-  game:Conjure()
   game.run.stage = "bossDoor"
   game.run.hp = 30
-  local okE, ev = game:Eat()
-  ok(okE); eq(has(ev, "ate").kind, "conjured")
+  ok(game:Eat()); ok(game:Conjure())
 end)
 
 test("ration drops come from the fight's own seed, and respect the cap", function()

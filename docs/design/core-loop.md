@@ -55,7 +55,7 @@ Death or victory → meta currency → Hub unlocks
   - You **start with 2 and can hold at most 3**. The cap stops hoarding.
   - They come from chests, fights, vendors and route rewards.
   - Rations have their own stack and don't take bag space.
-  - Mages can **conjure** one **per act** (a WoW nod, D57). A conjured ration heals half as much, vanishes at the end of the act, and counts toward the cap.
+  - Mages can **Conjure** once **per act** (a WoW nod, D57): a free Eat at half a ration's heal that uses no ration (D168).
 - **Class perks (D57):** every class gets one small out-of-combat perk of about that size, each a WoW nod. Mage's is Conjure. Others are designed with their specs, for example Hunters forage better, Rogues open locked chests, and a Priest's Rest heals a little more.
 - **Camping** is a light ritual, a nod to WoW: Forever's camping system:
   - **Once per floor**, out of combat, you can **Camp**: light a fire, sit (a short "Welcoming Campfire" wind-up), and eat if you want.

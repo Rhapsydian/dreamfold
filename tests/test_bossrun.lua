@@ -96,9 +96,10 @@ test("beating him in act 1 ends the act (B1): stage 'actDone', with no drops, un
   eq(game:Step(1, 0), false, "nowhere to go but on")
 end)
 
-test("NextAct: act 2's floor 1 at full HP; conjured rations go, Conjure is ready again (D160)", function()
+test("NextAct: act 2's floor 1 at full HP; Conjure is ready again (D160)", function()
   local game = atDoor()
-  ok(game:Conjure()); eq(game.run.rations[#game.run.rations], "conjured")
+  game.run.hp = 5
+  ok(game:Conjure())
   game.run.camped = true
   eq(select(2, game:NextAct()), "stage", "not before the Heart falls")
   slay(game)
@@ -108,7 +109,6 @@ test("NextAct: act 2's floor 1 at full HP; conjured rations go, Conjure is ready
   local run = game.run
   eq(run.act, 2); eq(run.floorIndex, 1); eq(run.stage, "floor")
   eq(run.hp, State.MaxHp(run)); eq(run.conjured, false); eq(run.camped, false); eq(run.bossRounds, nil)
-  for _, kind in ipairs(run.rations) do ok(kind ~= "conjured") end
   eq(run.player.x, game.floor.entry.x); eq(run.player.y, game.floor.entry.y)
   eq(select(2, game:NextAct()), "stage", "once")
 end)

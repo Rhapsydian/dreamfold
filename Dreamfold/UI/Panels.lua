@@ -212,6 +212,8 @@ function UI.IconButton(parent, name, iconKey, key)
   b:SetScript("OnEnable", function(self) self.icon:SetDesaturated(false); self.icon:SetVertexColor(1, 1, 1) end)
   b:SetScript("OnDisable", function(self) self.icon:SetDesaturated(true); self.icon:SetVertexColor(0.6, 0.6, 0.6) end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- A greyed-out button still shows its tooltip, with why it can't be used (session 18).
+  if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
   return b
 end
 

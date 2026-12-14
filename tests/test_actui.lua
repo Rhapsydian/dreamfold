@@ -56,19 +56,33 @@ test("with no run the status line is the empty one and the buttons hide", functi
   eq(DreamfoldEat:IsShown(), false); eq(DreamfoldCamp:IsShown(), false)
 end)
 
-test("Eat is greyed at full HP; Camp and Conjure work", function()
+test("Eat and Conjure are greyed at full HP; Camp works", function()
   local ns = started()
   eq(DreamfoldEat:IsShown(), true); eq(DreamfoldEat:IsEnabled(), false)
-  eq(DreamfoldCamp:IsEnabled(), true); eq(DreamfoldConjure:IsEnabled(), true)
+  eq(DreamfoldCamp:IsEnabled(), true); eq(DreamfoldConjure:IsEnabled(), false)
 end)
 
-test("Conjure adds a conjured ration and then greys out", function()
+test("Conjure heals on the spot, adds no ration, then greys out for the act (D168)", function()
   local ns, game = started()
+  game.run.hp = 30
+  ns.Act.Update()
   DreamfoldConjure:Click()
-  eq(#game.run.rations, 3)
-  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatusConj:format(3, 3, 1))
+  eq(#game.run.rations, 2); eq(game.run.hp, 40)
+  eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
   eq(DreamfoldConjure:IsEnabled(), false)
-  ok(logHas(ns, ns.L.logConjured))
+  ok(logHas(ns, ns.L.logConjured:format(10)))
+end)
+
+test("a greyed-out button still shows its tooltip, with the reason (session 18)", function()
+  local ns = started()
+  for _, n in ipairs({ "DreamfoldEat", "DreamfoldCamp", "DreamfoldConjure", "DreamfoldGearButton" }) do
+    ok(_G[n]:GetMotionScriptsWhileDisabled(), n .. " keeps its mouse-over while disabled")
+  end
+  eq(DreamfoldEat:IsEnabled(), false)
+  DreamfoldEat:GetScript("OnEnter")(DreamfoldEat)
+  local found = false
+  for _, l in ipairs(GameTooltip._lines) do if l == ns.L.refusal.full then found = true end end
+  ok(found, "Eat's tooltip says why")
 end)
 
 test("Eat heals and the YOU bar follows", function()

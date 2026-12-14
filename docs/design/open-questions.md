@@ -131,12 +131,9 @@ At its CP2 check, the user noted that **no shared type just stands back and shoo
 - **Decide live before the first new-biome chunk (Hush, D157),** when that biome's roster is set. It's kept out of B1 so the Unformed Heart and items aren't pushed back.
 - **Open:** how it differs from the Caster (an unmarked direct shot that follows you, versus a marked bolt you can dodge); what counters it (line of sight, closing in, roots); its three rank tricks; whether it replaces something in the 3-enemy groups (D106) or is added to them.
 
-## 12. To do: queued changes (raised 2026-12-14, B1 CP2 check)
+## 12. ~~To do: queued changes~~ → built in session 18 (D168)
 
-The user's requests, decided and waiting to be built. They're separate from B1's checkpoints, so they'll go in a refinement round.
-
-- **Conjure becomes a free Eat:** a half-strength Eat you can use once per act. It no longer adds a ration, so it no longer counts toward the cap or vanishes at the act's end. It needs no ration. Eating stays unlimited and back to back, so you can Conjure and then eat a normal ration right after. It changes D57's wording (the conjured ration doesn't read well as it is).
-- **Greyed-out action buttons keep their tooltips:** at the moment a disabled action shows no tooltip at all on mouse-over. A disabled Eat, Camp, Conjure or Gear button should still show its tooltip, plus a line giving the reason it can't be used right now.
+Conjure as a free half-strength Eat, and tooltips with a reason on greyed-out bar buttons. Both requests came from the B1 CP2 check.
 
 ## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)
 

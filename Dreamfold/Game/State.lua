@@ -46,7 +46,7 @@ function State.NewRun(seed, opts)
 end
 
 -- The M4 act fields (session 08), for new runs and for saves from before them:
---   rations   list of "normal" / "conjured" (D57), at most R().ration.cap
+--   rations   list of "normal", at most R().ration.cap ("conjured" ones were dropped, D168)
 --   conjured  Conjure used this act;  camped  Camped on this floor
 --   shield    a pending Warm Glow for the next fight (D59), in HP
 --   act       1-3 (B1, D158); floorIndex counts floors within the act
@@ -63,6 +63,11 @@ function State.FillRunDefaults(run)
     for i = 1, R().ration.start do run.rations[i] = "normal" end
   end
   run.conjured = run.conjured or false
+  -- Conjure once added a "conjured" ration (D57); since D168 it heals on the spot. A save
+  -- still holding one gets Conjure back instead.
+  for i = #run.rations, 1, -1 do
+    if run.rations[i] == "conjured" then table.remove(run.rations, i); run.conjured = false end
+  end
   run.camped = run.camped or false
   run.shield = run.shield or 0
   run.stage = run.stage or "floor"
@@ -422,12 +427,12 @@ end
 -- Between fights (M4, session 08): rations, Conjure, Camp, the rest site
 ---------------------------------------------------------------------------
 
--- Class perks (D57): Mages conjure one ration per act.
+-- Class perks (D57): Mages Conjure once per act, a free half-strength Eat (D168).
 State.CONJURE = { frost = true }
 
 local function share(run, part) return math.floor(State.MaxHp(run) * part + 0.5) end
 
--- What one ration of this kind heals, in HP.
+-- What one ration of this kind heals, in HP ("conjured": what Conjure heals, half).
 function State.RationHeal(run, kind)
   local r = R().ration
   local heal = share(run, r.heal)
@@ -447,10 +452,9 @@ function State:idle()
   return not self.run.fight and not self.run.dead
 end
 
--- Which ration Eat would use: a conjured one first, since it vanishes with the act.
+-- Which ration Eat would use: the last one.
 function State:NextRation()
   local list = self.run.rations
-  for i, kind in ipairs(list) do if kind == "conjured" then return i, kind end end
   if #list > 0 then return #list, list[#list] end
 end
 
@@ -479,7 +483,7 @@ function State:CanConjure()
   if not State.CONJURE[run.spec or "frost"] then return false, "class" end
   if not self:idle() then return false, "busy" end
   if run.conjured then return false, "used" end
-  if #run.rations >= R().ration.cap then return false, "cap" end
+  if run.hp >= State.MaxHp(run) then return false, "full" end
   return true
 end
 
@@ -487,9 +491,10 @@ function State:Conjure()
   local okC, why = self:CanConjure()
   if not okC then return false, why end
   local run = self.run
-  run.conjured = true
-  run.rations[#run.rations + 1] = "conjured"
-  return true, { { type = "conjured" } }
+  run.conjured = true -- a free Eat at half strength, no ration used (D168)
+  local before = run.hp
+  run.hp = math.min(State.MaxHp(run), run.hp + State.RationHeal(run, "conjured"))
+  return true, { { type = "conjured", amount = run.hp - before } }
 end
 
 -- Camp: once per floor, out of combat, where the room you stand in is clear.
@@ -516,7 +521,6 @@ end
 -- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap), "temper"
 -- raises a worn piece one quality step (slot: "weapon" or "armor"; session 13, D143). Then the
 -- boss door (State:EnterBoss).
--- Conjured rations stay until the act really ends (after the boss), so they're kept here.
 function State:RestChoice(choice, slot)
   local run = self.run
   if not self:idle() or run.stage ~= "rest" then return false, "stage" end
@@ -543,7 +547,7 @@ function State:RestChoice(choice, slot)
 end
 
 -- After an act's Heart falls (stage "actDone"; B1, D158, D160): the next act's floor 1, at full
--- HP. Rations carry over except conjured ones, which go with the act, and Conjure is ready again.
+-- HP. Rations carry over, and Conjure is ready again.
 -- A boss relic pick (run.offer) is settled first.
 function State:NextAct()
   local run = self.run
@@ -555,9 +559,6 @@ function State:NextAct()
   run.camped, run.conjured, run.shield = false, false, 0
   run.shops, run.loot = {}, {}
   run.bossRounds = nil
-  for i = #run.rations, 1, -1 do
-    if run.rations[i] == "conjured" then table.remove(run.rations, i) end
-  end
   run.hp = State.MaxHp(run)
   self:enterFloor(true)
   local events = { { type = "actStart", act = run.act } }

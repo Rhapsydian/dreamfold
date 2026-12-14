@@ -87,6 +87,8 @@ Widget.methods = {
     local f = self._scripts.OnClick; if f then f(self, button or "LeftButton") end
   end,
   SetEnabled = function(self, v) self._disabled = not v end,
+  SetMotionScriptsWhileDisabled = function(self, v) self._motionDisabled = v end,
+  GetMotionScriptsWhileDisabled = function(self) return self._motionDisabled == true end,
   -- Models (session 15, the Gate): what was loaded, tried on and played
   SetModel = function(self, id) self._model = id end,
   SetUnit = function(self, unit) self._unit = unit; self._tried = {} end,

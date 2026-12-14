@@ -9,8 +9,8 @@
 -- bot's between-fight policy, then the rest site and the boss door (open-questions §6).
 --
 -- Between-fight policies (sim parameters, not game rules):
---   Basic  conjures at once; camps before each floor's first fight; eats while HP <= 50%.
---   Good   conjures at once; camps before each floor's first fight; eats while a whole
+--   Basic  Conjures and eats on the same rule (D168); camps before each floor's first fight; eats while HP <= 50%.
+--   Good   Conjures and eats on the same rule (D168); camps before each floor's first fight; eats while a whole
 --          ration's heal fits under max HP (nothing wasted).
 --   Blind, Decent  the Good bot's policy; they slip only inside fights (D105).
 --   All    take whichever rest-site choice is worth more HP: Rest's heal vs a ration's, or
@@ -92,6 +92,13 @@ end
 function Run.EatPolicy(game, botName)
   local run, eaten = game.run, 0
   local max = State.MaxHp(run)
+  -- Conjure first (a free half Eat, once per act, D168), on the same rule as a ration.
+  if game:CanConjure() then
+    local want
+    if botName == "basic" then want = run.hp <= max * 0.5
+    else want = max - run.hp >= State.RationHeal(run, "conjured") end
+    if want then game:Conjure() end
+  end
   while game:CanEat() do
     local _, kind = game:NextRation()
     local want
@@ -108,6 +115,7 @@ end
 function Run.EffectiveHp(run)
   local hp = run.hp
   for _, kind in ipairs(run.rations) do hp = hp + State.RationHeal(run, kind) end
+  if not run.conjured then hp = hp + State.RationHeal(run, "conjured") end -- Conjure still to use
   return math.min(hp, State.MaxHp(run))
 end
 
@@ -274,7 +282,6 @@ end
 -- Plays the run's current act into res: its path, side rooms, the rest site and its boss.
 function Run.PlayAct(game, botName, res)
   local run = game.run
-  game:Conjure()
   for floor = 1, B.run.floorsPerAct do
     for _, roomId in ipairs({ 2, 3 }) do
       res.eaten = res.eaten + Run.EatPolicy(game, botName)
