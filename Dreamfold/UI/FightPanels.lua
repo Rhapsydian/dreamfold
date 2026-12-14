@@ -116,13 +116,15 @@ function FP.TrickLines(u)
   if s.pounce then lines[#lines + 1] = L.trickPounce:format(s.pounce.range, s.pounce.damage) end
   if s.twin then lines[#lines + 1] = L.trickTwin:format(s.twin.spread, s.twin.damage) end
   if s.hamstring then lines[#lines + 1] = L.trickHamstring:format(s.hamstring) end
-  if s.shot then lines[#lines + 1] = L.trickShot:format(s.shot.range, s.shot.damage) end
+  if s.shot then lines[#lines + 1] = (ns.Monsters[u.kind].archer and L.trickArcherShot or L.trickShot):format(s.shot.range, s.shot.damage) end
   if s.copyMove then lines[#lines + 1] = L.trickCopyMove end
   if s.sunder then lines[#lines + 1] = L.trickSunder:format(s.sunder) end
   if s.hobble then lines[#lines + 1] = L.trickHobble:format(s.hobble.cooldown) end
   if s.ward then lines[#lines + 1] = L.trickWard:format(s.ward.shield) end
   if s.rally then lines[#lines + 1] = L.trickRally:format(s.rally) end
   if s.split then lines[#lines + 1] = L.trickSplit end
+  if s.disengage then lines[#lines + 1] = L.trickDisengage:format(s.disengage) end
+  if s.aimed then lines[#lines + 1] = L.trickAimed:format(s.aimed.cooldown, s.aimed.damage) end
   if s.roar then lines[#lines + 1] = L.trickRoar:format(s.roar.cooldown, s.roar.pull, s.roar.range) end
   return lines
 end
@@ -191,6 +193,8 @@ function FP.IntentBody(f, e)
     else
       text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
     end
+    if i.aimed then text = L.intentAimed .. " " .. text end
+    if i.disengage then text = L.intentDisengage .. " " .. text end
     if i.hamstring then text = text .. " " .. L.intentHamstring:format(i.hamstring) end
     text = FP.RiderText(i, text)
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
@@ -206,6 +210,10 @@ function FP.IntentBody(f, e)
   elseif i.kind == "ward" then -- a rank III Caster (CP3)
     local w = f.units[i.ward]
     return L.intentWardCast:format(w and ns.Fight.Name(f, w) or "?", i.shield or 0)
+  elseif i.kind == "aim" then -- a rank III Archer (CP3b)
+    return L.intentAim:format(i.shot or 0, i.range or 0)
+  elseif i.kind == "idle" and i.aimed and i.cancelled then
+    return L.intentAimLost
   elseif i.kind == "roar" then -- a rank III Warden
     return L.intentRoar:format(i.pull or 0)
   elseif i.kind == "bolt" then -- it may walk first (D166)
@@ -284,6 +292,8 @@ function FP.UnitTooltip(owner, unitId, full)
       local s = C.Stats(u)
       if ns.Monsters[u.kind].mimic then
         GameTooltip:AddLine(L.inspectEcho:format(C.MoveOf(u), math.floor((s.mimic or 0.5) * 100 + 0.5)), 0.9, 0.9, 0.9, true)
+      elseif ns.Monsters[u.kind].archer then
+        GameTooltip:AddLine(L.inspectArcher:format(C.MoveOf(u), s.shot.damage, s.shot.range), 0.9, 0.9, 0.9, true)
       elseif ns.Monsters[u.kind].archetype == "caster" then
         GameTooltip:AddLine(L.inspectCaster:format(C.MoveOf(u), s.damage, s.range), 0.9, 0.9, 0.9, true)
       else

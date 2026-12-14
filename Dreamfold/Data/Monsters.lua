@@ -9,6 +9,9 @@ ns.Monsters = {
   swarmer = { id = "swarmer", archetype = "melee" },
   skirmisher = { id = "skirmisher", archetype = "melee" }, -- melee with a retreat leg (Balance)
   warden  = { id = "warden",  archetype = "melee", guard = true }, -- guards (Game/AI.lua planWarden)
+  -- The Archer (B1 CP3b, open question 11): fragile, shoots from range and holds its tile
+  -- (Game/AI.lua planArcher). Counts as ranged for a Warden's ward and group costs.
+  archer  = { id = "archer",  archetype = "ranged", archer = true },
   echo    = { id = "echo",    archetype = "caster", mimic = true }, -- copies your last Action (planEcho)
   -- The Vault elite (session 10, D107+): a Caster that alternates raising a skeleton from a
   -- marked corpse tile and bolting (Game/AI.lua planNecromancer).
@@ -32,6 +35,7 @@ ns.EnemyAbilities = {
   pounce = { stoppedBy = { root = true, stun = true } }, -- rank II Skirmisher (B1)
   ward   = { stoppedBy = { interrupt = true, stun = true } }, -- rank III Caster (B1): a spell
   roar   = { stoppedBy = { interrupt = true, stun = true } }, -- rank III Warden: Taunting Roar
+  aim    = { stoppedBy = { root = true, interrupt = true, stun = true } }, -- rank III Archer: Aimed Shot
   bolt   = { stoppedBy = { interrupt = true, stun = true } },
   raise  = { stoppedBy = { interrupt = true, stun = true } },
   area   = { stoppedBy = { interrupt = true, stun = true } }, -- an Echo's copied area spell (session 12):
@@ -61,6 +65,10 @@ ns.Encounters = {
     { "brute", "echo" },
     { "brute", "skirmisher" },
     { "warden", "caster" },
+    -- The Archer (CP3b): at most one a group, always with someone in front of it
+    { "archer", "swarmer", "swarmer" },
+    { "archer", "skirmisher", "swarmer" },
+    { "archer", "warden" },
   },
   -- Elite fights (D107): side-room elites on floors 1-2, the gatekeeper on floor 3.
   elite = {

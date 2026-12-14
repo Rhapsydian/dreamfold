@@ -14,6 +14,7 @@ ns.Balance.monsters = {
   skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
   warden = { hp = 32, damage = 6, move = 2, reach = 1, shield = 6 },
   echo = { hp = 16, damage = 0, move = 3, range = 6, reach = 1, mimic = 0.5 },
+  archer = { hp = 10, damage = 5, move = 3, reach = 0, shot = { range = 4, damage = 5 }, prefer = 3 },
   necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
 }
 ns.Balance.ranks = {
@@ -25,6 +26,7 @@ ns.Balance.ranks = {
   skirmisher = { [2] = { pounce = { range = 3, damage = 9 } }, [3] = { hobble = { cooldown = 3 } } },
   warden     = { [2] = { shot = { range = 3, damage = 6 } }, [3] = { roar = { range = 4, pull = 2, cooldown = 3 } } },
   echo       = { [2] = { copyMove = true }, [3] = { split = true } },
+  archer     = { [2] = { disengage = 2 }, [3] = { aimed = { damage = 18, cooldown = 3 } } },
   necromancer = { [2] = { hp = 40, twin = { spread = 3, damage = 8 } }, [3] = { ward = { shield = 8 } } },
 }
 
@@ -435,4 +437,52 @@ test("a rank III Echo Splits the first time a hit leaves it below half HP; a kil
   local f2 = fight({ { "echo", 8, 5 } }, { rank = 3 })
   C.Damage(f2, f2.units[2], 999, {})
   eq(#f2.units, 2, "killed outright: no split")
+end)
+
+-- The Archer (CP3b) ---------------------------------------------------------------
+
+test("a rank I Archer holds its tile when it can shoot you, even beside you", function()
+  local f = fight({ { "archer", 4, 5 } }, { rank = 1 })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); ok(i.ranged); eq(i.damage, 5); eq(i.dest.x, 4); eq(i.dest.y, 5)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 55); eq(f.units[2].x, 4, "no fleeing at rank I")
+end)
+
+test("a rank I Archer out of range walks to a tile 3 from you and shoots", function()
+  local f = fight({ { "archer", 9, 5 } }, { rank = 1 })
+  local i = f.units[2].intent
+  eq(C.Dist(i.dest.x, i.dest.y, 3, 5), 3); eq(i.damage, 5)
+end)
+
+test("a rank II Archer beside you Disengages to a marked tile, then shoots", function()
+  local f = fight({ { "archer", 4, 5 } }, { rank = 2 })
+  local a = f.units[2]
+  local i = a.intent
+  ok(i.disengage); ok(C.Dist(i.dest.x, i.dest.y, 3, 5) > 1); eq(i.damage, 5)
+  Turn.EndTurn(f)
+  eq(a.x, i.dest.x); eq(a.y, i.dest.y); eq(hero(f).hp, 55)
+end)
+
+test("a rank III Archer aims a turn, fires an Aimed Shot the next, then waits", function()
+  local f = fight({ { "archer", 6, 5 } }, { rank = 3 })
+  local a = f.units[2]
+  eq(a.intent.kind, "aim"); eq(a.intent.damage, nil); eq(a.intent.shot, 18)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60, "aiming hits no one"); ok(a.aiming)
+  eq(a.intent.kind, "attack"); ok(a.intent.aimed); eq(a.intent.damage, 18)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 42); eq(a.aiming, nil)
+  eq(a.intent.kind, "attack"); eq(a.intent.aimed, nil, "on cooldown"); eq(a.intent.damage, 5)
+end)
+
+test("Freezing an aiming Archer spoils its Aimed Shot", function()
+  local f = fight({ { "archer", 6, 5 } }, { rank = 3 })
+  local a = f.units[2]
+  Turn.EndTurn(f)
+  ok(a.aiming)
+  C.Freeze(f, a, {}); AI.Refresh(f, {})
+  eq(a.intent.kind, "idle"); ok(a.intent.cancelled)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60); eq(a.aiming, nil)
 end)

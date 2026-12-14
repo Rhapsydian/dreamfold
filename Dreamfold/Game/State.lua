@@ -326,7 +326,8 @@ local function placeWardens(floor, room, enemies)
       for _, u in ipairs(enemies) do
         if u ~= w and not ns.Monsters[u.kind].guard then
           local d = math.max(math.abs(u.x - w.x), math.abs(u.y - w.y))
-          local score = (ns.Monsters[u.kind].archetype == "caster" and 0 or 1000) + d
+          local a = ns.Monsters[u.kind].archetype
+          local score = ((a == "caster" or a == "ranged") and 0 or 1000) + d
           if not bestScore or score < bestScore then ward, bestScore = u, score end
         end
       end

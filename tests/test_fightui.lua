@@ -1042,3 +1042,25 @@ test("rank III tricks: Ward and Roar intents and marks, Sunder and Hobble text, 
   ns.FightPanels.UpdatePanels()
   ok(logHas(ns, "roars, pulling you"), table.concat(ns.UI.logLines, "\n"))
 end)
+
+test("the Archer: Aim and Disengage intents, the Disengage mark, inspect lines, log lines (CP3b)", function()
+  local ns = boot()
+  local C, T, L = ns.Combat, ns.Turn, ns.L
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 7, rank = 3,
+    heroes = { { spec = "frost", x = 4, y = 6 } },
+    enemies = { { kind = "archer", x = 7, y = 6 }, { kind = "archer", x = 5, y = 6, rank = 2 } } })
+  local far, near = f.units[2], f.units[3]
+  eq(far.intent.kind, "aim")
+  ok(ns.FightPanels.IntentText(f, far):find("Aiming"), ns.FightPanels.IntentText(f, far))
+  ok(near.intent.disengage)
+  ok(ns.FightPanels.IntentText(f, near):find("Jumps back"), ns.FightPanels.IntentText(f, near))
+  local m = ns.GridRenderer.FightMarks(f)
+  ok(m.disengageTo[C.Key(near.intent.dest.x, near.intent.dest.y)], "where it jumps is marked")
+  eq(ns.FightPanels.KindText(far), L.monsterKinds.archer .. " III")
+  eq(#ns.FightPanels.TrickLines(far), 3, "shot, Disengage, Aimed Shot")
+  local _, ev = T.EndTurn(f)
+  ns.Fight.Report(f, ev)
+  ok(logHas(ns, "takes aim"), table.concat(ns.UI.logLines, "\n"))
+  ok(logHas(ns, "disengages"), table.concat(ns.UI.logLines, "\n"))
+  ok(ns.FightPanels.IntentText(f, far):find("Aimed Shot"), ns.FightPanels.IntentText(f, far))
+end)

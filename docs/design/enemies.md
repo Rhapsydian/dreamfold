@@ -53,6 +53,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 | Swarmer | 1 | ~7% (D83) | 4 |
 | Warden | 3 (24 HP, D98) | ~10% (6) + a 6 shield on its ally | 2 |
 | Echo | 2 | 50% of your last Action, plus its frost effect on you (D101) | 3 |
+| Archer | 2 (10 HP, D171) | ~8% (a 5 shot, 4 tiles) | 3 |
 
 - **The sim tuned the three M3 types** (session 04, D82, D83): rank I is now Brute 27 HP / 12 damage (16 HP until D113, 28 until D117), Caster 16 / 9, Swarmer 8 / 4, against a 60 HP Frost Mage. Session 09 built the other three at rank I (D97, D98, D101) and tuned the Warden with runsim.
 - **A normal act 1 fight** (usually 3 enemies) takes 3–5 Actions to clear, by floor (D111), and costs about 15–25% of your HP when played well. That matches the 3–5 round target (D56) and rations healing about a third.
@@ -69,6 +70,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 | **Caster** | A bolt at you, tracked within 1 of the marked tile (D85) | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Hamstring:** each hit costs you 1 Move on your next turn, stacking (replaced Pack Tactics, D164) | **Rally:** when one dies, the rest gain +1 damage for the rest of the fight, stacking (D169) |
 | **Warden** | Guards a room or objective and won't chase past it | **A short ranged attack:** 3 tiles, when you're out of melee (D158; replaced Bulwark) | **Taunting Roar:** every 3 rounds, pulls you up to 2 tiles toward it when you're within 4 and in sight |
+| **Archer** | Shoots you within 4 tiles (in sight), even beside you; holds its tile, preferring 3 from you, and never flees (D171) | **Disengage:** beside you, it jumps up to 2 tiles away (marked), then shoots | **Aimed Shot:** every 3 rounds it aims a turn without moving, then fires for 18; root, interrupt or stun spoils it |
 | **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your last **Instant**: a movement one (Blink) to get in range (D165), a self one (Ice Barrier) onto itself at 50% (D167) | **Split:** the first time it drops below half HP, a rank I Echo with half its max HP tears off it (D170) |
 
 **Rank II is built (B1 CP2).** Numbers are in `Balance.ranks` and read through `Combat.Stats`; act n's normals are rank n, elites one higher, summons the act's rank. How each trick plays:
@@ -86,6 +88,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 - **Hobble** (Skirmisher): its hit (a pounce's too) roots you for your next turn, once every 3 rounds, so it can't lock you down every turn. Its intent says so when it's ready.
 - **Ward** (Caster, and the Necromancer on its bolt turns): when an ally is below half HP in its range and sight at the start of your phase, it shields the most hurt one for 8 instead of bolting (topping up, gone when the Caster dies). An interrupt or stun stops it.
 - **Rally** (Swarmer): when one dies, the rest of its kind gain +1 damage for the rest of the fight, and it stacks, so picking them off one by one makes the last ones hit harder; kill them together. (First built as +1 Move for a turn; the user's call: they reach you anyway.)
+- **The Archer** (CP3b, D171) is a 7th shared type: fragile (two Frostbolts), with a shot that tracks you like the Warden's, so it's hard to avoid and worth killing first. It comes in its own groups, at most one an Archer, each with something in front of it: Archer + 2 Swarmers, Archer + Skirmisher + Swarmer, Archer + Warden (who wards it). Portraits are skeleton stand-ins (Bone Archer, Skeletal Bowman). Its Aimed Shot's aiming turn shows its range shaded and says what it will do; the next turn's shot is a normal tracked shot for 18.
 - **Split** (Echo, D170): the first time a hit leaves it below half HP (not a killing blow), a rank I Echo with half its max HP tears off it onto the nearest free tile. It copies only your Action and never splits itself. The target panel marks half HP on its bar until it splits. Burst it from above half to dead to avoid the second copier.
 - **Taunting Roar** (Warden): once every 3 rounds, with you within 4 tiles, in sight and not beside it, it roars instead of attacking and pulls you up to 2 tiles toward it. It tracks you like its shot; the tiles you'd be pulled over and where you'd land are marked. An interrupt or stun stops it.
 

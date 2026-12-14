@@ -595,6 +595,70 @@ end
 AI.GUARD_RADIUS = 2
 
 local function isWarden(u) return ns.Monsters[u.kind].guard == true end
+local function isArcher(u) return ns.Monsters[u.kind].archer == true end
+
+-- Archer (CP3b). Rank I holds: if it can shoot you from where it stands, it stays; otherwise it
+-- walks to a tile it can shoot from, nearest `prefer` (3) tiles from you, fewest steps first. It
+-- never runs away at rank I. Its shot tracks you like the Warden's (planned live).
+-- Rank II Disengage: when you're beside it, it jumps up to `disengage` tiles to a free tile in
+-- sight, as far from you as it can (marked), then shoots. A root stops the jump.
+-- Rank III Aimed Shot: when it's ready and can shoot you from where it stands, it spends its turn
+-- aiming ("aim"); next turn it fires for `aimed.damage` from the same tile, if you're still in
+-- range and sight. Frozen (rooted), interrupted or stunned by then, the shot is lost.
+function AI.DisengageTile(fight, e, target, n)
+  local best, bestScore
+  local s = stats(e)
+  for y = e.y - n, e.y + n do
+    for x = e.x - n, e.x + n do
+      if Combat.Free(fight, x, y) and Combat.LOS(fight, e.x, e.y, x, y, e) then
+        local d = Combat.DistAt(e, x, y, target.x, target.y)
+        if d > 1 then
+          local score = (shotFrom(fight, e, s, x, y, target) and 0 or 1000) - d * 10 + Combat.Dist(e.x, e.y, x, y)
+          if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
+        end
+      end
+    end
+  end
+  return best
+end
+
+local function planArcher(fight, e)
+  local target = nearestFriend(fight, e)
+  if not target then return { kind = "idle" } end
+  local s = stats(e)
+  local here = { x = e.x, y = e.y, steps = 0, path = {} }
+  if e.aiming and s.aimed then -- the shot it aimed last turn
+    if e.frozen then return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {}, aimed = true, cancelled = true } end
+    local plan = shotPlan(fight, e, { shot = { range = s.shot.range, damage = s.aimed.damage } }, here, target)
+    plan.aimed = true
+    return plan
+  end
+  local adjacent = Combat.DistTo(e, target.x, target.y) <= 1
+  if adjacent and s.disengage and not e.frozen then
+    local t = AI.DisengageTile(fight, e, target, s.disengage)
+    if t then
+      local plan = shotPlan(fight, e, s, { x = t.x, y = t.y, path = { { x = t.x, y = t.y } } }, target)
+      plan.disengage = true
+      return plan
+    end
+  end
+  if shotFrom(fight, e, s, e.x, e.y, target) then
+    if s.aimed and not adjacent and not e.frozen and ready(fight, e, "aimedAt", s.aimed.cooldown) then
+      return { kind = "aim", target = target.id, dest = { x = e.x, y = e.y }, path = {}, ranged = true,
+               range = s.shot.range, shot = s.aimed.damage }
+    end
+    return shotPlan(fight, e, s, here, target)
+  end
+  local best, bestScore
+  local field = distanceField(fight, target.x, target.y, e)
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    local d = Combat.DistAt(e, t.x, t.y, target.x, target.y)
+    local score = shotFrom(fight, e, s, t.x, t.y, target) and (math.abs(d - (s.prefer or 3)) * 100 + t.steps)
+      or (100000 + (field[key(t.x, t.y)] or 999) * 100 + t.steps)
+    if not bestScore or score < bestScore then best, bestScore = t, score end
+  end
+  return shotPlan(fight, e, s, best, target)
+end
 
 -- The ward a Warden keeps, re-picked when it dies. Wardens never guard each other.
 local function pickWard(fight, e)
@@ -603,7 +667,7 @@ local function pickWard(fight, e)
   local best, bestScore
   for _, u in ipairs(Combat.Living(fight, "enemy")) do
     if u.id ~= e.id and not isWarden(u) then
-      local score = (archetype(u) == "caster" and 0 or 1000) + Combat.Dist(e.x, e.y, u.x, u.y) * 10 + u.id * 0.001
+      local score = ((archetype(u) == "caster" or archetype(u) == "ranged") and 0 or 1000) + Combat.Dist(e.x, e.y, u.x, u.y) * 10 + u.id * 0.001
       if not bestScore or score < bestScore then best, bestScore = u, score end
     end
   end
@@ -882,6 +946,7 @@ planFor = function(fight, e)
   if isBoss(e) then return ns.Boss.Plan(fight, e) end
   if e.lock and e.lock.charge then return planCharge(fight, e, e.lock) end
   if isWarden(e) then return planWarden(fight, e) end
+  if isArcher(e) then return planArcher(fight, e) end
   if isEcho(e) then return planEcho(fight, e) end
   if isRaiser(e) then return planNecromancer(fight, e) end
   if archetype(e) == "caster" then return planCaster(fight, e) end
@@ -905,7 +970,8 @@ function AI.Act(fight, e, events)
     e.x, e.y = at.x, at.y
     if plan.kind == "charge" then events[#events + 1] = { type = "charge", unit = e.id } end
     events[#events + 1] = { type = "move", unit = e.id, path = plan.path, blink = plan.blink,
-                            leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil }
+                            leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil,
+                            disengage = plan.disengage }
   end
   if plan.kind == "charge" then e.lock = nil end
   if isRaiser(e) then
@@ -913,6 +979,15 @@ function AI.Act(fight, e, events)
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
   end
   if isBoss(e) then ns.Boss.Act(fight, e, plan, events) end
+  if isArcher(e) then -- Aimed Shot (CP3b): aim this turn, fire (or lose it) the next
+    if plan.kind == "aim" then
+      e.aiming = true
+      events[#events + 1] = { type = "aim", unit = e.id, target = plan.target }
+    elseif plan.aimed then
+      e.aiming, e.aimedAt = nil, fight.round
+      if plan.cancelled then events[#events + 1] = { type = "aimLost", unit = e.id } end
+    end
+  end
   if plan.kind == "raise" then
     raise(fight, e, plan, events)
   elseif plan.kind == "attack" and plan.ranged and not plan.damage then -- a Warden's shot out of range
@@ -920,7 +995,7 @@ function AI.Act(fight, e, events)
   elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and (plan.hit or plan.follow)) then
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
-                            ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or nil }
+                            ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or plan.aimed and "aimed" or nil }
     plan.bonus = Combat.SunderBonus(fight, t) -- shown in its intent's number
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
     if plan.sunder and t.side == "friend" and not t.dead then Combat.Sunder(fight, t, plan.sunder, events) end
@@ -1041,7 +1116,7 @@ local function sameIntent(a, b)
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
     or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.selfCopy ~= b.selfCopy or a.selfShield ~= b.selfShield
-    or a.sunder ~= b.sunder or a.hobble ~= b.hobble or a.follow ~= b.follow or a.pull ~= b.pull or a.shot ~= b.shot then return false end
+    or a.aimed ~= b.aimed or a.disengage ~= b.disengage or a.sunder ~= b.sunder or a.hobble ~= b.hobble or a.follow ~= b.follow or a.pull ~= b.pull or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -1068,6 +1143,7 @@ function AI.Refresh(fight, events)
       local intent = { kind = plan.kind, order = order, target = plan.target,
                        damage = plan.damage and plan.damage + (plan.bonus or 0), -- with Sunder's (CP3)
                        sunder = plan.sunder, hobble = plan.hobble, follow = plan.follow, pull = plan.pull,
+                       aimed = plan.aimed, disengage = plan.disengage,
                        dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
                        strike = plan.strike, retreat = plan.retreat,
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,

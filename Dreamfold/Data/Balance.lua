@@ -126,6 +126,8 @@ ns.Balance = {
                     chime = { damage = 10, lanes = 2, width = 3 }, guests = { "guest", "guestCaster" } },
     guest       = { hp = 8, damage = 4, move = 4, reach = 1 },
     guestCaster = { hp = 8, damage = 9, move = 3, range = 6 },
+    -- The Archer (CP3b): two Frostbolts kill it. It never melees: `shot` at any distance.
+    archer      = { hp = 10, damage = 5, move = 3, reach = 0, shot = { range = 4, damage = 5 }, prefer = 3 },
   },
 
   -- Ranks II and III (B1, D33, D158): each act's normal enemies fight at its rank, elites one
@@ -149,6 +151,10 @@ ns.Balance = {
   --   rally     Swarmer: when one dies, the rest of its kind gain +this damage for the rest of the fight
   --   split     Echo: the first time a hit leaves it below half HP, a rank I Echo with half its max
   --             HP tears off it onto the nearest free tile (open question 13, settled in session 18)
+  -- The Archer (CP3b):
+  --   disengage rank II: beside you, it jumps up to this many tiles away first, then shoots
+  --   aimed     rank III: every `cooldown` rounds it aims a turn without moving, then fires for
+  --             `damage` (within its shot's range, in sight); a root, interrupt or stun spoils it
   --   roar      Warden: Taunting Roar, once every `cooldown` rounds: you within `range` and in sight
   --             are pulled up to `pull` tiles toward it (it tracks you, like its shot)
   ranks = {
@@ -162,6 +168,9 @@ ns.Balance = {
     warden     = { [2] = { hp = 29, damage = 8, shield = 7, shot = { range = 3, damage = 6 } },
                    [3] = { hp = 36, damage = 10, shield = 9, shot = { range = 3, damage = 8 },
                            roar = { range = 4, pull = 2, cooldown = 3 } } },
+    archer     = { [2] = { hp = 13, damage = 6, shot = { range = 4, damage = 6 }, disengage = 2 },
+                   [3] = { hp = 16, damage = 8, shot = { range = 4, damage = 8 }, disengage = 2,
+                           aimed = { damage = 18, cooldown = 3 } } },
     echo       = { [2] = { hp = 19, copyMove = true }, [3] = { hp = 24, split = true } },
     -- The Bone Choir Necromancer bolts like a Caster of its rank (the user's call, CP2 check).
     necromancer = { [2] = { damage = 11, twin = { spread = 3, damage = 9 } },

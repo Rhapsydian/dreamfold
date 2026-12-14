@@ -131,7 +131,7 @@ Rank I copies your last Action; rank II copies your last Action and your last In
 - **It should stay readable:** whatever it does, the telegraph has to tell you before you feed it.
 - **Settled live:** **Split** (D170). "Most-used ability, full strength, 2 turns ahead" was dropped (for Frost it's nearly always Frostbolt), as were Mirror (hard to read; control copies get fiddly across classes) and full-strength copies (only numbers).
 
-## 11. A ranged shared type: open (raised 2026-12-14, B1 CP2 check)
+## 11. ~~A ranged shared type~~ → **D171: the Archer** (raised 2026-12-14, B1 CP2 check; built in session 18, CP3b)
 
 At its CP2 check, the user noted that **no shared type just stands back and shoots you.** The Caster's bolt can be dodged and is tracked, and the Warden's shot (D158) is a fallback for when it's out of melee. A **ranger** could be a 7th shared type, with ranks I–III and art for each biome.
 

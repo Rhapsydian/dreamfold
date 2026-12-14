@@ -977,7 +977,7 @@ function Combat.GroupCost(group)
     local m = ns.Monsters[kind]
     cost = cost + Combat.KillCost(kind)
     if m.guard then guards = guards + 1
-    elseif m.archetype == "caster" then casters = casters + 1
+    elseif m.archetype == "caster" or m.archetype == "ranged" then casters = casters + 1
     else others = others + 1 end
   end
   if casters == 0 and others > 0 then cost = cost + guards * B().encounters.guardMelee end

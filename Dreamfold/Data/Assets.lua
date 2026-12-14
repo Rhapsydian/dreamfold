@@ -67,6 +67,8 @@ ns.AssetData = {
   ["intent.idle"]         = { "Interface\\ICONS\\Spell_Nature_Sleep", "@Fallback" },
   ["intent.charge"]       = { "Interface\\ICONS\\Ability_Warrior_Charge", "@Fallback" },      -- rank II Brute (B1)
   ["intent.pounce"]       = { "Interface\\ICONS\\Ability_Druid_SupriseAttack", "@Fallback" }, -- rank II Skirmisher
+  ["intent.aim"]          = { "Interface\\ICONS\\INV_Spear_07", "@Fallback" }, -- Archer: Aimed Shot (CP3b)
+  ["intent.disengage"]    = { "Interface\\ICONS\\Ability_Rogue_Feint", "@Fallback" }, -- Archer: Disengage
   ["intent.ward"]         = { "Interface\\ICONS\\Spell_Holy_PowerWordShield", "@Fallback" }, -- rank III Caster (B1 CP3)
   ["intent.roar"]         = { "Interface\\ICONS\\Ability_Druid_ChallangingRoar", "@Fallback" }, -- rank III Warden
   ["intent.shot"]         = { "Interface\\ICONS\\INV_Weapon_Bow_07", "@Fallback" },           -- any ranged shot: the rank II Warden (B1), later a ranged type
@@ -164,6 +166,7 @@ ns.CreatureData = {
   ["creature.vault.skirmisher"] = { 3916, 202 }, -- darkhound, worgen
   ["creature.vault.warden"] = { 4629, 10433 }, -- shade, wight
   ["creature.vault.echo"] = { 146, 915 }, -- ghost, banshee
+  ["creature.vault.archer"] = { 158, 201 }, -- skeletons (blighted list, portrait-verified); stand-ins, CP3b
   ["creature.vault.necromancer"] = { 16279 }, -- the Bone Choir Necromancer (elite, session 10)
   ["creature.vault.raised"] = { 7550 },       -- its raised skeletons (Rattling Bones)
   -- Stand-ins (D89). Moroes is undead: a wight, not the Warden's. "/dreamfold boss <ID>" tries another;
