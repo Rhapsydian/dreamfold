@@ -532,21 +532,40 @@ end
 -- Rank II Caster: the second tile it marks, `spread` from the first: open, one it could mark
 -- from where it stands, as far from it as can be (so the two zones split your escape), then
 -- the lower tile key. Or nil.
-function AI.TwinTile(fight, e, tx, ty, from)
-  local tw = stats(e).twin
-  if not tw then return nil end
+-- A tile `r` from (tx, ty) that e can mark from `from`, as far from e as it can (the way you'd flee),
+-- whose 3x3 overlaps none of the `taken` tiles' (session 18: two bolts never mark the same place).
+function AI.OffsetTile(fight, e, tx, ty, from, r, taken)
   from = from or e
   local best, bestScore
-  local r = tw.spread
   for y = ty - r, ty + r do
     for x = tx - r, tx + r do
-      if Combat.Dist(x, y, tx, ty) == r and Combat.Open(fight, x, y) and canMark(fight, e, from.x, from.y, { x = x, y = y }) then
+      local clear = true
+      for _, t in ipairs(taken or {}) do if Combat.Dist(x, y, t.x, t.y) <= 2 then clear = false end end
+      if clear and Combat.Dist(x, y, tx, ty) == r and Combat.Open(fight, x, y) and canMark(fight, e, from.x, from.y, { x = x, y = y }) then
         local score = -Combat.DistAt(e, from.x, from.y, x, y) * 10000000 + key(x, y)
         if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
       end
     end
   end
   return best
+end
+
+function AI.TwinTile(fight, e, tx, ty, from, taken)
+  local tw = stats(e).twin
+  if not tw then return nil end
+  local list = { { x = tx, y = ty } }
+  for _, t in ipairs(taken or {}) do list[#list + 1] = t end
+  return AI.OffsetTile(fight, e, tx, ty, from, tw.spread, taken and list or nil)
+end
+
+-- A bolt's tile, moved 3 off when another bolt this phase already marks that place (session 18).
+local function spreadBolt(fight, e, tile, from, taken)
+  for _, t in ipairs(taken) do
+    if Combat.Dist(tile.x, tile.y, t.x, t.y) <= 2 then
+      return AI.OffsetTile(fight, e, tile.x, tile.y, from, 3, taken) or tile
+    end
+  end
+  return tile
 end
 
 -- Rank III Warden: where Taunting Roar would pull the target, step by step: each step to the
@@ -1067,6 +1086,7 @@ end
 -- Start of your phase: casters lock their target and its tile (D50, D85), then every intent
 -- is computed.
 function AI.Announce(fight, events)
+  local taken = {} -- the tiles bolts already mark this phase
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
     e.lock = nil
     -- Plans are made as it will be on its turn: a Freeze that thaws first doesn't hold it.
@@ -1084,6 +1104,8 @@ function AI.Announce(fight, events)
       elseif how == "bolt" and target then
         local spot = AI.BoltSpot(fight, e, target, copyCost(ability))
         if spot then
+          spot.tile = spreadBolt(fight, e, spot.tile, spot.dest, taken)
+          taken[#taken + 1] = spot.tile
           e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, ability = ability,
                      path = spot.path, blink = spot.blink, blinkAt = spot.blinkAt }
         end
@@ -1096,9 +1118,11 @@ function AI.Announce(fight, events)
       local target = nearestFriend(fight, e)
       local spot = target and AI.BoltSpot(fight, e, target, AI.SpellStat(e, "bolt", "moveCost") or 0)
       if spot then
+        spot.tile = spreadBolt(fight, e, spot.tile, spot.dest, taken)
+        taken[#taken + 1] = spot.tile
         e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, path = spot.path }
-        local t2 = AI.TwinTile(fight, e, spot.tile.x, spot.tile.y, spot.dest) -- rank II: a second tile
-        if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y end
+        local t2 = AI.TwinTile(fight, e, spot.tile.x, spot.tile.y, spot.dest, taken) -- rank II: a second tile
+        if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y; taken[#taken + 1] = t2 end
       end
     elseif not isWarden(e) then -- a rank II Brute locks its charge line (B1)
       local target = nearestFriend(fight, e)

@@ -486,3 +486,11 @@ test("Freezing an aiming Archer spoils its Aimed Shot", function()
   Turn.EndTurn(f)
   eq(hero(f).hp, 60); eq(a.aiming, nil)
 end)
+
+test("two Casters never mark the same place: the second bolt is offset 3 from you (session 18)", function()
+  local f = fight({ { "caster", 8, 5 }, { "caster", 8, 7 } }, { rank = 1 })
+  local a, b = f.units[2].intent, f.units[3].intent
+  eq(a.tile.x, 3); eq(a.tile.y, 5, "the first marks you")
+  eq(C.Dist(b.tile.x, b.tile.y, 3, 5), 3, "the second, 3 off")
+  ok(C.Dist(a.tile.x, a.tile.y, b.tile.x, b.tile.y) > 2, "their areas don't overlap")
+end)

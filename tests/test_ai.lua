@@ -208,7 +208,11 @@ test("one judgement: the intents always predict the enemy phase exactly", functi
     for _, e in ipairs(C.Living(f, "enemy")) do
       local i = e.intent
       if i.kind == "attack" then expected = expected + i.damage end
-      if i.kind == "bolt" and i.target == 1 then expected = expected + i.damage end
+      if i.kind == "bolt" and i.target == 1 then -- each marked tile you stand within `track` of (an offset bolt may not be yours)
+        for _, t in ipairs({ i.tile, i.tile2 }) do
+          if C.Dist(t.x, t.y, 3, 5) <= i.track then expected = expected + i.damage end
+        end
+      end
     end
     local dests = {}
     for _, e in ipairs(C.Living(f, "enemy")) do dests[e.id] = e.intent.dest end
