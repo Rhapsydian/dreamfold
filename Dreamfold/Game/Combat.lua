@@ -546,6 +546,7 @@ function Combat.TrySplit(fight, u, events)
   if not x then return end
   local s = Combat.AddEnemy(fight, { kind = u.kind, rank = 1, x = x, y = y, summoned = true,
                                      hp = math.max(1, math.floor(u.maxHp / 2)) })
+  s.splitFrom = u.id -- it looks like, and is named after, the Echo it tore off (session 18)
   events[#events + 1] = { type = "summon", unit = s.id, source = u.id, split = true }
 end
 

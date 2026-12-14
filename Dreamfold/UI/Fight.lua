@@ -48,6 +48,8 @@ function Fight.Active() return Fight.Get() ~= nil end
 -- A unit's display name: "You", or the creature's name from its portrait.
 function Fight.Name(fight, u)
   if u.side == "friend" then return L.you end
+  local parent = u.splitFrom and fight.units[u.splitFrom]
+  if parent then return L.shardName:format(Fight.Name(fight, parent)) end
   return L.eliteNames[u.kind] or L.creatureNames[GR.DisplayFor(fight, u)] or L.monsterKinds[u.kind] or u.kind
 end
 

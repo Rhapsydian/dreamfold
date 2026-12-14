@@ -987,6 +987,8 @@ end
 
 -- The creature portrait for a fight unit: stable per unit and room.
 function GR.DisplayFor(fight, u)
+  local parent = u.splitFrom and fight.units[u.splitFrom] -- a Split Echo wears its parent's look
+  if parent then return GR.DisplayFor(fight, parent) end
   if u.raisedBy then return ns.CreatureData["creature.vault.raised"][1] end
   local list = ns.CreatureData["creature.vault." .. u.kind] or ns.CreatureData["creature.vault.stub"]
   return list[(u.id + (fight.room or 0)) % #list + 1]

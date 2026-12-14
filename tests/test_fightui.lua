@@ -1064,3 +1064,16 @@ test("the Archer: Aim and Disengage intents, the Disengage mark, inspect lines, 
   ok(logHas(ns, "disengages"), table.concat(ns.UI.logLines, "\n"))
   ok(ns.FightPanels.IntentText(f, far):find("Aimed Shot"), ns.FightPanels.IntentText(f, far))
 end)
+
+test("a Split Echo wears its parent's portrait and is named for it (session 18)", function()
+  local ns = boot()
+  local C = ns.Combat
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 7, rank = 3,
+    heroes = { { spec = "frost", x = 4, y = 6 } }, enemies = { { kind = "echo", x = 9, y = 6 } } })
+  local e = f.units[2]
+  C.Damage(f, e, e.maxHp - 2, {})
+  local s = f.units[3]
+  eq(s.splitFrom, e.id)
+  eq(ns.GridRenderer.DisplayFor(f, s), ns.GridRenderer.DisplayFor(f, e))
+  eq(ns.Fight.Name(f, s), ns.Fight.Name(f, e) .. " Shard")
+end)

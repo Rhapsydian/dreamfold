@@ -211,6 +211,7 @@ ns.L = {
   logShotMiss    = "%s's shot falls short.",
   logHamstring   = "%s hamstrings you: %d less Move next turn.",
   logSunder      = "%s sunders you: +%d damage from every hit until your next turn ends.",
+  shardName      = "%s Shard", -- a rank III Echo's Split
   logSplit       = "%s splits: an echo tears off it.",
   logRally       = "The swarm rallies: +%d damage for the rest of the fight.",
   logRoar        = "%s roars, pulling you %d tiles toward it.",
