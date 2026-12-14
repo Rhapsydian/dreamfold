@@ -303,7 +303,6 @@ end
 function Combat.MoveOf(u)
   if u.frozen then return 0 end
   local base = u.side == "friend" and B().move or Combat.Stats(u).move
-  base = base + (u.rallied or 0) -- a rank III Swarmer's Rally (B1), for its next turn
   return math.max(0, base - (u.chill or 0))
 end
 
@@ -387,12 +386,12 @@ function Combat.Damage(fight, u, amount, events, opts)
       fight.flowers[key(u.x, u.y)] = true
       events[#events + 1] = { type = "flower", x = u.x, y = u.y }
     end
-    -- Rally (rank III Swarmer, B1): the rest of its kind gain Move for their next turn.
+    -- Rally (rank III Swarmer, B1): the rest of its kind hit harder for the rest of the fight.
     local rally = u.side == "enemy" and Combat.Stats(u).rally
     if rally then
       local n = 0
       for _, o in ipairs(fight.units) do
-        if not o.dead and o.side == "enemy" and o.kind == u.kind then o.rallied = (o.rallied or 0) + rally; n = n + 1 end
+        if not o.dead and o.side == "enemy" and o.kind == u.kind then o.rallied = (o.rallied or 0) + rally; n = n + 1 end -- damage
       end
       if n > 0 then events[#events + 1] = { type = "rally", source = u.id, amount = rally } end
     end

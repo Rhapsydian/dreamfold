@@ -37,6 +37,7 @@
 --   follow    on a "charge" that misses: it walks its leftover Move from the line's end and
 --             hits normally if that reaches you (the user's call: a dodged Charge was a free turn)
 --   "ward"    a rank III Caster shields `ward` (an ally below half HP) for `shield` instead of a bolt
+--   rallied   on a unit: +damage from rank III Swarmers' Rally, one per fallen packmate, all fight
 --   "roar"    a rank III Warden pulls you along `tiles` toward it (pull = how many); tracks you
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
 -- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
@@ -233,7 +234,7 @@ AI.ReachOf = reachOf
 
 -- A melee hit on the target; a rank II Swarmer's also Hamstrings (B1): you lose `hamstring` Move next turn.
 local function meleeHit(fight, e, target, s, plan)
-  plan.kind, plan.target, plan.damage, plan.hamstring = "attack", target.id, s.damage, s.hamstring
+  plan.kind, plan.target, plan.damage, plan.hamstring = "attack", target.id, s.damage + (e.rallied or 0), s.hamstring -- + Rally (CP3)
   return plan
 end
 
@@ -981,7 +982,6 @@ function AI.Act(fight, e, events)
     e.x, e.y = plan.dest.x, plan.dest.y
     events[#events + 1] = { type = "move", unit = e.id, path = plan.retreat, retreat = true }
   end
-  e.rallied = nil -- a Rally lasts one turn (CP3)
   return plan
 end
 

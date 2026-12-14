@@ -385,17 +385,20 @@ test("a rank III Necromancer Wards too", function()
   eq(f.units[2].intent.kind, "ward")
 end)
 
-test("rank III Swarmers Rally: when one dies, the rest gain +1 Move for their next turn", function()
-  local f = fight({ { "swarmer", 10, 8 }, { "swarmer", 11, 9 } }, { rank = 3 })
-  local a, b = f.units[2], f.units[3]
-  local move = C.MoveOf(b)
+test("rank III Swarmers Rally: each one that dies gives the rest +1 damage for the fight", function()
+  local f = fight({ { "swarmer", 4, 5 }, { "swarmer", 11, 9 }, { "swarmer", 11, 8 } }, { rank = 3 })
+  local a, b, c = f.units[2], f.units[3], f.units[4]
+  local base = C.Stats(a).damage
   local ev = {}
-  C.Damage(f, a, 999, ev)
+  C.Damage(f, b, 999, ev)
   local rallied = false
   for _, e in ipairs(ev) do if e.type == "rally" then rallied = true end end
-  ok(rallied); eq(C.MoveOf(b), move + 1)
-  Turn.EndTurn(f)
-  eq(b.rallied, nil, "one turn only"); eq(C.MoveOf(b), move)
+  ok(rallied); AI.Refresh(f, {})
+  eq(a.intent.damage, base + 1)
+  C.Damage(f, c, 999, {}); AI.Refresh(f, {})
+  eq(a.intent.damage, base + 2, "it stacks")
+  Turn.EndTurn(f); Turn.EndTurn(f)
+  eq(a.intent.damage, base + 2, "and lasts the fight")
 end)
 
 test("a rank III Warden's Taunting Roar pulls you 2 tiles toward it, then waits 3 rounds", function()

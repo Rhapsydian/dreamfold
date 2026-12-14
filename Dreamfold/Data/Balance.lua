@@ -146,7 +146,7 @@ ns.Balance = {
   --   hobble    Skirmisher: its hit roots you for your next turn, once every `cooldown` rounds
   --   ward      Caster (and the Necromancer): instead of a bolt, shields an ally below half HP in
   --             range and sight for `shield` (tops up, gone when it dies)
-  --   rally     Swarmer: when one dies, the rest of its kind gain +this Move on their next turn
+  --   rally     Swarmer: when one dies, the rest of its kind gain +this damage for the rest of the fight
   --   roar      Warden: Taunting Roar, once every `cooldown` rounds: you within `range` and in sight
   --             are pulled up to `pull` tiles toward it (it tracks you, like its shot)
   ranks = {
