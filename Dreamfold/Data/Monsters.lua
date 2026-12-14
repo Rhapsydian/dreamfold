@@ -73,6 +73,7 @@ ns.Encounters = {
     { "archer", "skirmisher" },
     { "archer", "echo", "swarmer" },
     { "archer", "brute" },
+    { "archer", "swarmer", "swarmer", "swarmer" }, -- a pack in front of it (session 18)
   },
   -- Elite fights (D107): side-room elites on floors 1-2, the gatekeeper on floor 3.
   elite = {
