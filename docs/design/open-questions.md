@@ -123,6 +123,7 @@ The user's requests, decided and waiting to be built. They're separate from B1's
 
 - **Conjure becomes a free Eat:** a half-strength Eat you can use once per act. It no longer adds a ration, so it no longer counts toward the cap or vanishes at the act's end. It needs no ration. Eating stays unlimited and back to back, so you can Conjure and then eat a normal ration right after. It changes D57's wording (the conjured ration doesn't read well as it is).
 - **Greyed-out action buttons keep their tooltips:** at the moment a disabled action shows no tooltip at all on mouse-over. A disabled Eat, Camp, Conjure or Gear button should still show its tooltip, plus a line giving the reason it can't be used right now.
+- **The rank II Echo copies Ice Barrier (goes in CP3):** when your last Instant is Ice Barrier, the Echo shields itself instead of copying nothing. Today only movement Instants (Blink) are copied, and Instants that affect only you are skipped (D165).
 
 ## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)
 
