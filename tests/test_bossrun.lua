@@ -52,13 +52,15 @@ test("Enter works only at the boss door, and puts you in the antechamber", funct
   eq(game:EnterBoss(), false, "only once")
 end)
 
-test("in the antechamber you can eat but not Camp, and he waits in the hall", function()
+test("in the antechamber you can eat and Camp, even after Camping on floor 3, and he waits in the hall", function()
   local game = atDoor()
+  game.run.camped = true
   game:EnterBoss()
   game.run.hp = 20
   ok(game:Eat())
+  ok((game:Camp()), "the boss floor is a floor of its own")
   local no, why = game:Camp()
-  eq(no, false); eq(why, "stage")
+  eq(no, false); eq(why, "used")
   local list = game:Enemies()
   eq(#list, 1); eq(list[1].kind, "moroes")
 end)

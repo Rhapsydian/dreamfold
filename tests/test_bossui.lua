@@ -81,7 +81,7 @@ test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall s
   eq(game.run.stage, "boss"); eq(ns.Act.doorPanel:IsShown(), false)
   eq(ns.UI.blocks.strip.location:GetText(), ns.L.locationBoss)
   eq(ns.UI.blocks.you.status:GetText(), ns.L.goldPrefix:format(0) .. ns.L.actStatus:format(2, 3))
-  eq(DreamfoldCamp:IsShown(), false); eq(DreamfoldEat:IsShown(), true)
+  eq(DreamfoldCamp:IsShown(), true); eq(DreamfoldEat:IsShown(), true)
   eq(rawget(ns.UI.blocks.strip, "boss"), nil, "no boss bar on the strip (session 16)")
   local ns2, _, f = intoBoss()
   ok(f and f.kind == "boss"); ok(logHas(ns2, ns2.L.logBossStart))

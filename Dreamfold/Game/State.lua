@@ -498,11 +498,12 @@ function State:Conjure()
   return true, { { type = "conjured", amount = run.hp - before } }
 end
 
--- Camp: once per floor, out of combat, where the room you stand in is clear.
+-- Camp: once per floor (the boss floor counts, session 18), out of combat, where the room you
+-- stand in is clear.
 function State:CanCamp()
   local run = self.run
   if not self:idle() then return false, "busy" end
-  if run.stage ~= "floor" then return false, "stage" end
+  if run.stage ~= "floor" and run.stage ~= "boss" then return false, "stage" end
   if run.camped then return false, "used" end
   local roomId = self.floor.roomAt[self:index(run.player.x, run.player.y)]
   local room = roomId and self.floor.rooms[roomId]
@@ -568,13 +569,14 @@ function State:NextAct()
   return true, events
 end
 
--- Through the boss door, into his antechamber. Rations still work there; Camp doesn't.
+-- Through the boss door, into his antechamber: a floor of its own, so you can eat and Camp there.
 function State:EnterBoss()
   local run = self.run
   if not self:idle() or run.stage ~= "bossDoor" then return false, "stage" end
   if self:DueTier() then return false, "talent" end
   run.stage = "boss"
   run.explored, run.cleared = {}, {}
+  run.camped = false
   self:enterFloor(true)
   return true, { { type = "bossFloor" } }
 end

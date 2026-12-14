@@ -126,7 +126,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
   - **Phase 3** (1/2 HP, D126): the **midnight chimes** (D118). Each round 2 marked lanes, 3 rows or columns wide, are struck; one is centred on you. They hit the guests too, but not him.
     - **Lanes are 3 wide (D127),** so dodging one takes 2 of your 4 Move. A second lane parallel to yours leaves at least one clear line between them.
   - **Phase changes** are announced a turn ahead, clear his crowd control and take his turn (D122).
-  - **Where:** through the boss door after the rest site, a small antechamber (you can eat there, but not Camp) and a bare 13×9 hall. Crossing into the hall starts the fight. Beating him clears act 1, which ends the run until act 2 and boss rewards exist.
+  - **Where:** through the boss door after the rest site, a small antechamber (you can eat and Camp there: it counts as a floor of its own, session 18) and a bare 13×9 hall. Crossing into the hall starts the fight. Beating him clears act 1, which ends the run until act 2 and boss rewards exist.
 
 ## Verdant Hush (act 2 · Dream)
 

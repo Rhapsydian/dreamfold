@@ -324,6 +324,7 @@ function Run.PlayAct(game, botName, res)
   -- The boss (D121). It's the act's last fight, so every bot eats whatever still heals first;
   -- those rations aren't in res.eaten, which measures the path (D104).
   assert(game:EnterBoss())
+  game:Camp() -- Warm Glow for the boss too (session 18)
   while game:CanEat() do game:Eat() end
   res.bossHp = run.hp
   local f = Run.EnterRoom(game, 2)

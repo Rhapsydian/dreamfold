@@ -1000,7 +1000,7 @@ function AI.Act(fight, e, events)
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
     if plan.sunder and t.side == "friend" and not t.dead then Combat.Sunder(fight, t, plan.sunder, events) end
     if plan.hobble and t.side == "friend" and not t.dead then -- a root for your next turn
-      Combat.Freeze(fight, t, events)
+      Combat.Freeze(fight, t, events, "hobble")
       e.hobbleAt = fight.round
     end
     if plan.hamstring and t.side == "friend" and not t.dead then -- shields or not, the bite lands

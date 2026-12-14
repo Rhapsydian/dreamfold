@@ -256,7 +256,7 @@ function Act.Update()
 
   local showButtons = run ~= nil and not inFight and not run.dead and run.stage ~= "won" and run.stage ~= "actDone"
   Act.eat:SetShown(showButtons)
-  Act.camp:SetShown(showButtons and run.stage == "floor")
+  Act.camp:SetShown(showButtons and (run.stage == "floor" or run.stage == "boss"))
   Act.conjure:SetShown(showButtons and ns.State.CONJURE[run.spec or "frost"] == true)
   if showButtons then
     enable(Act.eat, (g:CanEat()))

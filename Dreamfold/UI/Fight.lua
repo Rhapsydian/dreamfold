@@ -467,7 +467,7 @@ function Fight.Beats(fight, events, before, own)
         end
       end
     elseif (t == "frozen" or t == "shatter") and sim[e.unit] then
-      add({ kind = "float", unit = e.unit, text = t == "frozen" and L.floatFrozen or L.floatShatter, color = "frost" })
+      add({ kind = "float", unit = e.unit, text = t == "shatter" and L.floatShatter or e.root and L.floatRooted or L.floatFrozen, color = "frost" })
     end
     cur.log[#cur.log + 1] = e
   end

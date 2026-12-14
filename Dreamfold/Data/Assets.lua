@@ -73,6 +73,7 @@ ns.AssetData = {
   ["intent.roar"]         = { "Interface\\ICONS\\Ability_Druid_ChallangingRoar", "@Fallback" }, -- rank III Warden
   ["intent.shot"]         = { "Interface\\ICONS\\INV_Weapon_Bow_07", "@Fallback" },           -- any ranged shot: the rank II Warden (B1), later a ranged type
   ["status.chill"]        = { "Interface\\ICONS\\Spell_Frost_FrostArmor02", "@Fallback" },
+  ["status.rooted"]       = { "Interface\\ICONS\\Ability_Ensnare", "@Fallback" }, -- a net: Hobble's root (session 18)
   ["status.frozen"]       = { "Interface\\ICONS\\Spell_Frost_FrozenCore", "@Fallback" },
   ["mark.collapse"]       = { "Interface\\ICONS\\Spell_Shadow_Twilight", "@Fallback" },
   ["mark.kill"]           = { "Interface\\ICONS\\INV_Misc_Bone_HumanSkull_01", "@Fallback" },

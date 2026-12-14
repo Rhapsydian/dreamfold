@@ -265,7 +265,9 @@ function FP.UnitTooltip(owner, unitId, full)
     if u.intent and u.intent.order and not u.intent.surprised then
       GameTooltip:AddLine(L.intentOrder:format(L.ordinals[u.intent.order] or tostring(u.intent.order)), 0.8, 0.8, 0.8)
     end
-    if u.frozen then
+    if u.frozen and u.rootedBy then
+      GameTooltip:AddLine(L.unitRooted, 0.7, 0.6, 0.4, true)
+    elseif u.frozen then
       GameTooltip:AddLine(C.WillThaw(f, u) and L.unitFrozenThaws or L.unitFrozen, 0.5, 0.8, 1, true)
     elseif (u.chill or 0) > 0 then
       if u.tier ~= "normal" then

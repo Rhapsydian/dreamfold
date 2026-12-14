@@ -378,6 +378,7 @@ ns.L = {
   unitHp         = "HP %d / %d",
   unitChill      = "Chill %d: Move %d",
   unitChillResolve = "Chill %d of %d to freeze",
+  unitRooted     = "Rooted: can't move on its next turn, but can still act.",
   unitFrozen     = "Frozen: rooted for its next turn, and still Frozen on your next one. Ice Lance Shatters it.",
   unitFrozenThaws = "Frozen: thaws before it acts this round. Ice Lance Shatters it now.",
   unitEcho       = "An echo of the unraveling fold. It fades once every real enemy is dead.",
@@ -426,6 +427,7 @@ ns.L = {
 
   skipPlayback   = "Skip",
   floatFrozen    = "Frozen",
+  floatRooted    = "Rooted",
   floatShatter   = "Shatter!",
 
   -- YOU, TARGET and the Unraveling bar (UI/FightPanels.lua)

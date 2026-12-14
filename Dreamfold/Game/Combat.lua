@@ -509,12 +509,13 @@ function Combat.Heal(fight, u, amount, events)
   return healed
 end
 
-function Combat.Freeze(fight, u, events)
+-- `how` names a root that isn't frost ("hobble": a rank III Skirmisher's), shown as Rooted, not Frozen.
+function Combat.Freeze(fight, u, events, how)
   if u.dead then return end
-  u.frozen, u.chill = true, 0
+  u.frozen, u.chill, u.rootedBy = true, 0, how
   u.frozenRound = fight.round -- thaws as the next round's enemy phase begins (Turn.Thaw)
   if B().resolve[u.tier] then u.resolveAdd = (u.resolveAdd or 0) + 1 end -- D53
-  events[#events + 1] = { type = "frozen", unit = u.id }
+  events[#events + 1] = { type = "frozen", unit = u.id, root = how }
 end
 
 -- The nearest free tile to (x, y), ring by ring, or nil.

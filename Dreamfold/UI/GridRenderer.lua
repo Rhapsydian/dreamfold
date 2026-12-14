@@ -1077,7 +1077,7 @@ function GR.DrawUnitExtras(u, size, info, width)
     local ps = math.floor(size * 0.3)
     p:ClearAllPoints(); p:SetPoint("BOTTOMLEFT", u, "BOTTOMLEFT", 0, barH + 1); p:SetSize(size, ps)
     p.icon:ClearAllPoints(); p.icon:SetPoint("LEFT"); p.icon:SetSize(ps, ps)
-    p.icon:SetTexture(ns.Assets.Get(info.frozen and "status.frozen" or "status.chill"))
+    p.icon:SetTexture(ns.Assets.Get(info.frozen and (info.rooted and "status.rooted" or "status.frozen") or "status.chill"))
     p.text:ClearAllPoints(); p.text:SetPoint("LEFT", p.icon, "RIGHT", 1, 0)
     p.text:SetText(info.frozen and "" or (info.freezeAt and (info.chill .. "/" .. info.freezeAt) or tostring(info.chill)))
     p:Show()
@@ -1110,6 +1110,7 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
         drawUnit(n, x, y, RING.friendly, playerPortrait, info)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
+        info.rooted = u.rootedBy
         if GR.playing then info.intent = nil end -- the new intents show once it's over
         if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
         info.alpha = u.summoned and not ns.Monsters[u.kind].guest and 0.65 or 1
