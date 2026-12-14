@@ -23,11 +23,12 @@
 -- Rank II tricks (B1, D33, D158; numbers in Balance.ranks):
 --   "charge"  Brute: locked down a line of `tiles` at the start of your phase; it rushes along
 --             it and hits the first friend standing on it (hit = true), else ends at its end
---   "pounce"  Skirmisher: leaps to the locked `tile` and hits if you're in reach of it (hit),
---             then steps back as at rank I
+--   "pounce"  Skirmisher: out of reach, leaps to `tile` beside you and hits (hit), then steps
+--             back as at rank I. Picked live like a melee hit, so it follows you as you move
 --   "bolt"    a rank II Caster also locks `tile2`: two bolts, each tracked like the first
 --   "attack"  a rank II Swarmer adds `pack` (the Swarmers beside you) to its damage; a rank II
---             Warden out of melee shoots (ranged = true)
+--             Warden out of melee shoots (ranged = true; shot and range always set, damage
+--             and hit only if you're within range of where it stands, else it whiffs)
 --   blink     on any intent: a rank II Echo copies the movement ability you used this phase
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
 -- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
@@ -250,25 +251,27 @@ function AI.PounceTile(fight, e, target)
   return best
 end
 
-local planMelee
-
--- Carries a pounce: leaps to its tile (if still free) and hits whoever it locked if they're
--- still in reach, then steps back. A taken tile: it closes in as at rank I.
-local function planPounce(fight, e, lock)
-  local tile, s = lock.tile, stats(e)
-  if Combat.Stopped(e, "pounce") then
-    return { kind = "idle", tile = { x = tile.x, y = tile.y }, dest = { x = e.x, y = e.y }, path = {} }
-  end
-  if not Combat.Free(fight, tile.x, tile.y) then return planMelee(fight, e) end
-  local target = fight.units[lock.target]
+-- A pounce on the target from where it stands now: leaps to AI.PounceTile and hits, then steps
+-- back. nil when it can't (no tile within its leap, or rooted or stunned).
+local function planPounce(fight, e, target, s)
+  if Combat.Stopped(e, "pounce") then return nil end
+  local tile = AI.PounceTile(fight, e, target)
+  if not tile then return nil end
   local leap = { x = tile.x, y = tile.y, steps = 1, path = { { x = tile.x, y = tile.y } } }
-  if target and not target.dead and Combat.DistAt(e, tile.x, tile.y, target.x, target.y) <= s.reach then
-    local plan = AI.WithRetreat(fight, e, target, leap, s)
-    plan.kind, plan.damage, plan.hit, plan.tile = "pounce", s.pounce.damage, true, { x = tile.x, y = tile.y }
-    return plan
-  end
-  return { kind = "pounce", tile = { x = tile.x, y = tile.y }, target = lock.target, damage = s.pounce.damage,
-           dest = { x = tile.x, y = tile.y }, path = leap.path }
+  local plan = AI.WithRetreat(fight, e, target, leap, s)
+  plan.kind, plan.damage, plan.hit, plan.tile = "pounce", s.pounce.damage, true, { x = tile.x, y = tile.y }
+  return plan
+end
+
+-- A rank II Warden's shot from tile `best` (B1): always shown when it's out of melee, with its
+-- range, so you can see it coming; it hits only if you're within range and in sight of where it
+-- stands, else it whiffs.
+local function shotPlan(fight, e, s, best, target, plan)
+  plan = plan or { dest = { x = best.x, y = best.y }, path = best.path }
+  plan.kind, plan.ranged, plan.target = "attack", true, target.id
+  plan.shot, plan.range = s.shot.damage, s.shot.range
+  if shotFrom(fight, e, s, best.x, best.y, target) then plan.damage, plan.hit = s.shot.damage, true end
+  return plan
 end
 
 -- Skirmisher (enemies.md, session 09): after its hit it steps back up to `retreat` tiles
@@ -306,6 +309,8 @@ function planMelee(fight, e)
     if s.retreat then return withRetreat(fight, e, target, { x = e.x, y = e.y, steps = 0, path = {} }, s) end
     return meleeHit(fight, e, target, s, { dest = { x = e.x, y = e.y }, path = {} })
   end
+  local pounce = s.pounce and planPounce(fight, e, target, s)
+  if pounce then return pounce end
   local field = distanceField(fight, target.x, target.y, e)
   local best, bestScore
   for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
@@ -314,10 +319,7 @@ function planMelee(fight, e)
     if not bestScore or score < bestScore then best, bestScore = t, score end
   end
   local inReach = Combat.DistAt(e, best.x, best.y, target.x, target.y) <= s.reach
-  if not inReach and shotFrom(fight, e, s, best.x, best.y, target) then -- a rank II Warden on its own
-    return { kind = "attack", ranged = true, target = target.id, damage = s.shot.damage,
-             dest = { x = best.x, y = best.y }, path = best.path }
-  end
+  if not inReach and s.shot then return shotPlan(fight, e, s, best, target) end -- a rank II Warden on its own
   if best.steps == 0 and not inReach then -- rooted or boxed in, nothing in reach
     return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {} }
   end
@@ -453,7 +455,7 @@ local function planWarden(fight, e)
   local plan = { target = target.id, ward = ward and ward.id or nil, guard = fight.objective and true or nil,
                  dest = { x = best.x, y = best.y }, path = best.path }
   if inReach then meleeHit(fight, e, target, s, plan)
-  elseif shotFrom(fight, e, s, best.x, best.y, target) then plan.kind, plan.damage, plan.ranged = "attack", s.shot.damage, true
+  elseif s.shot then shotPlan(fight, e, s, best, target, plan)
   elseif best.steps > 0 then plan.kind = "move"
   else plan.kind = "idle" end
   -- Ends beside its ward: tops the ward's shield up to `shield` (never stacks above it).
@@ -651,7 +653,6 @@ local function isBoss(u) return ns.Boss ~= nil and ns.Boss.Is(u) end
 function AI.Plan(fight, e)
   if isBoss(e) then return ns.Boss.Plan(fight, e) end
   if e.lock and e.lock.charge then return planCharge(fight, e, e.lock) end
-  if e.lock and e.lock.pounce then return planPounce(fight, e, e.lock) end
   if isWarden(e) then return planWarden(fight, e) end
   if isEcho(e) then return planEcho(fight, e) end
   if isRaiser(e) then return planNecromancer(fight, e) end
@@ -672,7 +673,7 @@ function AI.Act(fight, e, events)
     events[#events + 1] = { type = "move", unit = e.id, path = plan.path, blink = plan.blink,
                             leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil }
   end
-  if plan.kind == "charge" or plan.kind == "pounce" then e.lock = nil end
+  if plan.kind == "charge" then e.lock = nil end
   if isRaiser(e) then
     e.lock = nil
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
@@ -680,6 +681,8 @@ function AI.Act(fight, e, events)
   if isBoss(e) then ns.Boss.Act(fight, e, plan, events) end
   if plan.kind == "raise" then
     raise(fight, e, plan, events)
+  elseif plan.kind == "attack" and plan.ranged and not plan.damage then -- a Warden's shot out of range
+    events[#events + 1] = { type = "shotMiss", unit = e.id }
   elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and plan.hit) then
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
@@ -750,12 +753,10 @@ function AI.Announce(fight, events)
         local t2 = AI.TwinTile(fight, e, target.x, target.y) -- rank II: a second tile
         if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y end
       end
-    elseif not isWarden(e) then -- rank II melee: a Brute's charge line, a Skirmisher's pounce
+    elseif not isWarden(e) then -- a rank II Brute locks its charge line (B1)
       local target = nearestFriend(fight, e)
       local line = target and AI.ChargeLine(fight, e, target)
-      local tile = target and not line and AI.PounceTile(fight, e, target)
-      if line then e.lock = { charge = true, tiles = line, target = target.id }
-      elseif tile then e.lock = { pounce = true, tile = tile, target = target.id } end
+      if line then e.lock = { charge = true, tiles = line, target = target.id } end
     end
   end
   AI.Refresh(fight, events)
@@ -766,7 +767,7 @@ local function sameIntent(a, b)
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
-    or a.hit ~= b.hit or a.pack ~= b.pack or a.ranged ~= b.ranged or a.blink ~= b.blink then return false end
+    or a.hit ~= b.hit or a.pack ~= b.pack or a.ranged ~= b.ranged or a.blink ~= b.blink or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -796,7 +797,8 @@ function AI.Refresh(fight, events)
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
-                       tile2 = plan.tile2, hit = plan.hit, pack = plan.pack, ranged = plan.ranged, blink = plan.blink }
+                       tile2 = plan.tile2, hit = plan.hit, pack = plan.pack, ranged = plan.ranged, blink = plan.blink,
+                       shot = plan.shot, range = plan.range }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then

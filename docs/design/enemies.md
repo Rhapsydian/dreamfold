@@ -73,10 +73,10 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 
 **Rank II is built (B1 CP2).** Numbers are in `Balance.ranks` and read through `Combat.Stats`; act n's normals are rank n, elites one higher, summons the act's rank. How each trick plays:
 - **Charge** locks at the start of your phase when you stand in a straight line 2–3 tiles away with nothing between. It's committed: step off the line and it rushes the whole line for nothing. A root or stun stops it.
-- **Pounce** locks a free tile beside you within 3 tiles in sight whenever you're out of its reach. Move out of reach of that tile to dodge it. A taken tile makes it close in as at rank I. It still steps back after a hit.
+- **Pounce** is picked live, like a melee hit, so it follows you as you move (the user's call, CP2 check). Whenever you're out of its reach, it leaps to a free tile beside you within 3 tiles in sight, marked, and hits, then steps back. To escape it, get beyond its leap, or freeze or root it.
 - **Two tiles:** the second is 3 from yours, as far from the Caster as it can mark, so the two zones split your escape.
 - **Pack Tactics** counts the other Swarmers beside you when each one hits.
-- **The Warden's shot** is used when it can't reach you in melee from inside its zone.
+- **The Warden's shot** is always telegraphed when it can't reach you in melee from inside its zone (the user's call, CP2 check). The intent shows the shot, and its 3-tile range from where it will stand is shaded. It updates as you move. Outside that range it whiffs, and the badge shows no number.
 - **The Echo's copied movement** works like this: after you use Blink, it can jump to any free tile in sight within Blink's range that turn.
 
 ~~**Possible later: Warden variety**~~ → **Decided in D158:** rank II is a short ranged attack instead of Bulwark, rank III keeps Taunting Roar. (The user's session-10 idea: at rank I the Warden mostly delays the kill on the ally it shields; Skirmisher-style movement was the other option.)

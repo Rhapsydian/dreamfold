@@ -211,6 +211,7 @@ ns.L = {
   logCrumbles    = "%s crumbles.",
   logBoltMiss    = "%s's bolt misses.",
   logCharge      = "%s charges!",
+  logShotMiss    = "%s's shot falls short.",
   logPounce      = "%s pounces.",
   logCopyMove    = "%s copies your %s.",
   logCollapse    = "The fold gives way beneath you.",
@@ -300,6 +301,7 @@ ns.L = {
   -- Rank II tricks (B1)
   intentShot     = "Will shoot you for %d.",
   intentShotMove = "Will move %d and shoot you for %d.",
+  intentShotMiss = "Will shoot for %d at anyone within %d of where it stands (the shaded tiles); you're out of range.",
   intentPack     = "(+%d from Pack Tactics: Swarmers beside you.)",
   intentCharge   = "Charges down the marked line and hits you for %d.",
   intentChargeMiss = "Charges down the marked line; you're off it, so it hits no one.",

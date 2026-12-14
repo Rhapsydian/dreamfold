@@ -930,6 +930,10 @@ test("rank II tricks: charge, pounce and twin-bolt marks; intent text; rank on t
   eq(ns.FightPanels.KindText(brute), ns.L.monsterKinds.brute .. " II")
   eq(#ns.FightPanels.TrickLines(brute), 1)
   eq(#ns.FightPanels.TrickLines(f.units[5]), 1, "the Warden's shot")
+  local w = f.units[5]
+  ok(w.intent.ranged and w.intent.range == 3, "the Warden shows its shot")
+  ok(next(m.shotZone) ~= nil, "and its range is shaded")
+  ok(ns.FightPanels.IntentText(f, w):find("Will shoot") or ns.FightPanels.IntentText(f, w):find("shoot you"), ns.FightPanels.IntentText(f, w))
   local _, ev = T.EndTurn(f)
   ns.Fight.Report(f, ev)
   ok(logHas(ns, "charges!"), table.concat(ns.UI.logLines, "\n"))

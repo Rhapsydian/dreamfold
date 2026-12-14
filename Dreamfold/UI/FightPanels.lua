@@ -163,7 +163,9 @@ function FP.IntentBody(f, e)
   if i.kind == "attack" then
     local steps = i.path and #i.path or 0
     local text
-    if i.ranged then
+    if i.ranged and not i.damage then
+      text = L.intentShotMiss:format(i.shot or 0, i.range or 0)
+    elseif i.ranged then
       text = steps > 0 and L.intentShotMove:format(steps, i.damage) or L.intentShot:format(i.damage)
     else
       text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)

@@ -161,7 +161,7 @@ local function score(before, after)
   -- Next round's threat, from the intents the enemies just announced.
   for _, e in ipairs(C.Living(after, "enemy")) do
     local i = e.intent
-    if i and i.kind == "attack" then s = s - i.damage * 6 end
+    if i and i.kind == "attack" then s = s - (i.damage or 0) * 6 end
     -- Tracked bolts (D85) cost about 2 Move to dodge, which competes with Frostbolt (D86).
     -- So does walking clear of a Vanish (D119).
     if i and (i.kind == "bolt" or i.kind == "vanish") then s = s - i.damage * (i.tile2 and 4 or 3) end

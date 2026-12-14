@@ -115,19 +115,29 @@ test("a rank II Skirmisher out of reach marks a pounce tile beside you, leaps th
   eq(hero(f).hp, 51)
 end)
 
-test("move out of reach of the pounce tile and it lands for nothing", function()
+test("the pounce follows you as you move, like a melee hit", function()
   local f = fight({ { "skirmisher", 7, 5 } })
   ok(C.Do(f, { op = "move", x = 3, y = 7 }))
   local i = f.units[2].intent
-  eq(i.kind, "pounce"); eq(i.hit, nil)
+  eq(i.kind, "pounce"); ok(i.hit); eq(C.Dist(i.tile.x, i.tile.y, 3, 7), 1)
   Turn.EndTurn(f)
-  eq(hero(f).hp, 60); eq(f.units[2].x, 4); eq(f.units[2].y, 4)
+  eq(hero(f).hp, 51)
 end)
 
-test("a pounce tile someone stands on: it closes in as at rank I", function()
+test("beyond its leap it walks in as at rank I; a taken tile picks another", function()
+  local f = fight({ { "skirmisher", 10, 5 } })
+  ok(f.units[2].intent.kind ~= "pounce")
+  local f2 = fight({ { "skirmisher", 7, 5 } })
+  local tile = f2.units[2].intent.tile
+  C.AddEnemy(f2, { kind = "swarmer", x = tile.x, y = tile.y })
+  AI.Refresh(f2, {})
+  local i = f2.units[2].intent
+  eq(i.kind, "pounce"); ok(i.tile.x ~= tile.x or i.tile.y ~= tile.y)
+end)
+
+test("a Frozen Skirmisher can't pounce", function()
   local f = fight({ { "skirmisher", 7, 5 } })
-  local tile = f.units[2].intent.tile
-  C.AddEnemy(f, { kind = "swarmer", x = tile.x, y = tile.y })
+  C.Freeze(f, f.units[2], {})
   AI.Refresh(f, {})
   ok(f.units[2].intent.kind ~= "pounce")
 end)
@@ -167,7 +177,7 @@ end)
 test("a rank II Warden out of melee shoots you within 3", function()
   local f = fight({ { "warden", 7, 5 } })
   local i = f.units[2].intent
-  eq(i.kind, "attack"); ok(i.ranged); eq(i.damage, 6)
+  eq(i.kind, "attack"); ok(i.ranged); eq(i.damage, 6); eq(i.range, 3)
   Turn.EndTurn(f)
   eq(hero(f).hp, 54)
   local f1 = fight({ { "warden", 7, 5 } }, { rank = 1 })
@@ -178,6 +188,23 @@ test("a rank II Warden guarding a Caster shoots from beside its ward", function(
   local f = fight({ { "warden", 8, 5 }, { "caster", 7, 5 } })
   local i = f.units[2].intent
   eq(i.kind, "attack"); ok(i.ranged); eq(i.ward, 3)
+end)
+
+test("out of its shot's range a rank II Warden still shows the shot, and whiffs", function()
+  local f = fight({ { "warden", 10, 5 } })
+  local i = f.units[2].intent
+  eq(i.kind, "attack"); ok(i.ranged); eq(i.damage, nil); eq(i.shot, 6); eq(i.hit, nil)
+  local _, ev = Turn.EndTurn(f)
+  eq(hero(f).hp, 60)
+  local whiff = false
+  for _, e in ipairs(ev) do if e.type == "shotMiss" then whiff = true end end
+  ok(whiff)
+end)
+
+test("walking into its range turns the whiff into a hit, live", function()
+  local f = fight({ { "warden", 10, 5 } })
+  ok(C.Do(f, { op = "move", x = 6, y = 5 }))
+  eq(f.units[2].intent.damage, 6)
 end)
 
 -- Echo: copies your movement ability ------------------------------------------

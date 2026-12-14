@@ -756,9 +756,10 @@ GR.WASH.echoArea   = { 0.85, 0.2, 0.55, 0.34 }
 -- Rank II tricks (B1): a Brute's charge line, a Skirmisher's pounce tile.
 GR.WASH.charge     = { 1, 0.45, 0.1, 0.34 }
 GR.WASH.pounce     = { 1, 0.45, 0.1, 0.42 }
+GR.WASH.shotZone   = { 1, 0.6, 0.2, 0.14 }  -- a rank II Warden's shot range, from where it will stand
 GR.MARK_ICON.charge, GR.MARK_ICON.pounce = "intent.charge", "intent.pounce"
 local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "charge", "vanish", "guest",
-                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "threat", "flower", "corpse", "reach" }
+                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "shotZone", "threat", "flower", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -796,7 +797,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -857,6 +858,16 @@ function GR.FightMarks(fight)
       for _, t in ipairs(i.tiles or {}) do m.charge[key(t.x, t.y)] = true end
     end
     if i and i.kind == "pounce" and i.tile then m.pounce[key(i.tile.x, i.tile.y)] = true end
+    if i and i.ranged and i.range and i.dest then -- the Warden's shot: in range and in sight of its spot
+      local d = i.dest
+      for y = d.y - i.range, d.y + i.range do
+        for x = d.x - i.range, d.x + i.range do
+          if (x ~= d.x or y ~= d.y) and ns.Combat.Open(fight, x, y) and ns.Combat.LOS(fight, d.x, d.y, x, y, e) then
+            m.shotZone[key(x, y)] = true
+          end
+        end
+      end
+    end
     if i and (i.kind == "attack" or i.kind == "move" or i.kind == "area" or i.kind == "charge" or i.kind == "pounce") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
       markSquare(m.ends, i.dest.x, i.dest.y, e.size)
     end

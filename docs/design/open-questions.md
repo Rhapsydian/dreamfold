@@ -110,6 +110,13 @@ The user's notes for later sessions; nothing decided yet.
 - **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
+## 11. A ranged shared type: open (raised 2026-12-14, B1 CP2 check)
+
+At its CP2 check, the user noted that **no shared type just stands back and shoots you.** The Caster's bolt can be dodged and is tracked, and the Warden's shot (D158) is a fallback for when it's out of melee. A **ranger** could be a 7th shared type, with ranks I–III and art for each biome.
+
+- **Decide live before the first new-biome chunk (Hush, D157),** when that biome's roster is set. It's kept out of B1 so the Unformed Heart and items aren't pushed back.
+- **Open:** how it differs from the Caster (an unmarked direct shot that follows you, versus a marked bolt you can dodge); what counters it (line of sight, closing in, roots); its three rank tricks; whether it replaces something in the 3-enemy groups (D106) or is added to them.
+
 ## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)
 
 Route doors (D38) were dropped from M4 (D151). The user's idea in their place: **at the start of acts 2 and 3, choose 1 of 2 biomes, each with a modifier for the whole act.** It waits until there are enough biomes to choose from (after the Mana Rift, D147).
