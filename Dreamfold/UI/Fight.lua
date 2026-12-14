@@ -106,6 +106,12 @@ function Fight.Report(fight, events)
       UI.Log(L.logBoltMiss:format(name(e.unit)))
     elseif t == "charge" then UI.Log(L.logCharge:format(name(e.unit)))
     elseif t == "hamstring" then UI.Log(L.logHamstring:format(name(e.source), e.amount))
+    elseif t == "sunder" then
+      local src
+      for _, o in ipairs(events) do if o.type == "attack" and o.target == e.unit then src = o.unit end end
+      UI.Log(L.logSunder:format(src and name(src) or "?", e.amount))
+    elseif t == "rally" then UI.Log(L.logRally:format(e.amount))
+    elseif t == "roar" then UI.Log(L.logRoar:format(name(e.unit), e.amount))
     elseif t == "shotMiss" then UI.Log(L.logShotMiss:format(name(e.unit)))
     elseif t == "move" and e.blink then
       UI.Log(L.logCopyMove:format(name(e.unit), L.abilityNames[e.blink] or e.blink))

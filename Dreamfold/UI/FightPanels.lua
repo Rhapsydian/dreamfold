@@ -118,6 +118,11 @@ function FP.TrickLines(u)
   if s.hamstring then lines[#lines + 1] = L.trickHamstring:format(s.hamstring) end
   if s.shot then lines[#lines + 1] = L.trickShot:format(s.shot.range, s.shot.damage) end
   if s.copyMove then lines[#lines + 1] = L.trickCopyMove end
+  if s.sunder then lines[#lines + 1] = L.trickSunder:format(s.sunder) end
+  if s.hobble then lines[#lines + 1] = L.trickHobble:format(s.hobble.cooldown) end
+  if s.ward then lines[#lines + 1] = L.trickWard:format(s.ward.shield) end
+  if s.rally then lines[#lines + 1] = L.trickRally:format(s.rally) end
+  if s.roar then lines[#lines + 1] = L.trickRoar:format(s.roar.cooldown, s.roar.pull, s.roar.range) end
   return lines
 end
 
@@ -134,6 +139,13 @@ function FP.IntentText(f, e)
   end
   local stop = FP.StopText(f, i.kind)
   return stop and (text .. " " .. stop) or text
+end
+
+-- Rank III riders on a hit (CP3): Sunder, Hobble.
+function FP.RiderText(i, text)
+  if i.sunder then text = text .. " " .. L.intentSunder:format(i.sunder) end
+  if i.hobble then text = text .. " " .. L.intentHobble end
+  return text
 end
 
 function FP.IntentBody(f, e)
@@ -179,14 +191,22 @@ function FP.IntentBody(f, e)
       text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
     end
     if i.hamstring then text = text .. " " .. L.intentHamstring:format(i.hamstring) end
+    text = FP.RiderText(i, text)
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
     return text
   elseif i.kind == "charge" then
-    return i.hit and L.intentCharge:format(i.damage) or L.intentChargeMiss
+    local text = i.hit and L.intentCharge:format(i.damage) or i.follow and L.intentChargeFollow:format(i.damage) or L.intentChargeMiss
+    return FP.RiderText(i, text)
   elseif i.kind == "pounce" then
     local text = i.hit and L.intentPounce:format(i.damage) or L.intentPounceMiss
+    text = FP.RiderText(i, text)
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
     return text
+  elseif i.kind == "ward" then -- a rank III Caster (CP3)
+    local w = f.units[i.ward]
+    return L.intentWardCast:format(w and ns.Fight.Name(f, w) or "?", i.shield or 0)
+  elseif i.kind == "roar" then -- a rank III Warden
+    return L.intentRoar:format(i.pull or 0)
   elseif i.kind == "bolt" then -- it may walk first (D166)
     local steps = i.path and #i.path or 0
     local first = steps > 0 and (L.intentMovesFirst:format(steps) .. " ") or ""
@@ -218,7 +238,7 @@ function FP.UnitTooltip(owner, unitId, full)
     local text = FP.IntentText(f, u)
     if text then GameTooltip:AddLine(text, 1, 0.82, 0, true) end
     local i = u.intent
-    if i and i.ward and f.units[i.ward] then
+    if i and i.ward and i.kind ~= "ward" and f.units[i.ward] then -- a Warden's (a Caster's Ward says it in its intent)
       local w = f.units[i.ward]
       local wname = L.monsterKinds[w.kind] or w.kind
       GameTooltip:AddLine(L.intentWard:format(wname), 0.6, 0.8, 1, true)
@@ -711,6 +731,8 @@ function FP.UpdatePanels()
   -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.
   local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
+  local sundered = h and C.SunderBonus(f, h) or 0 -- a rank III Brute's Sunder (CP3)
+  if sundered > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.sunderSuffix:format(sundered)) end
   you.mana:SetShown(h ~= nil and h.mana ~= nil); you.pips:SetShown(h ~= nil)
 
   -- TARGET

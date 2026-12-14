@@ -64,15 +64,15 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 
 | Type | Rank I (act 1) | Rank II adds (act 2) | Rank III adds (act 3) |
 |---|---|---|---|
-| **Brute** | A heavy melee hit | **Charge:** rushes 3 tiles in a telegraphed line and hits whatever it reaches | **Cleave:** its hit also strikes the tiles beside its target (your pet, too) |
-| **Skirmisher** | Hits, then steps back 2 tiles | **Pounce:** leaps up to 3 tiles to a marked tile, then hits | **Hobble** (provisional name; Hamstring went to the Swarmer): its hit roots you for your next turn |
+| **Brute** | A heavy melee hit | **Charge:** rushes 3 tiles in a telegraphed line and hits whatever it reaches | **Sunder:** its hit leaves you taking +2 from every enemy hit until your next turn ends (D169; replaced Cleave) |
+| **Skirmisher** | Hits, then steps back 2 tiles | **Pounce:** leaps up to 3 tiles to a marked tile, then hits | **Hobble** (provisional name; Hamstring went to the Swarmer): every 3 rounds, its hit roots you for your next turn |
 | **Caster** | A bolt at you, tracked within 1 of the marked tile (D85) | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Hamstring:** each hit costs you 1 Move on your next turn, stacking (replaced Pack Tactics, D164) | **Rally:** when one dies, the rest gain +1 Move next turn |
-| **Warden** | Guards a room or objective and won't chase past it | **A short ranged attack:** 3 tiles, when you're out of melee (D158; replaced Bulwark) | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
+| **Warden** | Guards a room or objective and won't chase past it | **A short ranged attack:** 3 tiles, when you're out of melee (D158; replaced Bulwark) | **Taunting Roar:** every 3 rounds, pulls you up to 2 tiles toward it when you're within 4 and in sight |
 | **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your last **Instant**: a movement one (Blink) to get in range (D165), a self one (Ice Barrier) onto itself at 50% (D167) | **Open** (open question 13) |
 
 **Rank II is built (B1 CP2).** Numbers are in `Balance.ranks` and read through `Combat.Stats`; act n's normals are rank n, elites one higher, summons the act's rank. How each trick plays:
-- **Charge** locks at the start of your phase when you stand in a straight line 2–3 tiles away with nothing between. It's committed: step off the line and it rushes the whole line for nothing. A root or stun stops it.
+- **Charge** locks at the start of your phase when you stand in a straight line 2–3 tiles away with nothing between. It's committed: it rushes the whole line. Step off it and it **follows through** (D169): it walks its leftover Move from the line's end and hits normally if that reaches you, so a dodge trades the Charge's hit for a plain one rather than a free turn. A root or stun stops it.
 - **Pounce** is picked live, like a melee hit, so it follows you as you move (the user's call, CP2 check). Whenever you're out of its reach, it leaps to a free tile beside you within 3 tiles in sight, marked, and hits, then steps back. To escape it, get beyond its leap, or freeze or root it.
 - **Two tiles:** the second is 3 from yours, as far from the Caster as it can mark, so the two zones split your escape.
 - **Hamstring** (D164; called Nip until session 18's check) replaced Pack Tactics, which rarely came up because a Frost mage avoids being surrounded. Each Swarmer hit costs you 1 Move on your next turn, and the cost stacks. Shields don't stop it.
@@ -80,6 +80,14 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 - **The Warden's shot** is always telegraphed when it can't reach you in melee from inside its zone (the user's call, CP2 check). The intent shows the shot, and its 3-tile range from where it will stand is shaded. It updates as you move. Outside that range it whiffs, and the badge shows no number.
 - **Casters never waste a turn** (D166): see [combat.md](combat.md). The Bone Choir Necromancer's bolt turns and an Echo's copied bolts use the same rule.
 - **The Echo is a hazard** (D166). Its copies ignore cooldowns, so what you use near an Echo, it can use every turn. A copied bolt follows the Caster rule: it's locked at the start of your phase, and the Echo walks (or Blinks) first if it must. A copied area spell (Nova, Cone) **follows you like a pounce**: its spot and tiles are planned live as you move, so you dodge it by getting beyond its reach or by rooting it. A copy costs the Echo the same Move it costs you.
+
+**Rank III is built (B1 CP3),** apart from the Echo's (open question 13). Rank III enemies keep their rank II tricks. How each new one plays:
+- **Sunder** (Brute, D169): its hit (a Charge's, a follow-through's or a plain one) leaves you Sundered: +2 on every enemy hit until your next turn ends, shown on YOU's HP line and in every enemy's intent number. A new Sunder replaces the old.
+- **Hobble** (Skirmisher): its hit (a pounce's too) roots you for your next turn, once every 3 rounds, so it can't lock you down every turn. Its intent says so when it's ready.
+- **Ward** (Caster, and the Necromancer on its bolt turns): when an ally is below half HP in its range and sight at the start of your phase, it shields the most hurt one for 8 instead of bolting (topping up, gone when the Caster dies). An interrupt or stun stops it.
+- **Rally** (Swarmer): when one dies, the rest of its kind gain +1 Move for their next turn.
+- **Taunting Roar** (Warden): once every 3 rounds, with you within 4 tiles, in sight and not beside it, it roars instead of attacking and pulls you up to 2 tiles toward it. It tracks you like its shot; the tiles you'd be pulled over and where you'd land are marked. An interrupt or stun stops it.
+
 - **The Echo's copied Instant** (D165): it copies your last Instant alongside your last Action, decided and telegraphed at the start of your phase. When that Instant is Blink, it jumps (to any free tile in sight within Blink's range) whenever that helps its copied Action land or gets it into position, and walks otherwise. The landing tile is marked with Blink's icon. It ignores Blink's cooldown (D166), and a root stops it. The combo it enables: you Nova, then Blink away, and the Echo Blinks in and copies your Nova.
 
 ~~**Possible later: Warden variety**~~ → **Decided in D158:** rank II is a short ranged attack instead of Bulwark, rank III keeps Taunting Roar. (The user's session-10 idea: at rank I the Warden mostly delays the kill on the ally it shields; Skirmisher-style movement was the other option.)

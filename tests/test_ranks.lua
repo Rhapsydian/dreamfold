@@ -17,13 +17,15 @@ ns.Balance.monsters = {
   necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
 }
 ns.Balance.ranks = {
-  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20 } } },
-  caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } } },
-  swarmer    = { [2] = { damage = 5, hamstring = 1 } },
-  skirmisher = { [2] = { pounce = { range = 3, damage = 9 } } },
-  warden     = { [2] = { shot = { range = 3, damage = 6 } } },
+  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20 } },
+                 [3] = { hp = 36, damage = 12, charge = { length = 3, damage = 22 }, sunder = 2 } },
+  caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } },
+                 [3] = { damage = 10, twin = { spread = 3, damage = 9 }, ward = { shield = 8 } } },
+  swarmer    = { [2] = { damage = 5, hamstring = 1 }, [3] = { damage = 5, rally = 1 } },
+  skirmisher = { [2] = { pounce = { range = 3, damage = 9 } }, [3] = { hobble = { cooldown = 3 } } },
+  warden     = { [2] = { shot = { range = 3, damage = 6 } }, [3] = { roar = { range = 4, pull = 2, cooldown = 3 } } },
   echo       = { [2] = { copyMove = true } },
-  necromancer = { [2] = { hp = 40, twin = { spread = 3, damage = 8 } } },
+  necromancer = { [2] = { hp = 40, twin = { spread = 3, damage = 8 } }, [3] = { ward = { shield = 8 } } },
 }
 
 -- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
@@ -45,7 +47,9 @@ test("Combat.Stats: rank I is the monsters entry; rank II lays its overrides ove
   eq(C.Stats({ kind = "brute" }), ns.Balance.monsters.brute)
   local s = C.Stats({ kind = "brute", rank = 2 })
   eq(s.hp, 30); eq(s.damage, 11); eq(s.move, 3); eq(s.charge.length, 3)
-  eq(C.Stats({ kind = "brute", rank = 3 }).damage, 11, "no rank III table yet: rank II's numbers")
+  local s3 = C.Stats({ kind = "brute", rank = 3 })
+  eq(s3.damage, 12, "rank III laid over rank II"); eq(s3.sunder, 2); eq(s3.move, 3, "rank I's Move still under it")
+  eq(C.Stats({ kind = "echo", rank = 3 }).copyMove, true, "rank II's tricks carry up")
   eq(C.Stats({ kind = "guest", rank = 2 }), ns.Balance.monsters.guest, "a type with no ranks")
   eq(AI.Stats, C.Stats)
 end)
@@ -80,13 +84,23 @@ test("a rank II Brute in line 2-3 tiles away locks a charge line and hits you do
   eq(hero(f).hp, 40); eq(f.units[2].x, 4)
 end)
 
-test("step off the charge line and it rushes the whole line for nothing", function()
+test("step just off the charge line and it follows through: a normal hit, not the Charge's (CP3)", function()
   local f = fight({ { "brute", 6, 5 } })
   ok(C.Do(f, { op = "move", x = 3, y = 6 }))
   local i = f.units[2].intent
-  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.dest.x, 3); eq(i.dest.y, 5)
+  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
+  eq(i.dest.x, 3); eq(i.dest.y, 5)
   Turn.EndTurn(f)
-  eq(hero(f).hp, 60); eq(f.units[2].x, 3); eq(f.units[2].y, 5)
+  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 3); eq(f.units[2].y, 5)
+end)
+
+test("get clear of the line's end and its follow-through, and the Charge hits no one", function()
+  local f = fight({ { "brute", 6, 5 } })
+  ok(C.Do(f, { op = "move", x = 3, y = 7 }))
+  local i = f.units[2].intent
+  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, nil); eq(i.damage, nil)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60)
 end)
 
 test("no charge off a straight line, or with someone in the way", function()
@@ -322,4 +336,78 @@ test("a rank II Echo copies a self Instant onto itself: Ice Barrier shields it a
   f1.lastAction, f1.lastInstant = "frostnova", "icebarrier"
   AI.Announce(f1, {})
   eq(f1.units[2].intent.selfCopy, nil, "rank I copies only your Action")
+end)
+
+-- Rank III (CP3) ----------------------------------------------------------------
+
+test("a rank III Brute's hit Sunders you: +2 on every enemy hit until your next turn ends", function()
+  local f = fight({ { "brute", 4, 5 } }, { rank = 3 })
+  local b = f.units[2]
+  local i = b.intent
+  eq(i.kind, "attack"); eq(i.sunder, 2); eq(i.damage, 12, "not Sundered yet")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 48); eq(C.SunderBonus(f, hero(f)), 2, "still on you through your turn")
+  eq(b.intent.damage, 14, "its next hit shows the bonus")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 34)
+  b.dead = true -- nothing renews it now
+  Turn.EndTurn(f); Turn.EndTurn(f)
+  eq(C.SunderBonus(f, hero(f)), 0, "worn off"); eq(hero(f).sundered, nil)
+end)
+
+test("a rank III Skirmisher's hit roots you for your next turn, every 3 rounds", function()
+  local f = fight({ { "skirmisher", 4, 5 } }, { rank = 3 })
+  local sk = f.units[2]
+  eq(sk.intent.hobble, true)
+  Turn.EndTurn(f)
+  eq(hero(f).moveLeft, 0, "rooted this turn"); ok(hero(f).frozen)
+  sk.x, sk.y = 4, 5; AI.Refresh(f, {})
+  eq(sk.intent.hobble, nil, "on cooldown")
+end)
+
+test("a rank III Caster Wards a hurt ally instead of bolting, and the Ward is gone when it dies", function()
+  local f = fight({ { "caster", 8, 5 }, { "swarmer", 11, 9 } }, { rank = 3 })
+  local c, s = f.units[2], f.units[3]
+  s.hp = 3
+  AI.Announce(f, {})
+  eq(c.intent.kind, "ward"); eq(c.intent.ward, s.id); eq(c.intent.shield, 8)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60, "no bolt"); eq(s.shield, 8)
+  C.Damage(f, c, 999, {})
+  eq(s.shield, 0, "its Ward goes with it")
+end)
+
+test("a rank III Necromancer Wards too", function()
+  local f = fight({ { "necromancer", 8, 5 }, { "swarmer", 11, 9 } }, { rank = 3 })
+  f.units[3].hp = 3
+  f.units[2].boltNext = true -- a bolt turn, not a raise
+  AI.Announce(f, {})
+  eq(f.units[2].intent.kind, "ward")
+end)
+
+test("rank III Swarmers Rally: when one dies, the rest gain +1 Move for their next turn", function()
+  local f = fight({ { "swarmer", 10, 8 }, { "swarmer", 11, 9 } }, { rank = 3 })
+  local a, b = f.units[2], f.units[3]
+  local move = C.MoveOf(b)
+  local ev = {}
+  C.Damage(f, a, 999, ev)
+  local rallied = false
+  for _, e in ipairs(ev) do if e.type == "rally" then rallied = true end end
+  ok(rallied); eq(C.MoveOf(b), move + 1)
+  Turn.EndTurn(f)
+  eq(b.rallied, nil, "one turn only"); eq(C.MoveOf(b), move)
+end)
+
+test("a rank III Warden's Taunting Roar pulls you 2 tiles toward it, then waits 3 rounds", function()
+  local f = fight({ { "warden", 7, 5 } }, { rank = 3 })
+  local w = f.units[2]
+  local i = w.intent
+  eq(i.kind, "roar"); eq(i.pull, 2); eq(i.tiles[1].x, 4); eq(i.tiles[2].x, 5)
+  ok(C.Do(f, { op = "move", x = 3, y = 6 }))
+  eq(w.intent.kind, "roar", "it tracks you")
+  eq(C.Dist(w.intent.tiles[1].x, w.intent.tiles[1].y, 3, 6), 1, "the pull starts from where you stand now")
+  local land = w.intent.tiles[2]
+  Turn.EndTurn(f)
+  eq(hero(f).x, land.x); eq(hero(f).y, land.y)
+  ok(w.intent.kind ~= "roar", "on cooldown")
 end)

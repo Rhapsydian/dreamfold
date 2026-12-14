@@ -769,8 +769,12 @@ GR.WASH.shotZone   = { 1, 0.6, 0.2, 0.14 }  -- a rank II Warden's shot range, fr
 GR.MARK_ICON.charge, GR.MARK_ICON.pounce = "intent.charge", "intent.pounce"
 GR.WASH.blinkTo    = { 0.55, 0.2, 0.8, 0.38 } -- where a rank II Echo's copied Blink lands (D165)
 GR.MARK_ICON.blinkTo = "ability.blink"
-local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "charge", "blinkTo", "vanish", "guest",
-                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "shotZone", "threat", "flower", "corpse", "reach" }
+-- A rank III Warden's Taunting Roar (CP3): the tiles it pulls you over, and where you land.
+GR.WASH.pullPath   = { 1, 0.45, 0.1, 0.2 }
+GR.WASH.pullTo     = { 1, 0.45, 0.1, 0.42 }
+GR.MARK_ICON.pullTo = "intent.roar"
+local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "vanish", "guest",
+                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "pullPath", "shotZone", "threat", "flower", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -808,7 +812,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -869,6 +873,11 @@ function GR.FightMarks(fight)
       for _, t in ipairs(i.tiles or {}) do m.charge[key(t.x, t.y)] = true end
     end
     if i and i.kind == "pounce" and i.tile then m.pounce[key(i.tile.x, i.tile.y)] = true end
+    if i and i.kind == "roar" and i.tiles and #i.tiles > 0 then
+      for k, t in ipairs(i.tiles) do
+        if k == #i.tiles then m.pullTo[key(t.x, t.y)] = true else m.pullPath[key(t.x, t.y)] = true end
+      end
+    end
     if i and i.blink then -- where its copied Blink lands (it may walk on from there)
       local at = i.blinkAt or i.dest
       if at then m.blinkTo[key(at.x, at.y)] = true end
@@ -980,7 +989,8 @@ function GR.DisplayFor(fight, u)
 end
 
 local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle",
-                      raise = "intent.raise", vanish = "intent.vanish", charge = "intent.charge", pounce = "intent.pounce" }
+                      raise = "intent.raise", vanish = "intent.vanish", charge = "intent.charge", pounce = "intent.pounce",
+                      ward = "intent.ward", roar = "intent.roar" }
 local PHASE_ICON = { [2] = "mark.guest", [3] = "mark.chime" } -- the boss's phase changes
 
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
@@ -1049,7 +1059,7 @@ function GR.DrawUnitExtras(u, size, info, width)
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 1, 0)
     -- A charge or pounce that will miss you shows no number (B1).
     local trick = info.intent.kind == "charge" or info.intent.kind == "pounce"
-    b.text:SetText(info.intent.damage and not (trick and not info.intent.hit) and tostring(info.intent.damage) or "")
+    b.text:SetText(info.intent.damage and not (trick and not info.intent.hit and not info.intent.follow) and tostring(info.intent.damage) or "")
     if changedIntent then b.text:SetTextColor(1, 1, 0.3) else b.text:SetTextColor(1, 1, 1) end
     b:Show()
   else

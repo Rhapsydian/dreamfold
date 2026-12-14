@@ -140,15 +140,30 @@ ns.Balance = {
   --   shot      Warden: out of melee, shoots you within `range` (in sight) for `damage`
   --   copyMove  Echo: also copies your last Instant when it's a movement ability (Blink), using it
   --             when that helps, on the ability's cooldown (D165)
+  -- Rank III (CP3; tables are whole, each rank's laid over the one below):
+  --   sunder    Brute: its hit leaves you taking +this from every enemy hit until your next turn
+  --             ends (replaced Cleave, which did nothing without a pet)
+  --   hobble    Skirmisher: its hit roots you for your next turn, once every `cooldown` rounds
+  --   ward      Caster (and the Necromancer): instead of a bolt, shields an ally below half HP in
+  --             range and sight for `shield` (tops up, gone when it dies)
+  --   rally     Swarmer: when one dies, the rest of its kind gain +this Move on their next turn
+  --   roar      Warden: Taunting Roar, once every `cooldown` rounds: you within `range` and in sight
+  --             are pulled up to `pull` tiles toward it (it tracks you, like its shot)
   ranks = {
-    brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20 } } },
-    caster     = { [2] = { hp = 19, damage = 11, twin = { spread = 3, damage = 8 } } },
-    swarmer    = { [2] = { hp = 10, damage = 5, hamstring = 1 } },
-    skirmisher = { [2] = { hp = 19, damage = 6, pounce = { range = 3, damage = 9 } } },
-    warden     = { [2] = { hp = 29, damage = 8, shield = 7, shot = { range = 3, damage = 6 } } },
-    echo       = { [2] = { hp = 19, copyMove = true } },
+    brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20 } },
+                   [3] = { hp = 40, damage = 19, charge = { length = 3, damage = 25 }, sunder = 2 } },
+    caster     = { [2] = { hp = 19, damage = 11, twin = { spread = 3, damage = 8 } },
+                   [3] = { hp = 24, damage = 14, twin = { spread = 3, damage = 10 }, ward = { shield = 8 } } },
+    swarmer    = { [2] = { hp = 10, damage = 5, hamstring = 1 }, [3] = { hp = 13, damage = 6, rally = 1 } },
+    skirmisher = { [2] = { hp = 19, damage = 6, pounce = { range = 3, damage = 9 } },
+                   [3] = { hp = 24, damage = 8, pounce = { range = 3, damage = 11 }, hobble = { cooldown = 3 } } },
+    warden     = { [2] = { hp = 29, damage = 8, shield = 7, shot = { range = 3, damage = 6 } },
+                   [3] = { hp = 36, damage = 10, shield = 9, shot = { range = 3, damage = 8 },
+                           roar = { range = 4, pull = 2, cooldown = 3 } } },
+    echo       = { [2] = { hp = 19, copyMove = true }, [3] = { hp = 24 } }, -- rank III's trick: open question 13
     -- The Bone Choir Necromancer bolts like a Caster of its rank (the user's call, CP2 check).
-    necromancer = { [2] = { damage = 11, twin = { spread = 3, damage = 9 } } },
+    necromancer = { [2] = { damage = 11, twin = { spread = 3, damage = 9 } },
+                    [3] = { damage = 14, twin = { spread = 3, damage = 11 }, ward = { shield = 8 } } },
   },
 
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the

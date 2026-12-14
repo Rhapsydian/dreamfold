@@ -31,6 +31,13 @@
 --             and hit only if you're within range of where it stands, else it whiffs)
 --   blink     on any intent: a rank II Echo copying your last Instant (a movement ability) jumps
 --             with it on the way to its copied Action, on that ability's cooldown
+-- Rank III tricks (B1 CP3):
+--   sunder    on a hit from a rank III Brute: +sunder on every enemy hit on you until your next turn ends
+--   hobble    on a rank III Skirmisher's hit, when off cooldown: roots you for your next turn
+--   follow    on a "charge" that misses: it walks its leftover Move from the line's end and
+--             hits normally if that reaches you (the user's call: a dodged Charge was a free turn)
+--   "ward"    a rank III Caster shields `ward` (an ally below half HP) for `shield` instead of a bolt
+--   "roar"    a rank III Warden pulls you along `tiles` toward it (pull = how many); tracks you
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
 -- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
 
@@ -46,7 +53,13 @@ local key = Combat.Key
 local function stats(e) return Combat.Stats(e) end
 local function archetype(e) return ns.Monsters[e.kind].archetype end
 local function isEcho(u) return ns.Monsters[u.kind].mimic == true end
+local function isBoss(u) return ns.Boss ~= nil and ns.Boss.Is(u) end
 local function sign(n) return n > 0 and 1 or n < 0 and -1 or 0 end
+
+-- Is a trick on a cooldown of `cd` rounds ready? `field` holds the round it was last used.
+local function ready(fight, e, field, cd)
+  return not e[field] or fight.round - e[field] >= cd
+end
 
 -- An enemy's numbers at its rank (B1): Combat.Stats.
 AI.Stats = Combat.Stats
@@ -266,9 +279,35 @@ local function planCharge(fight, e, lock)
     if not Combat.Free(fight, t.x, t.y) then break end
     path[#path + 1] = { x = t.x, y = t.y }
   end
+  local s = stats(e)
   local at = path[#path] or { x = e.x, y = e.y }
-  return { kind = "charge", tiles = lock.tiles, target = hit and hit.id or lock.target, hit = hit and true or nil,
-           damage = stats(e).charge.damage, dest = { x = at.x, y = at.y }, path = path }
+  local plan = { kind = "charge", tiles = lock.tiles, target = hit and hit.id or lock.target, hit = hit and true or nil,
+                 damage = s.charge.damage, dest = { x = at.x, y = at.y }, path = path }
+  if hit then return plan end
+  -- Missed: it follows through (CP3), walking its leftover Move from the line's end, and hits
+  -- normally if that reaches you.
+  plan.damage = nil
+  local target = fight.units[lock.target]
+  if not target or target.dead then return plan end
+  local left = math.max(0, Combat.MoveOf(e) - #path)
+  local ox, oy = e.x, e.y
+  e.x, e.y = at.x, at.y
+  local best = { x = at.x, y = at.y, steps = 0, path = {} }
+  if left > 0 and Combat.DistTo(e, target.x, target.y) > s.reach then
+    local field = distanceField(fight, target.x, target.y, e)
+    local bestScore
+    for _, t in ipairs(AI.Reachable(fight, e, left)) do
+      local score = (field[key(t.x, t.y)] or 999) * 10000 + Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100 + t.steps
+      if not bestScore or score < bestScore then best, bestScore = t, score end
+    end
+  end
+  e.x, e.y = ox, oy
+  for _, st in ipairs(best.path) do plan.path[#plan.path + 1] = st end
+  plan.dest = { x = best.x, y = best.y }
+  if Combat.DistAt(e, best.x, best.y, target.x, target.y) <= s.reach then
+    plan.follow, plan.damage = true, s.damage
+  end
+  return plan
 end
 
 -- Rank II Skirmisher: the tile it would pounce to, or nil when the target is already in reach.
@@ -439,6 +478,13 @@ end
 -- Caster: carries out its locked turn (AI.BoltSpot). Without a lock (nowhere in sight to mark)
 -- it moves to get a clear shot, keeping its distance.
 local function planCaster(fight, e)
+  if e.lock and e.lock.ward then -- rank III: a shield on a hurt ally instead of a bolt (CP3)
+    local w = fight.units[e.lock.ward]
+    if not w or w.dead or Combat.Stopped(e, "ward") then
+      return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} }
+    end
+    return { kind = "ward", ward = w.id, shield = stats(e).ward.shield, dest = { x = e.x, y = e.y }, path = {} }
+  end
   if e.lock then
     local twin = e.lock.x2 and stats(e).twin
     local dest, path = lockedWalk(fight, e, e.lock, AI.SpellStat(e, "bolt", "moveCost") or 0)
@@ -466,6 +512,22 @@ local function planCaster(fight, e)
   return { kind = "move", dest = { x = best.x, y = best.y }, path = best.path, blink = best.blink, blinkAt = best.at }
 end
 
+-- Rank III Caster: the ally it would Ward, or nil. Another living enemy below half HP, in its
+-- range and sight; the most hurt (by share of max HP) first, then the lower id.
+function AI.WardTarget(fight, e)
+  local s = stats(e)
+  if not s.ward then return nil end
+  local best, bestScore
+  for _, u in ipairs(Combat.Living(fight, "enemy")) do
+    if u.id ~= e.id and not isBoss(u) and u.hp * 2 < u.maxHp and Combat.DistTo(e, u.x, u.y) <= s.range
+      and Combat.LOS(fight, e.x, e.y, u.x, u.y, e) then
+      local score = u.hp / u.maxHp + u.id * 0.0001
+      if not bestScore or score < bestScore then best, bestScore = u, score end
+    end
+  end
+  return best
+end
+
 -- Rank II Caster: the second tile it marks, `spread` from the first: open, one it could mark
 -- from where it stands, as far from it as can be (so the two zones split your escape), then
 -- the lower tile key. Or nil.
@@ -484,6 +546,44 @@ function AI.TwinTile(fight, e, tx, ty, from)
     end
   end
   return best
+end
+
+-- Rank III Warden: where Taunting Roar would pull the target, step by step: each step to the
+-- free neighbour that brings it closest to the Warden (straightest first), up to `n` steps,
+-- stopping beside it or when nothing gets closer.
+function AI.PullPath(fight, e, target, n)
+  local path, x, y = {}, target.x, target.y
+  local open = function(px, py) return Combat.Open(fight, px, py) end
+  for _ = 1, n do
+    local d0 = Combat.DistTo(e, x, y)
+    if d0 <= 1 then break end
+    local best, bestScore
+    for _, dir in ipairs(DIRS) do
+      local nx, ny = x + dir[1], y + dir[2]
+      if Combat.Free(fight, nx, ny) and ns.Pathfinding.CanStep(open, x, y, dir[1], dir[2]) then
+        local d = Combat.DistTo(e, nx, ny)
+        local dx, dy = nx - e.x, ny - e.y
+        local score = d * 100000 + dx * dx + dy * dy
+        if d < d0 and (not bestScore or score < bestScore) then best, bestScore = { x = nx, y = ny }, score end
+      end
+    end
+    if not best then break end
+    path[#path + 1] = best
+    x, y = best.x, best.y
+  end
+  return path
+end
+
+-- Its Taunting Roar this turn, or nil: ready, not stopped, you in range and sight and not
+-- already beside it, and somewhere to pull you. It stands while it roars.
+function AI.RoarPlan(fight, e, target, s)
+  local r = s.roar
+  if not r or not ready(fight, e, "roarAt", r.cooldown) or Combat.Stopped(e, "roar") then return nil end
+  local d = Combat.DistTo(e, target.x, target.y)
+  if d <= 1 or d > r.range or not Combat.LOS(fight, e.x, e.y, target.x, target.y, e) then return nil end
+  local path = AI.PullPath(fight, e, target, r.pull)
+  if #path == 0 then return nil end
+  return { kind = "roar", target = target.id, tiles = path, pull = #path, dest = { x = e.x, y = e.y }, path = {} }
 end
 
 -- Warden (session 09, the user's rule), in priority order:
@@ -529,6 +629,8 @@ local function planWarden(fight, e)
   local target = nearestFriend(fight, e)
   if not target then return { kind = "idle" } end
   local s = stats(e)
+  local roar = AI.RoarPlan(fight, e, target, s) -- rank III: Taunting Roar first, when it's ready
+  if roar then return roar end
   local anchor, radius, ward
   if fight.objective then
     anchor, radius = fight.objective, AI.GUARD_RADIUS
@@ -756,10 +858,26 @@ local function raise(fight, e, plan, events)
   events[#events + 1] = { type = "summon", unit = s.id, source = e.id, raise = true }
 end
 
--- The act boss has its own plans (Game/Boss.lua).
-local function isBoss(u) return ns.Boss ~= nil and ns.Boss.Is(u) end
+-- The act boss has its own plans (Game/Boss.lua); isBoss is defined at the top.
 
+-- Rank III riders on a hit that lands on a friend (CP3): Sunder, and Hobble when it's ready.
+local function riders(fight, e, plan)
+  local s = stats(e)
+  if not (s.sunder or s.hobble) or not plan.damage or not plan.target then return plan end
+  local hits = (plan.kind == "attack" and not plan.ranged) or plan.hit or plan.follow
+  local t = fight.units[plan.target]
+  if not hits or not t or t.side ~= "friend" then return plan end
+  plan.sunder = s.sunder
+  if s.hobble and ready(fight, e, "hobbleAt", s.hobble.cooldown) then plan.hobble = true end
+  return plan
+end
+
+local planFor
 function AI.Plan(fight, e)
+  return riders(fight, e, planFor(fight, e))
+end
+
+planFor = function(fight, e)
   if isBoss(e) then return ns.Boss.Plan(fight, e) end
   if e.lock and e.lock.charge then return planCharge(fight, e, e.lock) end
   if isWarden(e) then return planWarden(fight, e) end
@@ -798,11 +916,17 @@ function AI.Act(fight, e, events)
     raise(fight, e, plan, events)
   elseif plan.kind == "attack" and plan.ranged and not plan.damage then -- a Warden's shot out of range
     events[#events + 1] = { type = "shotMiss", unit = e.id }
-  elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and plan.hit) then
+  elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and (plan.hit or plan.follow)) then
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
                             ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or nil }
+    plan.bonus = Combat.SunderBonus(fight, t) -- shown in its intent's number
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
+    if plan.sunder and t.side == "friend" and not t.dead then Combat.Sunder(fight, t, plan.sunder, events) end
+    if plan.hobble and t.side == "friend" and not t.dead then -- a root for your next turn
+      Combat.Freeze(fight, t, events)
+      e.hobbleAt = fight.round
+    end
     if plan.hamstring and t.side == "friend" and not t.dead then -- shields or not, the bite lands
       t.hamstrung = (t.hamstrung or 0) + plan.hamstring
       events[#events + 1] = { type = "hamstring", unit = t.id, source = e.id, amount = plan.hamstring }
@@ -810,11 +934,13 @@ function AI.Act(fight, e, events)
   elseif plan.kind == "area" then -- an Echo's copied area ability: the tiles it marked
     e.lock = nil
     local victims = Combat.UnitsOn(fight, plan.tiles, "friend")
+    if victims[1] then plan.bonus = Combat.SunderBonus(fight, victims[1]) end
     events[#events + 1] = { type = "area", unit = e.id, tiles = plan.tiles, ability = plan.ability }
     for _, u in ipairs(victims) do mimicHit(fight, e, plan.ability, u, events) end
   elseif plan.kind == "bolt" then
     e.lock = nil
     local t = fight.units[plan.target]
+    if t then plan.bonus = Combat.SunderBonus(fight, t) end
     -- One bolt, or two from a rank II Caster: each tracked on its own tile.
     for _, tile in ipairs({ plan.tile, plan.tile2 }) do
       local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, tile.x, tile.y) <= plan.track
@@ -827,7 +953,24 @@ function AI.Act(fight, e, events)
       end
     end
   end
-  if plan.shield and plan.ward then
+  if plan.kind == "ward" then -- a rank III Caster's Ward (CP3)
+    e.lock = nil
+    local w = fight.units[plan.ward]
+    if w and not w.dead then
+      local gain = Combat.AddShield(fight, w, plan.shield, "source", e.id)
+      if gain > 0 then events[#events + 1] = { type = "shield", unit = w.id, source = e.id, amount = gain } end
+    end
+  elseif plan.kind == "roar" then -- a rank III Warden's Taunting Roar (CP3)
+    local t = fight.units[plan.target]
+    e.roarAt = fight.round
+    if t and not t.dead then
+      local last = plan.tiles[#plan.tiles]
+      t.x, t.y = last.x, last.y
+      events[#events + 1] = { type = "roar", unit = e.id, target = t.id, amount = #plan.tiles }
+      events[#events + 1] = { type = "move", unit = t.id, path = plan.tiles, pulled = true }
+    end
+  end
+  if plan.shield and plan.ward and plan.kind ~= "ward" then
     local w = fight.units[plan.ward]
     if w and not w.dead and Combat.Dist(e.x, e.y, w.x, w.y) <= 1 then
       local gain = Combat.AddShield(fight, w, plan.shield, "source", e.id)
@@ -838,6 +981,7 @@ function AI.Act(fight, e, events)
     e.x, e.y = plan.dest.x, plan.dest.y
     events[#events + 1] = { type = "move", unit = e.id, path = plan.retreat, retreat = true }
   end
+  e.rallied = nil -- a Rally lasts one turn (CP3)
   return plan
 end
 
@@ -871,6 +1015,8 @@ function AI.Announce(fight, events)
       end
     elseif isRaiser(e) and not e.boltNext and AI.RaiseTile(fight, e) then
       e.lock = { raise = AI.RaiseTile(fight, e) }
+    elseif archetype(e) == "caster" and AI.WardTarget(fight, e) then -- rank III: Ward a hurt ally (CP3)
+      e.lock = { ward = AI.WardTarget(fight, e).id }
     elseif archetype(e) == "caster" then
       local target = nearestFriend(fight, e)
       local spot = target and AI.BoltSpot(fight, e, target, AI.SpellStat(e, "bolt", "moveCost") or 0)
@@ -894,7 +1040,8 @@ local function sameIntent(a, b)
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
-    or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.selfCopy ~= b.selfCopy or a.selfShield ~= b.selfShield or a.shot ~= b.shot then return false end
+    or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.selfCopy ~= b.selfCopy or a.selfShield ~= b.selfShield
+    or a.sunder ~= b.sunder or a.hobble ~= b.hobble or a.follow ~= b.follow or a.pull ~= b.pull or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -918,7 +1065,9 @@ function AI.Refresh(fight, events)
     if not se.dead then
       order = order + 1
       local plan = AI.Act(sim, se, {})
-      local intent = { kind = plan.kind, order = order, target = plan.target, damage = plan.damage,
+      local intent = { kind = plan.kind, order = order, target = plan.target,
+                       damage = plan.damage and plan.damage + (plan.bonus or 0), -- with Sunder's (CP3)
+                       sunder = plan.sunder, hobble = plan.hobble, follow = plan.follow, pull = plan.pull,
                        dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
                        strike = plan.strike, retreat = plan.retreat,
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,

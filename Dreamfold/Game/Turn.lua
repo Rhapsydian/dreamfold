@@ -15,6 +15,7 @@ function Turn.StartPlayerPhase(fight, events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
     u.moveLeft = math.max(0, Combat.MoveOf(u) - (u.hamstrung or 0)) -- Swarmer Hamstring (B1)
     u.hamstrung = nil
+    if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
     u.action, u.instant, u.undo = false, false, nil
     if fight.round > 1 then
       local stats = ns.Balance.heroes[u.kind]

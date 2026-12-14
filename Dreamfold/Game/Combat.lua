@@ -303,6 +303,7 @@ end
 function Combat.MoveOf(u)
   if u.frozen then return 0 end
   local base = u.side == "friend" and B().move or Combat.Stats(u).move
+  base = base + (u.rallied or 0) -- a rank III Swarmer's Rally (B1), for its next turn
   return math.max(0, base - (u.chill or 0))
 end
 
@@ -360,6 +361,10 @@ function Combat.Damage(fight, u, amount, events, opts)
       opts.opening = true
     end
   end
+  -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
+  if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
+    amount = amount + Combat.SunderBonus(fight, u)
+  end
   local dealt = math.max(0, amount - (u.armor or 0))
   local absorbed = Combat.DrainShields(u, dealt)
   dealt = math.min(dealt - absorbed, u.hp)
@@ -381,6 +386,15 @@ function Combat.Damage(fight, u, amount, events, opts)
       fight.flowers = fight.flowers or {}
       fight.flowers[key(u.x, u.y)] = true
       events[#events + 1] = { type = "flower", x = u.x, y = u.y }
+    end
+    -- Rally (rank III Swarmer, B1): the rest of its kind gain Move for their next turn.
+    local rally = u.side == "enemy" and Combat.Stats(u).rally
+    if rally then
+      local n = 0
+      for _, o in ipairs(fight.units) do
+        if not o.dead and o.side == "enemy" and o.kind == u.kind then o.rallied = (o.rallied or 0) + rally; n = n + 1 end
+      end
+      if n > 0 then events[#events + 1] = { type = "rally", source = u.id, amount = rally } end
     end
     -- Shields this unit was holding up on others go with it (lifetime "source").
     for _, o in ipairs(fight.units) do
@@ -501,6 +515,19 @@ function Combat.Freeze(fight, u, events)
   u.frozenRound = fight.round -- thaws as the next round's enemy phase begins (Turn.Thaw)
   if B().resolve[u.tier] then u.resolveAdd = (u.resolveAdd or 0) + 1 end -- D53
   events[#events + 1] = { type = "frozen", unit = u.id }
+end
+
+-- Sunder (rank III Brute, B1): +amount on every enemy hit on u from now until the end of the
+-- next enemy phase, so it's still on you through your turn. A new Sunder replaces the old.
+function Combat.Sunder(fight, u, amount, events)
+  if u.dead then return end
+  u.sundered = { amount = amount, untilRound = fight.round + 1 }
+  events[#events + 1] = { type = "sunder", unit = u.id, amount = amount }
+end
+
+function Combat.SunderBonus(fight, u)
+  local s = u.sundered
+  return (s and fight.round <= s.untilRound) and s.amount or 0
 end
 
 -- Each stack is -1 Move; at the threshold the unit freezes and the stacks clear (D27).

@@ -1017,3 +1017,28 @@ test("between fights an ability's tooltip says it's only usable in combat (sessi
   for _, l in ipairs(GameTooltip._lines) do if l == ns.L.abilityCombatOnly then found = true end end
   ok(found)
 end)
+
+test("rank III tricks: Ward and Roar intents and marks, Sunder and Hobble text, log lines (CP3)", function()
+  local ns = boot()
+  local C, T, L = ns.Combat, ns.Turn, ns.L
+  local f = C.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 7, rank = 3,
+    heroes = { { spec = "frost", x = 4, y = 6 } },
+    enemies = { { kind = "warden", x = 8, y = 6 }, { kind = "caster", x = 10, y = 9 }, { kind = "swarmer", x = 13, y = 10 },
+                { kind = "brute", x = 4, y = 7 } } })
+  local warden, caster, swarm, brute = f.units[2], f.units[3], f.units[4], f.units[5]
+  swarm.hp = 1
+  ns.AI.Announce(f, {})
+  eq(warden.intent.kind, "roar"); eq(caster.intent.kind, "ward")
+  local m = ns.GridRenderer.FightMarks(f)
+  local last = warden.intent.tiles[#warden.intent.tiles]
+  ok(m.pullTo[C.Key(last.x, last.y)], "where you'd land is marked")
+  ok(ns.FightPanels.IntentText(f, warden):find("Roars"), ns.FightPanels.IntentText(f, warden))
+  ok(ns.FightPanels.IntentText(f, caster):find("instead of attacking"), ns.FightPanels.IntentText(f, caster))
+  ok(ns.FightPanels.IntentText(f, brute):find("Sunders you"), ns.FightPanels.IntentText(f, brute))
+  eq(ns.FightPanels.KindText(brute), L.monsterKinds.brute .. " III")
+  eq(#ns.FightPanels.TrickLines(brute), 2, "Charge and Sunder")
+  local _, ev = T.EndTurn(f)
+  ns.Fight.Report(f, ev)
+  ns.FightPanels.UpdatePanels()
+  ok(logHas(ns, "roars, pulling you"), table.concat(ns.UI.logLines, "\n"))
+end)

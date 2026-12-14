@@ -30,6 +30,8 @@ ns.EnemyAbilities = {
   attack = { stoppedBy = { stun = true } }, -- a root only helps if you're out of its reach
   charge = { stoppedBy = { root = true, stun = true } }, -- rank II Brute (B1)
   pounce = { stoppedBy = { root = true, stun = true } }, -- rank II Skirmisher (B1)
+  ward   = { stoppedBy = { interrupt = true, stun = true } }, -- rank III Caster (B1): a spell
+  roar   = { stoppedBy = { interrupt = true, stun = true } }, -- rank III Warden: Taunting Roar
   bolt   = { stoppedBy = { interrupt = true, stun = true } },
   raise  = { stoppedBy = { interrupt = true, stun = true } },
   area   = { stoppedBy = { interrupt = true, stun = true } }, -- an Echo's copied area spell (session 12):
