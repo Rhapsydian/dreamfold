@@ -110,6 +110,13 @@ The user's notes for later sessions; nothing decided yet.
 - **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
+## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
+
+Fight rooms have no pillars or rubble, and most are too small to stand out of a Caster's range. So line of sight never matters in a fight, and walk-then-cast (D166) for Casters and an Echo's copied bolt mostly shows only at a fight's start, when a Caster spawns at the far edge of a big room. The user couldn't check the cut-short walk or the Echo's bolt walk in the client for this reason; tests cover both.
+
+- **Open:** whether fight rooms get obstacles that block sight (and movement), and how many; how map generation places them so a room stays fair (no sealed-off corners, no spawn behind a wall); what the sims need to learn.
+- **Touches:** MapGen, the AI's sight checks (already in place), Blink targeting, the bots in `Tools/sim.lua`, and tuning (CP7).
+
 ## 13. What the rank III Echo does: open (raised 2026-12-14, B1 CP2 check)
 
 Rank I copies your last Action; rank II copies your last Action and your last Instant (D165, D167). The CP3 plan's rank III ("repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead") is reopened by the user. Decide before CP3 builds it.
