@@ -1104,7 +1104,7 @@ GR.PATH_COLOR = { 0.95, 0.5, 0.15, 0.75 }
 GR.RETREAT_COLOR = { 0.95, 0.75, 0.4, 0.75 } -- a Skirmisher's step back after its hit
 GR.WARD_COLOR = { 0.45, 0.7, 1, 0.6 } -- a Warden's link to the ally it guards
 GR.SHOT_COLOR = { 1, 0.6, 0.2, 0.8 }  -- a ranged shot that will hit: dotted, to its target's tile
-GR.SHOT_MISS_COLOR = { 0.7, 0.7, 0.7, 0.45 } -- one that will whiff (out of range)
+                                       -- (none for one that will whiff, session 18)
 GR.RAISE_COLOR = { 0.45, 0.85, 0.35, 0.7 } -- a Necromancer's link to the bones it will raise
 GR.VANISH_COLOR = { 0.95, 0.25, 0.2, 0.75 } -- from Moroes to where his Vanish lands
 GR.lines = {}
@@ -1153,13 +1153,12 @@ function GR.DrawPaths(fight)
         local x2, y2 = at(w.x, w.y)
         for k = 0, 3 do seg(x1, y1, x2, y2, k * 0.25 + 0.05, k * 0.25 + 0.17, GR.WARD_COLOR) end
       end
-      if i and i.ranged and i.target and fight.units[i.target] then -- a shot: dots from where it stands to you
+      if i and i.ranged and i.damage and i.target and fight.units[i.target] then -- a shot that hits: dots to you
         local t = fight.units[i.target]
         local d = i.dest or e
         local x1, y1 = at(d.x, d.y)
         local x2, y2 = at(t.x, t.y, t.size)
-        local c = i.damage and GR.SHOT_COLOR or GR.SHOT_MISS_COLOR
-        for k = 0, 7 do seg(x1, y1, x2, y2, k * 0.125 + 0.03, k * 0.125 + 0.08, c) end
+        for k = 0, 7 do seg(x1, y1, x2, y2, k * 0.125 + 0.03, k * 0.125 + 0.08, GR.SHOT_COLOR) end
       end
       if i and i.kind == "raise" and i.tile then -- the bones it will raise: green dashes
         local x1, y1 = at(e.x, e.y)
