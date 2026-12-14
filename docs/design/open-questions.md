@@ -134,6 +134,7 @@ At its CP2 check, the user noted that **no shared type just stands back and shoo
   - **The shot tracks you,** like the rank II Warden's: telegraphed, it hits if you're in range and sight on its turn. It's meant to be hard to avoid, so the counter is to **kill it first: it's fragile** (Swarmer-like HP). Its range and Move are the tuning knobs that keep it from being oppressive. A locked line shot was considered and turned down.
   - **Rank I holds its ground:** it walks to a tile in range and sight (preferring 3 from you) and shoots; when you close in it shoots from where it stands and doesn't flee.
   - **Rank II flees** (backs off after shooting; details when built). **Rank III: Aimed Shot,** a cooldown attack that spends all its Move (details when built).
+  - **Built in B1,** as its own checkpoint right after CP3 (rank III), so CP7's tuning sees it.
 
 ## 12. ~~To do: queued changes~~ → built in session 18 (D168)
 
