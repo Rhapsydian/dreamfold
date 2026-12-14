@@ -108,7 +108,7 @@ ns.Balance = {
   -- Shatter but takes 4 plain Frostbolts, so the combo pays off on it (D113).
   monsters = {
     brute   = { hp = 27, damage = 12, move = 3, reach = 1 }, -- Nova + Shatter + Frostbolt is exactly 27 (D117)
-    caster  = { hp = 16, damage = 9,  move = 3, range = 6 },
+    caster  = { hp = 16, damage = 9,  move = 4, range = 6 }, -- Move 4: walks 2, then casts (D166)
     swarmer = { hp = 8,  damage = 4,  move = 4, reach = 1 },
     -- retreat: tiles it steps back after a hit (less Chill; none while Frozen), session 09.
     skirmisher = { hp = 16, damage = 5, move = 4, reach = 1, retreat = 2 },
@@ -154,6 +154,8 @@ ns.Balance = {
   -- Enemy spells, by id: defaults any monster entry above can override with a table of the
   -- same name (e.g. caster = { ..., bolt = { track = 2 } }), read through AI.SpellStat (D85).
   enemySpells = {
-    bolt = { track = 1 }, -- hits its target within this radius of the locked tile (3x3 at 1)
+    -- track: hits its target within this radius of the locked tile (3x3 at 1). moveCost: the Move
+    -- a cast costs (D166, as D86 is for you); a caster out of range walks its Move less this first.
+    bolt = { track = 1, moveCost = 2 },
   },
 }

@@ -111,6 +111,10 @@ function H.Threat(e)
     local far = (e.size or 1) - 1
     local move = C.MoveOf(e)
     if C.WillThaw(f, e) then move = math.max(0, s.move - (e.chill or 0)) end
+    if caster and not s.shot then -- a cast costs Move (D166); the bolt reaches `track` past its tile
+      move = math.max(0, move - (ns.AI.SpellStat(e, "bolt", "moveCost") or 0))
+      r = r + (ns.AI.SpellStat(e, "bolt", "track") or 0)
+    end
     for _, t in ipairs(ns.AI.Reachable(f, e, move)) do
       for y = t.y - r, t.y + far + r do
         for x = t.x - r, t.x + far + r do

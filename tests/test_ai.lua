@@ -147,14 +147,21 @@ test("a monster's own track overrides the spell default", function()
   eq(ns.AI.SpellStat({ kind = "caster" }, "bolt", "track"), 1, "back to the default")
 end)
 
-test("a Caster that can't see you moves to where it can, then locks next round", function()
+test("a Caster that can't see you walks its Move less the cast's 2, then bolts the tile nearest you (D166)", function()
   local f = fight({ { "caster", 9, 5 } }, { blocked = { { 5, 4 }, { 5, 5 }, { 5, 6 } } })
-  local i = f.units[2].intent
-  eq(i.kind, "move")
-  Turn.EndTurn(f)
   local c = f.units[2]
-  ok(C.LOS(f, c.x, c.y, 3, 5), "in sight now")
-  eq(c.intent.kind, "bolt")
+  local i = c.intent
+  eq(i.kind, "bolt", "no dead turn")
+  ok(#i.path >= 1 and #i.path <= ns.Balance.monsters.caster.move - 2, "walks at most Move - 2")
+  ok(C.LOS(f, i.dest.x, i.dest.y, i.tile.x, i.tile.y, c), "the marked tile is in sight of where it stops")
+  ok(not (i.tile.x == 3 and i.tile.y == 5), "your tile is hidden, so it marks the nearest it can")
+  Turn.EndTurn(f)
+  eq(c.x, i.dest.x); eq(c.y, i.dest.y)
+end)
+
+test("in range and in sight, a Caster stands and casts", function()
+  local f = fight({ { "caster", 8, 5 } })
+  eq(#f.units[2].intent.path, 0)
 end)
 
 -- Order, previews, the one judgement --------------------------------------------
@@ -441,7 +448,7 @@ test("a copied Frost Nova hits for 2 and roots you for your next turn", function
   ok(thawed, "thawed as the next enemy phase began")
 end)
 
-test("stepping off a copied Nova's ring dodges it: the tiles don't follow you", function()
+test("a copied Nova follows you (D166): getting beyond its reach is what dodges it", function()
   local f = fight({ { "echo", 6, 5 }, { "brute", 11, 9 } })
   local h, e = hero(f), f.units[2]
   ok(C.Use(f, nil, "frostnova"))
@@ -453,11 +460,16 @@ test("stepping off a copied Nova's ring dodges it: the tiles don't follow you", 
     local d = C.Dist(t.x, t.y, spot.x, spot.y)
     if t.steps > 0 and not covers(ring, t.x, t.y) and (not far or d > far) then dest, far = t, d end
   end
-  ok(far >= 3, "out of its reach")
+  ok(far >= 3)
   ok(C.MoveTo(f, nil, dest.x, dest.y))
-  local hp = h.hp
-  Turn.EndTurn(f)
-  eq(h.hp, hp); ok(not h.frozen)
+  local i = e.intent
+  if i.short then
+    local hp = h.hp
+    Turn.EndTurn(f)
+    eq(h.hp, hp, "beyond its reach: it falls short")
+  else
+    ok(covers(i.tiles, h.x, h.y), "its ring moved to cover you")
+  end
 end)
 
 test("a rooted Echo can't walk to its spot but still casts the copy from where it stands", function()

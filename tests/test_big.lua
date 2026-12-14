@@ -87,9 +87,10 @@ test("a living 2x2 unit blocks sight to what's behind it; a 1-tile unit doesn't 
   ok(C.CanUse(f, nil, "frostbolt", 3))
 end)
 
-test("it hides you from a Caster too, so the Caster has to move before it can mark you", function()
+test("it hides you from a Caster too, so the Caster has to walk before it can mark you", function()
   local f = fight({ { "brute", 4, 5, 2 }, { "caster", 7, 5 } })
-  eq(f.units[3].lock, nil); eq(f.units[3].intent.kind, "move")
+  local i = f.units[3].intent
+  eq(i.kind, "bolt"); ok(#i.path > 0, "it walks for a clear shot first (D166)")
   f = fight({ { "brute", 4, 5 }, { "caster", 7, 5 } })
   eq(f.units[3].intent.kind, "bolt")
 end)

@@ -47,6 +47,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
   - **Melee locks onto you.** On its turn the enemy moves toward you and hits if you're within its Move plus reach. Its reach zone is shown.
   - **Casts lock onto tiles** when announced. Moving off a marked tile dodges them.
   - **Bolts lock onto their target and its tile** (D85). The bolt hits the target anywhere within its **tracking radius** of the tile (1 for the rank I Caster, a 3×3 zone), so dodging takes 2 Move or Blink.
+  - **Casters never waste a turn** (D166). A cast costs an enemy 2 Move, as Frostbolt costs you (D86). Out of range or sight at the start of your phase, a Caster plans a walk of its Move less 2 (the Caster has Move 4). From where it will stop, it marks the in-range tile in sight that's closest to you. Its path and the 3×3 zone are both telegraphed and locked.
   - **Charges lock a marked line.**
   - **Buffs and shields lock onto the named ally.**
   - **A Move intent shows its destination.**

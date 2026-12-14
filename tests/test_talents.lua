@@ -171,19 +171,19 @@ local function covers(tiles, x, y)
   for _, t in ipairs(tiles) do if t.x == x and t.y == y then return true end end
 end
 
-test("an Echo's copied Cone locks a reachable spot and 7 tiles covering you, fewest steps first", function()
+test("an Echo's copied Cone picks a reachable spot and 7 tiles covering you, fewest steps first", function()
   local f, h, e = echoFight()
   eq(e.lock.ability, "coneofcold")
   eq(e.intent.kind, "area"); eq(e.intent.mimic, "coneofcold")
   ok(covers(e.intent.tiles, h.x, h.y), "the cone covers you")
-  local d = math.max(math.abs(e.lock.dest.x - h.x), math.abs(e.lock.dest.y - h.y))
+  local d = math.max(math.abs(e.intent.dest.x - h.x), math.abs(e.intent.dest.y - h.y))
   ok(d <= 3, "it stands within the cone's depth of you")
-  eq(#e.intent.path, C.Dist(e.x, e.y, e.lock.dest.x, e.lock.dest.y), "it walks the fewest steps")
+  eq(#e.intent.path, C.Dist(e.x, e.y, e.intent.dest.x, e.intent.dest.y), "it walks the fewest steps")
 end)
 
 test("the copied Cone strikes the marked tiles for half damage and its Chill", function()
   local f, h, e = echoFight()
-  local hp, dest = h.hp, e.lock.dest
+  local hp, dest = h.hp, e.intent.dest
   ok(dest.x ~= e.x or dest.y ~= e.y, "it has to walk (a fair test of the fizzle rule too)")
   ns.Balance.monsters = real
   Turn.EndTurn(f) -- stand still
@@ -192,7 +192,7 @@ test("the copied Cone strikes the marked tiles for half damage and its Chill", f
   eq(e.x, dest.x); eq(e.y, dest.y)
 end)
 
-test("stepping off the marked tiles dodges the copied Cone", function()
+test("stepping off the marked tiles doesn't dodge the copied Cone: it follows you", function()
   local f, h, e = echoFight()
   local tiles = e.intent.tiles
   local hp = h.hp
@@ -203,11 +203,12 @@ test("stepping off the marked tiles dodges the copied Cone", function()
   end
   ok(dest, "somewhere to step")
   ok(C.MoveTo(f, nil, dest.x, dest.y))
-  ok(covers(e.intent.tiles, tiles[1].x, tiles[1].y), "the tiles stay put when you move")
+  local short = e.intent.short
+  ok(covers(e.intent.tiles, h.x, h.y) or short, "the cone follows you (D166)")
   ns.Balance.monsters = real
   Turn.EndTurn(f)
   fixedMonsters()
-  eq(h.hp, hp); eq(h.chill or 0, 0)
+  if not short then ok(h.hp < hp, "and lands") end
 end)
 
 test("a rooted Echo still casts the copied Cone from where it stands, aimed at you", function()

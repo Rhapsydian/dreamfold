@@ -874,7 +874,7 @@ function GR.FightMarks(fight)
         end
       end
     end
-    if i and (i.kind == "attack" or i.kind == "move" or i.kind == "area" or i.kind == "charge" or i.kind == "pounce") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
+    if i and (i.kind == "attack" or i.kind == "move" or i.kind == "area" or i.kind == "charge" or i.kind == "pounce" or i.kind == "bolt") and i.dest and (i.dest.x ~= e.x or i.dest.y ~= e.y) then
       markSquare(m.ends, i.dest.x, i.dest.y, e.size)
     end
     if i and i.kind == "area" then -- its route is drawn with the others (GR.DrawPaths)

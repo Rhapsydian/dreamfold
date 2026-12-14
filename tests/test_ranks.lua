@@ -234,8 +234,7 @@ test("a rank II Echo copies your Blink: it may jump to a tile in sight within Bl
   eq(i.blink, "blink"); ok(C.Dist(i.dest.x, i.dest.y, 11, 5) <= ns.Balance.abilities.blink.range)
   Turn.EndTurn(f)
   eq(f.units[2].x, i.dest.x); eq(f.units[2].y, i.dest.y)
-  eq(f.units[2].blinkCd, 2, "on Blink's cooldown: set to 3 when it jumped, ticked at your new phase")
-  eq(f.units[2].intent.blink, nil, "so no jump this turn")
+  eq(f.units[2].blinkCd, nil, "no cooldown on its copies (D166)")
 end)
 
 test("a rank I Echo doesn't copy movement", function()
@@ -262,7 +261,6 @@ test("the combo: a rank II Echo copies your Blink to get in range of your copied
   ok(covered, "its copied Nova covers you")
   Turn.EndTurn(f)
   ok(hero(f).hp < 60, "and lands")
-  eq(e.blinkCd, 2)
 end)
 
 test("the real combo: you Nova it (it's Frozen), Blink and walk away; it thaws, Blinks, walks and copies the Nova", function()

@@ -145,10 +145,11 @@ end
 -- Does rank II Echo e copy a movement ability this turn? The id of the one you used this phase
 -- (B1), unless it's rooted.
 -- The movement ability a rank II Echo can copy this turn (B1, D165): your last Instant, if it's a
--- movement ability, off the Echo's own cooldown for it, and the Echo not rooted. Or nil.
+-- movement ability and the Echo isn't rooted. Or nil. Like its copied Actions, it ignores
+-- cooldowns (D166): what you use near an Echo, it can use every turn.
 local function copiedMove(fight, e)
   local id = fight.lastInstant
-  if not id or not isEcho(e) or not stats(e).copyMove or e.blinkCd or Combat.ControlOn(e).root then return nil end
+  if not id or not isEcho(e) or not stats(e).copyMove or Combat.ControlOn(e).root then return nil end
   local ab = ns.Abilities[id]
   return ab and ab.delivery == "move" and id or nil
 end
@@ -158,11 +159,11 @@ end
 -- sight within the ability's range, then its Move on foot from there (one BFS from all the
 -- landing tiles). Those tiles carry blink = the ability id and at = the landing tile. Any jump
 -- costs one more step than its whole Move, so it walks whenever walking does as well.
-local function reachOf(fight, e)
-  local list = AI.Reachable(fight, e, Combat.MoveOf(e))
+local function reachOf(fight, e, budget)
+  local move = budget or Combat.MoveOf(e)
+  local list = AI.Reachable(fight, e, move)
   local id = copiedMove(fight, e)
   if not id then return list end
-  local move = Combat.MoveOf(e)
   local listed, seen, queue = {}, {}, {}
   for _, t in ipairs(list) do listed[key(t.x, t.y)] = true end
   local function add(t)
@@ -371,15 +372,69 @@ local function canMark(fight, e, x, y, target)
   return false
 end
 
--- Caster: a locked bolt fires at its tile. Without a lock it moves to a reachable tile from
--- which it can mark you next round, preferring to keep its distance.
+-- A bolt-caster's turn (D166): a cast costs `cost` Move. At the start of your phase it plans
+-- the whole turn and locks it: in range and in sight of you, it marks your tile and stands;
+-- otherwise it walks up to its Move less the cost (a rank II Echo may jump first with a copied
+-- Blink) and marks the in-range tile in sight that's closest to you, so no turn is wasted.
+-- Among the spots that can mark that tile: farthest from you, then fewest steps.
+-- Returns { tile, dest, path, blink, blinkAt }, or nil when no tile in sight can be marked.
+function AI.BoltSpot(fight, e, target, cost)
+  if canMark(fight, e, e.x, e.y, target) then
+    return { tile = { x = target.x, y = target.y }, dest = { x = e.x, y = e.y }, path = {} }
+  end
+  local spots = reachOf(fight, e, math.max(0, Combat.MoveOf(e) - cost))
+  local a = fight.arena
+  for d = 1, a.w + a.h do
+    local best, bestScore
+    for y = target.y - d, target.y + d do
+      for x = target.x - d, target.x + d do
+        if Combat.Dist(x, y, target.x, target.y) == d and Combat.Open(fight, x, y) then
+          local cell = { x = x, y = y }
+          for _, t in ipairs(spots) do
+            if canMark(fight, e, t.x, t.y, cell) then
+              local score = -Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100000 + t.steps * 1000 + key(x, y) * 0.000001
+              if not bestScore or score < bestScore then
+                best, bestScore = { tile = cell, dest = { x = t.x, y = t.y }, path = t.path, blink = t.blink, blinkAt = t.at }, score
+              end
+            end
+          end
+        end
+      end
+    end
+    if best then return best end
+  end
+  return nil
+end
+
+-- Carries out a locked walk: along its path while the tiles stay free, and no farther than its
+-- Move now allows less the cast's cost (a Chill or a Freeze after the lock cuts it short; a
+-- copied Blink's jump costs no Move). The cast still goes off from wherever it stops.
+local function lockedWalk(fight, e, lock, cost)
+  local left = math.max(0, Combat.MoveOf(e) - cost)
+  local path, at = {}, { x = e.x, y = e.y }
+  for i, st in ipairs(lock.path or {}) do
+    local jump = i == 1 and lock.blink ~= nil
+    if not jump and left <= 0 then break end
+    if jump and Combat.ControlOn(e).root then break end
+    if not Combat.Free(fight, st.x, st.y) then break end
+    if not jump then left = left - 1 end
+    path[#path + 1] = { x = st.x, y = st.y }
+    at = st
+  end
+  local jumped = lock.blink and #path > 0
+  return { x = at.x, y = at.y }, path, jumped and lock.blink or nil, jumped and lock.blinkAt or nil
+end
+
+-- Caster: carries out its locked turn (AI.BoltSpot). Without a lock (nowhere in sight to mark)
+-- it moves to get a clear shot, keeping its distance.
 local function planCaster(fight, e)
   if e.lock then
     local twin = e.lock.x2 and stats(e).twin
+    local dest, path = lockedWalk(fight, e, e.lock, AI.SpellStat(e, "bolt", "moveCost") or 0)
     return { kind = "bolt", tile = { x = e.lock.x, y = e.lock.y }, target = e.lock.target,
              tile2 = twin and { x = e.lock.x2, y = e.lock.y2 } or nil,
              track = AI.SpellStat(e, "bolt", "track"), damage = twin and twin.damage or stats(e).damage,
-             dest = { x = e.x, y = e.y }, path = {} }
+             dest = dest, path = path }
   end
   local target = nearestFriend(fight, e)
   if not target then return { kind = "idle" } end
@@ -403,15 +458,16 @@ end
 -- Rank II Caster: the second tile it marks, `spread` from the first: open, one it could mark
 -- from where it stands, as far from it as can be (so the two zones split your escape), then
 -- the lower tile key. Or nil.
-function AI.TwinTile(fight, e, tx, ty)
+function AI.TwinTile(fight, e, tx, ty, from)
   local tw = stats(e).twin
   if not tw then return nil end
+  from = from or e
   local best, bestScore
   local r = tw.spread
   for y = ty - r, ty + r do
     for x = tx - r, tx + r do
-      if Combat.Dist(x, y, tx, ty) == r and Combat.Open(fight, x, y) and canMark(fight, e, e.x, e.y, { x = x, y = y }) then
-        local score = -Combat.DistAt(e, e.x, e.y, x, y) * 10000000 + key(x, y)
+      if Combat.Dist(x, y, tx, ty) == r and Combat.Open(fight, x, y) and canMark(fight, e, from.x, from.y, { x = x, y = y }) then
+        local score = -Combat.DistAt(e, from.x, from.y, x, y) * 10000000 + key(x, y)
         if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
       end
     end
@@ -548,10 +604,10 @@ local function bestAimFrom(fight, e, id, at, tx, ty)
 end
 
 -- The reachable tile nearest (x, y) on foot (fewest steps on a tie).
-local function closestTo(fight, e, x, y)
+local function closestTo(fight, e, x, y, budget)
   local field = distanceField(fight, x, y, e)
   local best, bestScore
-  for _, t in ipairs(reachOf(fight, e)) do
+  for _, t in ipairs(reachOf(fight, e, budget)) do
     local score = (field[key(t.x, t.y)] or (t.blink and 0) or 999) * 100 + Combat.Dist(t.x, t.y, x, y) * 10 + t.steps
     if not bestScore or score < bestScore then best, bestScore = t, score end
   end
@@ -562,50 +618,52 @@ end
 -- this turn: covering the target, then fewest steps, then the target on the middle line,
 -- then search order. When no spot covers the target it still casts (the user's rule): from
 -- the reachable tile nearest it, aimed its way, and `short` is set.
--- Returns { dest = {x, y}, aim = {x, y} or nil, tiles, short }.
-function AI.EchoAreaSpot(fight, e, id, target)
+-- budget: the Move it may walk (its Move less the ability's own Move cost, D166).
+-- Returns { dest = {x, y}, path, aim = {x, y} or nil, tiles, short, blink, blinkAt }.
+function AI.EchoAreaSpot(fight, e, id, target, budget)
   local best, bestScore
-  for _, t in ipairs(reachOf(fight, e)) do
+  for _, t in ipairs(reachOf(fight, e, budget)) do
     local aim, tiles, covered, s = bestAimFrom(fight, e, id, t, target.x, target.y)
     if covered then
       local score = t.steps * 10 + s
       if not bestScore or score < bestScore then
-        best, bestScore = { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, blink = t.blink, blinkAt = t.at }, score
+        best, bestScore = { dest = { x = t.x, y = t.y }, path = t.path, aim = aim, tiles = tiles, blink = t.blink, blinkAt = t.at }, score
       end
     end
   end
   if best then return best end
-  local t = closestTo(fight, e, target.x, target.y)
+  local t = closestTo(fight, e, target.x, target.y, budget)
   local aim, tiles = bestAimFrom(fight, e, id, t, target.x, target.y)
-  return { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, short = true, blink = t.blink, blinkAt = t.at }
+  return { dest = { x = t.x, y = t.y }, path = t.path, aim = aim, tiles = tiles, short = true, blink = t.blink, blinkAt = t.at }
 end
 
+-- The Move an Echo's copy of ability id costs it: the same as it costs you (D86, D166).
+local function copyCost(id)
+  return (ns.Balance.abilities[id] or {}).moveCost or 0
+end
+
+-- A copied area spell follows you (D166), like a pounce: its spot and the tiles it strikes are
+-- planned live from where you stand now, so the telegraph tracks you as you move. A root stops
+-- its walk (and a copied Blink), and it casts from where it stands.
 local function planEchoArea(fight, e, lock)
   local id = lock.ability
-  local mimic = { mimic = id, ability = id, damage = AI.MimicDamage(e, id), target = lock.target }
-  local function plan(t, tiles, aim, short)
-    local p = { kind = "area", tiles = tiles, aim = aim, short = short or nil,
-                dest = { x = t.x, y = t.y }, path = t.path, blink = t.blink, blinkAt = t.at }
-    for k, v in pairs(mimic) do p[k] = v end
-    return p
-  end
   if Combat.Stopped(e, "area") then return { kind = "idle", mimic = id, dest = { x = e.x, y = e.y }, path = {} } end
-  for _, t in ipairs(reachOf(fight, e)) do
-    if t.x == lock.dest.x and t.y == lock.dest.y then return plan(t, lock.tiles, lock.aim, lock.short) end
-  end
-  -- Short of its spot: as close as it gets, then cast at the tile it locked.
-  local t = closestTo(fight, e, lock.dest.x, lock.dest.y)
-  local aim, tiles, covered = bestAimFrom(fight, e, id, t, lock.tx, lock.ty)
-  return plan(t, tiles, aim, not covered)
+  local target = nearestFriend(fight, e)
+  if not target then return { kind = "idle", mimic = id, dest = { x = e.x, y = e.y }, path = {} } end
+  local spot = AI.EchoAreaSpot(fight, e, id, target, math.max(0, Combat.MoveOf(e) - copyCost(id)))
+  return { kind = "area", tiles = spot.tiles, aim = spot.aim, short = spot.short or nil,
+           dest = spot.dest, path = spot.path or {}, blink = spot.blink, blinkAt = spot.blinkAt,
+           mimic = id, ability = id, damage = AI.MimicDamage(e, id), target = target.id }
 end
 
 local function planEcho(fight, e)
   local lock = e.lock
   if lock and lock.delivery == "area" then return planEchoArea(fight, e, lock) end
-  if lock then
+  if lock then -- a copied bolt: the caster's rule (D166), walking (or jumping) first if it must
+    local dest, path, blink, blinkAt = lockedWalk(fight, e, lock, copyCost(lock.ability))
     return { kind = "bolt", tile = { x = lock.x, y = lock.y }, target = lock.target, ability = lock.ability,
              track = AI.SpellStat(e, "bolt", "track"), damage = AI.MimicDamage(e, lock.ability),
-             dest = { x = e.x, y = e.y }, path = {}, mimic = lock.ability }
+             dest = dest, path = path, blink = blink, blinkAt = blinkAt, mimic = lock.ability }
   end
   return planCaster(fight, e)
 end
@@ -702,9 +760,6 @@ function AI.Act(fight, e, events)
                             leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil }
   end
   if plan.kind == "charge" then e.lock = nil end
-  if plan.blink then -- a rank II Echo's copied Blink goes on its cooldown (D165)
-    e.blinkCd = (ns.Balance.abilities[plan.blink] or {}).cooldown
-  end
   if isRaiser(e) then
     e.lock = nil
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
@@ -766,32 +821,32 @@ end
 function AI.Announce(fight, events)
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
     e.lock = nil
-    if e.blinkCd then e.blinkCd = e.blinkCd > 1 and e.blinkCd - 1 or nil end -- ticks like yours
+    -- Plans are made as it will be on its turn: a Freeze that thaws first doesn't hold it.
+    local thaws = not isBoss(e) and Combat.WillThaw(fight, e)
+    if thaws then e.frozen = false end
     if isBoss(e) then
       ns.Boss.Announce(fight, e, events)
     elseif isEcho(e) then
       local ability = fight.lastAction
       local target = nearestFriend(fight, e)
       local how = ability and AI.EchoDelivery(ability)
-      if how == "area" and target then
-        -- Its spot is planned as it will be on its turn: a Freeze that thaws first doesn't hold
-        -- it in place (the Nova-then-Blink fix, CP2 check).
-        local thaws = Combat.WillThaw(fight, e)
-        if thaws then e.frozen = false end
-        local spot = AI.EchoAreaSpot(fight, e, ability, target)
-        if thaws then e.frozen = true end
-        e.lock = { ability = ability, delivery = "area", target = target.id, tx = target.x, ty = target.y,
-                   dest = spot.dest, aim = spot.aim, tiles = spot.tiles, short = spot.short }
-      elseif how == "bolt" and target and canMark(fight, e, e.x, e.y, target) then
-        e.lock = { x = target.x, y = target.y, target = target.id, ability = ability }
+      if how == "area" and target then -- planned live on its turn (planEchoArea)
+        e.lock = { ability = ability, delivery = "area" }
+      elseif how == "bolt" and target then
+        local spot = AI.BoltSpot(fight, e, target, copyCost(ability))
+        if spot then
+          e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, ability = ability,
+                     path = spot.path, blink = spot.blink, blinkAt = spot.blinkAt }
+        end
       end
     elseif isRaiser(e) and not e.boltNext and AI.RaiseTile(fight, e) then
       e.lock = { raise = AI.RaiseTile(fight, e) }
     elseif archetype(e) == "caster" then
       local target = nearestFriend(fight, e)
-      if target and canMark(fight, e, e.x, e.y, target) then
-        e.lock = { x = target.x, y = target.y, target = target.id }
-        local t2 = AI.TwinTile(fight, e, target.x, target.y) -- rank II: a second tile
+      local spot = target and AI.BoltSpot(fight, e, target, AI.SpellStat(e, "bolt", "moveCost") or 0)
+      if spot then
+        e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, path = spot.path }
+        local t2 = AI.TwinTile(fight, e, spot.tile.x, spot.tile.y, spot.dest) -- rank II: a second tile
         if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y end
       end
     elseif not isWarden(e) then -- a rank II Brute locks its charge line (B1)
@@ -799,6 +854,7 @@ function AI.Announce(fight, events)
       local line = target and AI.ChargeLine(fight, e, target)
       if line then e.lock = { charge = true, tiles = line, target = target.id } end
     end
+    if thaws then e.frozen = true end
   end
   AI.Refresh(fight, events)
 end

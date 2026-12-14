@@ -151,7 +151,9 @@ function FP.IntentBody(f, e)
       text = copy .. text
       return i.short and (text .. " " .. L.intentMimicShort) or text
     elseif i.kind == "bolt" then
-      return L.intentMimic:format(name, i.damage or 0, extra)
+      local steps = (i.path and not i.blink) and #i.path or 0
+      local first = steps > 0 and (L.intentMovesFirst:format(steps) .. " ") or ""
+      return copy .. first .. L.intentMimic:format(name, i.damage or 0, extra)
     elseif i.kind == "idle" then
       return L.intentMimicStopped:format(name)
     end
@@ -179,10 +181,10 @@ function FP.IntentBody(f, e)
     local text = i.hit and L.intentPounce:format(i.damage) or L.intentPounceMiss
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
     return text
-  elseif i.kind == "bolt" and i.tile2 then
-    return L.intentTwin:format(i.damage, i.track or 0)
-  elseif i.kind == "bolt" then
-    return L.intentBolt:format(i.damage, i.track or 0)
+  elseif i.kind == "bolt" then -- it may walk first (D166)
+    local steps = i.path and #i.path or 0
+    local first = steps > 0 and (L.intentMovesFirst:format(steps) .. " ") or ""
+    return first .. (i.tile2 and L.intentTwin or L.intentBolt):format(i.damage, i.track or 0)
   elseif i.kind == "move" and i.blink then
     return L.intentBlinkMove:format(L.abilityNames[i.blink] or i.blink)
   elseif i.kind == "move" then
