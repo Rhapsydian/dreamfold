@@ -65,6 +65,7 @@ ns.Encounters = {
     { "brute", "echo" },
     { "brute", "skirmisher" },
     { "warden", "caster" },
+    { "skirmisher", "swarmer", "swarmer", "swarmer" }, -- a pack for the later floors, so Rally comes up (session 18)
     -- The Archer (CP3b): at most one a group, always with someone in front of it
     { "archer", "swarmer", "swarmer" },
     { "archer", "skirmisher", "swarmer" },
