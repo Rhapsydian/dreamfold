@@ -126,6 +126,11 @@ function FP.IntentText(f, e)
   local text = FP.IntentBody(f, e)
   if not text or i.surprised then return text end
   if i.cancelled then text = L.intentVanishCancelled .. " " .. text end
+  if i.selfCopy then -- a rank II Echo's copied self Instant (D167)
+    local name = L.abilityNames[i.selfCopy] or i.selfCopy
+    local line = i.selfShield and L.intentSelfShield:format(name, i.selfShield) or L.intentSelfCopy:format(name)
+    text = line .. " " .. text
+  end
   local stop = FP.StopText(f, i.kind)
   return stop and (text .. " " .. stop) or text
 end

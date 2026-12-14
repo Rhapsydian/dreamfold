@@ -110,6 +110,13 @@ The user's notes for later sessions; nothing decided yet.
 - **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
+## 13. What the rank III Echo does: open (raised 2026-12-14, B1 CP2 check)
+
+Rank I copies your last Action; rank II copies your last Action and your last Instant (D165, D167). The CP3 plan's rank III ("repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead") is reopened by the user. Decide before CP3 builds it.
+
+- **It must work for every class, not just Frost.** The Echo copies whatever kit the player has, so its rank III trick should be written by delivery (bolt, area, move, self) and by effect, never by ability id. Abilities other classes will bring that it has to handle, or deliberately skip: heals, pets and summons, ground effects and channels (Blizzard, CP6), stances or toggles, multi-turn effects, and abilities that depend on a resource the Echo doesn't have.
+- **It should stay readable:** whatever it does, the telegraph has to tell you before you feed it.
+
 ## 11. A ranged shared type: open (raised 2026-12-14, B1 CP2 check)
 
 At its CP2 check, the user noted that **no shared type just stands back and shoots you.** The Caster's bolt can be dodged and is tracked, and the Warden's shot (D158) is a fallback for when it's out of melee. A **ranger** could be a 7th shared type, with ranks I–III and art for each biome.
@@ -123,7 +130,6 @@ The user's requests, decided and waiting to be built. They're separate from B1's
 
 - **Conjure becomes a free Eat:** a half-strength Eat you can use once per act. It no longer adds a ration, so it no longer counts toward the cap or vanishes at the act's end. It needs no ration. Eating stays unlimited and back to back, so you can Conjure and then eat a normal ration right after. It changes D57's wording (the conjured ration doesn't read well as it is).
 - **Greyed-out action buttons keep their tooltips:** at the moment a disabled action shows no tooltip at all on mouse-over. A disabled Eat, Camp, Conjure or Gear button should still show its tooltip, plus a line giving the reason it can't be used right now.
-- **The rank II Echo copies Ice Barrier (goes in CP3):** when your last Instant is Ice Barrier, the Echo shields itself instead of copying nothing. Today only movement Instants (Blink) are copied, and Instants that affect only you are skipped (D165).
 
 ## 10. An act choice instead of route doors: open (raised 2026-12-13, session 15)
 

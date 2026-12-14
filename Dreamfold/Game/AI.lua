@@ -149,6 +149,15 @@ end
 -- cooldowns (D166): what you use near an Echo, it can use every turn.
 -- The Instant it copies is the one you'd last used at the start of your phase (D165), kept on
 -- the Echo as copyInstant: an Instant you use during the phase waits for your next one.
+-- A copied Instant you cast on yourself (delivery "self": Ice Barrier, any class's self buff)
+-- the Echo casts on itself, at its share (D167). Nothing stops it: it needs no reach.
+local function copiedSelf(fight, e)
+  local id = e.copyInstant
+  if not id or not isEcho(e) or not stats(e).copyMove then return nil end
+  local ab = ns.Abilities[id]
+  return ab and ab.slot == "instant" and ab.delivery == "self" and id or nil
+end
+
 local function copiedMove(fight, e)
   local id = e.copyInstant
   if not id or not isEcho(e) or not stats(e).copyMove or Combat.ControlOn(e).root then return nil end
@@ -658,7 +667,19 @@ local function planEchoArea(fight, e, lock)
            mimic = id, ability = id, damage = AI.MimicDamage(e, id), target = target.id }
 end
 
+local planEchoCopy
 local function planEcho(fight, e)
+  local plan = planEchoCopy(fight, e)
+  local own = copiedSelf(fight, e)
+  if own then
+    plan.selfCopy = own
+    local bal = ns.Balance.abilities[own] or {}
+    if bal.shield then plan.selfShield = math.floor(bal.shield * (stats(e).mimic or 0.5) + 0.5) end
+  end
+  return plan
+end
+
+planEchoCopy = function(fight, e)
   local lock = e.lock
   if lock and lock.delivery == "area" then return planEchoArea(fight, e, lock) end
   if lock then -- a copied bolt: the caster's rule (D166), walking (or jumping) first if it must
@@ -754,6 +775,10 @@ function AI.Act(fight, e, events)
   -- failed to notice sits the phase out. Never set on a real fight.
   if e.simIgnore then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
   local plan = AI.Plan(fight, e)
+  if plan.selfCopy and not e.dead then -- a copied self Instant, first, as you'd cast it (D167)
+    Combat.ApplyEffects(fight, e, e, plan.selfCopy, ns.Balance.abilities[plan.selfCopy], events,
+      { share = stats(e).mimic or 0.5 })
+  end
   if plan.path and #plan.path > 0 then
     local at = plan.strike or plan.dest
     e.x, e.y = at.x, at.y
@@ -867,7 +892,7 @@ local function sameIntent(a, b)
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
-    or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.shot ~= b.shot then return false end
+    or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.selfCopy ~= b.selfCopy or a.selfShield ~= b.selfShield or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -897,7 +922,7 @@ function AI.Refresh(fight, events)
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
-                       tile2 = plan.tile2, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink,
+                       tile2 = plan.tile2, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink, selfCopy = plan.selfCopy, selfShield = plan.selfShield,
                        shot = plan.shot, range = plan.range, blinkAt = plan.blinkAt }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]

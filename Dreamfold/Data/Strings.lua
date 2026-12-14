@@ -301,6 +301,8 @@ ns.L = {
   intentRetreat  = "Then steps back %d.",
   -- Rank II tricks (B1)
   intentShot     = "Will shoot you for %d.",
+  intentSelfShield = "Copies your %s: shields itself for %d.",
+  intentSelfCopy = "Copies your %s onto itself.",
   intentShotMove = "Will move %d and shoot you for %d.",
   intentShotMiss = "Will shoot for %d at anyone within %d of where it stands (the shaded tiles); you're out of range.",
   intentHamstring = "Its hit hamstrings you: %d less Move next turn.",
@@ -385,7 +387,7 @@ ns.L = {
   trickTwin      = "Marks a second tile %d from yours; each bolt hits for %d.",
   trickHamstring = "Hamstring: each hit costs you %d Move on your next turn (it stacks).",
   trickShot      = "Out of melee, shoots you within %d tiles for %d.",
-  trickCopyMove  = "Copies your last Instant as well as your last Action: after you Blink, it can Blink too, every turn (it ignores cooldowns).",
+  trickCopyMove  = "Copies your last Instant as well as your last Action: after you Blink, it can Blink too; after Ice Barrier, it shields itself at half strength. Every turn (it ignores cooldowns).",
   rankNames      = { [2] = "II", [3] = "III" },
   monsterRank    = "%s %s",
   inspectCaster  = "Move %d, bolts for %d at range %d. Marks a tile one round ahead; step off it.",

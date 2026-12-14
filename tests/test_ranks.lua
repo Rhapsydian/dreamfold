@@ -307,3 +307,19 @@ test("a copied Blink is only used when it helps, and never by a rooted Echo", fu
   AI.Announce(f2, {})
   eq(f2.units[2].intent.blink, nil)
 end)
+
+test("a rank II Echo copies a self Instant onto itself: Ice Barrier shields it at half (D167)", function()
+  local f = fight({ { "echo", 8, 5 } })
+  local e = f.units[2]
+  f.lastAction, f.lastInstant = "frostnova", "icebarrier"
+  AI.Announce(f, {})
+  local shield = math.floor(ns.Balance.abilities.icebarrier.shield * 0.5 + 0.5)
+  eq(e.intent.selfCopy, "icebarrier"); eq(e.intent.selfShield, shield)
+  eq(e.intent.blink, nil, "no movement Instant to copy")
+  local ev = Turn.EndTurn(f)
+  eq(e.shield, shield, "it shields itself on its turn, through your next one")
+  local f1 = fight({ { "echo", 8, 5 } }, { rank = 1 })
+  f1.lastAction, f1.lastInstant = "frostnova", "icebarrier"
+  AI.Announce(f1, {})
+  eq(f1.units[2].intent.selfCopy, nil, "rank I copies only your Action")
+end)

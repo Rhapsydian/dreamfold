@@ -727,8 +727,10 @@ Combat.EFFECTS = {
     if B().resolve[t.tier] then Combat.AddChill(fight, t, B().novaResolveChill, events)
     else Combat.Freeze(fight, t, events) end
   end,
-  shield = function(fight, src, t, bal, events)
-    local gain = Combat.AddShield(fight, t, bal.shield, bal.lifetime or "fight")
+  shield = function(fight, src, t, bal, events, opts)
+    -- An Echo's copy shields at its share (D167).
+    local amount = math.floor(bal.shield * (opts and opts.share or 1) + 0.5)
+    local gain = Combat.AddShield(fight, t, amount, bal.lifetime or "fight")
     events[#events + 1] = { type = "shield", unit = t.id, source = src.id, amount = gain }
   end,
 }
