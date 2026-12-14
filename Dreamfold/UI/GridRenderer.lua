@@ -152,6 +152,10 @@ local function getUnit(n)
     u.pip.icon = u.pip:CreateTexture(nil, "ARTWORK")
     u.pip.text = u.pip:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     -- Hover previews (CP4): the HP a hit would take, and a skull for a kill.
+    -- A shield (any unit, session 18): a pale blue strip on top of the HP bar, its width the
+    -- shield as a share of max HP.
+    u.hpShield = u:CreateTexture(nil, "OVERLAY", nil, 2)
+    u.hpShield:SetColorTexture(0.55, 0.85, 1, 1)
     u.hpLoss = u:CreateTexture(nil, "OVERLAY", nil, 3)
     u.hpLoss:SetColorTexture(1, 0.95, 0.6, 1)
     u.kill = u:CreateTexture(nil, "OVERLAY", nil, 4)
@@ -984,6 +988,7 @@ local PHASE_ICON = { [2] = "mark.guest", [3] = "mark.chime" } -- the boss's phas
 function GR.DrawUnitExtras(u, size, info, width)
   if not info then
     u.hpBg:Hide(); u.hpFill:Hide(); u.badge:Hide(); u.pip:Hide(); u.hpLoss:Hide(); u.kill:Hide(); u.float:Hide()
+    if u.hpShield then u.hpShield:Hide() end
     return
   end
   local fl = info.float
@@ -1000,6 +1005,16 @@ function GR.DrawUnitExtras(u, size, info, width)
   local col = info.friendly and RING.friendly or RING.hostile
   u.hpFill:SetColorTexture(col[1], col[2], col[3], 1)
   u.hpFill:SetShown(frac > 0)
+  local sh = info.maxHp > 0 and math.min(1, (info.shield or 0) / info.maxHp) or 0
+  if u.hpShield then
+    if sh > 0 then
+      local sH = math.max(2, math.floor(barH * 0.6))
+      u.hpShield:ClearAllPoints(); u.hpShield:SetPoint("BOTTOMLEFT", 3, 1 + barH)
+      u.hpShield:SetSize(math.max(2, barW * sh), sH); u.hpShield:Show()
+    else
+      u.hpShield:Hide()
+    end
+  end
   -- A previewed hit: the HP it takes shows pale, after what's left.
   local lost = info.maxHp > 0 and (info.hp - after) / info.maxHp or 0
   if lost > 0 then
@@ -1066,7 +1081,7 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
     if visible then
       n = n + 1
       local H = ns.FightHover
-      local info = { hp = u.hp, maxHp = u.maxHp, friendly = u.side == "friend", preview = H and H.UnitPreview(u.id) }
+      local info = { hp = u.hp, maxHp = u.maxHp, shield = u.shield, friendly = u.side == "friend", preview = H and H.UnitPreview(u.id) }
       local hitters, inspect = H and H.Hitters(), H and H.Inspecting()
       local x, y = over and over.x or u.x, over and over.y or u.y
       if over then

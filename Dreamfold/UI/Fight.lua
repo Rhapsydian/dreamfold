@@ -91,10 +91,15 @@ function Fight.Report(fight, events)
         UI.Log(L.logHitEnemy:format(name(e.unit), e.amount))
       end
     elseif t == "frozen" and fight.units[e.unit].side == "friend" then UI.Log(L.logRootYou)
-    elseif t == "chill" and fight.units[e.unit].side == "friend" then UI.Log(L.logChillYou)
+    elseif t == "chill" and fight.units[e.unit].side == "friend" then UI.Log(L.logChillYou:format(e.stacks or 1, e.stacks or 1))
     elseif t == "frozen" then UI.Log(L.logFrozen:format(name(e.unit)))
-    elseif t == "shield" and e.source == e.unit then UI.Log(L.logShieldSelf:format(name(e.unit), e.amount))
+    elseif t == "shield" and e.source == e.unit and fight.units[e.unit].side == "friend" then
+      UI.Log(L.logShieldSelf:format(e.amount))
+    elseif t == "shield" and e.source == e.unit and e.copy then
+      UI.Log(L.logShieldCopy:format(name(e.unit), L.abilityNames[e.copy] or e.copy, e.amount))
+    elseif t == "shield" and e.source == e.unit then UI.Log(L.logShieldItself:format(name(e.unit), e.amount))
     elseif t == "shield" then UI.Log(L.logShield:format(name(e.source), name(e.unit), e.amount))
+    elseif t == "shieldLost" and fight.units[e.unit].side == "friend" then UI.Log(L.logShieldLostYou)
     elseif t == "shieldLost" then UI.Log(L.logShieldLost:format(name(e.unit)))
     elseif t == "death" and fight.units[e.unit].side == "enemy" then UI.Log((e.crumble and L.logCrumbles or L.logDies):format(name(e.unit)))
     elseif t == "bolt" and not e.hit then

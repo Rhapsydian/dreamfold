@@ -75,6 +75,7 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
     GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
   end
+  if not f0 then GameTooltip:AddLine(L.abilityCombatOnly, 1, 0.3, 0.3) end -- read between fights (session 18)
   GameTooltip:AddLine(L.abilityKey:format(slotIndex), 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
 end
@@ -726,6 +727,7 @@ function FP.UpdatePanels()
     t.kind:SetText(FP.KindText(e))
     local shownE = ns.GridRenderer.positions and ns.GridRenderer.positions[e.id]
     setBar(t.hp, shownE and shownE.hp or e.hp, e.maxHp)
+    if (e.shield or 0) > 0 then t.hp.text:SetText(t.hp.text:GetText() .. L.shieldSuffix:format(e.shield)) end
     -- A boss: his phase beside his kind, and where each phase begins on his HP bar (session 16,
     -- moved here from the strip). During playback the phase follows what's on screen.
     local boss = ns.Boss.Is(e)

@@ -989,3 +989,31 @@ test("every enemy portrait has a name, not just its type (session 18)", function
     end
   end
 end)
+
+test("an enemy's shield shows on its HP bar and the target panel; the log names who shields whom (session 18)", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, C, L = ns.GridRenderer, ns.Combat, ns.L
+  local e = C.Living(fight, "enemy")[1]
+  C.AddShield(fight, e, 5, "round")
+  GR.Refresh()
+  local shown = false
+  for i = 1, GR.unitsShown do if GR.units[i].hpShield:IsShown() then shown = true end end
+  ok(shown, "a pale strip on its HP bar")
+  ns.Fight.Report(fight, { { type = "shield", unit = e.id, source = e.id, amount = 5, copy = "icebarrier" },
+                           { type = "shield", unit = C.Hero(fight).id, source = C.Hero(fight).id, amount = 10 },
+                           { type = "shieldLost", unit = C.Hero(fight).id } })
+  local log = table.concat(ns.UI.logLines, "\n")
+  ok(log:find(L.logShieldCopy:format(ns.Fight.Name(fight, e), L.abilityNames.icebarrier, 5), 1, true))
+  ok(log:find(L.logShieldSelf:format(10), 1, true)); ok(log:find(L.logShieldLostYou, 1, true))
+  ok(not log:find("yourself", 1, true) or log:find("You shield yourself", 1, true), "never \"<enemy> shield yourself\"")
+end)
+
+test("between fights an ability's tooltip says it's only usable in combat (session 18)", function()
+  local ns = boot()
+  ns.Explore.StartRun("bar")
+  DreamfoldAbility1:GetScript("OnEnter")(DreamfoldAbility1)
+  local found = false
+  for _, l in ipairs(GameTooltip._lines) do if l == ns.L.abilityCombatOnly then found = true end end
+  ok(found)
+end)

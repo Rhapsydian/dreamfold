@@ -776,8 +776,10 @@ function AI.Act(fight, e, events)
   if e.simIgnore then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
   local plan = AI.Plan(fight, e)
   if plan.selfCopy and not e.dead then -- a copied self Instant, first, as you'd cast it (D167)
+    local first = #events + 1
     Combat.ApplyEffects(fight, e, e, plan.selfCopy, ns.Balance.abilities[plan.selfCopy], events,
       { share = stats(e).mimic or 0.5 })
+    for k = first, #events do events[k].copy = plan.selfCopy end -- the log says it copied you
   end
   if plan.path and #plan.path > 0 then
     local at = plan.strike or plan.dest
