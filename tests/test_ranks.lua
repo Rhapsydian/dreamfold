@@ -24,7 +24,7 @@ ns.Balance.ranks = {
   swarmer    = { [2] = { damage = 5, hamstring = 1 }, [3] = { damage = 5, rally = 1 } },
   skirmisher = { [2] = { pounce = { range = 3, damage = 9 } }, [3] = { hobble = { cooldown = 3 } } },
   warden     = { [2] = { shot = { range = 3, damage = 6 } }, [3] = { roar = { range = 4, pull = 2, cooldown = 3 } } },
-  echo       = { [2] = { copyMove = true } },
+  echo       = { [2] = { copyMove = true }, [3] = { split = true } },
   necromancer = { [2] = { hp = 40, twin = { spread = 3, damage = 8 } }, [3] = { ward = { shield = 8 } } },
 }
 
@@ -413,4 +413,26 @@ test("a rank III Warden's Taunting Roar pulls you 2 tiles toward it, then waits 
   Turn.EndTurn(f)
   eq(hero(f).x, land.x); eq(hero(f).y, land.y)
   ok(w.intent.kind ~= "roar", "on cooldown")
+end)
+
+test("a rank III Echo Splits the first time a hit leaves it below half HP; a killing blow doesn't (CP3)", function()
+  local f = fight({ { "echo", 8, 5 } }, { rank = 3 })
+  local e = f.units[2]
+  local ev = {}
+  C.Damage(f, e, 5, ev)
+  eq(#f.units, 2, "still above half")
+  C.Damage(f, e, e.hp - 2, ev)
+  eq(#f.units, 3); local s = f.units[3]
+  eq(s.kind, "echo"); eq(s.rank, nil, "rank I"); eq(s.maxHp, math.floor(e.maxHp / 2)); ok(s.summoned)
+  eq(C.Dist(s.x, s.y, e.x, e.y), 1, "beside it")
+  local split = false
+  for _, x in ipairs(ev) do if x.type == "summon" and x.split then split = true end end
+  ok(split)
+  C.Damage(f, e, 1, {})
+  eq(#f.units, 3, "only once")
+  C.Damage(f, s, s.maxHp - 1, {})
+  eq(#f.units, 3, "a split never splits")
+  local f2 = fight({ { "echo", 8, 5 } }, { rank = 3 })
+  C.Damage(f2, f2.units[2], 999, {})
+  eq(#f2.units, 2, "killed outright: no split")
 end)

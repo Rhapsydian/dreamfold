@@ -123,12 +123,13 @@ Fight rooms have no pillars or rubble, and most are too small to stand out of a 
 - **Open:** whether fight rooms get obstacles that block sight (and movement), and how many; how map generation places them so a room stays fair (no sealed-off corners, no spawn behind a wall); what the sims need to learn.
 - **Touches:** MapGen, the AI's sight checks (already in place), Blink targeting, the bots in `Tools/sim.lua`, and tuning (CP7).
 
-## 13. What the rank III Echo does: open (raised 2026-12-14, B1 CP2 check)
+## 13. ~~What the rank III Echo does~~ → **D170: Split** (raised and settled 2026-12-14, session 18)
 
 Rank I copies your last Action; rank II copies your last Action and your last Instant (D165, D167). The CP3 plan's rank III ("repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead") is reopened by the user. Decide before CP3 builds it.
 
 - **It must work for every class, not just Frost.** The Echo copies whatever kit the player has, so its rank III trick should be written by delivery (bolt, area, move, self) and by effect, never by ability id. Abilities other classes will bring that it has to handle, or deliberately skip: heals, pets and summons, ground effects and channels (Blizzard, CP6), stances or toggles, multi-turn effects, and abilities that depend on a resource the Echo doesn't have.
 - **It should stay readable:** whatever it does, the telegraph has to tell you before you feed it.
+- **Settled live:** **Split** (D170). "Most-used ability, full strength, 2 turns ahead" was dropped (for Frost it's nearly always Frostbolt), as were Mirror (hard to read; control copies get fiddly across classes) and full-strength copies (only numbers).
 
 ## 11. A ranged shared type: open (raised 2026-12-14, B1 CP2 check)
 

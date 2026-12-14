@@ -121,6 +121,7 @@ function Fight.Report(fight, events)
     elseif t == "collapse" then UI.Log(L.logCollapse)
     elseif t == "summon" and e.raise then UI.Log(L.logRaise:format(name(e.source)))
     elseif t == "summon" and e.guest then -- the phase line says it
+    elseif t == "summon" and e.split then UI.Log(L.logSplit:format(name(e.source)))
     elseif t == "summon" then UI.Log(L.logEcho)
     elseif t == "raiseBlocked" then UI.Log(L.logRaiseBlocked:format(name(e.unit)))
     elseif t == "phaseMark" then UI.Log(L.logPhaseMark[e.phase])

@@ -368,6 +368,7 @@ function Combat.Damage(fight, u, amount, events, opts)
   local absorbed = Combat.DrainShields(u, dealt)
   dealt = math.min(dealt - absorbed, u.hp)
   u.hp = u.hp - dealt
+  if u.hp > 0 then Combat.TrySplit(fight, u, events) end -- a rank III Echo (B1)
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
                           source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
                           opening = opts and opts.opening or nil }
@@ -514,6 +515,30 @@ function Combat.Freeze(fight, u, events)
   u.frozenRound = fight.round -- thaws as the next round's enemy phase begins (Turn.Thaw)
   if B().resolve[u.tier] then u.resolveAdd = (u.resolveAdd or 0) + 1 end -- D53
   events[#events + 1] = { type = "frozen", unit = u.id }
+end
+
+-- The nearest free tile to (x, y), ring by ring, or nil.
+function Combat.NearestFree(fight, x, y)
+  local a = fight.arena
+  for r = 1, a.w + a.h do
+    for dy = -r, r do
+      for dx = -r, r do
+        if math.max(math.abs(dx), math.abs(dy)) == r and Combat.Free(fight, x + dx, y + dy) then return x + dx, y + dy end
+      end
+    end
+  end
+end
+
+-- Split (rank III Echo, B1): the first time a hit leaves it below half HP, a rank I Echo with
+-- half its max HP tears off it onto the nearest free tile. Once per Echo; a split never splits.
+function Combat.TrySplit(fight, u, events)
+  if u.side ~= "enemy" or u.didSplit or u.hp * 2 >= u.maxHp or not Combat.Stats(u).split then return end
+  u.didSplit = true
+  local x, y = Combat.NearestFree(fight, u.x, u.y)
+  if not x then return end
+  local s = Combat.AddEnemy(fight, { kind = u.kind, rank = 1, x = x, y = y, summoned = true,
+                                     hp = math.max(1, math.floor(u.maxHp / 2)) })
+  events[#events + 1] = { type = "summon", unit = s.id, source = u.id, split = true }
 end
 
 -- Sunder (rank III Brute, B1): +amount on every enemy hit on u from now until the end of the

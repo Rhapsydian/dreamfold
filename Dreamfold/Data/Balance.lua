@@ -147,6 +147,8 @@ ns.Balance = {
   --   ward      Caster (and the Necromancer): instead of a bolt, shields an ally below half HP in
   --             range and sight for `shield` (tops up, gone when it dies)
   --   rally     Swarmer: when one dies, the rest of its kind gain +this damage for the rest of the fight
+  --   split     Echo: the first time a hit leaves it below half HP, a rank I Echo with half its max
+  --             HP tears off it onto the nearest free tile (open question 13, settled in session 18)
   --   roar      Warden: Taunting Roar, once every `cooldown` rounds: you within `range` and in sight
   --             are pulled up to `pull` tiles toward it (it tracks you, like its shot)
   ranks = {
@@ -160,7 +162,7 @@ ns.Balance = {
     warden     = { [2] = { hp = 29, damage = 8, shield = 7, shot = { range = 3, damage = 6 } },
                    [3] = { hp = 36, damage = 10, shield = 9, shot = { range = 3, damage = 8 },
                            roar = { range = 4, pull = 2, cooldown = 3 } } },
-    echo       = { [2] = { hp = 19, copyMove = true }, [3] = { hp = 24 } }, -- rank III's trick: open question 13
+    echo       = { [2] = { hp = 19, copyMove = true }, [3] = { hp = 24, split = true } },
     -- The Bone Choir Necromancer bolts like a Caster of its rank (the user's call, CP2 check).
     necromancer = { [2] = { damage = 11, twin = { spread = 3, damage = 9 } },
                     [3] = { damage = 14, twin = { spread = 3, damage = 11 }, ward = { shield = 8 } } },

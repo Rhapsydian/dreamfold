@@ -122,6 +122,7 @@ function FP.TrickLines(u)
   if s.hobble then lines[#lines + 1] = L.trickHobble:format(s.hobble.cooldown) end
   if s.ward then lines[#lines + 1] = L.trickWard:format(s.ward.shield) end
   if s.rally then lines[#lines + 1] = L.trickRally:format(s.rally) end
+  if s.split then lines[#lines + 1] = L.trickSplit end
   if s.roar then lines[#lines + 1] = L.trickRoar:format(s.roar.cooldown, s.roar.pull, s.roar.range) end
   return lines
 end
@@ -757,11 +758,17 @@ function FP.UpdatePanels()
       local phase = (shownE and shownE.phase) or e.phase or 1
       t.kind:SetText(t.kind:GetText() .. "  ·  " .. L.bossPhase:format(phase, ns.Boss.PHASES))
     end
+    -- A rank III Echo that hasn't split yet: a mark where it will (half HP, CP3).
+    local splits = not boss and C.Stats(e).split and not e.didSplit
     for i, m in ipairs(t.marks) do
-      m:SetShown(boss)
+      local show = boss or (splits and i == 1) or false
+      m:SetShown(show)
       if boss then
         m:ClearAllPoints()
         m:SetPoint("CENTER", t.hp, "LEFT", BAR_W * ns.Boss.PhaseHp(e, i + 1) / e.maxHp, 0)
+      elseif show then
+        m:ClearAllPoints()
+        m:SetPoint("CENTER", t.hp, "LEFT", BAR_W * 0.5, 0)
       end
     end
     if e.frozen then
