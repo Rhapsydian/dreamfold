@@ -299,11 +299,18 @@ function Combat.Stopped(u, ability)
   return false
 end
 
--- A unit's Move this turn: the base, less 1 per Chill stack; 0 while Frozen (D27).
+-- A unit's Move this turn: the base, less 1 per Chill stack; 0 for a Frozen enemy (D27). A rooted
+-- hero keeps its Move for casting (D86) and only can't walk (D173: Combat.WalkLeft).
 function Combat.MoveOf(u)
-  if u.frozen then return 0 end
+  if u.frozen and u.side ~= "friend" then return 0 end
   local base = u.side == "friend" and B().move or Combat.Stats(u).move
   return math.max(0, base - (u.chill or 0))
+end
+
+-- How far u can walk right now: its Move left, or none while rooted (Frozen or Hobbled, D173).
+function Combat.WalkLeft(u)
+  if u.frozen then return 0 end
+  return u.moveLeft or 0
 end
 
 -- A path for unit u to (x, y) over free tiles (D49, corners D109), or nil.
@@ -585,6 +592,7 @@ function Combat.MoveTo(fight, uid, x, y)
   if x == u.x and y == u.y then return false, "here" end
   local path = Combat.PathFor(fight, u, x, y)
   if not path then return false, "blocked" end
+  if u.frozen then return false, "rooted" end
   if #path > u.moveLeft then return false, "far" end
   u.undo = u.undo or { x = u.x, y = u.y, moveLeft = u.moveLeft }
   u.x, u.y = x, y

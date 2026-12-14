@@ -132,7 +132,7 @@ end
 
 -- Is (x, y) a tile the hero's Move can reach this turn?
 local function reachable(f, hero, x, y)
-  if f.phase ~= "player" or hero.moveLeft <= 0 or C.UnitAt(f, x, y) then return false end
+  if f.phase ~= "player" or C.WalkLeft(hero) <= 0 or C.UnitAt(f, x, y) then return false end
   return (ns.GridRenderer.marks and ns.GridRenderer.marks.reach[key(x, y)]) or false
 end
 

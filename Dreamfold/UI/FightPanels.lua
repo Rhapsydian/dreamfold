@@ -732,7 +732,7 @@ function FP.UpdatePanels()
     local spend = FP.PendingMoveCost(f)
     local moveText = spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
       or L.pipMove:format(h.moveLeft)
-    if h.frozen then moveText = L.pipMoveRooted
+    if h.frozen then moveText = L.pipMoveRooted:format(h.moveLeft)
     elseif (h.chill or 0) > 0 and spend == 0 then moveText = L.pipMoveChill:format(h.moveLeft) end
     setPip(you.pipMove, moveText, h.moveLeft > 0)
     setPip(you.pipAction, L.pipAction, not h.action)

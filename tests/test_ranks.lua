@@ -362,7 +362,7 @@ test("a rank III Skirmisher's hit roots you for your next turn, every 3 rounds",
   local sk = f.units[2]
   eq(sk.intent.hobble, true)
   Turn.EndTurn(f)
-  eq(hero(f).moveLeft, 0, "rooted this turn"); ok(hero(f).frozen); eq(hero(f).rootedBy, "hobble", "shown as Rooted, not Frozen")
+  eq(C.WalkLeft(hero(f)), 0, "rooted this turn"); eq(hero(f).moveLeft, 4, "but it can still cast (D173)"); ok(hero(f).frozen); eq(hero(f).rootedBy, "hobble", "shown as Rooted, not Frozen")
   sk.x, sk.y = 4, 5; AI.Refresh(f, {})
   eq(sk.intent.hobble, nil, "on cooldown")
 end)

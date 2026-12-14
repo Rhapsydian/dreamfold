@@ -440,7 +440,9 @@ test("a copied Frost Nova hits for 2 and roots you for your next turn", function
   local hp = h.hp
   Turn.EndTurn(f)
   eq(hp - h.hp, 2)
-  ok(h.frozen, "rooted"); eq(h.moveLeft, 0)
+  ok(h.frozen, "rooted"); eq(C.WalkLeft(h), 0); eq(h.moveLeft, 4, "Move kept for casting (D173)")
+  local fx, fy = C.NearestFree(f, h.x, h.y)
+  local no, why = C.Do(f, { op = "move", x = fx, y = fy }); eq(no, false); eq(why, "rooted")
   ok(C.Use(f, nil, "blink", { x = 3, y = 8 }) ~= nil, "Blink still works while rooted")
   local _, ev = Turn.EndTurn(f)
   local thawed = false

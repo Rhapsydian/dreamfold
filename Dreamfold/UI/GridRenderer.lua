@@ -856,8 +856,8 @@ function GR.FightMarks(fight)
     local s = tid and ns.Combat.SplashTarget(fight, fight.units[hcmd.target])
     if s then markSquare(m.splash, s.x, s.y, s.size); m.splashIcon = "talent." .. tid end
   end
-  if fight.phase == "player" and hero and not hero.dead and hero.moveLeft > 0 then
-    for _, t in ipairs(ns.AI.Reachable(fight, hero, hero.moveLeft)) do
+  if fight.phase == "player" and hero and not hero.dead and ns.Combat.WalkLeft(hero) > 0 then
+    for _, t in ipairs(ns.AI.Reachable(fight, hero, ns.Combat.WalkLeft(hero))) do
       if t.steps > 0 then m.reach[key(t.x, t.y)] = true end
     end
   end

@@ -338,7 +338,7 @@ ns.L = {
   -- What an Echo's copy adds, by the copied ability's effects (Data/Specs).
   mimicEffect    = { chill = " and 1 Chill (-1 Move next turn)", freeze = " and roots you next turn" },
   pipMoveChill   = "Move %d (Chilled)",
-  pipMoveRooted  = "Rooted",
+  pipMoveRooted  = "Rooted: %d Move to cast",
   sunderSuffix   = "  Sundered +%d",
   logChillYou    = "You're Chilled (%d): %d less Move next turn.",
   logRootYou     = "You're rooted: no Move next turn.",

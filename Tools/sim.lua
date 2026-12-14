@@ -116,7 +116,7 @@ function Sim.Basic(f)
     local fb = ns.Balance.abilities.frostbolt
     local spare = h.moveLeft - (fb.moveCost or 0)
     local best, bestCast
-    for _, t in ipairs(ns.AI.Reachable(f, h, h.moveLeft)) do
+    for _, t in ipairs(ns.AI.Reachable(f, h, C.WalkLeft(h))) do
       local d = C.DistTo(near, t.x, t.y)
       if not best or d < best.d then best = { x = t.x, y = t.y, d = d } end
       -- Closest tile that still leaves Move to Frostbolt someone from it.
@@ -230,7 +230,7 @@ function Sim.Good(f)
     local s = score(f, done)
     if not bestScore or s > bestScore then best, bestScore = cmds, s end
   end
-  local tiles = ns.AI.Reachable(f, h, h.moveLeft)
+  local tiles = ns.AI.Reachable(f, h, C.WalkLeft(h))
   -- Move, then act.
   for _, t in ipairs(tiles) do
     local mv = (t.steps > 0) and { op = "move", x = t.x, y = t.y } or nil
@@ -249,7 +249,7 @@ function Sim.Good(f)
     if a then
       local acted = run(f, { a })
       if acted and acted.phase == "player" then
-        for _, t in ipairs(ns.AI.Reachable(acted, C.Hero(acted), C.Hero(acted).moveLeft)) do
+        for _, t in ipairs(ns.AI.Reachable(acted, C.Hero(acted), C.WalkLeft(C.Hero(acted)))) do
           if t.steps > 0 then consider({ a, { op = "move", x = t.x, y = t.y } }) end
         end
       end
