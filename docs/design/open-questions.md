@@ -133,7 +133,7 @@ At its CP2 check, the user noted that **no shared type just stands back and shoo
 - **Settled live (session 18, 2026-12-14):**
   - **The shot tracks you,** like the rank II Warden's: telegraphed, it hits if you're in range and sight on its turn. It's meant to be hard to avoid, so the counter is to **kill it first: it's fragile** (Swarmer-like HP). Its range and Move are the tuning knobs that keep it from being oppressive. A locked line shot was considered and turned down.
   - **Rank I holds its ground:** it walks to a tile in range and sight (preferring 3 from you) and shoots; when you close in it shoots from where it stands and doesn't flee.
-  - **Rank II flees** (backs off after shooting; details when built). **Rank III: Aimed Shot,** a cooldown attack that spends all its Move (details when built).
+  - **Rank II: Disengage.** Only when you're next to it, it jumps back 2 tiles, then shoots; otherwise it holds as at rank I. (An always-flee was turned down: fragile, hard to avoid and slippery made killing it a chase.) **Rank III: Aimed Shot,** a cooldown attack that spends all its Move (details when built).
   - **Built in B1,** as its own checkpoint right after CP3 (rank III), so CP7's tuning sees it.
   - **New groups, at most one ranger in each,** within the 3-enemy cap (D106), each pairing it with something that guards it (e.g. Brute + Ranger, Swarmer + Swarmer + Ranger). It doesn't replace the Caster anywhere. The exact groups are chosen at CP3b.
 
