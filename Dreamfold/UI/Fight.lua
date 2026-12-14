@@ -100,6 +100,7 @@ function Fight.Report(fight, events)
     elseif t == "bolt" and not e.hit then
       UI.Log(L.logBoltMiss:format(name(e.unit)))
     elseif t == "charge" then UI.Log(L.logCharge:format(name(e.unit)))
+    elseif t == "nip" then UI.Log(L.logNip:format(name(e.source), e.amount))
     elseif t == "shotMiss" then UI.Log(L.logShotMiss:format(name(e.unit)))
     elseif t == "move" and e.blink then
       UI.Log(L.logCopyMove:format(name(e.unit), L.abilityNames[e.blink] or e.blink))

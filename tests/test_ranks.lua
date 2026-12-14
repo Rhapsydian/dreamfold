@@ -19,11 +19,11 @@ ns.Balance.monsters = {
 ns.Balance.ranks = {
   brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20 } } },
   caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } } },
-  swarmer    = { [2] = { damage = 5, pack = 1 } },
+  swarmer    = { [2] = { damage = 5, nip = 1 } },
   skirmisher = { [2] = { pounce = { range = 3, damage = 9 } } },
   warden     = { [2] = { shot = { range = 3, damage = 6 } } },
   echo       = { [2] = { copyMove = true } },
-  necromancer = { [2] = { hp = 40 } },
+  necromancer = { [2] = { hp = 40, twin = { spread = 3, damage = 8 } } },
 }
 
 -- A 10x8 arena at (2, 2); the hero at (3, 5) unless opts say otherwise.
@@ -59,7 +59,7 @@ test("a fight's enemies join at its rank; elites one higher, capped at III; summ
   local f1 = fight({ { "brute", 8, 5 }, { "necromancer", 9, 7 } }, { rank = 1 })
   eq(f1.units[2].rank, nil, "act 1: rank I, stored as nil"); eq(f1.units[2].maxHp, 24)
   eq(f1.rank, nil)
-  eq(f1.units[3].rank, 2, "an act 1 elite fights a rank up")
+  eq(f1.units[3].rank, nil, "act 1's elites stay rank I"); eq(f1.units[3].maxHp, 32)
   local f3 = fight({ { "necromancer", 9, 7 } }, { rank = 3 })
   eq(f3.units[2].rank, 3, "capped at III (D62)")
 end)
@@ -161,15 +161,30 @@ test("fleeing into the second zone still gets you bolted", function()
   eq(hero(f).hp, 52)
 end)
 
--- Swarmer: Pack Tactics ------------------------------------------------------
+-- Swarmer: Nip ----------------------------------------------------------------
 
-test("a rank II Swarmer adds +1 for each other Swarmer beside you", function()
-  local f = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 5 }, { "swarmer", 4, 6 } })
-  for id = 2, 4 do eq(f.units[id].intent.damage, 7); eq(f.units[id].intent.pack, 2) end
-  Turn.EndTurn(f)
-  eq(hero(f).hp, 39)
-  local f1 = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 5 } }, { rank = 1 })
-  eq(f1.units[2].intent.damage, 3); eq(f1.units[2].intent.pack, nil)
+test("a rank II Swarmer's hits each cost you 1 Move next turn, stacking", function()
+  local f = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 6 } })
+  eq(f.units[2].intent.nip, 1)
+  local move = hero(f).moveLeft
+  local _, ev = Turn.EndTurn(f)
+  eq(hero(f).hp, 50); eq(hero(f).moveLeft, move - 2); eq(hero(f).nipped, nil)
+  local nips = 0
+  for _, e in ipairs(ev) do if e.type == "nip" then nips = nips + 1 end end
+  eq(nips, 2)
+  local f1 = fight({ { "swarmer", 4, 4 } }, { rank = 1 })
+  eq(f1.units[2].intent.nip, nil)
+  Turn.EndTurn(f1)
+  eq(hero(f1).moveLeft, move)
+end)
+
+-- Necromancer: bolts like a Caster of its rank ---------------------------------
+
+test("an act 2 Necromancer (rank III as an elite) marks two tiles on its bolt turns", function()
+  local f = fight({ { "necromancer", 9, 5 } })
+  eq(f.units[2].rank, 3)
+  local i = f.units[2].intent
+  eq(i.kind, "bolt"); ok(i.tile2 ~= nil); eq(i.damage, 8)
 end)
 
 -- Warden: a short ranged attack ----------------------------------------------

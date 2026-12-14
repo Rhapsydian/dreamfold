@@ -26,7 +26,7 @@
 --   "pounce"  Skirmisher: out of reach, leaps to `tile` beside you and hits (hit), then steps
 --             back as at rank I. Picked live like a melee hit, so it follows you as you move
 --   "bolt"    a rank II Caster also locks `tile2`: two bolts, each tracked like the first
---   "attack"  a rank II Swarmer adds `pack` (the Swarmers beside you) to its damage; a rank II
+--   "attack"  a rank II Swarmer's hit Nips (nip = Move you lose next turn); a rank II
 --             Warden out of melee shoots (ranged = true; shot and range always set, damage
 --             and hit only if you're within range of where it stands, else it whiffs)
 --   blink     on any intent: a rank II Echo copies the movement ability you used this phase
@@ -166,21 +166,9 @@ AI.ReachOf = reachOf
 -- Plans: what an enemy will do right now. Pure; AI.Act carries one out.
 ---------------------------------------------------------------------------
 
--- Rank II Swarmer (Pack Tactics): how many other Swarmers stand next to the target now.
-local function packCount(fight, e, target)
-  if not stats(e).pack then return 0 end
-  local n = 0
-  for _, u in ipairs(Combat.Living(fight, "enemy")) do
-    if u.id ~= e.id and u.kind == e.kind and Combat.DistTo(u, target.x, target.y) <= 1 then n = n + 1 end
-  end
-  return n
-end
-
--- A melee hit on the target, with Pack Tactics' bonus when it has one.
+-- A melee hit on the target; a rank II Swarmer's also Nips (B1): you lose `nip` Move next turn.
 local function meleeHit(fight, e, target, s, plan)
-  local n = packCount(fight, e, target)
-  plan.kind, plan.target, plan.damage = "attack", target.id, s.damage + n * (s.pack or 0)
-  plan.pack = n > 0 and n or nil
+  plan.kind, plan.target, plan.damage, plan.nip = "attack", target.id, s.damage, s.nip
   return plan
 end
 
@@ -686,8 +674,12 @@ function AI.Act(fight, e, events)
   elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and plan.hit) then
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
-                            ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or nil, pack = plan.pack }
+                            ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or nil }
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
+    if plan.nip and t.side == "friend" and not t.dead then -- shields or not, the bite lands
+      t.nipped = (t.nipped or 0) + plan.nip
+      events[#events + 1] = { type = "nip", unit = t.id, source = e.id, amount = plan.nip }
+    end
   elseif plan.kind == "area" then -- an Echo's copied area ability: the tiles it marked
     e.lock = nil
     local victims = Combat.UnitsOn(fight, plan.tiles, "friend")
@@ -767,7 +759,7 @@ local function sameIntent(a, b)
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
-    or a.hit ~= b.hit or a.pack ~= b.pack or a.ranged ~= b.ranged or a.blink ~= b.blink or a.shot ~= b.shot then return false end
+    or a.hit ~= b.hit or a.nip ~= b.nip or a.ranged ~= b.ranged or a.blink ~= b.blink or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -797,7 +789,7 @@ function AI.Refresh(fight, events)
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
-                       tile2 = plan.tile2, hit = plan.hit, pack = plan.pack, ranged = plan.ranged, blink = plan.blink,
+                       tile2 = plan.tile2, hit = plan.hit, nip = plan.nip, ranged = plan.ranged, blink = plan.blink,
                        shot = plan.shot, range = plan.range }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]

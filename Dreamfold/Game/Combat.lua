@@ -144,11 +144,11 @@ function Combat.Stats(u)
 end
 
 -- The rank an enemy joins a fight at: its own, else the fight's (the act's), one higher for an
--- elite (capped at III, D62). Summoned and raised enemies take the fight's.
+-- elite from act 2 on (capped at III, D62; act 1's stay rank I). Summoned and raised enemies take the fight's.
 local function rankFor(fight, e, tier)
   if e.rank then return e.rank end
   local r = fight.rank or 1
-  if tier == "elite" then r = math.min(r + 1, 3) end
+  if tier == "elite" and r > 1 then r = math.min(r + 1, 3) end -- act 1's elites stay rank I (B1)
   return r
 end
 

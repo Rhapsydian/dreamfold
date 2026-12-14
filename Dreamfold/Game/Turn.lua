@@ -14,7 +14,8 @@ function Turn.StartPlayerPhase(fight, events)
   fight.heroMove = nil -- the movement ability you used this phase, if any (a rank II Echo copies it)
   Combat.ExpireShields(fight, "friend", events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
-    u.moveLeft = Combat.MoveOf(u)
+    u.moveLeft = math.max(0, Combat.MoveOf(u) - (u.nipped or 0)) -- Swarmer Nips (B1)
+    u.nipped = nil
     u.action, u.instant, u.undo = false, false, nil
     if fight.round > 1 then
       local stats = ns.Balance.heroes[u.kind]
