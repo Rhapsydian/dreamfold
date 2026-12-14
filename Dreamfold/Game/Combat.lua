@@ -847,7 +847,7 @@ function Combat.Use(fight, uid, id, target)
   if bal.freeCast then u.freeCastUsed = true end
   u[ab.slot] = true
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
-  if ab.delivery == "move" and u.side == "friend" then fight.heroMove = id end -- a rank II Echo, too (B1)
+  if ab.slot == "instant" and u.side == "friend" then fight.lastInstant = id end -- a rank II Echo copies it too (D165)
   if bal.cooldown then u.cd[id] = bal.cooldown end
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }

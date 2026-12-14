@@ -138,7 +138,8 @@ ns.Balance = {
   --   nip       Swarmer: each hit costs you this much Move on your next turn (stacks; replaced
   --             Pack Tactics after the CP2 check)
   --   shot      Warden: out of melee, shoots you within `range` (in sight) for `damage`
-  --   copyMove  Echo: when you use a movement ability, it copies that too
+  --   copyMove  Echo: also copies your last Instant when it's a movement ability (Blink), using it
+  --             when that helps, on the ability's cooldown (D165)
   ranks = {
     brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20 } } },
     caster     = { [2] = { hp = 19, damage = 11, twin = { spread = 3, damage = 8 } } },

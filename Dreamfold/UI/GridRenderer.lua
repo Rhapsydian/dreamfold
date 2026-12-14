@@ -758,7 +758,9 @@ GR.WASH.charge     = { 1, 0.45, 0.1, 0.34 }
 GR.WASH.pounce     = { 1, 0.45, 0.1, 0.42 }
 GR.WASH.shotZone   = { 1, 0.6, 0.2, 0.14 }  -- a rank II Warden's shot range, from where it will stand
 GR.MARK_ICON.charge, GR.MARK_ICON.pounce = "intent.charge", "intent.pounce"
-local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "charge", "vanish", "guest",
+GR.WASH.blinkTo    = { 0.55, 0.2, 0.8, 0.38 } -- where a rank II Echo's copied Blink lands (D165)
+GR.MARK_ICON.blinkTo = "ability.blink"
+local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "charge", "blinkTo", "vanish", "guest",
                    "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "shotZone", "threat", "flower", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
@@ -797,7 +799,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -858,6 +860,7 @@ function GR.FightMarks(fight)
       for _, t in ipairs(i.tiles or {}) do m.charge[key(t.x, t.y)] = true end
     end
     if i and i.kind == "pounce" and i.tile then m.pounce[key(i.tile.x, i.tile.y)] = true end
+    if i and i.blink and i.dest then m.blinkTo[key(i.dest.x, i.dest.y)] = true end
     if i and i.ranged and i.range and i.dest then -- the Warden's shot: in range and in sight of its spot
       local d = i.dest
       for y = d.y - i.range, d.y + i.range do

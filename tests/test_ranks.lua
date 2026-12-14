@@ -229,12 +229,13 @@ test("a rank II Echo copies your Blink: it may jump to a tile in sight within Bl
   local f = fight({ { "echo", 11, 5 } })
   f.units[2].chill = 3
   ok(C.Use(f, nil, "blink", { x = 2, y = 2 }))
-  eq(f.heroMove, "blink")
+  eq(f.lastInstant, "blink")
   local i = f.units[2].intent
   eq(i.blink, "blink"); ok(C.Dist(i.dest.x, i.dest.y, 11, 5) <= ns.Balance.abilities.blink.range)
   Turn.EndTurn(f)
   eq(f.units[2].x, i.dest.x); eq(f.units[2].y, i.dest.y)
-  eq(f.heroMove, nil, "cleared at your next phase")
+  eq(f.units[2].blinkCd, 2, "on Blink's cooldown: set to 3 when it jumped, ticked at your new phase")
+  eq(f.units[2].intent.blink, nil, "so no jump this turn")
 end)
 
 test("a rank I Echo doesn't copy movement", function()
@@ -242,4 +243,36 @@ test("a rank I Echo doesn't copy movement", function()
   f.units[2].chill = 3
   ok(C.Use(f, nil, "blink", { x = 2, y = 2 }))
   eq(f.units[2].intent.blink, nil)
+end)
+
+test("the combo: a rank II Echo copies your Blink to get in range of your copied Frost Nova", function()
+  -- 5 tiles away, Chilled to Move 1: walking it can't reach a spot whose ring covers you.
+  local f = fight({ { "echo", 8, 5 } })
+  local e = f.units[2]
+  e.chill = 2
+  f.lastAction = "frostnova"
+  AI.Announce(f, {})
+  eq(e.intent.kind, "area"); ok(e.intent.short, "without a copied Blink it falls short"); eq(e.intent.blink, nil)
+  f.lastInstant = "blink"
+  AI.Announce(f, {})
+  local i = e.intent
+  eq(i.kind, "area"); eq(i.blink, "blink"); eq(i.short, nil, "it jumps into range")
+  local covered = false
+  for _, t in ipairs(i.tiles) do if t.x == 3 and t.y == 5 then covered = true end end
+  ok(covered, "its copied Nova covers you")
+  Turn.EndTurn(f)
+  ok(hero(f).hp < 60, "and lands")
+  eq(e.blinkCd, 2)
+end)
+
+test("a copied Blink is only used when it helps, and never by a rooted Echo", function()
+  local f = fight({ { "echo", 6, 5 } })
+  f.lastAction, f.lastInstant = "frostnova", "blink"
+  AI.Announce(f, {})
+  eq(f.units[2].intent.blink, nil, "walking reaches its spot")
+  local f2 = fight({ { "echo", 8, 5 } })
+  f2.lastAction, f2.lastInstant = "frostnova", "blink"
+  C.Freeze(f2, f2.units[2], {})
+  AI.Announce(f2, {})
+  eq(f2.units[2].intent.blink, nil)
 end)

@@ -69,7 +69,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 | **Caster** | A bolt at you, tracked within 1 of the marked tile (D85) | **Marks two tiles,** and both get hit, each for a little less damage | **Ward:** shields an ally below 50% HP instead of attacking |
 | **Swarmer** | A weak hit; comes in packs of 2–3 | **Nip:** each hit costs you 1 Move on your next turn, stacking (replaced Pack Tactics, D164) | **Rally:** when one dies, the rest gain +1 Move next turn |
 | **Warden** | Guards a room or objective and won't chase past it | **A short ranged attack:** 3 tiles, when you're out of melee (D158; replaced Bulwark) | **Taunting Roar:** pulls you 2 tiles toward it along a marked line |
-| **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your movement ability | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |
+| **Echo** | Repeats the last Action you used, at 50%, telegraphed | Also copies your last **Instant** when it's a movement ability (Blink), on its cooldown (D165) | Repeats the ability you've used most this fight, at full strength, telegraphed 2 turns ahead |
 
 **Rank II is built (B1 CP2).** Numbers are in `Balance.ranks` and read through `Combat.Stats`; act n's normals are rank n, elites one higher, summons the act's rank. How each trick plays:
 - **Charge** locks at the start of your phase when you stand in a straight line 2–3 tiles away with nothing between. It's committed: step off the line and it rushes the whole line for nothing. A root or stun stops it.
@@ -78,7 +78,7 @@ Stats are written relative to the hero, so they stay meaningful whatever the fin
 - **Nip** (D164) replaced Pack Tactics, which rarely came up because a Frost mage avoids being surrounded. Each Swarmer hit costs you 1 Move on your next turn, and the cost stacks. Shields don't stop it.
 - **The Bone Choir Necromancer** bolts like a Caster of its rank: two marked tiles from rank II (D164). Act 1's elites stay rank I, so act 1 is unchanged; from act 2, elites fight a rank up.
 - **The Warden's shot** is always telegraphed when it can't reach you in melee from inside its zone (the user's call, CP2 check). The intent shows the shot, and its 3-tile range from where it will stand is shaded. It updates as you move. Outside that range it whiffs, and the badge shows no number.
-- **The Echo's copied movement** works like this: after you use Blink, it can jump to any free tile in sight within Blink's range that turn.
+- **The Echo's copied Instant** (D165): it copies your last Instant alongside your last Action, decided and telegraphed at the start of your phase. When that Instant is Blink, it jumps (to any free tile in sight within Blink's range) whenever that helps its copied Action land or gets it into position, and walks otherwise. The landing tile is marked with Blink's icon. The jump goes on Blink's cooldown (3) for that Echo, and a root stops it. The combo it enables: you Nova, then Blink away, and the Echo Blinks in and copies your Nova.
 
 ~~**Possible later: Warden variety**~~ → **Decided in D158:** rank II is a short ranged attack instead of Bulwark, rank III keeps Taunting Roar. (The user's session-10 idea: at rank I the Warden mostly delays the kill on the ally it shields; Skirmisher-style movement was the other option.)
 

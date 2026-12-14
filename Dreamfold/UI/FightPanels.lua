@@ -145,7 +145,7 @@ function FP.IntentBody(f, e)
       extra = extra .. (L.mimicEffect[eff] or "")
     end
     if i.kind == "area" then
-      local steps = i.path and #i.path or 0
+      local steps = (i.path and not i.blink) and #i.path or 0 -- a jump isn't counted as steps
       local text = steps > 0 and L.intentMimicAreaMove:format(name, steps, i.damage or 0, extra)
                    or L.intentMimicArea:format(name, i.damage or 0, extra)
       text = copy .. text
@@ -183,8 +183,10 @@ function FP.IntentBody(f, e)
     return L.intentTwin:format(i.damage, i.track or 0)
   elseif i.kind == "bolt" then
     return L.intentBolt:format(i.damage, i.track or 0)
+  elseif i.kind == "move" and i.blink then
+    return L.intentBlinkMove:format(L.abilityNames[i.blink] or i.blink)
   elseif i.kind == "move" then
-    return copy .. (ns.Monsters[e.kind].archetype == "caster" and L.intentMoveCaster or L.intentMove)
+    return ns.Monsters[e.kind].archetype == "caster" and L.intentMoveCaster or L.intentMove
   elseif i.kind == "raise" then
     return (i.tile and C.UnitAt(f, i.tile.x, i.tile.y)) and L.intentRaiseBlocked or L.intentRaise
   end

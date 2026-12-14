@@ -29,7 +29,8 @@
 --   "attack"  a rank II Swarmer's hit Nips (nip = Move you lose next turn); a rank II
 --             Warden out of melee shoots (ranged = true; shot and range always set, damage
 --             and hit only if you're within range of where it stands, else it whiffs)
---   blink     on any intent: a rank II Echo copies the movement ability you used this phase
+--   blink     on any intent: a rank II Echo copying your last Instant (a movement ability) jumps
+--             with it on the way to its copied Action, on that ability's cooldown
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
 -- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
 
@@ -141,20 +142,31 @@ function AI.Reachable(fight, u, maxSteps)
   return list
 end
 
--- Where enemy e can get to this turn: AI.Reachable, plus, for a rank II Echo after you used a
--- movement ability this phase, every free tile in sight within that ability's range (B1). Those
--- tiles carry blink = the ability id and count as 1 step. A root stops both.
+-- Does rank II Echo e copy a movement ability this turn? The id of the one you used this phase
+-- (B1), unless it's rooted.
+-- The movement ability a rank II Echo can copy this turn (B1, D165): your last Instant, if it's a
+-- movement ability, off the Echo's own cooldown for it, and the Echo not rooted. Or nil.
+local function copiedMove(fight, e)
+  local id = fight.lastInstant
+  if not id or not isEcho(e) or not stats(e).copyMove or e.blinkCd or Combat.ControlOn(e).root then return nil end
+  local ab = ns.Abilities[id]
+  return ab and ab.delivery == "move" and id or nil
+end
+
+-- Where enemy e can get to this turn: AI.Reachable, plus, for a rank II Echo with a copied
+-- movement ability, every free tile in sight within that ability's range (blink = its id). A jump
+-- counts as one more step than its Move, so it walks when walking does as well.
 local function reachOf(fight, e)
   local list = AI.Reachable(fight, e, Combat.MoveOf(e))
-  local id = fight.heroMove
-  if not id or not isEcho(e) or not stats(e).copyMove or Combat.ControlOn(e).root then return list end
-  local range = (ns.Balance.abilities[id] or {}).range or 0
-  local seen = {}
+  local id = copiedMove(fight, e)
+  if not id then return list end
+  local seen, cost = {}, Combat.MoveOf(e) + 1
   for _, t in ipairs(list) do seen[key(t.x, t.y)] = true end
+  local range = (ns.Balance.abilities[id] or {}).range or 0
   for y = e.y - range, e.y + range do
     for x = e.x - range, e.x + range do
       if not seen[key(x, y)] and Combat.Free(fight, x, y) and Combat.LOS(fight, e.x, e.y, x, y, e) then
-        list[#list + 1] = { x = x, y = y, steps = 1, path = { { x = x, y = y } }, blink = id }
+        list[#list + 1] = { x = x, y = y, steps = cost, path = { { x = x, y = y } }, blink = id }
       end
     end
   end
@@ -662,6 +674,9 @@ function AI.Act(fight, e, events)
                             leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil }
   end
   if plan.kind == "charge" then e.lock = nil end
+  if plan.blink then -- a rank II Echo's copied Blink goes on its cooldown (D165)
+    e.blinkCd = (ns.Balance.abilities[plan.blink] or {}).cooldown
+  end
   if isRaiser(e) then
     e.lock = nil
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
@@ -723,6 +738,7 @@ end
 function AI.Announce(fight, events)
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
     e.lock = nil
+    if e.blinkCd then e.blinkCd = e.blinkCd > 1 and e.blinkCd - 1 or nil end -- ticks like yours
     if isBoss(e) then
       ns.Boss.Announce(fight, e, events)
     elseif isEcho(e) then
