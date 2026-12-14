@@ -39,7 +39,7 @@ end
 
 function FP.AbilityTooltip(owner, id, slotIndex)
   local f0 = fight()
-  local h0 = f0 and C.Hero(f0)
+  local h0 = (f0 and C.Hero(f0)) or (not f0 and FP.RunHero()) or nil
   local ab, bal = ns.Abilities[id], C.Stat(h0, id) or ns.Balance.abilities[id]
   local base = ns.Balance.abilities[id]
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
@@ -283,13 +283,34 @@ end
 -- Building and updating the bar
 ---------------------------------------------------------------------------
 
--- The bar's abilities for this fight, in key order: the hero's own (the spec's kit plus what
--- talents taught, Combat.AddHero), else the spec's kit.
+-- Out of a fight (session 18): a stand-in hero built from the run as a fight would build it,
+-- so the bar and its tooltips show your abilities with your talents. Nil without a live run.
+function FP.RunHero()
+  local g = ns.Explore and ns.Explore.GetGame and ns.Explore.GetGame()
+  local run = g and g.run
+  if not run or run.dead then return nil end
+  return C.AddHero({ units = {} }, { spec = run.spec or "frost", talents = ns.State.TalentList(run),
+                                     mods = ns.Economy and ns.Economy.HeroMods(run) or nil })
+end
+
+-- The bar's abilities, in key order: the hero's own (the spec's kit plus what talents taught,
+-- Combat.AddHero), else the spec's kit; Actions first, then Instants (session 18).
 FP.BAR_MAX = 5
 function FP.BarIds(f)
-  local h = f and C.Hero(f)
-  if h and h.abilities and #h.abilities > 0 then return h.abilities end
-  return ns.Specs[(h and h.kind) or "frost"].abilities
+  local h = (f and C.Hero(f)) or (not f and FP.RunHero()) or nil
+  local list = (h and h.abilities and #h.abilities > 0) and h.abilities or ns.Specs[(h and h.kind) or "frost"].abilities
+  local out = {}
+  for _, slot in ipairs({ "action", "instant" }) do
+    for _, id in ipairs(list) do
+      local ab = ns.Abilities[id]
+      if ab and ab.slot == slot then out[#out + 1] = id end
+    end
+  end
+  for _, id in ipairs(list) do -- anything else, last
+    local ab = ns.Abilities[id]
+    if not ab or (ab.slot ~= "action" and ab.slot ~= "instant") then out[#out + 1] = id end
+  end
+  return out
 end
 
 local function abilityButton(parent, index)
@@ -307,7 +328,7 @@ local function abilityButton(parent, index)
   b.cd:SetPoint("CENTER")
   b.index, b.abilityId = index, false -- false: no ability on this button
   b:SetScript("OnClick", function(self)
-    if self.abilityId then ns.Input.Safe(ns.Fight.Select, self.abilityId) end
+    if self.abilityId and fight() then ns.Input.Safe(ns.Fight.Select, self.abilityId) end
   end)
   b:SetScript("OnEnter", function(self)
     if not self.abilityId then return end
@@ -334,10 +355,13 @@ function FP.Build()
   bar = UI.blocks.bar
   FP.abilities = {}
   for i = 1, FP.BAR_MAX do
-    local b = abilityButton(bar, i)
-    b:SetPoint("TOPLEFT", 10 + (i - 1) * (FP.BUTTON + 8), -8)
-    FP.abilities[i] = b
+    FP.abilities[i] = abilityButton(bar, i) -- placed by FP.Update, around the divider
   end
+  -- A thin line between your Actions and your Instants (session 18).
+  FP.divider = bar:CreateTexture(nil, "ARTWORK")
+  FP.divider:SetColorTexture(0.75, 0.75, 0.8, 0.5)
+  FP.divider:SetSize(2, FP.BUTTON - 6)
+  FP.divider:Hide()
 
   FP.endTurn = CreateFrame("Button", "DreamfoldEndTurn", bar, "UIPanelButtonTemplate")
   FP.endTurn:SetSize(110, 26)
@@ -370,12 +394,28 @@ function FP.Update()
   local f = fight()
   local hero = f and C.Hero(f)
   local inFight = f ~= nil and f.phase == "player" and not ns.Fight.Locked()
-  local ids = FP.BarIds(f)
+  -- Between fights the bar still shows your abilities, to read (session 18): full colour, no keys.
+  local runHero = not f and FP.RunHero() or nil
+  local ids = (f or runHero) and FP.BarIds(f) or {}
+  local x, divided = 10, false
+  FP.divider:Hide()
   for i, b in ipairs(FP.abilities) do
-    setAbility(b, f and ids[i] or nil)
-    b:SetShown(f ~= nil and b.abilityId ~= false)
+    setAbility(b, ids[i])
+    b:SetShown(b.abilityId ~= false)
     if b:IsShown() then
-      local ready = inFight and C.Ready(f, nil, b.abilityId)
+      local slot = ns.Abilities[b.abilityId].slot
+      if slot ~= "action" and not divided and i > 1 then -- the gap and line before the Instants
+        divided = true
+        FP.divider:ClearAllPoints()
+        FP.divider:SetPoint("TOPLEFT", x + 2, -11)
+        FP.divider:Show()
+        x = x + 14
+      end
+      if slot ~= "action" then divided = true end
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", x, -8)
+      x = x + FP.BUTTON + 8
+      local ready = (inFight and C.Ready(f, nil, b.abilityId)) or (not f)
       b.icon:SetDesaturated(not ready)
       b.icon:SetVertexColor(ready and 1 or 0.5, ready and 1 or 0.5, ready and 1 or 0.5)
       local cd = hero and hero.cd[b.abilityId]

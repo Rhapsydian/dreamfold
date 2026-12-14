@@ -223,13 +223,30 @@ end)
 
 -- CP2: the bar, targeting, tooltips ----------------------------------------------
 
-test("the fight bar shows only during a fight: four abilities, Undo and End Turn", function()
+test("the bar: abilities always (to read between fights), Undo and End Turn only in a fight", function()
   local ns = boot()
   ns.Explore.StartRun("bar")
-  ok(not DreamfoldAbility1:IsShown(), "hidden while exploring"); ok(not DreamfoldEndTurn:IsShown())
+  for i = 1, 4 do ok(_G["DreamfoldAbility" .. i]:IsShown(), "ability " .. i .. " while exploring") end
+  ok(not DreamfoldAbility1.icon:IsDesaturated(), "full colour between fights")
+  ok(not DreamfoldEndTurn:IsShown()); ok(not DreamfoldUndoMove:IsShown())
   intoFight(ns, "bar2")
   for i = 1, 4 do ok(_G["DreamfoldAbility" .. i]:IsShown(), "ability " .. i) end
   ok(DreamfoldEndTurn:IsShown()); ok(DreamfoldUndoMove:IsShown())
+end)
+
+test("the bar puts Actions first, then a divider, then Instants; keys follow it (session 18)", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local h = ns.Combat.Hero(fight)
+  h.abilities = { "frostbolt", "blink", "icelance", "coneofcold" }
+  local ids = ns.FightPanels.BarIds(fight)
+  eq(table.concat(ids, ","), "frostbolt,icelance,coneofcold,blink")
+  ns.FightPanels.Update()
+  ok(ns.FightPanels.divider:IsShown(), "a divider before the Instants")
+  eq(DreamfoldAbility4.abilityId, "blink")
+  h.abilities = { "frostbolt", "icelance" }
+  ns.FightPanels.Update()
+  ok(not ns.FightPanels.divider:IsShown(), "no Instants, no divider")
 end)
 
 test("the End Turn button asks again with the Action unused, then ends the turn", function()
