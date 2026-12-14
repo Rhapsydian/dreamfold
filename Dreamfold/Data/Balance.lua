@@ -135,15 +135,15 @@ ns.Balance = {
   --   charge    Brute: rushes up to `length` tiles down a marked line at you, hits for `damage`
   --   pounce    Skirmisher: leaps up to `range` tiles to a marked tile beside you, hits for `damage`
   --   twin      Caster: marks a second tile `spread` from yours; each bolt hits for `damage`
-  --   nip       Swarmer: each hit costs you this much Move on your next turn (stacks; replaced
-  --             Pack Tactics after the CP2 check)
+  --   hamstring Swarmer: each hit costs you this much Move on your next turn (stacks; replaced
+  --             Pack Tactics after the CP2 check; first called Nip)
   --   shot      Warden: out of melee, shoots you within `range` (in sight) for `damage`
   --   copyMove  Echo: also copies your last Instant when it's a movement ability (Blink), using it
   --             when that helps, on the ability's cooldown (D165)
   ranks = {
     brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20 } } },
     caster     = { [2] = { hp = 19, damage = 11, twin = { spread = 3, damage = 8 } } },
-    swarmer    = { [2] = { hp = 10, damage = 5, nip = 1 } },
+    swarmer    = { [2] = { hp = 10, damage = 5, hamstring = 1 } },
     skirmisher = { [2] = { hp = 19, damage = 6, pounce = { range = 3, damage = 9 } } },
     warden     = { [2] = { hp = 29, damage = 8, shield = 7, shot = { range = 3, damage = 6 } } },
     echo       = { [2] = { hp = 19, copyMove = true } },

@@ -26,7 +26,7 @@
 --   "pounce"  Skirmisher: out of reach, leaps to `tile` beside you and hits (hit), then steps
 --             back as at rank I. Picked live like a melee hit, so it follows you as you move
 --   "bolt"    a rank II Caster also locks `tile2`: two bolts, each tracked like the first
---   "attack"  a rank II Swarmer's hit Nips (nip = Move you lose next turn); a rank II
+--   "attack"  a rank II Swarmer's hit Hamstrings (hamstring = Move you lose next turn); a rank II
 --             Warden out of melee shoots (ranged = true; shot and range always set, damage
 --             and hit only if you're within range of where it stands, else it whiffs)
 --   blink     on any intent: a rank II Echo copying your last Instant (a movement ability) jumps
@@ -207,9 +207,9 @@ AI.ReachOf = reachOf
 -- Plans: what an enemy will do right now. Pure; AI.Act carries one out.
 ---------------------------------------------------------------------------
 
--- A melee hit on the target; a rank II Swarmer's also Nips (B1): you lose `nip` Move next turn.
+-- A melee hit on the target; a rank II Swarmer's also Hamstrings (B1): you lose `hamstring` Move next turn.
 local function meleeHit(fight, e, target, s, plan)
-  plan.kind, plan.target, plan.damage, plan.nip = "attack", target.id, s.damage, s.nip
+  plan.kind, plan.target, plan.damage, plan.hamstring = "attack", target.id, s.damage, s.hamstring
   return plan
 end
 
@@ -774,9 +774,9 @@ function AI.Act(fight, e, events)
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
                             ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or nil }
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
-    if plan.nip and t.side == "friend" and not t.dead then -- shields or not, the bite lands
-      t.nipped = (t.nipped or 0) + plan.nip
-      events[#events + 1] = { type = "nip", unit = t.id, source = e.id, amount = plan.nip }
+    if plan.hamstring and t.side == "friend" and not t.dead then -- shields or not, the bite lands
+      t.hamstrung = (t.hamstrung or 0) + plan.hamstring
+      events[#events + 1] = { type = "hamstring", unit = t.id, source = e.id, amount = plan.hamstring }
     end
   elseif plan.kind == "area" then -- an Echo's copied area ability: the tiles it marked
     e.lock = nil
@@ -864,7 +864,7 @@ local function sameIntent(a, b)
   if a.kind ~= b.kind or a.target ~= b.target or a.damage ~= b.damage or a.order ~= b.order
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
-    or a.hit ~= b.hit or a.nip ~= b.nip or a.ranged ~= b.ranged or a.blink ~= b.blink or a.shot ~= b.shot then return false end
+    or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -894,7 +894,7 @@ function AI.Refresh(fight, events)
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
-                       tile2 = plan.tile2, hit = plan.hit, nip = plan.nip, ranged = plan.ranged, blink = plan.blink,
+                       tile2 = plan.tile2, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink,
                        shot = plan.shot, range = plan.range, blinkAt = plan.blinkAt }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]

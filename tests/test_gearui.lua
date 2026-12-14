@@ -90,6 +90,7 @@ test("the vendor opens at the counter; Buy needs gold, then the find card asks w
   game:updateSight()
   ns.Explore.Step(0, dy)
   eq(DreamfoldVendorPanel:IsShown(), true)
+  eq(DreamfoldGearPane:IsShown(), true, "the shop opens your bag (session 18)")
   ok(logHas(ns, ns.L.logVendor))
   eq(DreamfoldVendorBuy1:IsEnabled(), false, "no gold yet")
   game.run.gold = 100
@@ -100,13 +101,27 @@ test("the vendor opens at the counter; Buy needs gold, then the find card asks w
   eq(DreamfoldFindPanel:IsShown(), false); eq(DreamfoldVendorPanel:IsShown(), true)
   eq(DreamfoldVendorBuy1:GetText(), ns.L.vendorSold)
   eq(game.run.bag[1].base, "staff", "the old staff went to the bag")
-  -- Selling: right-click in the bag while at the vendor.
-  ns.Gear.Toggle()
+  -- Selling: right-click in the bag while at the vendor (already open).
   local gold = game.run.gold
   DreamfoldGearBag1:Click("RightButton")
   eq(game.run.gold, gold + ns.Economy.SellPrice(ns.Economy.NewItem("staff", 1)))
   DreamfoldVendorClose:Click()
   eq(DreamfoldVendorPanel:IsShown(), false)
+  eq(DreamfoldGearPane:IsShown(), false, "and closes it with the shop")
+end)
+
+test("a bag you open yourself at a shop stays open when the shop closes", function()
+  local ns = boot()
+  local game, id = runWith(ns, "vendor")
+  enter(ns, game, id)
+  local x, y, dy = game:CounterFront(id)
+  game.run.player = { x = x, y = y - dy }
+  game:updateSight()
+  ns.Explore.Step(0, dy)
+  eq(DreamfoldGearPane:IsShown(), true)
+  ns.Gear.Toggle(); ns.Gear.Toggle() -- closed and opened again by hand
+  DreamfoldVendorClose:Click()
+  eq(DreamfoldGearPane:IsShown(), true)
 end)
 
 test("a chest room's find shows on its tile; stepping on it picks it up and logs it", function()

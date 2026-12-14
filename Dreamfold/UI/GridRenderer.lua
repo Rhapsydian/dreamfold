@@ -61,6 +61,7 @@ local function makeCell()
   c.tele = canvas:CreateTexture(nil, "ARTWORK", nil, -2)
   c.icon = canvas:CreateTexture(nil, "ARTWORK")
   c.mark = canvas:CreateTexture(nil, "ARTWORK", nil, 2)
+  c.bloom = canvas:CreateTexture(nil, "ARTWORK", nil, 3) -- a bloom under another mark, in the corner
   c.fog = canvas:CreateTexture(nil, "OVERLAY")
   c.fog:SetColorTexture(0, 0, 0, FOG_ALPHA)
   return c
@@ -79,6 +80,10 @@ local function placeCell(c, col, row, size)
   c.mark:ClearAllPoints()
   c.mark:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + m, y - m)
   c.mark:SetSize(size - 2 * m, size - 2 * m)
+  local b = math.floor(size * 0.3)
+  c.bloom:ClearAllPoints()
+  c.bloom:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + 2, y - 2)
+  c.bloom:SetSize(b, b)
 end
 
 -- Puts a cell's icon in its usual inset square, or (part = { dx, dy }) on its quarter of one
@@ -930,8 +935,15 @@ end
 function GR.DrawFightCell(c, x, y)
   local m = GR.marks
   if GR.HeroWash then GR.HeroWash(x, y, GR.WashAt(x, y)) end
-  if not m then c.tele:Hide(); c.mark:Hide(); return end
+  if not m then c.tele:Hide(); c.mark:Hide(); if c.bloom then c.bloom:Hide() end; return end
   local k = key(x, y)
+  -- An Emerald Bloom stays visible under an enemy telegraph (session 18): its icon moves to
+  -- the corner while the telegraph keeps the tile's colour and middle.
+  local covered = m.flower[k] and GR.WashAt(x, y) ~= GR.WASH.flower
+  if c.bloom then
+    if covered then c.bloom:SetTexture(ns.Assets.Get("mark.flower")) end
+    c.bloom:SetShown(covered and true or false)
+  end
   for _, kind in ipairs(PRIORITY) do
     if m[kind][k] then
       local w = GR.WASH[kind]

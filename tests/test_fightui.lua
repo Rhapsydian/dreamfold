@@ -938,3 +938,33 @@ test("rank II tricks: charge, pounce and twin-bolt marks; intent text; rank on t
   ns.Fight.Report(f, ev)
   ok(logHas(ns, "charges!"), table.concat(ns.UI.logLines, "\n"))
 end)
+
+test("an Emerald Bloom under an enemy telegraph keeps its icon in the tile's corner (session 18)", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, C = ns.GridRenderer, ns.Combat
+  local a, covered, bare = fight.arena
+  for y = a.y, a.y + a.h - 1 do
+    for x = a.x, a.x + a.w - 1 do
+      local _, kind = GR.WashAt(x, y)
+      if not covered and (kind == "ends" or kind == "bolt" or kind == "boltZone") then covered = { x = x, y = y } end
+      if not bare and kind == "reach" then bare = { x = x, y = y } end
+    end
+  end
+  ok(covered and bare, "a telegraphed tile and a plain reachable one")
+  fight.flowers = { [C.Key(covered.x, covered.y)] = true, [C.Key(bare.x, bare.y)] = true }
+  GR.Refresh()
+  local c = cellFor(GR, covered.x, covered.y)
+  ok(c.markKind ~= "flower", "the telegraph keeps the tile"); eq(c.bloom:IsShown(), true)
+  local b = cellFor(GR, bare.x, bare.y)
+  eq(b.markKind, "flower"); eq(b.bloom:IsShown(), false, "no corner icon when the bloom has the tile")
+end)
+
+test("every enemy portrait has a name, not just its type (session 18)", function()
+  local ns = boot()
+  for _, kind in ipairs({ "brute", "caster", "swarmer", "skirmisher", "warden", "echo" }) do
+    for _, id in ipairs(ns.CreatureData["creature.vault." .. kind]) do
+      ok(ns.L.creatureNames[id], kind .. " display " .. id .. " has a name")
+    end
+  end
+end)

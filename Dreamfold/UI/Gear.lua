@@ -234,6 +234,7 @@ function Gear.PickReverie(id) return Gear.Do("PickReverie", id) end
 
 function Gear.Toggle()
   Gear.open = not Gear.open
+  Gear.autoOpened = nil -- your choice now: leaving the shop won't close it
   Gear.Update()
 end
 
@@ -554,18 +555,22 @@ function Gear.Update()
   local inFight = g ~= nil and (g:Fight() ~= nil or (ns.Fight and ns.Fight.IsPlaying()))
   Gear.button:SetShown(run ~= nil)
   if ns.Act and ns.Act.FlowIcons then ns.Act.FlowIcons() end
+  local calm = run and not inFight and not run.dead
+  local room = calm and not run.pending and not run.offer and g:VendorRoom() or nil
+  if room ~= Gear.vendorClosed then Gear.vendorClosed = nil end
+  local shop = room ~= nil and Gear.vendorClosed == nil
+  -- A shop opens your bag with it, and closes it again when it goes if it opened it (session 18).
+  if shop and not Gear.shopShown and not Gear.open then Gear.open, Gear.autoOpened = true, true
+  elseif not shop and Gear.shopShown and Gear.autoOpened then Gear.open, Gear.autoOpened = false, nil end
+  Gear.shopShown = shop
   local paneOn = Gear.open and run ~= nil
   Gear.pane:SetShown(paneOn and true or false)
   if paneOn then updatePane(run) end
 
-  local calm = run and not inFight and not run.dead
   local finding = calm and run.pending ~= nil and not run.offer
   Gear.find:SetShown(finding and true or false)
   if finding then updateFind(run) end
 
-  local room = calm and not run.pending and not run.offer and g:VendorRoom() or nil
-  if room ~= Gear.vendorClosed then Gear.vendorClosed = nil end
-  local shop = room ~= nil and Gear.vendorClosed == nil
   Gear.vendor:SetShown(shop)
   if shop then updateVendor(g, run, room) end
 end

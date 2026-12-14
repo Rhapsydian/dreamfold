@@ -114,7 +114,7 @@ function FP.TrickLines(u)
   if s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.length, s.charge.damage) end
   if s.pounce then lines[#lines + 1] = L.trickPounce:format(s.pounce.range, s.pounce.damage) end
   if s.twin then lines[#lines + 1] = L.trickTwin:format(s.twin.spread, s.twin.damage) end
-  if s.nip then lines[#lines + 1] = L.trickNip:format(s.nip) end
+  if s.hamstring then lines[#lines + 1] = L.trickHamstring:format(s.hamstring) end
   if s.shot then lines[#lines + 1] = L.trickShot:format(s.shot.range, s.shot.damage) end
   if s.copyMove then lines[#lines + 1] = L.trickCopyMove end
   return lines
@@ -172,7 +172,7 @@ function FP.IntentBody(f, e)
     else
       text = steps > 0 and L.intentAttackMove:format(steps, i.damage) or L.intentAttack:format(i.damage)
     end
-    if i.nip then text = text .. " " .. L.intentNip:format(i.nip) end
+    if i.hamstring then text = text .. " " .. L.intentHamstring:format(i.hamstring) end
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
     return text
   elseif i.kind == "charge" then

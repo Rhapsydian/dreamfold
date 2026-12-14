@@ -19,7 +19,7 @@ ns.Balance.monsters = {
 ns.Balance.ranks = {
   brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20 } } },
   caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } } },
-  swarmer    = { [2] = { damage = 5, nip = 1 } },
+  swarmer    = { [2] = { damage = 5, hamstring = 1 } },
   skirmisher = { [2] = { pounce = { range = 3, damage = 9 } } },
   warden     = { [2] = { shot = { range = 3, damage = 6 } } },
   echo       = { [2] = { copyMove = true } },
@@ -161,19 +161,19 @@ test("fleeing into the second zone still gets you bolted", function()
   eq(hero(f).hp, 52)
 end)
 
--- Swarmer: Nip ----------------------------------------------------------------
+-- Swarmer: Hamstring------------------------------------------------------------
 
 test("a rank II Swarmer's hits each cost you 1 Move next turn, stacking", function()
   local f = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 6 } })
-  eq(f.units[2].intent.nip, 1)
+  eq(f.units[2].intent.hamstring, 1)
   local move = hero(f).moveLeft
   local _, ev = Turn.EndTurn(f)
-  eq(hero(f).hp, 50); eq(hero(f).moveLeft, move - 2); eq(hero(f).nipped, nil)
-  local nips = 0
-  for _, e in ipairs(ev) do if e.type == "nip" then nips = nips + 1 end end
-  eq(nips, 2)
+  eq(hero(f).hp, 50); eq(hero(f).moveLeft, move - 2); eq(hero(f).hamstrung, nil)
+  local hams = 0
+  for _, e in ipairs(ev) do if e.type == "hamstring" then hams = hams + 1 end end
+  eq(hams, 2)
   local f1 = fight({ { "swarmer", 4, 4 } }, { rank = 1 })
-  eq(f1.units[2].intent.nip, nil)
+  eq(f1.units[2].intent.hamstring, nil)
   Turn.EndTurn(f1)
   eq(hero(f1).moveLeft, move)
 end)
