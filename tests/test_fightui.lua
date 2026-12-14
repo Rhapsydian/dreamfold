@@ -947,7 +947,7 @@ test("an Emerald Bloom under an enemy telegraph keeps its icon in the tile's cor
   for y = a.y, a.y + a.h - 1 do
     for x = a.x, a.x + a.w - 1 do
       local _, kind = GR.WashAt(x, y)
-      if not covered and (kind == "ends" or kind == "bolt" or kind == "boltZone") then covered = { x = x, y = y } end
+      if not covered and (kind == "ends" or kind == "bolt") then covered = { x = x, y = y } end
       if not bare and kind == "reach" then bare = { x = x, y = y } end
     end
   end
@@ -958,6 +958,10 @@ test("an Emerald Bloom under an enemy telegraph keeps its icon in the tile's cor
   ok(c.markKind ~= "flower", "the telegraph keeps the tile"); eq(c.bloom:IsShown(), true)
   local b = cellFor(GR, bare.x, bare.y)
   eq(b.markKind, "flower"); eq(b.bloom:IsShown(), false, "no corner icon when the bloom has the tile")
+  -- Under a mark with no icon of its own (a hovered threat zone), it stays full size in the middle.
+  GR.marks.threat[C.Key(bare.x, bare.y)] = true
+  GR.DrawFightCell(b, bare.x, bare.y)
+  eq(b.markKind, "threat"); eq(b.bloom:IsShown(), false); eq(b.mark:IsShown(), true)
 end)
 
 test("every enemy portrait has a name, not just its type (session 18)", function()

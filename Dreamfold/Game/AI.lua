@@ -147,8 +147,10 @@ end
 -- The movement ability a rank II Echo can copy this turn (B1, D165): your last Instant, if it's a
 -- movement ability and the Echo isn't rooted. Or nil. Like its copied Actions, it ignores
 -- cooldowns (D166): what you use near an Echo, it can use every turn.
+-- The Instant it copies is the one you'd last used at the start of your phase (D165), kept on
+-- the Echo as copyInstant: an Instant you use during the phase waits for your next one.
 local function copiedMove(fight, e)
-  local id = fight.lastInstant
+  local id = e.copyInstant
   if not id or not isEcho(e) or not stats(e).copyMove or Combat.ControlOn(e).root then return nil end
   local ab = ns.Abilities[id]
   return ab and ab.delivery == "move" and id or nil
@@ -827,6 +829,7 @@ function AI.Announce(fight, events)
     if isBoss(e) then
       ns.Boss.Announce(fight, e, events)
     elseif isEcho(e) then
+      e.copyInstant = fight.lastInstant -- fixed now, like the Action (D165)
       local ability = fight.lastAction
       local target = nearestFriend(fight, e)
       local how = ability and AI.EchoDelivery(ability)

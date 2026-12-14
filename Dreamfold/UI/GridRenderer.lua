@@ -935,15 +935,9 @@ end
 function GR.DrawFightCell(c, x, y)
   local m = GR.marks
   if GR.HeroWash then GR.HeroWash(x, y, GR.WashAt(x, y)) end
-  if not m then c.tele:Hide(); c.mark:Hide(); if c.bloom then c.bloom:Hide() end; return end
+  if c.bloom then c.bloom:Hide() end
+  if not m then c.tele:Hide(); c.mark:Hide(); return end
   local k = key(x, y)
-  -- An Emerald Bloom stays visible under an enemy telegraph (session 18): its icon moves to
-  -- the corner while the telegraph keeps the tile's colour and middle.
-  local covered = m.flower[k] and GR.WashAt(x, y) ~= GR.WASH.flower
-  if c.bloom then
-    if covered then c.bloom:SetTexture(ns.Assets.Get("mark.flower")) end
-    c.bloom:SetShown(covered and true or false)
-  end
   for _, kind in ipairs(PRIORITY) do
     if m[kind][k] then
       local w = GR.WASH[kind]
@@ -960,6 +954,12 @@ function GR.DrawFightCell(c, x, y)
       local blink = kind == "target" and ns.Abilities[ns.Fight.targeting].target == "tile"
       if blink and m.vanishZone[k] then icon = "intent.vanish"
       elseif (blink or kind == "vanishZone") and m.chimeZone[k] then icon = "mark.chime" end
+      -- An Emerald Bloom stays visible under another mark (session 18): in the middle as usual
+      -- when that mark has no icon (a threat zone, a bolt's outer tiles), else small in the corner.
+      if m.flower[k] and kind ~= "flower" then
+        if not icon then icon = "mark.flower"
+        elseif c.bloom then c.bloom:SetTexture(ns.Assets.Get("mark.flower")); c.bloom:Show() end
+      end
       if icon then c.mark:SetTexture(ns.Assets.Get(icon)); c.mark:Show() else c.mark:Hide() end
       c.markKind = kind
       return

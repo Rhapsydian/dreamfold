@@ -230,8 +230,13 @@ test("a rank II Echo copies your Blink: it may jump to a tile in sight within Bl
   f.units[2].chill = 3
   ok(C.Use(f, nil, "blink", { x = 2, y = 2 }))
   eq(f.lastInstant, "blink")
+  eq(f.units[2].intent.blink, nil, "not this phase: it copies what you'd used when the phase began")
+  Turn.EndTurn(f)
+  f.units[2].chill = 3
+  AI.Announce(f, {})
+  local sx, sy = f.units[2].x, f.units[2].y
   local i = f.units[2].intent
-  eq(i.blink, "blink"); ok(C.Dist(i.dest.x, i.dest.y, 11, 5) <= ns.Balance.abilities.blink.range)
+  eq(i.blink, "blink"); ok(C.Dist(i.dest.x, i.dest.y, sx, sy) <= ns.Balance.abilities.blink.range)
   Turn.EndTurn(f)
   eq(f.units[2].x, i.dest.x); eq(f.units[2].y, i.dest.y)
   eq(f.units[2].blinkCd, nil, "no cooldown on its copies (D166)")
@@ -276,6 +281,19 @@ test("the real combo: you Nova it (it's Frozen), Blink and walk away; it thaws, 
   ok(i.blinkAt ~= nil and (i.blinkAt.x ~= i.dest.x or i.blinkAt.y ~= i.dest.y), "it jumps, then walks on")
   Turn.EndTurn(f)
   ok(hero(f).hp < 60, "its copied Nova lands")
+end)
+
+test("an Instant you use this phase doesn't replace the one it copies until your next phase", function()
+  local f = fight({ { "echo", 8, 5 } })
+  local e = f.units[2]
+  e.chill = 2
+  f.lastAction, f.lastInstant = "frostnova", "blink"
+  AI.Announce(f, {})
+  eq(e.intent.blink, "blink")
+  f.lastInstant = "icebarrier"; AI.Refresh(f, {}) -- as using it mid-phase does
+  eq(e.intent.blink, "blink", "Ice Barrier waits for the next phase")
+  AI.Announce(f, {})
+  eq(e.intent.blink, nil, "next phase: Ice Barrier has nothing to copy")
 end)
 
 test("a copied Blink is only used when it helps, and never by a rooted Echo", function()
