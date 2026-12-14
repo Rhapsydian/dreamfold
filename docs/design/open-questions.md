@@ -135,6 +135,7 @@ At its CP2 check, the user noted that **no shared type just stands back and shoo
   - **Rank I holds its ground:** it walks to a tile in range and sight (preferring 3 from you) and shoots; when you close in it shoots from where it stands and doesn't flee.
   - **Rank II flees** (backs off after shooting; details when built). **Rank III: Aimed Shot,** a cooldown attack that spends all its Move (details when built).
   - **Built in B1,** as its own checkpoint right after CP3 (rank III), so CP7's tuning sees it.
+  - **New groups, at most one ranger in each,** within the 3-enemy cap (D106), each pairing it with something that guards it (e.g. Brute + Ranger, Swarmer + Swarmer + Ranger). It doesn't replace the Caster anywhere. The exact groups are chosen at CP3b.
 
 ## 12. ~~To do: queued changes~~ → built in session 18 (D168)
 
