@@ -860,7 +860,10 @@ function GR.FightMarks(fight)
       for _, t in ipairs(i.tiles or {}) do m.charge[key(t.x, t.y)] = true end
     end
     if i and i.kind == "pounce" and i.tile then m.pounce[key(i.tile.x, i.tile.y)] = true end
-    if i and i.blink and i.dest then m.blinkTo[key(i.dest.x, i.dest.y)] = true end
+    if i and i.blink then -- where its copied Blink lands (it may walk on from there)
+      local at = i.blinkAt or i.dest
+      if at then m.blinkTo[key(at.x, at.y)] = true end
+    end
     if i and i.ranged and i.range and i.dest then -- the Warden's shot: in range and in sight of its spot
       local d = i.dest
       for y = d.y - i.range, d.y + i.range do

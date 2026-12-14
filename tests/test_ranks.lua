@@ -265,6 +265,21 @@ test("the combo: a rank II Echo copies your Blink to get in range of your copied
   eq(e.blinkCd, 2)
 end)
 
+test("the real combo: you Nova it (it's Frozen), Blink and walk away; it thaws, Blinks, walks and copies the Nova", function()
+  local f = fight({ { "echo", 4, 5 } })
+  local e = f.units[2]
+  ok(C.Use(f, nil, "frostnova")); ok(e.frozen, "the Nova froze it")
+  ok(C.Use(f, nil, "blink", { x = 7, y = 8 }))
+  ok(C.Do(f, { op = "move", x = 10, y = 8 }))
+  Turn.EndTurn(f)
+  ok(e.frozen, "still Frozen at the start of your phase; it thaws before it acts")
+  local i = e.intent
+  eq(i.kind, "area"); eq(i.blink, "blink"); eq(i.short, nil, "Blink plus Move gets it in range")
+  ok(i.blinkAt ~= nil and (i.blinkAt.x ~= i.dest.x or i.blinkAt.y ~= i.dest.y), "it jumps, then walks on")
+  Turn.EndTurn(f)
+  ok(hero(f).hp < 60, "its copied Nova lands")
+end)
+
 test("a copied Blink is only used when it helps, and never by a rooted Echo", function()
   local f = fight({ { "echo", 6, 5 } })
   f.lastAction, f.lastInstant = "frostnova", "blink"

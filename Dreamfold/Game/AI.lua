@@ -154,19 +154,47 @@ local function copiedMove(fight, e)
 end
 
 -- Where enemy e can get to this turn: AI.Reachable, plus, for a rank II Echo with a copied
--- movement ability, every free tile in sight within that ability's range (blink = its id). A jump
--- counts as one more step than its Move, so it walks when walking does as well.
+-- movement ability, what it reaches by jumping first, as you can (B1, D165): every free tile in
+-- sight within the ability's range, then its Move on foot from there (one BFS from all the
+-- landing tiles). Those tiles carry blink = the ability id and at = the landing tile. Any jump
+-- costs one more step than its whole Move, so it walks whenever walking does as well.
 local function reachOf(fight, e)
   local list = AI.Reachable(fight, e, Combat.MoveOf(e))
   local id = copiedMove(fight, e)
   if not id then return list end
-  local seen, cost = {}, Combat.MoveOf(e) + 1
-  for _, t in ipairs(list) do seen[key(t.x, t.y)] = true end
+  local move = Combat.MoveOf(e)
+  local listed, seen, queue = {}, {}, {}
+  for _, t in ipairs(list) do listed[key(t.x, t.y)] = true end
+  local function add(t)
+    local k = key(t.x, t.y)
+    if seen[k] then return end
+    seen[k] = true
+    queue[#queue + 1] = t
+    if not listed[k] then listed[k] = true; list[#list + 1] = t end
+  end
   local range = (ns.Balance.abilities[id] or {}).range or 0
   for y = e.y - range, e.y + range do
     for x = e.x - range, e.x + range do
-      if not seen[key(x, y)] and Combat.Free(fight, x, y) and Combat.LOS(fight, e.x, e.y, x, y, e) then
-        list[#list + 1] = { x = x, y = y, steps = cost, path = { { x = x, y = y } }, blink = id }
+      if Combat.Free(fight, x, y) and Combat.LOS(fight, e.x, e.y, x, y, e) then
+        add({ x = x, y = y, steps = move + 1, walk = 0, path = { { x = x, y = y } }, blink = id, at = { x = x, y = y } })
+      end
+    end
+  end
+  local free = function(x, y) return Combat.Free(fight, x, y) end
+  local open = function(x, y) return Combat.Open(fight, x, y) end
+  local head = 1
+  while head <= #queue do
+    local t = queue[head]
+    head = head + 1
+    if t.walk < move then
+      for _, dir in ipairs(DIRS) do
+        local nx, ny = t.x + dir[1], t.y + dir[2]
+        if not seen[key(nx, ny)] and ns.Pathfinding.CanStep(free, t.x, t.y, dir[1], dir[2], open) then
+          local path = {}
+          for i, s in ipairs(t.path) do path[i] = s end
+          path[#path + 1] = { x = nx, y = ny }
+          add({ x = nx, y = ny, steps = t.steps + 1, walk = t.walk + 1, path = path, blink = id, at = t.at })
+        end
       end
     end
   end
@@ -369,7 +397,7 @@ local function planCaster(fight, e)
     if not bestScore or score < bestScore then best, bestScore = t, score end
   end
   if best.steps == 0 then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
-  return { kind = "move", dest = { x = best.x, y = best.y }, path = best.path, blink = best.blink }
+  return { kind = "move", dest = { x = best.x, y = best.y }, path = best.path, blink = best.blink, blinkAt = best.at }
 end
 
 -- Rank II Caster: the second tile it marks, `spread` from the first: open, one it could mark
@@ -542,14 +570,14 @@ function AI.EchoAreaSpot(fight, e, id, target)
     if covered then
       local score = t.steps * 10 + s
       if not bestScore or score < bestScore then
-        best, bestScore = { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, blink = t.blink }, score
+        best, bestScore = { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, blink = t.blink, blinkAt = t.at }, score
       end
     end
   end
   if best then return best end
   local t = closestTo(fight, e, target.x, target.y)
   local aim, tiles = bestAimFrom(fight, e, id, t, target.x, target.y)
-  return { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, short = true, blink = t.blink }
+  return { dest = { x = t.x, y = t.y }, aim = aim, tiles = tiles, short = true, blink = t.blink, blinkAt = t.at }
 end
 
 local function planEchoArea(fight, e, lock)
@@ -557,7 +585,7 @@ local function planEchoArea(fight, e, lock)
   local mimic = { mimic = id, ability = id, damage = AI.MimicDamage(e, id), target = lock.target }
   local function plan(t, tiles, aim, short)
     local p = { kind = "area", tiles = tiles, aim = aim, short = short or nil,
-                dest = { x = t.x, y = t.y }, path = t.path, blink = t.blink }
+                dest = { x = t.x, y = t.y }, path = t.path, blink = t.blink, blinkAt = t.at }
     for k, v in pairs(mimic) do p[k] = v end
     return p
   end
@@ -746,7 +774,12 @@ function AI.Announce(fight, events)
       local target = nearestFriend(fight, e)
       local how = ability and AI.EchoDelivery(ability)
       if how == "area" and target then
+        -- Its spot is planned as it will be on its turn: a Freeze that thaws first doesn't hold
+        -- it in place (the Nova-then-Blink fix, CP2 check).
+        local thaws = Combat.WillThaw(fight, e)
+        if thaws then e.frozen = false end
         local spot = AI.EchoAreaSpot(fight, e, ability, target)
+        if thaws then e.frozen = true end
         e.lock = { ability = ability, delivery = "area", target = target.id, tx = target.x, ty = target.y,
                    dest = spot.dest, aim = spot.aim, tiles = spot.tiles, short = spot.short }
       elseif how == "bolt" and target and canMark(fight, e, e.x, e.y, target) then
@@ -806,7 +839,7 @@ function AI.Refresh(fight, events)
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
                        tile2 = plan.tile2, hit = plan.hit, nip = plan.nip, ranged = plan.ranged, blink = plan.blink,
-                       shot = plan.shot, range = plan.range }
+                       shot = plan.shot, range = plan.range, blinkAt = plan.blinkAt }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]
       if not sameIntent(e.intent, intent) then
