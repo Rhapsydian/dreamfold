@@ -232,7 +232,8 @@ AI.ReachOf = reachOf
 -- Plans: what an enemy will do right now. Pure; AI.Act carries one out.
 ---------------------------------------------------------------------------
 
--- A melee hit on the target; a rank II Swarmer's also Hamstrings (B1): you lose `hamstring` Move next turn.
+-- A melee hit on the target; a rank II Swarmer's also Hamstrings (B1): you lose `hamstring` Move
+-- next turn (not stacking: several Swarmers' hits cost no more than one, session 18).
 local function meleeHit(fight, e, target, s, plan)
   plan.kind, plan.target, plan.damage, plan.hamstring = "attack", target.id, s.damage + (e.rallied or 0), s.hamstring -- + Rally (CP3)
   return plan
@@ -1038,8 +1039,10 @@ function AI.Act(fight, e, events)
       Combat.Freeze(fight, t, events, "hobble")
       e.hobbleAt = fight.round
     end
-    if plan.hamstring and t.side == "friend" and not t.dead then -- shields or not, the bite lands
-      t.hamstrung = (t.hamstrung or 0) + plan.hamstring
+    -- Shields or not, the bite lands. It doesn't stack (session 18): a second Swarmer's hit
+    -- adds nothing, and only a bite that sets it is logged.
+    if plan.hamstring and t.side == "friend" and not t.dead and plan.hamstring > (t.hamstrung or 0) then
+      t.hamstrung = plan.hamstring
       events[#events + 1] = { type = "hamstring", unit = t.id, source = e.id, amount = plan.hamstring }
     end
   elseif plan.kind == "area" then -- an Echo's copied area ability: the tiles it marked

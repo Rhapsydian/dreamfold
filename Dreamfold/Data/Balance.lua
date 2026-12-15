@@ -137,7 +137,7 @@ ns.Balance = {
   --   charge    Brute: rushes up to `length` tiles down a marked line at you, hits for `damage`
   --   pounce    Skirmisher: leaps up to `range` tiles to a marked tile beside you, hits for `damage`
   --   twin      Caster: marks a second tile `spread` from yours; each bolt hits for `damage`
-  --   hamstring Swarmer: each hit costs you this much Move on your next turn (stacks; replaced
+  --   hamstring Swarmer: each hit costs you this much Move on your next turn (doesn't stack; replaced
   --             Pack Tactics after the CP2 check; first called Nip)
   --   shot      Warden: out of melee, shoots you within `range` (in sight) for `damage`
   --   copyMove  Echo: also copies your last Instant when it's a movement ability (Blink), using it

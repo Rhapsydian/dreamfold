@@ -199,15 +199,15 @@ end)
 
 -- Swarmer: Hamstring------------------------------------------------------------
 
-test("a rank II Swarmer's hits each cost you 1 Move next turn, stacking", function()
+test("a rank II Swarmer's hit costs you 1 Move next turn; two Swarmers don't stack it", function()
   local f = fight({ { "swarmer", 4, 4 }, { "swarmer", 4, 6 } })
   eq(f.units[2].intent.hamstring, 1)
   local move = hero(f).moveLeft
   local _, ev = Turn.EndTurn(f)
-  eq(hero(f).hp, 50); eq(hero(f).moveLeft, move - 2); eq(hero(f).hamstrung, nil)
+  eq(hero(f).hp, 50, "both bites land"); eq(hero(f).moveLeft, move - 1, "but only 1 Move lost"); eq(hero(f).hamstrung, nil)
   local hams = 0
   for _, e in ipairs(ev) do if e.type == "hamstring" then hams = hams + 1 end end
-  eq(hams, 2)
+  eq(hams, 1, "logged once")
   local f1 = fight({ { "swarmer", 4, 4 } }, { rank = 1 })
   eq(f1.units[2].intent.hamstring, nil)
   Turn.EndTurn(f1)
