@@ -18,8 +18,8 @@ ns.Balance.monsters = {
   necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
 }
 ns.Balance.ranks = {
-  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20, cooldown = 3 } },
-                 [3] = { hp = 36, damage = 12, charge = { length = 3, damage = 22, cooldown = 3 }, sunder = 2 } },
+  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20, cooldown = 4 } },
+                 [3] = { hp = 36, damage = 12, charge = { length = 3, damage = 22, cooldown = 4 }, sunder = 2 } },
   caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } },
                  [3] = { damage = 10, twin = { spread = 3, damage = 9 }, ward = { shield = 8 } } },
   swarmer    = { [2] = { damage = 5, hamstring = 1 }, [3] = { damage = 5, rally = 1 } },
@@ -86,35 +86,32 @@ test("a rank II Brute in line 2-3 tiles away locks a charge line and hits you do
   eq(hero(f).hp, 40); eq(f.units[2].x, 4)
 end)
 
-test("step just off the charge line and it follows through: a normal hit, not the Charge's (CP3)", function()
-  local f = fight({ { "brute", 6, 5 } })
-  ok(C.Do(f, { op = "move", x = 3, y = 6 }))
-  local i = f.units[2].intent
-  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
-  eq(i.dest.x, 4, "it stops at the first tile with you in reach"); eq(i.dest.y, 5)
-  Turn.EndTurn(f)
-  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 4); eq(f.units[2].y, 5)
+test("the Charge follows you as you move: lined up again from wherever you go (D177)", function()
+  for _, at in ipairs({ { 3, 6 }, { 4, 7 }, { 2, 4 } }) do
+    local f = fight({ { "brute", 6, 5 } })
+    ok(C.Do(f, { op = "move", x = at[1], y = at[2] }))
+    local i = f.units[2].intent
+    eq(i.kind, "charge"); eq(i.hit, true); eq(i.damage, 20)
+    local last = i.tiles[#i.tiles]
+    eq(last.x, at[1]); eq(last.y, at[2], "the line ends on you")
+    eq(C.Dist(i.dest.x, i.dest.y, at[1], at[2]), 1)
+    Turn.EndTurn(f)
+    eq(hero(f).hp, 40); eq(f.units[2].x, i.dest.x); eq(f.units[2].y, i.dest.y)
+  end
 end)
 
-test("beside the middle of the line, the follow-through stops there and hits (session 18)", function()
-  local f = fight({ { "brute", 6, 5 } })
-  ok(C.Do(f, { op = "move", x = 4, y = 6 }))
-  local i = f.units[2].intent
-  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
-  eq(i.dest.x, 5); eq(i.dest.y, 5); eq(#i.path, 1)
-  Turn.EndTurn(f)
-  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 5)
-end)
-
-test("two tiles off the line, it rushes the whole line free, then chases with its full Move (session 18)", function()
-  local f = fight({ { "brute", 6, 5 } })
-  ok(C.Do(f, { op = "move", x = 4, y = 7 }))
-  local i = f.units[2].intent
-  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
-  eq(i.path[3].x, 3, "the whole line"); eq(i.path[3].y, 5)
-  ok(#i.path > 3, "then the chase"); eq(C.Dist(i.dest.x, i.dest.y, 4, 7), 1)
-  Turn.EndTurn(f)
-  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage)
+test("out of its reach, or with something in the way, there's no Charge and it's kept (D177)", function()
+  local f = fight({ { "brute", 8, 5 } }) -- 5 away: 3 to walk, 3 to rush
+  eq(f.units[2].intent.kind, "charge")
+  local far = fight({ { "brute", 11, 9 } }, { hx = 2, hy = 2 })
+  ok(far.units[2].intent.kind ~= "charge")
+  Turn.EndTurn(far)
+  eq(far.units[2].chargeAt, nil, "not spent")
+  -- A wall of pillars between you, wider than it can walk round to a clear line.
+  local pillars = {}
+  for y = 2, 9 do pillars[#pillars + 1] = { x = 5, y = y } end
+  local walled = fight({ { "brute", 6, 5 } }, { blocked = pillars })
+  ok(walled.units[2].intent.kind ~= "charge")
 end)
 
 test("out of line, it walks to line you up, then charges down the line (session 18)", function()
@@ -130,19 +127,19 @@ test("out of line, it walks to line you up, then charges down the line (session 
   eq(#moves, 2, "the walk, then the rush"); eq(moves[1].charge, nil); eq(moves[2].charge, true)
 end)
 
-test("the Charge comes every 3 rounds; between, the Brute fights as at rank I", function()
+test("the Charge comes every 4 rounds; between, the Brute fights as at rank I", function()
   local f = fight({ { "brute", 6, 5 } })
   local b = f.units[2]
   eq(b.intent.kind, "charge")
   b.chargeAt = f.round
   AI.Announce(f, {})
   ok(b.intent.kind ~= "charge", "just used")
-  b.chargeAt = f.round - 2
-  AI.Announce(f, {})
-  ok(b.intent.kind ~= "charge", "2 rounds on: not yet")
   b.chargeAt = f.round - 3
   AI.Announce(f, {})
-  eq(b.intent.kind, "charge", "3 rounds on: ready")
+  ok(b.intent.kind ~= "charge", "3 rounds on: not yet")
+  b.chargeAt = f.round - 4
+  AI.Announce(f, {})
+  eq(b.intent.kind, "charge", "4 rounds on: ready")
   Turn.EndTurn(f)
   eq(b.chargeAt, f.round - 1, "the cooldown starts when it goes off")
 end)
@@ -164,16 +161,14 @@ test("no charge when no line is within its Move; a unit in the way: it lines up 
   end
 end)
 
-test("a line-up walk that's blocked by then: it fights as at rank I and keeps the Charge", function()
+test("a unit stepping onto its line-up tile: it finds another line (D177)", function()
   local f = fight({ { "brute", 7, 6 } })
   local b = f.units[2]
   eq(b.intent.kind, "charge")
-  C.AddEnemy(f, { kind = "swarmer", x = 6, y = 5 }) -- onto its line-up tile
+  C.AddEnemy(f, { kind = "swarmer", x = 6, y = 5 })
   AI.Refresh(f, {})
-  ok(b.intent.kind ~= "charge")
-  local before = f.round
-  Turn.EndTurn(f)
-  eq(b.chargeAt, nil, "not spent")
+  eq(b.intent.kind, "charge")
+  for _, t in ipairs(b.intent.path) do ok(not (t.x == 6 and t.y == 5), "not through it") end
 end)
 
 test("a Frozen Brute's charge is stopped", function()
@@ -489,7 +484,7 @@ test("a rank III Echo Splits the first time a hit leaves it below half HP; a kil
   eq(#f.units, 2, "still above half")
   C.Damage(f, e, e.hp - 2, ev)
   eq(#f.units, 3); local s = f.units[3]
-  eq(s.kind, "echo"); eq(s.rank, nil, "rank I"); eq(s.maxHp, math.floor(e.maxHp / 2)); ok(s.summoned)
+  eq(s.kind, "echo"); eq(s.rank, 2, "it copies Instants too (D180)"); eq(s.maxHp, math.floor(e.maxHp / 2)); ok(s.summoned)
   eq(C.Dist(s.x, s.y, e.x, e.y), 1, "beside it")
   local split = false
   for _, x in ipairs(ev) do if x.type == "summon" and x.split then split = true end end
@@ -540,15 +535,55 @@ test("a rank III Archer aims a turn, fires an Aimed Shot the next, then waits", 
   eq(a.intent.kind, "attack"); eq(a.intent.aimed, nil, "on cooldown"); eq(a.intent.damage, 5)
 end)
 
-test("Freezing an aiming Archer spoils its Aimed Shot", function()
+test("a root doesn't stop an Archer aiming or firing its Aimed Shot (D178)", function()
+  local f = fight({ { "archer", 6, 5 } }, { rank = 3 })
+  local a = f.units[2]
+  C.Freeze(f, a, {}); AI.Refresh(f, {})
+  eq(a.intent.kind, "aim", "it starts aiming while Frozen")
+  Turn.EndTurn(f)
+  C.Freeze(f, a, {}); AI.Refresh(f, {})
+  eq(a.intent.kind, "attack"); ok(a.intent.aimed)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 42)
+end)
+
+test("an interrupt, a stun or displacement spoils an Aimed Shot; a root doesn't (D178)", function()
+  local stops = ns.EnemyAbilities.aim.stoppedBy
+  ok(stops.interrupt and stops.stun and stops.displace); eq(stops.root, nil)
   local f = fight({ { "archer", 6, 5 } }, { rank = 3 })
   local a = f.units[2]
   Turn.EndTurn(f)
-  ok(a.aiming)
-  C.Freeze(f, a, {}); AI.Refresh(f, {})
-  eq(a.intent.kind, "idle"); ok(a.intent.cancelled)
+  local on = C.ControlOn
+  C.ControlOn = function() return { stun = true } end -- no spec has one yet
   Turn.EndTurn(f)
-  eq(hero(f).hp, 60); eq(a.aiming, nil)
+  C.ControlOn = on
+  eq(hero(f).hp, 60, "lost"); eq(a.aiming, nil)
+end)
+
+test("an extra bolt keeps its 3x3 on open floor when it can; one aimed at you doesn't care (D179)", function()
+  for _, at in ipairs({ { 2, 2 }, { 2, 5 }, { 3, 9 }, { 6, 5 } }) do
+    local f = fight({ { "caster", 8, 5 } }, { hx = at[1], hy = at[2] }) -- rank II: a twin bolt
+    local i = f.units[2].intent
+    eq(i.tile.x, at[1]); eq(i.tile.y, at[2], "the first is on you, wall or not")
+    for y = i.tile2.y - 1, i.tile2.y + 1 do
+      for x = i.tile2.x - 1, i.tile2.x + 1 do ok(C.Open(f, x, y), ("off the floor at %d,%d"):format(x, y)) end
+    end
+  end
+  -- A room 2 tiles high: no 3x3 fits, and it still marks its second tile.
+  local f = C.New({ arena = { x = 2, y = 2, w = 10, h = 2 }, seed = 7, rank = 2,
+    heroes = { { spec = "frost", x = 3, y = 2 } }, enemies = { { kind = "caster", x = 8, y = 2 } } })
+  ok(f.units[2].intent.tile2)
+end)
+
+test("a Shard copies your Instant as well as your Action, like its parent (D180)", function()
+  local f = fight({ { "echo", 8, 5 } }, { rank = 3 })
+  local e = f.units[2]
+  C.Damage(f, e, e.maxHp - 2, {})
+  local s = f.units[3]
+  f.lastAction, f.lastInstant = "frostbolt", "icebarrier"
+  AI.Announce(f, {})
+  eq(e.intent.selfCopy, "icebarrier"); eq(s.intent.selfCopy, "icebarrier")
+  eq(s.intent.mimic, e.intent.mimic)
 end)
 
 test("two Casters never mark the same place: the second bolt is offset 3 from you (session 18)", function()

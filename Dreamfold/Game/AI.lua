@@ -21,9 +21,9 @@
 -- (aimed shapes) and short = true when it won't cover its target's locked tile from there. Every Echo copy sets
 -- mimic (the ability id).
 -- Rank II tricks (B1, D33, D158; numbers in Balance.ranks):
---   "charge"  Brute: locked down a line of `tiles` at the start of your phase, walking first to
---             line up if it must (walkSteps of `path`); it rushes along it (free of Move) and hits
---             the first friend standing on it (hit = true), else follows through. Every 3 rounds
+--   "charge"  Brute: walks to line up if it must (walkSteps of `path`), then rushes down `tiles`
+--             (free of Move) and hits you at its end (hit). Picked live, so it follows you as you
+--             move (D177). Every 4 rounds
 --   "pounce"  Skirmisher: out of reach, leaps to `tile` beside you and hits (hit), then steps
 --             back as at rank I. Picked live like a melee hit, so it follows you as you move
 --   "bolt"    a rank II Caster also locks `tile2`: two bolts, each tracked like the first
@@ -35,8 +35,6 @@
 -- Rank III tricks (B1 CP3):
 --   sunder    on a hit from a rank III Brute: +sunder on every enemy hit on you until your next turn ends
 --   hobble    on a rank III Skirmisher's hit, when off cooldown: roots you for your next turn
---   follow    on a "charge" that misses: it stops at the first tile of its rush with you in
---             reach and hits normally (the user's call: a dodged Charge was a free turn)
 --   "ward"    a rank III Caster shields `ward` (an ally below half HP) for `shield` instead of a bolt
 --   rallied   on a unit: +damage from rank III Swarmers' Rally, one per fallen packmate, all fight
 --   "roar"    a rank III Warden pulls you along `tiles` toward it (pull = how many); tracks you
@@ -295,68 +293,26 @@ function AI.ChargeSpot(fight, e, target)
   return best
 end
 
--- Carries out a locked Charge (session 18): it walks its locked steps to line up (out of its
--- Move), rushes the line for free, stopping before the first unit on it and hitting it if it's a
--- friend. Missed, it follows through: at the first tile of its walk or rush that has you in
--- reach it stops and hits normally; otherwise it chases with the Move it has left from the
--- line's end. If it can't finish the walk (blocked, Chilled), it fights as at rank I instead and
--- keeps the Charge. A root or stun stops it: no Charge spent.
+-- A Charge at the target from where both stand now (D177: planned live, so it follows you as you
+-- move): it walks to line up if it must, out of its Move, then rushes the line for free and hits
+-- you, stopping on the tile before yours. nil when it can't (on cooldown, beside you already, no
+-- clear line within its Move, or rooted or stunned), and it fights as at rank I, the Charge kept.
 local planMelee
-local function planCharge(fight, e, lock)
-  if Combat.Stopped(e, "charge") then
-    return { kind = "idle", tiles = lock.tiles, dest = { x = e.x, y = e.y }, path = {} }
-  end
-  local walk = lock.walk or {}
-  if #walk > Combat.MoveOf(e) then return planMelee(fight, e) end
-  for _, st in ipairs(walk) do
-    if not Combat.Free(fight, st.x, st.y) then return planMelee(fight, e) end
-  end
-  local path, rush, hit = {}, {}, nil
-  for _, st in ipairs(walk) do path[#path + 1] = { x = st.x, y = st.y } end
-  for _, t in ipairs(lock.tiles) do
-    local u = Combat.UnitAt(fight, t.x, t.y)
-    if u and u.side == "friend" then hit = u; break end
-    if not Combat.Free(fight, t.x, t.y) then break end
+local function planCharge(fight, e)
+  if Combat.Stopped(e, "charge") then return nil end
+  local target = nearestFriend(fight, e)
+  local spot = target and AI.ChargeSpot(fight, e, target)
+  if not spot then return nil end
+  local path, tiles = {}, {}
+  for _, st in ipairs(spot.walk) do path[#path + 1] = { x = st.x, y = st.y } end
+  for _, t in ipairs(spot.tiles) do
+    tiles[#tiles + 1] = { x = t.x, y = t.y }
+    if t.x == target.x and t.y == target.y then break end -- the line shown ends on you
     path[#path + 1] = { x = t.x, y = t.y }
-    rush[#rush + 1] = path[#path]
   end
-  local s = stats(e)
-  local at = path[#path] or { x = e.x, y = e.y }
-  local plan = { kind = "charge", tiles = lock.tiles, target = hit and hit.id or lock.target, hit = hit and true or nil,
-                 damage = s.charge.damage, dest = { x = at.x, y = at.y }, path = path, walkSteps = #walk }
-  if hit then return plan end
-  plan.damage = nil
-  local target = fight.units[lock.target]
-  if not target or target.dead then return plan end
-  for i = 0, #path do
-    local p = i == 0 and e or path[i]
-    if Combat.DistAt(e, p.x, p.y, target.x, target.y) <= s.reach then
-      for j = #path, i + 1, -1 do path[j] = nil end
-      plan.dest = { x = p.x, y = p.y }
-      plan.walkSteps = math.min(#walk, i)
-      plan.follow, plan.damage = true, s.damage
-      return plan
-    end
-  end
-  local left = math.max(0, Combat.MoveOf(e) - #walk) -- the rush is free (session 18)
-  local ox, oy = e.x, e.y
-  e.x, e.y = at.x, at.y
-  local best = { x = at.x, y = at.y, steps = 0, path = {} }
-  if left > 0 and Combat.DistTo(e, target.x, target.y) > s.reach then
-    local field = distanceField(fight, target.x, target.y, e)
-    local bestScore
-    for _, t in ipairs(AI.Reachable(fight, e, left)) do
-      local score = (field[key(t.x, t.y)] or 999) * 10000 + Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100 + t.steps
-      if not bestScore or score < bestScore then best, bestScore = t, score end
-    end
-  end
-  e.x, e.y = ox, oy
-  for _, st in ipairs(best.path) do plan.path[#plan.path + 1] = st end
-  plan.dest = { x = best.x, y = best.y }
-  if Combat.DistAt(e, best.x, best.y, target.x, target.y) <= s.reach then
-    plan.follow, plan.damage = true, s.damage
-  end
-  return plan
+  local at = path[#path]
+  return { kind = "charge", tiles = tiles, target = target.id, hit = true, damage = stats(e).charge.damage,
+           dest = { x = at.x, y = at.y }, path = path, walkSteps = #spot.walk }
 end
 
 -- Rank II Skirmisher: the tile it would pounce to, or nil when the target is already in reach.
@@ -585,17 +541,25 @@ end
 -- Rank II Caster: the second tile it marks, `spread` from the first: open, one it could mark
 -- from where it stands, as far from it as can be (so the two zones split your escape), then
 -- the lower tile key. Or nil.
--- A tile `r` from (tx, ty) that e can mark from `from`, as far from e as it can (the way you'd flee),
+-- A tile `r` from (tx, ty) that e can mark from `from`: with its whole 3x3 on open floor if any has
+-- (else the most open), then as far from e as it can (the way you'd flee),
 -- whose 3x3 overlaps none of the `taken` tiles' (session 18: two bolts never mark the same place).
 function AI.OffsetTile(fight, e, tx, ty, from, r, taken)
   from = from or e
   local best, bestScore
+  -- How many of a tile's 3x3 are open floor: an extra bolt is there to cut off your escape, and
+  -- a wall does that already (D179).
+  local function open(x, y)
+    local n = 0
+    for ty = y - 1, y + 1 do for tx = x - 1, x + 1 do if Combat.Open(fight, tx, ty) then n = n + 1 end end end
+    return n
+  end
   for y = ty - r, ty + r do
     for x = tx - r, tx + r do
       local clear = true
       for _, t in ipairs(taken or {}) do if Combat.Dist(x, y, t.x, t.y) <= 2 then clear = false end end
       if clear and Combat.Dist(x, y, tx, ty) == r and Combat.Open(fight, x, y) and canMark(fight, e, from.x, from.y, { x = x, y = y }) then
-        local score = -Combat.DistAt(e, from.x, from.y, x, y) * 10000000 + key(x, y)
+        local score = -open(x, y) * 1e10 - Combat.DistAt(e, from.x, from.y, x, y) * 1e7 + key(x, y)
         if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
       end
     end
@@ -700,7 +664,7 @@ local function planArcher(fight, e)
   local s = stats(e)
   local here = { x = e.x, y = e.y, steps = 0, path = {} }
   if e.aiming and s.aimed then -- the shot it aimed last turn
-    if e.frozen then return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {}, aimed = true, cancelled = true } end
+    if Combat.Stopped(e, "aim") then return { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {}, aimed = true, cancelled = true } end
     local plan = shotPlan(fight, e, { shot = { range = s.shot.range, damage = s.aimed.damage } }, here, target)
     plan.aimed = true
     return plan
@@ -715,7 +679,7 @@ local function planArcher(fight, e)
     end
   end
   if shotFrom(fight, e, s, e.x, e.y, target) then
-    if s.aimed and not adjacent and not e.frozen and ready(fight, e, "aimedAt", s.aimed.cooldown) then
+    if s.aimed and not adjacent and not Combat.Stopped(e, "aim") and ready(fight, e, "aimedAt", s.aimed.cooldown) then
       return { kind = "aim", target = target.id, dest = { x = e.x, y = e.y }, path = {}, ranged = true,
                range = s.shot.range, shot = s.aimed.damage }
     end
@@ -1001,7 +965,7 @@ end
 local function riders(fight, e, plan)
   local s = stats(e)
   if not (s.sunder or s.hobble) or not plan.damage or not plan.target then return plan end
-  local hits = (plan.kind == "attack" and not plan.ranged) or plan.hit or plan.follow
+  local hits = (plan.kind == "attack" and not plan.ranged) or plan.hit
   local t = fight.units[plan.target]
   if not hits or not t or t.side ~= "friend" then return plan end
   plan.sunder = s.sunder
@@ -1016,13 +980,12 @@ end
 
 planFor = function(fight, e)
   if isBoss(e) then return ns.Boss.Plan(fight, e) end
-  if e.lock and e.lock.charge then return planCharge(fight, e, e.lock) end
   if isWarden(e) then return planWarden(fight, e) end
   if isArcher(e) then return planArcher(fight, e) end
   if isEcho(e) then return planEcho(fight, e) end
   if isRaiser(e) then return planNecromancer(fight, e) end
   if archetype(e) == "caster" then return planCaster(fight, e) end
-  return planMelee(fight, e)
+  return stats(e).charge and planCharge(fight, e) or planMelee(fight, e)
 end
 
 -- Carries out enemy e's turn. Returns the plan it followed.
@@ -1054,7 +1017,7 @@ function AI.Act(fight, e, events)
                               disengage = plan.disengage }
     end
   end
-  if plan.kind == "charge" then e.lock = nil; e.chargeAt = fight.round end -- its cooldown starts (session 18)
+  if plan.kind == "charge" then e.chargeAt = fight.round end -- its cooldown starts (session 18)
   if isRaiser(e) then
     e.lock = nil
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
@@ -1073,7 +1036,7 @@ function AI.Act(fight, e, events)
     raise(fight, e, plan, events)
   elseif plan.kind == "attack" and plan.ranged and not plan.damage then -- a Warden's shot out of range
     events[#events + 1] = { type = "shotMiss", unit = e.id }
-  elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and (plan.hit or plan.follow)) then
+  elseif plan.kind == "attack" or ((plan.kind == "charge" or plan.kind == "pounce") and plan.hit) then
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
                             ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or plan.aimed and "aimed" or nil }
@@ -1147,6 +1110,13 @@ end
 -- Announcing and refreshing intents
 ---------------------------------------------------------------------------
 
+-- What an Echo copies before you've used an Action (D181): your spec's basic attack, the first
+-- ability of its kit.
+function AI.BasicAttack(u)
+  local spec = ns.Specs and ns.Specs[u.kind]
+  return spec and spec.abilities[1] or nil
+end
+
 -- Start of your phase: casters lock their target and its tile (D50, D85), then every intent
 -- is computed.
 function AI.Announce(fight, events)
@@ -1160,8 +1130,8 @@ function AI.Announce(fight, events)
       ns.Boss.Announce(fight, e, events)
     elseif isEcho(e) then
       e.copyInstant = fight.lastInstant -- fixed now, like the Action (D165)
-      local ability = fight.lastAction
       local target = nearestFriend(fight, e)
+      local ability = fight.lastAction or target and AI.BasicAttack(target)
       local how = ability and AI.EchoDelivery(ability)
       if how == "area" and target then -- planned live on its turn (planEchoArea)
         e.lock = { ability = ability, delivery = "area" }
@@ -1188,10 +1158,6 @@ function AI.Announce(fight, events)
         local t2 = AI.TwinTile(fight, e, spot.tile.x, spot.tile.y, spot.dest, taken) -- rank II: a second tile
         if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y; taken[#taken + 1] = t2 end
       end
-    elseif not isWarden(e) then -- a rank II Brute locks its charge line (B1), walking to line up
-      local target = nearestFriend(fight, e)
-      local spot = target and AI.ChargeSpot(fight, e, target)
-      if spot then e.lock = { charge = true, tiles = spot.tiles, walk = spot.walk, target = target.id } end
     end
     if thaws then e.frozen = true end
   end
@@ -1204,7 +1170,7 @@ local function sameIntent(a, b)
     or a.track ~= b.track or a.ward ~= b.ward or a.phase ~= b.phase or a.cancelled ~= b.cancelled
     or a.shield ~= b.shield or a.ability ~= b.ability or a.mimic ~= b.mimic or a.short ~= b.short
     or a.hit ~= b.hit or a.hamstring ~= b.hamstring or a.ranged ~= b.ranged or a.blink ~= b.blink or a.selfCopy ~= b.selfCopy or a.selfShield ~= b.selfShield
-    or a.aimed ~= b.aimed or a.disengage ~= b.disengage or a.sunder ~= b.sunder or a.hobble ~= b.hobble or a.follow ~= b.follow or a.pull ~= b.pull or a.shot ~= b.shot then return false end
+    or a.aimed ~= b.aimed or a.disengage ~= b.disengage or a.sunder ~= b.sunder or a.hobble ~= b.hobble or a.pull ~= b.pull or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
@@ -1230,7 +1196,7 @@ function AI.Refresh(fight, events)
       local plan = AI.Act(sim, se, {})
       local intent = { kind = plan.kind, order = order, target = plan.target,
                        damage = plan.damage and plan.damage + (plan.bonus or 0), -- with Sunder's (CP3)
-                       sunder = plan.sunder, hobble = plan.hobble, follow = plan.follow, pull = plan.pull,
+                       sunder = plan.sunder, hobble = plan.hobble, pull = plan.pull,
                        aimed = plan.aimed, disengage = plan.disengage,
                        dest = plan.dest, tile = plan.tile, track = plan.track, path = plan.path,
                        strike = plan.strike, retreat = plan.retreat,

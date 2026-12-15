@@ -285,7 +285,7 @@ function Combat.WillThaw(fight, u)
 end
 
 -- The kinds of control on unit u right now (Data/Monsters.lua, D125). Interrupts and stuns
--- join here when a spec brings them.
+-- join here when a spec brings them; being displaced is a moment, not a state (D178).
 function Combat.ControlOn(u)
   return { slow = (u.chill or 0) > 0, root = u.frozen == true }
 end
@@ -537,14 +537,15 @@ function Combat.NearestFree(fight, x, y)
   end
 end
 
--- Split (rank III Echo, B1): the first time a hit leaves it below half HP, a rank I Echo with
--- half its max HP tears off it onto the nearest free tile. Once per Echo; a split never splits.
+-- Split (rank III Echo, B1): the first time a hit leaves it below half HP, a Shard with half
+-- its max HP tears off it onto the nearest free tile: a rank II Echo, so it copies your Action and
+-- Instant as its parent does (D180). Once per Echo; a split never splits.
 function Combat.TrySplit(fight, u, events)
   if u.side ~= "enemy" or u.didSplit or u.hp * 2 >= u.maxHp or not Combat.Stats(u).split then return end
   u.didSplit = true
   local x, y = Combat.NearestFree(fight, u.x, u.y)
   if not x then return end
-  local s = Combat.AddEnemy(fight, { kind = u.kind, rank = 1, x = x, y = y, summoned = true,
+  local s = Combat.AddEnemy(fight, { kind = u.kind, rank = 2, x = x, y = y, summoned = true,
                                      hp = math.max(1, math.floor(u.maxHp / 2)) })
   s.splitFrom = u.id -- it looks like, and is named after, the Echo it tore off (session 18)
   events[#events + 1] = { type = "summon", unit = s.id, source = u.id, split = true }

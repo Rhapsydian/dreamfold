@@ -94,7 +94,7 @@ function FP.StopText(f, ability)
   local mine = h and ns.Specs[h.kind] and ns.Specs[h.kind].control or {}
   if not def then return nil end
   local via, names, any = L.controlVia[h and h.kind] or {}, {}, false
-  for _, kind in ipairs({ "root", "interrupt", "stun" }) do
+  for _, kind in ipairs({ "root", "interrupt", "stun", "displace" }) do
     any = any or mine[kind] == true
     if mine[kind] and def.stoppedBy[kind] then names[#names + 1] = via[kind] or L.controlNames[kind] end
   end
@@ -112,7 +112,7 @@ end
 -- The rank tricks an enemy has, one line each, for Alt inspect (B1).
 function FP.TrickLines(u)
   local s, lines = C.Stats(u), {}
-  if s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.length, s.charge.damage) end
+  if s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.cooldown, s.charge.length, s.charge.damage) end
   if s.pounce then lines[#lines + 1] = L.trickPounce:format(s.pounce.range, s.pounce.damage) end
   if s.twin then lines[#lines + 1] = L.trickTwin:format(s.twin.spread, s.twin.damage) end
   if s.hamstring then lines[#lines + 1] = L.trickHamstring:format(s.hamstring) end
@@ -200,7 +200,7 @@ function FP.IntentBody(f, e)
     if i.retreat then text = text .. " " .. L.intentRetreat:format(#i.retreat) end
     return text
   elseif i.kind == "charge" then
-    local text = i.hit and L.intentCharge:format(i.damage) or i.follow and L.intentChargeFollow:format(i.damage) or L.intentChargeMiss
+    local text = L.intentCharge:format(i.damage)
     return FP.RiderText(i, text)
   elseif i.kind == "pounce" then
     local text = i.hit and L.intentPounce:format(i.damage) or L.intentPounceMiss

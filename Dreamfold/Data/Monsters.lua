@@ -28,6 +28,9 @@ ns.Monsters = {
 --   root       can't move, still acts (Frozen is a root that can also be Shattered)
 --   interrupt  stops a cast
 --   stun       loses its turn (a Stagger on elites and bosses, D53)
+--   displace   pushed, pulled or knocked off its tile (D178). Nothing you have does it yet: the
+--              first ability that moves an enemy reads this list as it lands, since being moved
+--              is a moment, not a state a unit stays in (Combat.ControlOn)
 -- Only slow and root exist in play so far. Frost brings both.
 ns.EnemyAbilities = {
   attack = { stoppedBy = { stun = true } }, -- a root only helps if you're out of its reach
@@ -35,7 +38,7 @@ ns.EnemyAbilities = {
   pounce = { stoppedBy = { root = true, stun = true } }, -- rank II Skirmisher (B1)
   ward   = { stoppedBy = { interrupt = true, stun = true } }, -- rank III Caster (B1): a spell
   roar   = { stoppedBy = { interrupt = true, stun = true } }, -- rank III Warden: Taunting Roar
-  aim    = { stoppedBy = { root = true, interrupt = true, stun = true } }, -- rank III Archer: Aimed Shot
+  aim    = { stoppedBy = { interrupt = true, stun = true, displace = true } }, -- rank III Archer: Aimed Shot (it stands still anyway, so a root does nothing, D178)
   bolt   = { stoppedBy = { interrupt = true, stun = true } },
   raise  = { stoppedBy = { interrupt = true, stun = true } },
   area   = { stoppedBy = { interrupt = true, stun = true } }, -- an Echo's copied area spell (session 12):

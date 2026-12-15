@@ -375,15 +375,16 @@ end)
 
 -- Echo (session 09) -----------------------------------------------------------
 
-test("an Echo waits until you've used an Action; then it copies it, announced a round ahead", function()
+test("an Echo opens with your basic attack, then copies your last Action a round ahead (D181)", function()
   local f = fight({ { "echo", 8, 5 }, { "brute", 10, 9 } })
   local e = f.units[2]
-  eq(e.lock, nil); ok(e.intent.kind ~= "bolt" and e.intent.kind ~= "attack")
-  ok(C.Use(f, nil, "frostbolt", 2)) -- this turn's Action: the Echo fires it next round
-  eq(e.intent.mimic, nil, "not this round")
+  eq(ns.AI.BasicAttack(hero(f)), "frostbolt")
+  eq(e.lock.ability, "frostbolt"); eq(e.intent.kind, "bolt"); eq(e.intent.mimic, "frostbolt")
+  eq(e.intent.damage, 4); eq(e.intent.tile.x, 3); eq(e.intent.tile.y, 5)
+  ok(C.Use(f, nil, "icelance", 2)) -- this turn's Action: the Echo fires it next round
+  eq(e.intent.mimic, "frostbolt", "not this round")
   Turn.EndTurn(f)
-  eq(e.lock.ability, "frostbolt"); eq(e.lock.x, 3); eq(e.lock.y, 5)
-  eq(e.intent.kind, "bolt"); eq(e.intent.mimic, "frostbolt"); eq(e.intent.damage, 4)
+  eq(e.lock.ability, "icelance"); eq(e.intent.mimic, "icelance"); eq(e.intent.damage, 2)
 end)
 
 test("a copied Frostbolt hits for 4 and Chills you for one turn", function()
@@ -404,6 +405,7 @@ test("stepping out of the tracked zone dodges a copied bolt", function()
   local h = hero(f)
   C.Use(f, nil, "frostbolt", 2)
   Turn.EndTurn(f)
+  h.chill, h.chillRound, h.moveLeft = 0, nil, ns.Balance.move -- its opener landed
   ok(C.Do(f, { op = "move", x = 3, y = 8 }))
   local _, p = C.Preview(f, { op = "end" })
   eq(h.chill or 0, 0)

@@ -48,7 +48,7 @@ Settled in the design session on 2026-12-07 (D13, D18, D19 and D20 in [DESIGN.md
   - **Casts lock onto tiles** when announced. Moving off a marked tile dodges them.
   - **Bolts lock onto their target and its tile** (D85). The bolt hits the target anywhere within its **tracking radius** of the tile (1 for the rank I Caster, a 3×3 zone), so dodging takes 2 Move or Blink.
   - **Casters never waste a turn** (D166). A cast costs an enemy 2 Move, as Frostbolt costs you (D86). Out of range or sight at the start of your phase, a Caster plans a walk of its Move less 2 (the Caster has Move 4). From where it will stop, it marks the in-range tile in sight that's closest to you. Its path and the 3×3 zone are both telegraphed and locked.
-  - **Charges lock a marked line.**
+  - **Charges and pounces follow you,** like melee (D164, D177). The line or landing tile shown is where it would go now.
   - **Buffs and shields lock onto the named ally.**
   - **A Move intent shows its destination.**
 - **Intent updates live:** when your action changes what an enemy can do, such as a slowed Brute that can no longer reach you, its intent icon changes right away.
@@ -125,9 +125,10 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 | Type | What it does | What it stops |
 |---|---|---|
 | **Slow** (Chill) | Less Move | Nothing by itself |
-| **Root** (Frozen) | Can't move, still acts | Vanish, later leaps and charges |
+| **Root** (Frozen) | Can't move, still acts | Vanish, leaps and charges |
 | **Interrupt** | Stops a cast | Bolts, the Necromancer's raise |
 | **Stun** | Loses its turn (a Stagger on elites and bosses) | All of these, and melee hits |
+| **Displacement** (D178) | Pushed, pulled or knocked off its tile | An Archer's Aimed Shot. What else waits for the first class that has it |
 
 Each enemy ability lists what stops it in `Data/Monsters.lua`, and each spec lists the types it has. A boss's phase change and the midnight chimes can't be stopped.
 

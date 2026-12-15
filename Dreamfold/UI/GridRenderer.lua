@@ -1167,7 +1167,7 @@ function GR.DrawUnitExtras(u, size, info, width)
     b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 1, 0)
     -- A charge or pounce that will miss you shows no number (B1).
     local trick = info.intent.kind == "charge" or info.intent.kind == "pounce"
-    b.text:SetText(info.intent.damage and not (trick and not info.intent.hit and not info.intent.follow) and tostring(info.intent.damage) or "")
+    b.text:SetText(info.intent.damage and not (trick and not info.intent.hit) and tostring(info.intent.damage) or "")
     if changedIntent then b.text:SetTextColor(1, 1, 0.3) else b.text:SetTextColor(1, 1, 1) end
     b:Show()
   else
