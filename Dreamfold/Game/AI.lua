@@ -427,7 +427,8 @@ end
 -- the whole turn and locks it: in range and in sight of you, it marks your tile and stands;
 -- otherwise it walks up to its Move less the cost (a rank II Echo may jump first with a copied
 -- Blink) and marks the in-range tile in sight that's closest to you, so no turn is wasted.
--- Among the spots that can mark that tile: farthest from you, then fewest steps.
+-- Of tiles equally close, the nearest in a straight line; then, among the spots that can mark
+-- it: farthest from you, then fewest steps.
 -- Returns { tile, dest, path, blink, blinkAt }, or nil when no tile in sight can be marked.
 function AI.BoltSpot(fight, e, target, cost)
   if canMark(fight, e, e.x, e.y, target) then
@@ -443,7 +444,11 @@ function AI.BoltSpot(fight, e, target, cost)
           local cell = { x = x, y = y }
           for _, t in ipairs(spots) do
             if canMark(fight, e, t.x, t.y, cell) then
-              local score = -Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100000 + t.steps * 1000 + key(x, y) * 0.000001
+              -- Nearest to you in a straight line first (a diagonal corner isn't as close as a
+              -- straight tile, session 18), then the standing spot farthest from you, then steps.
+              local dx, dy = x - target.x, y - target.y
+              local score = (dx * dx + dy * dy) * 10000000 - Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100000
+                + t.steps * 1000 + key(x, y) * 0.000001
               if not bestScore or score < bestScore then
                 best, bestScore = { tile = cell, dest = { x = t.x, y = t.y }, path = t.path, blink = t.blink, blinkAt = t.at }, score
               end

@@ -159,6 +159,13 @@ test("a Caster that can't see you walks its Move less the cast's 2, then bolts t
   eq(c.x, i.dest.x); eq(c.y, i.dest.y)
 end)
 
+test("out of range, a Caster marks the straight tile toward you, not a diagonal corner (session 18)", function()
+  local f = fight({ { "caster", 2, 5 } }, { hx = 11, hy = 5 })
+  local i = f.units[2].intent
+  eq(i.kind, "bolt")
+  eq(i.tile.x, 9, "2 short of you, as far as it reaches"); eq(i.tile.y, 5, "in your row, not 2 above it")
+end)
+
 test("in range and in sight, a Caster stands and casts", function()
   local f = fight({ { "caster", 8, 5 } })
   eq(#f.units[2].intent.path, 0)
