@@ -168,6 +168,12 @@ test("hovering a find on the floor shows what it is; leaving it hides the toolti
   GR.TileAtCursor = function() return at.x + 100, at.y end
   ns.Gear.PollLoot()
   eq(ns.Gear.hoverLoot, nil)
+  -- With the window closed, its place shows nothing (WoW's IsMouseOver ignores hiding).
+  GR.TileAtCursor = function() return at.x, at.y end
+  ns.UI.Hide()
+  ns.Gear.PollLoot()
+  eq(ns.Gear.hoverLoot, nil, "closed: no tooltip")
+  ns.UI.Show()
   vp.IsMouseOver, GR.TileAtCursor, GameTooltip.AddLine = over, tile, add
 end)
 

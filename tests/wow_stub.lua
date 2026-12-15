@@ -41,7 +41,10 @@ Widget.methods = {
   Show = function(self) self._shown = true; local f = self._scripts.OnShow; if f then f(self) end end,
   Hide = function(self) self._shown = false; local f = self._scripts.OnHide; if f then f(self) end end,
   IsShown = function(self) return self._shown end,
-  IsVisible = function(self) return self._shown end,
+  IsVisible = function(self) -- shown, and every parent too (as in WoW)
+    if not self._shown then return false end
+    return self._parent == nil or self._parent.IsVisible == nil or self._parent:IsVisible()
+  end,
   SetShown = function(self, v) if v then self:Show() else self:Hide() end end,
   SetSize = function(self, w, h) self._GetWidth, self._GetHeight = w, h end,
   SetWidth = function(self, w) self._GetWidth = w end,

@@ -128,7 +128,8 @@ function Gear.PollLoot()
   local GR = ns.GridRenderer
   local vp, game = GR.viewport, ns.Explore.GetGame()
   local loot, stock, gate
-  if vp and game and not game.run.fight and vp:IsMouseOver() then
+  -- IsMouseOver is true over a hidden frame's place too: a closed window shows no tooltips.
+  if vp and game and not game.run.fight and vp:IsVisible() and vp:IsMouseOver() then
     local x, y = GR.TileAtCursor()
     if x then
       loot = Gear.LootAt(game, x, y)

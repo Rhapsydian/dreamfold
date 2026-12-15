@@ -535,6 +535,24 @@ test("the mouse leaving the board clears the hover", function()
   eq(ns.FightHover.state, nil)
 end)
 
+test("closing the window mid-fight drops the tile tooltip; hovering its place shows none", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, vp, hero = ns.GridRenderer, ns.GridRenderer.viewport, ns.Combat.Hero(fight)
+  local over, tile = vp.IsMouseOver, GR.TileAtCursor
+  vp.IsMouseOver = function() return true end -- WoW says yes over a hidden frame's place too
+  local tx, ty = ns.Combat.NearestFree(fight, hero.x + 1, hero.y)
+  GR.TileAtCursor = function() return tx, ty end
+  ns.FightHover.Poll()
+  ok(ns.FightHover.state and ns.FightHover.ownTooltip, "open: the tile's tooltip shows")
+  ns.UI.Hide()
+  ns.FightHover.Poll()
+  eq(ns.FightHover.state, nil); eq(ns.FightHover.ownTooltip, false)
+  ns.FightHover.Poll()
+  eq(ns.FightHover.state, nil, "and it doesn't come back")
+  vp.IsMouseOver, GR.TileAtCursor = over, tile
+end)
+
 -- CP5: enemy-phase playback
 
 test("the enemy phase plays back step by step, with input locked", function()
