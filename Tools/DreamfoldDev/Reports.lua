@@ -7,48 +7,25 @@
 
 local ADDON, ns = ...
 
--- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Start button.
+-- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "dev-reopen", from = "Dev CP3", title = "The panel comes back after a reload",
-    look = "Save & Reload UI with this panel open: it returns on the same tab, over the game's window." },
-  { id = "dev-lab", from = "Dev CP3", title = "A lab fight starts as set up",
-    look = "Fight lab: pick an act and some enemies, press Start, walk in. Those enemies are there. "
-      .. "Restart puts you back outside with the same room, HP and loadout, even after a death." },
-  { id = "dev-lab-tools", from = "Dev CP3", title = "The in-fight tools",
-    look = "HP, Cooldowns and Refill turn act at once. With \"can't die\" on, hits show real numbers and a "
-      .. "killing blow refills HP instead." },
-  { id = "dev-lab-phase", from = "Dev CP3", title = "Next phase",
-    look = "Moroes drops to his next phase's HP, and announces it when your next turn starts.",
+  { id = "dev-phase-now", from = "Dev notes", title = "Next phase, at once",
+    look = "Moroes announces his next phase the moment you press it. Press it twice to go straight to phase 3 "
+      .. "(phase 2's guests don't come then).",
     lab = { act = 1, enemies = { "moroes" }, me = true, them = true } },
+  { id = "dev-reload-window", from = "Dev notes", title = "A typed /reload brings the game back too",
+    look = "/reload with this panel and the game open: both return." },
+  { id = "s19-net", from = "Session 19", title = "Rooted shows a net on you",
+    look = "Let the Skirmisher Hobble you: your token shows the net, not the freeze icon.",
+    lab = { act = 3, enemies = { "skirmisher" }, me = true, them = true } },
   { id = "s18-charge", from = "Session 18", title = "The new Charge",
     look = "It walks to line you up, then rushes. Beside the line or after a chase it hits normally. "
       .. "Only every 3 rounds. A Frost Nova stops it without using it up.",
     lab = { act = 2, enemies = { "brute" }, me = true, them = true } },
-  { id = "s18-hamstring", from = "Session 18", title = "Hamstring from two Swarmers",
-    look = "Bitten by both, you lose only 1 Move.",
-    lab = { act = 2, enemies = { "swarmer", "swarmer" }, me = true, them = true } },
   { id = "s18-aimed", from = "Session 18", title = "Aimed Shot, and freezing it",
     look = "\"Aiming...\" with the Aim icon, then 18 damage next turn. A Freeze while it aims spoils the shot.",
     lab = { act = 3, enemies = { "archer" }, me = true, them = true } },
-  { id = "s18-sunder", from = "Session 18", title = "Sunder",
-    look = "\"Sundered +2\" on YOU, and the other enemies' numbers go up.",
-    lab = { act = 3, enemies = { "brute", "swarmer" }, me = true, them = true } },
-  { id = "s18-rally", from = "Session 18", title = "Rally",
-    look = "Each Swarmer that falls gives the rest +1 damage, stacking.",
-    lab = { act = 3, enemies = { "swarmer", "swarmer", "swarmer" }, me = true, them = false } },
-  { id = "s18-rooted", from = "Session 18", title = "Rooted, but casting",
-    look = "The net icon shows, and you can still cast while rooted.",
-    lab = { act = 3, enemies = { "skirmisher" }, me = true, them = true } },
-  { id = "s18-shard", from = "Session 18", title = "A Split Echo's Shard",
-    look = "Named \"<name> Shard\", wearing its parent's portrait. It tears off below half HP.",
-    lab = { act = 3, enemies = { "echo" }, me = true, them = false } },
-  { id = "s18-bolts", from = "Session 18", title = "Offset bolts",
-    look = "Two bolt-casters never mark the same spot.",
-    lab = { act = 2, enemies = { "caster", "caster" }, me = true, them = true } },
-  { id = "s18-pack-skirmisher", from = "Session 18", title = "New pack: Skirmisher + 3 Swarmers",
-    look = "How it feels in act 1, where it turns up from floor 3 on. You can die in this one.",
-    lab = { act = 1, enemies = { "skirmisher", "swarmer", "swarmer", "swarmer" }, me = false, them = false } },
   { id = "s18-pack-archer", from = "Session 18", title = "New pack: Archer + 3 Swarmers",
     look = "How it feels in act 1, where it turns up from floor 3 on. You can die in this one.",
     lab = { act = 1, enemies = { "archer", "swarmer", "swarmer", "swarmer" }, me = false, them = false } },
@@ -84,14 +61,14 @@ function Reports.Count()
   return open, discuss
 end
 
--- The list as shown: confirmed ones sink to the bottom, otherwise in order.
+-- The list as shown: what's left to check, then what's to discuss, then the confirmed ones.
 function Reports.Sorted()
-  local list, done = {}, {}
-  for _, item in ipairs(ns.REPORTS) do
-    local into = Reports.Get(item.id).state == "ok" and done or list
-    into[#into + 1] = item
+  local list = {}
+  for _, state in ipairs({ "open", "discuss", "ok" }) do
+    for _, item in ipairs(ns.REPORTS) do
+      if Reports.Get(item.id).state == state then list[#list + 1] = item end
+    end
   end
-  for _, item in ipairs(done) do list[#list + 1] = item end
   return list
 end
 
@@ -135,7 +112,8 @@ local function refresh()
   if item then
     page.look:SetText(item.look)
     page.state:Set(Reports.Get(item.id).state)
-    page.start:SetShown(item.lab ~= nil)
+    page.start:SetEnabled(item.lab ~= nil)
+    page.start:SetText(item.lab and "Suggested test" or "No test set up")
   end
 end
 
@@ -188,7 +166,7 @@ tab = ns.AddTab("Reports", function(p)
     Reports.Mark(chosen, state)
     refresh()
   end)
-  p.start = ns.Button(d, "Start", 96, function() Reports.Start(chosen) end)
-  p.start:SetPoint("TOPLEFT", 332, -72)
+  p.start = ns.Button(d, "Suggested test", 118, function() Reports.Start(chosen) end)
+  p.start:SetPoint("TOPLEFT", 316, -72)
   refresh()
 end, refresh)

@@ -509,7 +509,7 @@ A dev-only add-on (`Tools/DreamfoldDev/`, linked into the Forever AddOns folder 
 - **Test runs:** the first jump or loadout change sets your own run, last summary and hints aside and goes on with a copy. `/dreamfold back` restores them. At logout the originals are what Dreamfold's save file gets; the test run waits in `DreamfoldDevDB`.
 - **Loadout:** the test run's talents, gear, Reveries, gold, rations and HP, listed from the game's own data. Between fights only, since a fight copies the hero when it starts. The first change starts a test run.
 - **Fight lab:** up to 4 enemies of any type, or a ready-made group, at an act's rank. You start outside the door and walk in. The room follows from the enemies: a boss gets the boss hall, an elite the gatekeeper's room, anyone else a path room. During the fight: HP, cooldowns, a fresh turn, the boss's next phase, "can't die" for either side, and Restart (same room, HP and loadout). It replaces only the game's pick of the group (`run.lab`), so new enemies need no work here.
-- **Reports:** the checklist of things to look at in the client (`Reports.lua`), each marked Confirmed or Discuss with a note. The marks are saved in `DreamfoldDevDB.reports`, where the next session reads them. An item can carry the fight that shows it (`lab`), which gives it a Start button.
+- **Reports:** the checklist of things to look at in the client (`Reports.lua`), each marked Confirmed or Discuss with a note. The marks are saved in `DreamfoldDevDB.reports`, where the next session reads them. An item can carry the fight that shows it (`lab`), which its Suggested test button starts.
 
 #### The asset probe (M0, done 2026-12-07)
 

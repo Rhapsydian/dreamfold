@@ -1210,6 +1210,7 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
       if u.side == "friend" then
         if inspect then info.alpha = 0.35 end
         info.chill, info.frozen = u.chill, u.frozen -- an Echo's Chill or root on you
+        info.rooted = u.rootedBy -- Hobble: the net, not the freeze (D173)
         drawUnit(n, x, y, RING.friendly, playerPortrait, info)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen

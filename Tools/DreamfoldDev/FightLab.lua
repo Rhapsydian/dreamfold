@@ -244,12 +244,19 @@ function Lab.Refill()
   end)
 end
 
--- Drops the boss to where his next phase begins. He announces it when your next turn starts.
+-- Drops the boss to where his next phase begins and has him announce it now, in place of what he
+-- had planned; he changes when you end your turn. Pressed again, it goes on to the one after: the
+-- phase in between is skipped, so phase 2's guests don't come.
 function Lab.NextPhase()
   local f = Lab.Fight()
   local e = f and D.Boss.Find(f)
-  if not e or (e.phase or 1) >= D.Boss.PHASES then ns.Say("No boss with a phase to go.") return false end
-  return Lab.Edit(function() e.hp = math.min(e.hp, D.Boss.PhaseHp(e, (e.phase or 1) + 1)) end)
+  local phase = e and (e.lock and e.lock.phase or e.phase or 1)
+  if not e or phase >= D.Boss.PHASES then ns.Say("No boss with a phase to go.") return false end
+  return Lab.Edit(function()
+    e.phase, e.lock = phase, nil
+    e.hp = math.min(e.hp, D.Boss.PhaseHp(e, phase + 1))
+    D.Boss.Announce(f, e, {})
+  end)
 end
 
 function Lab.CantDie(side, on)

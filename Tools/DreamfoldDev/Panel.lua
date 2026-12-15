@@ -121,19 +121,22 @@ end
 D.commands.dev = function() Panel.Toggle() end
 
 -- Open at a /reload (Save & Reload UI included): it comes back, on the same tab. Not after a
--- logout. A moment after the game's own window, so it lands on top of it.
+-- logout. A moment after the game's own window, so it lands on top of it. Save & Reload UI reopens
+-- that window by itself; after a typed /reload it's done here.
 local reloads = CreateFrame("Frame")
 reloads:RegisterEvent("PLAYER_LOGOUT")
 reloads:RegisterEvent("PLAYER_ENTERING_WORLD")
 reloads:SetScript("OnEvent", function(_, event, _, isReload)
   if event == "PLAYER_LOGOUT" then
     ns.db.reopen = Panel.frame and Panel.frame:IsShown() and Panel.selected or nil
+    ns.db.reopenGame = ns.db.reopen and D.UI.IsShown() or nil
     return
   end
-  local tab = ns.db.reopen
-  ns.db.reopen = nil
+  local tab, window = ns.db.reopen, ns.db.reopenGame
+  ns.db.reopen, ns.db.reopenGame = nil, nil
   if not isReload or not tab then return end
   C_Timer.After(D.UI.REOPEN_DELAY + 0.1, function()
+    if window and not D.UI.IsShown() then D.UI.Show() end
     if Panel.frame and Panel.frame:IsShown() then return end
     Panel.selected = Panel.tabs[tab] and tab or 1
     Panel.Toggle()
