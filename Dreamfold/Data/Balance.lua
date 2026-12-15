@@ -134,7 +134,8 @@ ns.Balance = {
   -- above (capped at III, D62). A rank's table overrides the type's monsters entry, on top of
   -- the ranks below it, read through Combat.Stats. Starting numbers: damage +25% a rank, HP
   -- in step with the hero's damage (D110). CP7 tunes them.
-  --   charge    Brute: rushes up to `length` tiles down a marked line at you, hits for `damage`
+  --   charge    Brute: rushes up to `length` tiles down a marked line at you, hits for `damage`;
+  --             walks its Move to line up first, the rush is free; every `cooldown` rounds
   --   pounce    Skirmisher: leaps up to `range` tiles to a marked tile beside you, hits for `damage`
   --   twin      Caster: marks a second tile `spread` from yours; each bolt hits for `damage`
   --   hamstring Swarmer: each hit costs you this much Move on your next turn (doesn't stack; replaced
@@ -158,8 +159,8 @@ ns.Balance = {
   --   roar      Warden: Taunting Roar, once every `cooldown` rounds: you within `range` and in sight
   --             are pulled up to `pull` tiles toward it (it tracks you, like its shot)
   ranks = {
-    brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20 } },
-                   [3] = { hp = 40, damage = 19, charge = { length = 3, damage = 25 }, sunder = 2 } },
+    brute      = { [2] = { hp = 33, damage = 15, charge = { length = 3, damage = 20, cooldown = 3 } },
+                   [3] = { hp = 40, damage = 19, charge = { length = 3, damage = 25, cooldown = 3 }, sunder = 2 } },
     caster     = { [2] = { hp = 19, damage = 11, twin = { spread = 3, damage = 8 } },
                    [3] = { hp = 24, damage = 14, twin = { spread = 3, damage = 10 }, ward = { shield = 8 } } },
     swarmer    = { [2] = { hp = 10, damage = 5, hamstring = 1 }, [3] = { hp = 13, damage = 6, rally = 1 } },

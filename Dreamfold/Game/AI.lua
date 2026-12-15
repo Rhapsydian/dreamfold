@@ -21,8 +21,9 @@
 -- (aimed shapes) and short = true when it won't cover its target's locked tile from there. Every Echo copy sets
 -- mimic (the ability id).
 -- Rank II tricks (B1, D33, D158; numbers in Balance.ranks):
---   "charge"  Brute: locked down a line of `tiles` at the start of your phase; it rushes along
---             it and hits the first friend standing on it (hit = true), else ends at its end
+--   "charge"  Brute: locked down a line of `tiles` at the start of your phase, walking first to
+--             line up if it must (walkSteps of `path`); it rushes along it (free of Move) and hits
+--             the first friend standing on it (hit = true), else follows through. Every 3 rounds
 --   "pounce"  Skirmisher: out of reach, leaps to `tile` beside you and hits (hit), then steps
 --             back as at rank I. Picked live like a melee hit, so it follows you as you move
 --   "bolt"    a rank II Caster also locks `tile2`: two bolts, each tracked like the first
@@ -268,28 +269,62 @@ function AI.ChargeLine(fight, e, target)
   return tiles
 end
 
--- Carries a charge down its locked line: stops before the first unit on it, hitting it if it's
--- a friend. It's committed: dodge off the line and it rushes the whole way for nothing.
+-- Rank II Brute: where it would charge from, or nil. Off cooldown (`charge.cooldown` rounds,
+-- counted from the last Charge that went off) and not already beside the target: from where it
+-- stands if the target is in line; else from the tile it can walk to that lines it up (session
+-- 18), fewest steps first, then the lower tile key. Returns { tiles, walk } (walk: its steps).
+function AI.ChargeSpot(fight, e, target)
+  local s = stats(e)
+  if not s.charge or not ready(fight, e, "chargeAt", s.charge.cooldown or 0) then return nil end
+  if Combat.DistTo(e, target.x, target.y) <= (s.reach or 1) then return nil end -- it just hits
+  local line = AI.ChargeLine(fight, e, target)
+  if line then return { tiles = line, walk = {} } end
+  local ox, oy = e.x, e.y
+  local best, bestScore
+  for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+    if t.steps > 0 then
+      e.x, e.y = t.x, t.y
+      local l = AI.ChargeLine(fight, e, target)
+      e.x, e.y = ox, oy
+      local score = t.steps * 10000000 + key(t.x, t.y)
+      if l and (not bestScore or score < bestScore) then
+        best, bestScore = { tiles = l, walk = t.path }, score
+      end
+    end
+  end
+  return best
+end
+
+-- Carries out a locked Charge (session 18): it walks its locked steps to line up (out of its
+-- Move), rushes the line for free, stopping before the first unit on it and hitting it if it's a
+-- friend. Missed, it follows through: at the first tile of its walk or rush that has you in
+-- reach it stops and hits normally; otherwise it chases with the Move it has left from the
+-- line's end. If it can't finish the walk (blocked, Chilled), it fights as at rank I instead and
+-- keeps the Charge. A root or stun stops it: no Charge spent.
+local planMelee
 local function planCharge(fight, e, lock)
   if Combat.Stopped(e, "charge") then
     return { kind = "idle", tiles = lock.tiles, dest = { x = e.x, y = e.y }, path = {} }
   end
-  local path, hit = {}, nil
+  local walk = lock.walk or {}
+  if #walk > Combat.MoveOf(e) then return planMelee(fight, e) end
+  for _, st in ipairs(walk) do
+    if not Combat.Free(fight, st.x, st.y) then return planMelee(fight, e) end
+  end
+  local path, rush, hit = {}, {}, nil
+  for _, st in ipairs(walk) do path[#path + 1] = { x = st.x, y = st.y } end
   for _, t in ipairs(lock.tiles) do
     local u = Combat.UnitAt(fight, t.x, t.y)
     if u and u.side == "friend" then hit = u; break end
     if not Combat.Free(fight, t.x, t.y) then break end
     path[#path + 1] = { x = t.x, y = t.y }
+    rush[#rush + 1] = path[#path]
   end
   local s = stats(e)
   local at = path[#path] or { x = e.x, y = e.y }
   local plan = { kind = "charge", tiles = lock.tiles, target = hit and hit.id or lock.target, hit = hit and true or nil,
-                 damage = s.charge.damage, dest = { x = at.x, y = at.y }, path = path }
+                 damage = s.charge.damage, dest = { x = at.x, y = at.y }, path = path, walkSteps = #walk }
   if hit then return plan end
-  -- Missed: it follows through (CP3). Beside the line, it stops at the first tile of its rush
-  -- (or where it stands) that has you in reach and hits normally (session 18: with Move 3 and a
-  -- 3-tile line, nothing was left to walk after the end). Otherwise it walks its leftover Move
-  -- from the line's end and hits normally if that reaches you.
   plan.damage = nil
   local target = fight.units[lock.target]
   if not target or target.dead then return plan end
@@ -298,11 +333,12 @@ local function planCharge(fight, e, lock)
     if Combat.DistAt(e, p.x, p.y, target.x, target.y) <= s.reach then
       for j = #path, i + 1, -1 do path[j] = nil end
       plan.dest = { x = p.x, y = p.y }
+      plan.walkSteps = math.min(#walk, i)
       plan.follow, plan.damage = true, s.damage
       return plan
     end
   end
-  local left = math.max(0, Combat.MoveOf(e) - #path)
+  local left = math.max(0, Combat.MoveOf(e) - #walk) -- the rush is free (session 18)
   local ox, oy = e.x, e.y
   e.x, e.y = at.x, at.y
   local best = { x = at.x, y = at.y, steps = 0, path = {} }
@@ -1004,12 +1040,21 @@ function AI.Act(fight, e, events)
   if plan.path and #plan.path > 0 then
     local at = plan.strike or plan.dest
     e.x, e.y = at.x, at.y
-    if plan.kind == "charge" then events[#events + 1] = { type = "charge", unit = e.id } end
-    events[#events + 1] = { type = "move", unit = e.id, path = plan.path, blink = plan.blink,
-                            leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil,
-                            disengage = plan.disengage }
+    local path, w = plan.path, plan.kind == "charge" and plan.walkSteps or 0
+    if w > 0 then -- a Charge's line-up walk plays as a plain move, then the rush
+      local walk, rest = {}, {}
+      for k, st in ipairs(path) do if k <= w then walk[#walk + 1] = st else rest[#rest + 1] = st end end
+      events[#events + 1] = { type = "move", unit = e.id, path = walk }
+      path = rest
+    end
+    if #path > 0 then
+      if plan.kind == "charge" then events[#events + 1] = { type = "charge", unit = e.id } end
+      events[#events + 1] = { type = "move", unit = e.id, path = path, blink = plan.blink,
+                              leap = plan.kind == "pounce" or nil, charge = plan.kind == "charge" or nil,
+                              disengage = plan.disengage }
+    end
   end
-  if plan.kind == "charge" then e.lock = nil end
+  if plan.kind == "charge" then e.lock = nil; e.chargeAt = fight.round end -- its cooldown starts (session 18)
   if isRaiser(e) then
     e.lock = nil
     e.boltNext = plan.kind == "raise" or nil -- alternate: a raise turn, then any other
@@ -1143,10 +1188,10 @@ function AI.Announce(fight, events)
         local t2 = AI.TwinTile(fight, e, spot.tile.x, spot.tile.y, spot.dest, taken) -- rank II: a second tile
         if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y; taken[#taken + 1] = t2 end
       end
-    elseif not isWarden(e) then -- a rank II Brute locks its charge line (B1)
+    elseif not isWarden(e) then -- a rank II Brute locks its charge line (B1), walking to line up
       local target = nearestFriend(fight, e)
-      local line = target and AI.ChargeLine(fight, e, target)
-      if line then e.lock = { charge = true, tiles = line, target = target.id } end
+      local spot = target and AI.ChargeSpot(fight, e, target)
+      if spot then e.lock = { charge = true, tiles = spot.tiles, walk = spot.walk, target = target.id } end
     end
     if thaws then e.frozen = true end
   end

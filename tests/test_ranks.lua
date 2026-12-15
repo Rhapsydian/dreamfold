@@ -18,8 +18,8 @@ ns.Balance.monsters = {
   necromancer = { hp = 32, damage = 9, move = 3, range = 6, raiseCap = 2, corpses = 2, skeleton = "swarmer" },
 }
 ns.Balance.ranks = {
-  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20 } },
-                 [3] = { hp = 36, damage = 12, charge = { length = 3, damage = 22 }, sunder = 2 } },
+  brute      = { [2] = { hp = 30, damage = 11, charge = { length = 3, damage = 20, cooldown = 3 } },
+                 [3] = { hp = 36, damage = 12, charge = { length = 3, damage = 22, cooldown = 3 }, sunder = 2 } },
   caster     = { [2] = { damage = 9, twin = { spread = 3, damage = 8 } },
                  [3] = { damage = 10, twin = { spread = 3, damage = 9 }, ward = { shield = 8 } } },
   swarmer    = { [2] = { damage = 5, hamstring = 1 }, [3] = { damage = 5, rally = 1 } },
@@ -106,30 +106,74 @@ test("beside the middle of the line, the follow-through stops there and hits (se
   eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 5)
 end)
 
-test("two tiles off the line, the Charge rushes the whole way and hits no one", function()
+test("two tiles off the line, it rushes the whole line free, then chases with its full Move (session 18)", function()
   local f = fight({ { "brute", 6, 5 } })
   ok(C.Do(f, { op = "move", x = 4, y = 7 }))
   local i = f.units[2].intent
-  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, nil); eq(i.damage, nil)
-  eq(i.dest.x, 3, "to the line's end")
+  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
+  eq(i.path[3].x, 3, "the whole line"); eq(i.path[3].y, 5)
+  ok(#i.path > 3, "then the chase"); eq(C.Dist(i.dest.x, i.dest.y, 4, 7), 1)
   Turn.EndTurn(f)
-  eq(hero(f).hp, 60)
+  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage)
 end)
 
-test("get clear of the line's end and its follow-through, and the Charge hits no one", function()
-  local f = fight({ { "brute", 6, 5 } })
-  ok(C.Do(f, { op = "move", x = 3, y = 7 }))
+test("out of line, it walks to line you up, then charges down the line (session 18)", function()
+  local f = fight({ { "brute", 7, 6 } }) -- 4 away and off any line
   local i = f.units[2].intent
-  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, nil); eq(i.damage, nil)
-  Turn.EndTurn(f)
-  eq(hero(f).hp, 60)
+  eq(i.kind, "charge"); ok(i.hit); eq(i.damage, 20)
+  eq(i.path[1].x, 6); eq(i.path[1].y, 5, "one step to line up")
+  eq(i.tiles[1].x, 5); eq(i.tiles[1].y, 5)
+  local _, ev = Turn.EndTurn(f)
+  eq(hero(f).hp, 40); eq(f.units[2].x, 4); eq(f.units[2].y, 5)
+  local moves = {}
+  for _, e in ipairs(ev) do if e.type == "move" and e.unit == 2 then moves[#moves + 1] = e end end
+  eq(#moves, 2, "the walk, then the rush"); eq(moves[1].charge, nil); eq(moves[2].charge, true)
 end)
 
-test("no charge off a straight line, or with someone in the way", function()
-  local f = fight({ { "brute", 6, 6 } })
+test("the Charge comes every 3 rounds; between, the Brute fights as at rank I", function()
+  local f = fight({ { "brute", 6, 5 } })
+  local b = f.units[2]
+  eq(b.intent.kind, "charge")
+  b.chargeAt = f.round
+  AI.Announce(f, {})
+  ok(b.intent.kind ~= "charge", "just used")
+  b.chargeAt = f.round - 2
+  AI.Announce(f, {})
+  ok(b.intent.kind ~= "charge", "2 rounds on: not yet")
+  b.chargeAt = f.round - 3
+  AI.Announce(f, {})
+  eq(b.intent.kind, "charge", "3 rounds on: ready")
+  Turn.EndTurn(f)
+  eq(b.chargeAt, f.round - 1, "the cooldown starts when it goes off")
+end)
+
+test("beside you, it just hits and keeps the Charge", function()
+  local f = fight({ { "brute", 4, 5 } })
+  eq(f.units[2].intent.kind, "attack")
+  Turn.EndTurn(f)
+  eq(f.units[2].chargeAt, nil)
+end)
+
+test("no charge when no line is within its Move; a unit in the way: it lines up a clear one", function()
+  local f = fight({ { "brute", 11, 9 } })
   ok(f.units[2].intent.kind ~= "charge")
   local f2 = fight({ { "brute", 6, 5 }, { "swarmer", 5, 5 } })
-  ok(f2.units[2].intent.kind ~= "charge")
+  local i = f2.units[2].intent
+  if i.kind == "charge" then
+    for _, t in ipairs(i.tiles) do ok(not (t.x == 5 and t.y == 5), "never through the Swarmer") end
+  end
+end)
+
+test("a line-up walk that's blocked by then: it fights as at rank I and keeps the Charge", function()
+  local f = fight({ { "brute", 7, 6 } })
+  local b = f.units[2]
+  eq(b.intent.kind, "charge")
+  C.AddEnemy(f, { kind = "swarmer", x = 6, y = 5 }) -- onto its line-up tile
+  AI.Refresh(f, {})
+  ok(b.intent.kind ~= "charge")
+  local before = f.round
+  Turn.EndTurn(f)
+  eq(b.chargeAt, nil, "not spent")
 end)
 
 test("a Frozen Brute's charge is stopped", function()
