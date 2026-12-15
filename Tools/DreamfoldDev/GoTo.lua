@@ -40,7 +40,7 @@ function ns.GoTo(o)
   seed = seed or ns.FreshSeed()
   run = run or D.State.NewRun(seed)
   if run.seed ~= seed then run.seed, run.rngState = seed, D.RNG.new(seed):state() end
-  run.act, run.teaching = act, nil
+  run.act, run.teaching, run.lab = act, nil, nil
   run.floorIndex, run.stage = place.floor or D.Balance.run.floorsPerAct, place.stage
   run.fight, run.dead, run.endedAt, run.bossRounds = nil, nil, nil, nil
   run.explored, run.cleared, run.camped, run.conjured, run.player = {}, {}, false, false, nil

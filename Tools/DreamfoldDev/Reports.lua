@@ -7,33 +7,51 @@
 
 local ADDON, ns = ...
 
+-- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Start button.
+
 ns.REPORTS = {
-  { id = "dev-loadout", from = "Dev CP2", title = "A loadout reaches the fight",
-    look = "Pick a tier 2 talent and Rare gear, then fight: the new ability is on the bar, your hits "
-      .. "deal +2 and max HP is up 12." },
-  { id = "dev-loadout-lock", from = "Dev CP2", title = "Locked during a fight",
-    look = "In a fight the Loadout buttons are greyed out. They come back when it ends." },
-  { id = "dev-loadout-back", from = "Dev CP2", title = "Your run keeps its own loadout",
-    look = "Change a few things with your own run going, then Back to my run: all as it was." },
+  { id = "dev-reopen", from = "Dev CP3", title = "The panel comes back after a reload",
+    look = "Save & Reload UI with this panel open: it returns on the same tab, over the game's window." },
+  { id = "dev-lab", from = "Dev CP3", title = "A lab fight starts as set up",
+    look = "Fight lab: pick an act and some enemies, press Start, walk in. Those enemies are there. "
+      .. "Restart puts you back outside with the same room, HP and loadout, even after a death." },
+  { id = "dev-lab-tools", from = "Dev CP3", title = "The in-fight tools",
+    look = "HP, Cooldowns and Refill turn act at once. With \"can't die\" on, hits show real numbers and a "
+      .. "killing blow refills HP instead." },
+  { id = "dev-lab-phase", from = "Dev CP3", title = "Next phase",
+    look = "Moroes drops to his next phase's HP, and announces it when your next turn starts.",
+    lab = { act = 1, enemies = { "moroes" }, me = true, them = true } },
   { id = "s18-charge", from = "Session 18", title = "The new Charge",
     look = "It walks to line you up, then rushes. Beside the line or after a chase it hits normally. "
-      .. "Only every 3 rounds. A Frost Nova stops it without using it up." },
+      .. "Only every 3 rounds. A Frost Nova stops it without using it up.",
+    lab = { act = 2, enemies = { "brute" }, me = true, them = true } },
   { id = "s18-hamstring", from = "Session 18", title = "Hamstring from two Swarmers",
-    look = "Bitten by both, you lose only 1 Move." },
+    look = "Bitten by both, you lose only 1 Move.",
+    lab = { act = 2, enemies = { "swarmer", "swarmer" }, me = true, them = true } },
   { id = "s18-aimed", from = "Session 18", title = "Aimed Shot, and freezing it",
-    look = "\"Aiming...\" with the Aim icon, then 18 damage next turn. A Freeze while it aims spoils the shot." },
+    look = "\"Aiming...\" with the Aim icon, then 18 damage next turn. A Freeze while it aims spoils the shot.",
+    lab = { act = 3, enemies = { "archer" }, me = true, them = true } },
   { id = "s18-sunder", from = "Session 18", title = "Sunder",
-    look = "\"Sundered +2\" on YOU, and the other enemies' numbers go up." },
+    look = "\"Sundered +2\" on YOU, and the other enemies' numbers go up.",
+    lab = { act = 3, enemies = { "brute", "swarmer" }, me = true, them = true } },
   { id = "s18-rally", from = "Session 18", title = "Rally",
-    look = "Each Swarmer that falls gives the rest +1 damage, stacking." },
+    look = "Each Swarmer that falls gives the rest +1 damage, stacking.",
+    lab = { act = 3, enemies = { "swarmer", "swarmer", "swarmer" }, me = true, them = false } },
   { id = "s18-rooted", from = "Session 18", title = "Rooted, but casting",
-    look = "The net icon shows, and you can still cast while rooted." },
+    look = "The net icon shows, and you can still cast while rooted.",
+    lab = { act = 3, enemies = { "skirmisher" }, me = true, them = true } },
   { id = "s18-shard", from = "Session 18", title = "A Split Echo's Shard",
-    look = "Named \"<name> Shard\", wearing its parent's portrait." },
+    look = "Named \"<name> Shard\", wearing its parent's portrait. It tears off below half HP.",
+    lab = { act = 3, enemies = { "echo" }, me = true, them = false } },
   { id = "s18-bolts", from = "Session 18", title = "Offset bolts",
-    look = "Two bolt-casters never mark the same spot." },
-  { id = "s18-packs", from = "Session 18", title = "The new pack groups",
-    look = "Skirmisher + 3 Swarmers and Archer + 3 Swarmers, from act 1 floor 3 on." },
+    look = "Two bolt-casters never mark the same spot.",
+    lab = { act = 2, enemies = { "caster", "caster" }, me = true, them = true } },
+  { id = "s18-pack-skirmisher", from = "Session 18", title = "New pack: Skirmisher + 3 Swarmers",
+    look = "How it feels in act 1, where it turns up from floor 3 on. You can die in this one.",
+    lab = { act = 1, enemies = { "skirmisher", "swarmer", "swarmer", "swarmer" }, me = false, them = false } },
+  { id = "s18-pack-archer", from = "Session 18", title = "New pack: Archer + 3 Swarmers",
+    look = "How it feels in act 1, where it turns up from floor 3 on. You can die in this one.",
+    lab = { act = 1, enemies = { "archer", "swarmer", "swarmer", "swarmer" }, me = false, them = false } },
 }
 
 local Reports = {}
@@ -77,6 +95,18 @@ function Reports.Sorted()
   return list
 end
 
+-- Starts an item's fight. Talents not picked yet are skipped, so no pick screen is in the way.
+function Reports.Start(id)
+  for _, item in ipairs(ns.REPORTS) do
+    if item.id == id and item.lab then
+      local o = { quick = true }
+      for k, v in pairs(item.lab) do o[k] = v end
+      return ns.FightLab.Start(o)
+    end
+  end
+  return false
+end
+
 local tab, page
 local at, chosen = 1, nil -- the page of rows, and the chosen item's id
 
@@ -105,6 +135,7 @@ local function refresh()
   if item then
     page.look:SetText(item.look)
     page.state:Set(Reports.Get(item.id).state)
+    page.start:SetShown(item.lab ~= nil)
   end
 end
 
@@ -157,5 +188,7 @@ tab = ns.AddTab("Reports", function(p)
     Reports.Mark(chosen, state)
     refresh()
   end)
+  p.start = ns.Button(d, "Start", 96, function() Reports.Start(chosen) end)
+  p.start:SetPoint("TOPLEFT", 332, -72)
   refresh()
 end, refresh)

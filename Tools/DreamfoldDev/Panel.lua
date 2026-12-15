@@ -68,8 +68,8 @@ local function build()
   f.back = ns.Button(f, "Back to my run", 130, function() Session.Back() Panel.Update() end)
   f.back:SetPoint("BOTTOMRIGHT", -12, 34)
   for i, t in ipairs(Panel.tabs) do
-    t.button = ns.Button(f, t.label, 90, function() Panel.Select(i) end)
-    t.button:SetPoint("TOPLEFT", 12 + (i - 1) * 94, -38)
+    t.button = ns.Button(f, t.label, 84, function() Panel.Select(i) end)
+    t.button:SetPoint("TOPLEFT", 12 + (i - 1) * 88, -38)
     t.page = CreateFrame("Frame", nil, f)
     t.page:SetPoint("TOPLEFT", 12, -72)
     t.page:SetPoint("BOTTOMRIGHT", -12, 62)
@@ -119,6 +119,26 @@ function Panel.Toggle()
 end
 
 D.commands.dev = function() Panel.Toggle() end
+
+-- Open at a /reload (Save & Reload UI included): it comes back, on the same tab. Not after a
+-- logout. A moment after the game's own window, so it lands on top of it.
+local reloads = CreateFrame("Frame")
+reloads:RegisterEvent("PLAYER_LOGOUT")
+reloads:RegisterEvent("PLAYER_ENTERING_WORLD")
+reloads:SetScript("OnEvent", function(_, event, _, isReload)
+  if event == "PLAYER_LOGOUT" then
+    ns.db.reopen = Panel.frame and Panel.frame:IsShown() and Panel.selected or nil
+    return
+  end
+  local tab = ns.db.reopen
+  ns.db.reopen = nil
+  if not isReload or not tab then return end
+  C_Timer.After(D.UI.REOPEN_DELAY + 0.1, function()
+    if Panel.frame and Panel.frame:IsShown() then return end
+    Panel.selected = Panel.tabs[tab] and tab or 1
+    Panel.Toggle()
+  end)
+end)
 
 ---------------------------------------------------------------------------
 -- Go to

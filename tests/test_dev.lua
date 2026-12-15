@@ -279,3 +279,190 @@ test("loadout: nothing changes during a fight or without a run", function()
   eq(page.buttons[1]:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
   eq(ns.runDB.run.gold, 77); eq(dev.Session.Active(), false)
 end)
+
+---------------------------------------------------------------------------
+-- The fight lab
+---------------------------------------------------------------------------
+
+-- Walks from outside the door until the fight starts, as a click on the room would.
+local function walkIn(ns)
+  local game = ns.Explore.GetGame()
+  local r = game.floor.rooms[game.run.lab.room]
+  local path = ns.Pathfinding.Find(function(x, y) return game:IsWalkable(x, y) end, game.floor.w,
+    game.run.player.x, game.run.player.y, r.x + math.floor(r.w / 2), r.y + math.floor(r.h / 2))
+  for i, t in ipairs(path) do
+    ns.Explore.Step(t.x - game.run.player.x, t.y - game.run.player.y)
+    if game:Fight() then return game:Fight(), i end
+  end
+  error("no fight started")
+end
+
+local function kinds(f)
+  local list = {}
+  for _, u in ipairs(f.units) do if u.side == "enemy" then list[#list + 1] = u.kind end end
+  table.sort(list)
+  return table.concat(list, " ")
+end
+
+local function sorted(list)
+  local c = copy(list)
+  table.sort(c)
+  return table.concat(c, " ")
+end
+
+test("lab: the enemies asked for are there, at the act's rank, a step or two inside the door", function()
+  local ns, dev = boot()
+  local mine = ownRun(ns)
+  for _, o in ipairs({
+    { act = 1, enemies = { "brute" } },
+    { act = 2, enemies = { "archer", "archer", "archer", "archer" } },
+    { act = 3, enemies = { "warden", "caster", "swarmer" } },
+    { act = 2, enemies = { "skirmisher", "necromancer", "brute", "echo" } },
+    { act = 3, enemies = { "swarmer", "moroes", "caster", "brute" } },
+  }) do
+    for n = 1, 5 do
+      eq(dev.FightLab.Start({ act = o.act, enemies = o.enemies, seed = "lab" .. n, quick = true }), true)
+      local f, steps = walkIn(ns)
+      eq(kinds(f), sorted(o.enemies)); ok(steps <= 3, "steps " .. steps)
+      local at = {}
+      for _, u in ipairs(f.units) do
+        for y = u.y, u.y + (u.size or 1) - 1 do for x = u.x, u.x + (u.size or 1) - 1 do
+          ok(not at[y * 1000 + x], "two units on a tile"); at[y * 1000 + x] = true
+          ok(ns.Combat.InArena(f, x, y), "outside the room")
+        end end
+        if u.side == "enemy" and u.tier == "normal" then eq(u.rank or 1, o.act, u.kind) end
+      end
+      eq(f.kind, ({ necromancer = "elite", moroes = "boss" })[o.enemies[2]] or "normal")
+    end
+  end
+  wow.slash("back")
+  same(mine, ns.db, ns.runDB)
+end)
+
+test("lab: it leaves the game's own groups alone", function()
+  local ns, dev = boot()
+  local before = copy(ns.Encounters)
+  dev.FightLab.Start({ act = 1, enemies = { "echo" }, seed = "same" })
+  local game = ns.Explore.GetGame()
+  eq(game:FightGroup(2)[1].kind, "echo")
+  local other = copy(game:FightGroup(3))
+  deepEq(ns.Encounters, before)
+  dev.GoTo({ act = 1, seed = "same" })
+  eq(ns.runDB.run.lab, nil)
+  deepEq(ns.Explore.GetGame():FightGroup(3), other)
+end)
+
+test("lab: Restart gives the same fight, mid-fight and after a death", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  dev.FightLab.Start({ act = 2, enemies = { "brute", "caster" }, quick = true })
+  dev.Loadout.Hp(-20)
+  local first = copy(walkIn(ns))
+  ns.Fight.Send({ op = "end" })
+  eq(dev.FightLab.Restart(), true)
+  deepEq(copy(walkIn(ns)), first)
+  ns.Combat.Hero(ns.runDB.run.fight).hp = 1
+  for _ = 1, 60 do if not ns.runDB.run then break end ns.Fight.Send({ op = "end" }) end
+  ns.UI.EndFade()
+  eq(ns.runDB.run, nil, "died")
+  eq(dev.FightLab.Restart(), true)
+  deepEq(copy(walkIn(ns)), first)
+end)
+
+test("lab: can't die shows true damage and refills; off, or on your own run, you die as usual", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  dev.FightLab.Start({ act = 1, enemies = { "brute", "swarmer" }, quick = true, me = true, them = true })
+  local f = walkIn(ns)
+  local hero, e = ns.Combat.Hero(f), f.units[2]
+  local events = {}
+  eq(ns.Combat.Damage(f, hero, hero.hp + 7, events), hero.maxHp + 7)
+  eq(hero.hp, hero.maxHp); eq(hero.dead, nil); eq(events[1].amount, hero.maxHp + 7)
+  ns.Combat.Damage(f, e, 5, {}); eq(e.hp, e.maxHp - 5, "an ordinary hit stays")
+  ns.Combat.Damage(f, e, 999, {}); eq(e.hp, e.maxHp); eq(f.phase, "player")
+  dev.FightLab.CantDie("enemy", false)
+  ns.Combat.Damage(f, e, 999, {}); eq(e.dead, true)
+  wow.slash("back")
+  local game = ns.Explore.GetGame()
+  game:StartFight(2)
+  local h = ns.Combat.Hero(game:Fight())
+  ns.Combat.Damage(game:Fight(), h, 999, {}); eq(h.dead, true, "your own run can still end")
+end)
+
+test("lab: HP, cooldowns, refill and the next phase", function()
+  local ns, dev = boot()
+  local Lab = dev.FightLab
+  eq(Lab.Refill(), false, "no fight")
+  Lab.Start({ act = 1, enemies = { "moroes" }, quick = true, me = true, them = true })
+  local f = walkIn(ns)
+  local hero, e = ns.Combat.Hero(f), ns.Boss.Find(f)
+  Lab.Hp(e.id, -10); eq(e.hp, e.maxHp - 10)
+  Lab.Hp(hero.id, -999); eq(hero.hp, 1)
+  Lab.Hp(hero.id); eq(hero.hp, hero.maxHp)
+  hero.cd.blink, hero.moveLeft, hero.action, hero.instant, e.roarAt = 3, 0, true, true, 1
+  Lab.Cooldowns(); eq(next(hero.cd), nil); eq(e.roarAt, nil); ok(e.x, "nothing else is cleared")
+  Lab.Refill(); eq(hero.moveLeft, ns.Balance.move); eq(hero.action, false); eq(hero.instant, false)
+  for phase = 2, ns.Boss.PHASES do
+    eq(Lab.NextPhase(), true)
+    eq(e.hp, ns.Boss.PhaseHp(e, phase))
+    ns.Fight.Send({ op = "end" }); ns.Fight.Send({ op = "end" })
+    eq(e.phase, phase)
+  end
+  eq(Lab.NextPhase(), false, "no phase left")
+end)
+
+test("reports: every Start button's fight starts and plays three rounds", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  wow.slash("dev")
+  local page, n = tabPage(dev, "Reports"), 0
+  for _, item in ipairs(dev.REPORTS) do
+    dev.Reports.Choose(item.id)
+    eq(page.start:IsShown(), item.lab ~= nil, item.id)
+    if item.lab then
+      n = n + 1
+      page.start:Click()
+      local f = walkIn(ns)
+      eq(kinds(f), sorted(item.lab.enemies), item.id)
+      for _ = 1, 3 do ns.Fight.Send({ op = "end" }) end
+      ok(not item.lab.me or f.round == 4, item.id)
+    end
+  end
+  eq(n, 11)
+end)
+
+test("the Fight lab tab: pick, take out, ready-made groups, Start", function()
+  local ns, dev = boot()
+  wow.slash("dev")
+  local page = tabPage(dev, "Fight lab")
+  page.kinds.brute:Click(); page.kinds.archer:Click(); page.kinds.echo:Click()
+  page.slots[1]:Click()
+  page.act.buttons[2]:Click(); page.start:Click()
+  ns.State.SkipTalents(ns.runDB.run) -- act 2 asks for the picks first, as in play
+  eq(kinds(walkIn(ns)), "archer echo"); eq(ns.runDB.run.act, 2)
+  dev.Panel.Update()
+  page.hp[2]:Click()
+  local f = ns.runDB.run.fight
+  eq(f.units[2].hp, f.units[2].maxHp - 1, "the first enemy is the target")
+  page.me:Click(); ok(page.me:GetText():find("can't", 1, true))
+  page.restart:Click(); eq(ns.runDB.run.fight, nil)
+  page.ready:Click(); page.start:Click()
+  eq(kinds(walkIn(ns)), sorted(dev.FightLab.GROUPS[1]))
+end)
+
+test("the panel comes back after a reload on its tab, not after a logout or when closed", function()
+  local ns, dev = boot()
+  wow.slash("dev")
+  tabPage(dev, "Reports")
+  local selected = dev.Panel.selected
+  local db, runDB, devDB = reload()
+  local _, again = boot(db, runDB, copy(devDB))
+  wow.fire("PLAYER_ENTERING_WORLD", false, true); wow.flushTimers()
+  eq(DreamfoldDevPanel:IsShown(), true); eq(again.Panel.selected, selected)
+  wow.slash("dev")
+  local _, _, closed = reload()
+  eq(closed.reopen, nil)
+  local _, fresh = boot(db, runDB, copy(devDB))
+  wow.fire("PLAYER_ENTERING_WORLD", true, false); wow.flushTimers()
+  eq(fresh.Panel.frame, nil)
+end)
