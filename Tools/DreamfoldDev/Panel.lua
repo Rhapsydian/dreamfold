@@ -12,10 +12,10 @@ local REFRESH = 0.5 -- seconds between refreshes while it's open: the run change
 Panel.tabs = {}
 
 -- build(page) fills the page once; update(page), optional, brings it up to date. Returns the tab;
--- its button exists by the time build runs.
-function ns.AddTab(label, build, update)
+-- its button exists by the time build runs. at: its place in the row (last by default).
+function ns.AddTab(label, build, update, at)
   local tab = { label = label, build = build, update = update }
-  Panel.tabs[#Panel.tabs + 1] = tab
+  table.insert(Panel.tabs, at or #Panel.tabs + 1, tab)
   return tab
 end
 

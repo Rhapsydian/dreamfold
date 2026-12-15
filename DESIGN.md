@@ -506,7 +506,8 @@ Tools/                -- in the repository root, dev only, not shipped
 A dev-only add-on (`Tools/DreamfoldDev/`, linked into the Forever AddOns folder with a directory junction). **All debug code lives there, never in `Dreamfold/`,** so a packaged build can't contain it.
 
 - **The way in:** Dreamfold sets one global, `DreamfoldNS`. Dreamfold Dev lists it as a dependency, adds its commands to the game's own (`/dreamfold act 2`), and has a panel (`/dreamfold dev`).
-- **Test runs:** the first jump sets your own run, last summary and hints aside and goes on with a copy. `/dreamfold back` restores them. At logout the originals are what Dreamfold's save file gets; the test run waits in `DreamfoldDevDB`.
+- **Test runs:** the first jump or loadout change sets your own run, last summary and hints aside and goes on with a copy. `/dreamfold back` restores them. At logout the originals are what Dreamfold's save file gets; the test run waits in `DreamfoldDevDB`.
+- **Loadout:** the test run's talents, gear, Reveries, gold, rations and HP, listed from the game's own data. Between fights only, since a fight copies the hero when it starts. The first change starts a test run.
 - **Reports:** the checklist of things to look at in the client (`Reports.lua`), each marked Confirmed or Discuss with a note. The marks are saved in `DreamfoldDevDB.reports`, where the next session reads them.
 
 #### The asset probe (M0, done 2026-12-07)

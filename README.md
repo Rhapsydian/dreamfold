@@ -66,6 +66,6 @@ Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). `To
 - `Tools\lua\lua5.1.exe Tools\build_candidates.lua` rebuilds the asset probe's candidate list (needs the listfile and the `wowf` CreatureModelData and CreatureDisplayInfo tables in `Tools\listfile\`).
 - `Tools\lua\lua5.1.exe Tools\convert_probe.lua "<WTF\Account\<acct>\SavedVariables\DreamfoldDev.lua>"` turns a probe run into `Tools/AssetInventory.lua` and `Tools/probe_report.md`.
 - **Dreamfold Dev** (`Tools/DreamfoldDev/`) is a second, dev-only add-on that never ships. Link it into AddOns the same way as `Dreamfold`. All debug code belongs there; a test fails if a dev command turns up in `Dreamfold/`.
-  - `/dreamfold dev` opens its panel: jump to any act and place, the checklist of things to look at in the client (Reports), and the asset screens (`/probe`).
+  - `/dreamfold dev` opens its panel: jump to any act and place, change the loadout (talents, gear, Reveries, gold, rations, HP), the checklist of things to look at in the client (Reports), and the asset screens (`/probe`).
   - The same jumps as commands: `/dreamfold act <n> [rest|boss] [keep]`, `floor <n>`, `boss [display ID]`, `seed <text>` (`elite4` has an elite on floor 1; `shop1` a vendor, a chest and a side fight). `goblin`, `planks`, `wake fell|won` and `anim <id>` compare looks.
-  - Jumps play on a test run. Your own run is set aside, and `/dreamfold back` returns to it.
+  - Jumps and loadout changes play on a test run. Your own run is set aside, and `/dreamfold back` returns to it.

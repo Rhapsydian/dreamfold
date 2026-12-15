@@ -8,16 +8,13 @@
 local ADDON, ns = ...
 
 ns.REPORTS = {
-  { id = "dev-jump", from = "Dev CP1", title = "Your run survives a jump",
-    look = "With a run going, press Go, then Back to my run: same floor, HP, gear and log-free board." },
-  { id = "dev-death", from = "Dev CP1", title = "Your run survives a test death",
-    look = "Die on a test run, then go back. Your run is there, and the Gate's last summary is your own." },
-  { id = "dev-reload", from = "Dev CP1", title = "A /reload mid-test",
-    look = "/reload on a test run: the panel still says TEST RUN, and Back to my run still works." },
-  { id = "dev-probe", from = "Dev CP1", title = "The asset screens still open",
-    look = "The Assets tab's buttons open the same screens /probe did." },
-  { id = "dev-off", from = "Dev CP1", title = "No dev commands without this add-on",
-    look = "Turn Dreamfold Dev off and /reload: /dreamfold act 2 just prints the help line." },
+  { id = "dev-loadout", from = "Dev CP2", title = "A loadout reaches the fight",
+    look = "Pick a tier 2 talent and Rare gear, then fight: the new ability is on the bar, your hits "
+      .. "deal +2 and max HP is up 12." },
+  { id = "dev-loadout-lock", from = "Dev CP2", title = "Locked during a fight",
+    look = "In a fight the Loadout buttons are greyed out. They come back when it ends." },
+  { id = "dev-loadout-back", from = "Dev CP2", title = "Your run keeps its own loadout",
+    look = "Change a few things with your own run going, then Back to my run: all as it was." },
   { id = "s18-charge", from = "Session 18", title = "The new Charge",
     look = "It walks to line you up, then rushes. Beside the line or after a chase it hits normally. "
       .. "Only every 3 rounds. A Frost Nova stops it without using it up." },

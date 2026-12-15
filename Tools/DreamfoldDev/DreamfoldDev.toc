@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Dreamfold Dev
-## Notes: Dev-only test tools for Dreamfold: jumps, test runs, the report checklist and the asset probe. Not part of Dreamfold's release.
+## Notes: Dev-only test tools for Dreamfold: jumps, test runs, loadouts, the report checklist and the asset probe. Not part of Dreamfold's release.
 ## Author: Dreamfold
-## Version: 0.2.0
+## Version: 0.3.0
 ## Dependencies: Dreamfold
 ## SavedVariables: AssetProbeDB, DreamfoldDevDB
 
@@ -26,4 +26,5 @@ Bridge.lua
 Session.lua
 GoTo.lua
 Panel.lua
+Loadout.lua
 Reports.lua

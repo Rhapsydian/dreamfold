@@ -207,3 +207,75 @@ test("reports: a mark and a note are saved, outside test runs; confirmed ones si
   eq(devDB.reports[first.id].state, "ok"); eq(devDB.reports[first.id].note, "looks right")
   eq(devDB.reports[second.id].state, "discuss")
 end)
+
+local function tabPage(dev, label)
+  for i, t in ipairs(dev.Panel.tabs) do if t.label == label then dev.Panel.Select(i) return t.page end end
+end
+
+test("loadout: talents, gear and Reveries reach the next fight; your own run keeps its own", function()
+  local ns, dev = boot()
+  local mine = ownRun(ns)
+  wow.slash("dev")
+  local page = tabPage(dev, "Loadout")
+  page.tiers[1].buttons[1]:Click(); page.tiers[2].buttons[1]:Click()
+  eq(dev.Session.Active(), true, "the first change starts a test run")
+  page.gear.weapon.base:Click(); page.gear.weapon.quality.buttons[3]:Click()
+  page.gear.armor.quality.buttons[3]:Click()
+  page.reveries.mantle:Click(); page.reveries.opening:Click(); page.reveries.opening:Click()
+  local run = ns.runDB.run
+  eq(run.talents[1], "iceshards"); eq(run.talents[2], "coneofcold")
+  eq(run.gear.weapon.base, "wand"); eq(run.gear.weapon.q, 3)
+  deepEq(run.reveries, { "mantle" })
+  local gain = ns.Balance.economy.quality[3].hp + ns.Balance.reveries.mantle.hp
+  eq(run.hp, mine.run.hp + gain, "HP moves with max HP")
+  dev.GoTo({ act = 2, keep = true })
+  local game = ns.Explore.GetGame()
+  game:StartFight(2)
+  local hero = ns.Combat.Hero(game:Fight())
+  eq(hero.mods.damage, ns.Balance.economy.quality[3].damage)
+  eq(hero.abilities[#hero.abilities], "coneofcold")
+  eq(hero.maxHp, ns.State.MaxHp(game.run))
+  wow.slash("back")
+  same(mine, ns.db, ns.runDB)
+end)
+
+test("loadout: gold, rations and HP stay within the game's limits", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  local L = dev.Loadout
+  for _ = 1, 10 do L.Gold(-10) L.Rations(1) end
+  local run = ns.runDB.run
+  eq(run.gold, 0); eq(#run.rations, ns.Balance.run.ration.cap)
+  for _ = 1, 10 do L.Rations(-1) L.Hp(-10) end
+  eq(#run.rations, 0); eq(run.hp, 1)
+  L.Hp(10); eq(run.hp, 11)
+  L.Hp(); eq(run.hp, ns.State.MaxHp(run))
+end)
+
+test("loadout: a tier can be skipped, or handed back to the pick screen", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  dev.GoTo({ act = 2 })
+  local game = ns.Explore.GetGame()
+  eq(game:DueTier(), 2)
+  dev.Loadout.Talent(2, ns.State.NO_TALENT)
+  eq(game:DueTier(), nil)
+  wow.slash("dev")
+  local row = tabPage(dev, "Loadout").tiers[2]
+  row.buttons[#row.buttons]:Click()
+  eq(game:DueTier(), 2)
+end)
+
+test("loadout: nothing changes during a fight or without a run", function()
+  local ns, dev = boot()
+  wow.slash("dev")
+  local page = tabPage(dev, "Loadout")
+  eq(page.buttons[1]:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
+  eq(dev.Session.Active(), false)
+  ownRun(ns)
+  local game = ns.Explore.GetGame()
+  game:StartFight(2)
+  dev.Panel.Update()
+  eq(page.buttons[1]:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
+  eq(ns.runDB.run.gold, 77); eq(dev.Session.Active(), false)
+end)
