@@ -98,6 +98,24 @@ test("act 1's rest site has no pick; act 2 opens with the T2 cards (D158)", func
   eq(DreamfoldTalentPanel:IsShown(), false)
 end)
 
+test("a pick that teaches an ability puts it on the bar at once, no fight or reload needed", function()
+  local ns = boot()
+  ns.Explore.StartRun("talentui")
+  local game = ns.Explore.GetGame()
+  game.run.talents[1] = "arcticreach"
+  wow.slash("act 2")
+  local onBar = function()
+    for _, b in ipairs(ns.FightPanels.abilities) do
+      if b.abilityId == "coneofcold" and b:IsShown() then return true end
+    end
+    return false
+  end
+  eq(onBar(), false, "not yet learned")
+  DreamfoldTalentCard1:Click()
+  eq(ns.Explore.GetGame().run.talents[2], "coneofcold")
+  ok(onBar(), "Cone of Cold is on the bar")
+end)
+
 test("a pick that's due is still waiting after /reload", function()
   local ns = boot()
   ns.Explore.StartRun("talentui")

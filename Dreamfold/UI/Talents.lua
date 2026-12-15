@@ -50,6 +50,7 @@ function Talents.Pick(id)
   else
     UI.Log(L.logTalentPicked:format(L.talentNames[id] or id))
   end
+  if ns.FightPanels then ns.FightPanels.Update() end -- a talent may teach an ability: the bar
   if ns.Act then ns.Act.Update() end
   if ns.Explore.UpdateLocation then ns.Explore.UpdateLocation() end
   return okPick
