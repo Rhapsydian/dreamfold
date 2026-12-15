@@ -1,8 +1,8 @@
 -- Converts AssetProbe's saved results into the verified asset inventory (M0).
 -- Run from the dreamfold folder:
---   Tools\lua\lua5.1.exe Tools\convert_probe.lua "<path to WTF\Account\<acct>\SavedVariables\AssetProbe.lua>"
+--   Tools\lua\lua5.1.exe Tools\convert_probe.lua "<path to WTF\Account\<acct>\SavedVariables\DreamfoldDev.lua>"
 --
--- Inputs:  the AssetProbe SavedVariables file, Tools/AssetProbe/Candidates.lua
+-- Inputs:  the AssetProbe SavedVariables file, Tools/DreamfoldDev/Candidates.lua
 -- Outputs: Tools/AssetInventory.lua  (generated reference data for building Data/Assets.lua in M1)
 --          Tools/probe_report.md     (human-readable summary)
 --
@@ -14,7 +14,7 @@
 --   sounds             can't be verified automatically in Forever; listed as unverified for
 --                      the listening pass in M7.
 
-local svPath = assert(arg[1], "usage: convert_probe.lua <AssetProbe.lua SavedVariables file>")
+local svPath = assert(arg[1], "usage: convert_probe.lua <DreamfoldDev.lua SavedVariables file>")
 local INVENTORY = "Tools/AssetInventory.lua"
 local REPORT = "Tools/probe_report.md"
 
@@ -25,7 +25,7 @@ setfenv(chunk, env)
 chunk()
 local db = assert(env.AssetProbeDB, "no AssetProbeDB in " .. svPath)
 
-dofile("Tools/AssetProbe/Candidates.lua")
+dofile("Tools/DreamfoldDev/Candidates.lua")
 local C = AssetProbe_Candidates
 local review = db.review or {}
 

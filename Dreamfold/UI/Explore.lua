@@ -148,6 +148,14 @@ local function attach(g)
   updateEnterButton()
 end
 
+-- Puts a run on the board in place of the current one (nil: back to the Gate). It becomes the
+-- saved run.
+function Explore.SwitchRun(run)
+  Explore.StopWalking()
+  ns.runDB.run = run
+  attach(run and ns.State.Load(run) or nil)
+end
+
 -- The account's first run (no seed given) starts on the teaching floor (D71); the flag is set
 -- at once, so it happens once even if that run is lost.
 function Explore.StartRun(seed)
@@ -156,9 +164,9 @@ function Explore.StartRun(seed)
   if teaching then meta.tutorialDone = true end
   seed = seed or tostring(GetServerTime())
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end
-  ns.runDB.run = ns.State.NewRun(seed, { teaching = teaching })
-  if ns.Gate then ns.runDB.run.spec = ns.Gate.SelectedSpec() end -- the Gate's pick (G4)
-  attach(ns.State.Load(ns.runDB.run))
+  local run = ns.State.NewRun(seed, { teaching = teaching })
+  if ns.Gate then run.spec = ns.Gate.SelectedSpec() end -- the Gate's pick (G4)
+  Explore.SwitchRun(run)
   UI.Log(L.logEnterFold)
 end
 
@@ -291,109 +299,6 @@ end
 
 ns.Input.onMove = function(dx, dy)
   if ns.Fight.Active() then ns.Fight.Step(dx, dy) else Explore.Step(dx, dy) end
-end
-
--- Dev only (session 10): start a run from a chosen seed, e.g. "elite4" has an elite side
--- room on floor 1.
-ns.commands.seed = function(arg)
-  if not arg or arg == "" then ns.Print(L.help) return end
-  Explore.StopWalking()
-  Explore.StartRun(arg)
-  ns.Print(L.devSeed:format(arg))
-end
-
--- Dev only (session 10): jump the current run to floor n (floor 3 holds the gatekeeper).
-ns.commands.floor = function(arg)
-  local n = tonumber(arg)
-  local max = ns.Balance.run.floorsPerAct
-  if not game or game:Fight() or not n or n < 1 or n > max then ns.Print(L.devBadFloor:format(max)) return end
-  Explore.StopWalking()
-  local run = game.run
-  run.floorIndex, run.explored, run.cleared, run.camped, run.player = n, {}, {}, false, nil
-  run.stage = "floor"
-  attach(ns.State.Load(run))
-  ns.Print(L.devFloor:format(n))
-end
-
--- Dev only (B1): jump to act n's floor 1, rest site or boss door, starting a run if there's
--- none. Earlier tiers' picks stay due, so the pick screens show up as they would in play.
--- Each jump rolls a fresh seed (the time plus a count, so two in the same second differ);
--- "keep" stays on the current run's seed instead.
-local actJumps = 0
-ns.commands.act = function(arg)
-  local words = {}
-  for w in (arg or ""):gmatch("%S+") do words[#words + 1] = w end
-  local n, where, keep = tonumber(words[1]), "", false
-  local bad = #words > 3
-  for i = 2, #words do
-    if words[i] == "keep" then keep = true
-    elseif (words[i] == "rest" or words[i] == "boss") and where == "" then where = words[i]
-    else bad = true end
-  end
-  local max = ns.Balance.run.acts
-  if (game and game:Fight()) or bad or not n or n < 1 or n > max then
-    ns.Print(L.devBadAct:format(max))
-    return
-  end
-  Explore.StopWalking()
-  local run = ns.runDB.run or ns.State.NewRun(tostring(GetServerTime()))
-  ns.runDB.run = run
-  if not keep then
-    actJumps = actJumps + 1
-    run.seed = tostring(GetServerTime()) .. "-" .. actJumps
-  end
-  run.act, run.teaching = n, nil
-  run.floorIndex = where == "" and 1 or ns.Balance.run.floorsPerAct
-  run.stage = where == "rest" and "rest" or where == "boss" and "bossDoor" or "floor"
-  run.explored, run.cleared, run.camped, run.conjured, run.player = {}, {}, false, false, nil
-  run.shops, run.loot, run.offer, run.pending = {}, {}, nil, nil
-  run.hp = ns.State.MaxHp(run)
-  attach(ns.State.Load(run))
-  ns.Print(L.devAct:format(n, where == "" and "floor 1" or where, tostring(run.seed)))
-end
-
--- Dev only (session 11): jump to the boss door, starting a run if there's none. A number
--- shows Moroes with that creature display until the next /reload, to compare portraits (D89).
-ns.commands.boss = function(arg)
-  local id = tonumber(arg)
-  if (game and game:Fight()) or (arg and arg ~= "" and not (id and id > 0)) then
-    ns.Print(L.devBadBoss)
-    return
-  end
-  if id then ns.CreatureData["creature.vault.moroes"] = { id } end
-  Explore.StopWalking()
-  local run = ns.runDB.run or ns.State.NewRun(tostring(GetServerTime()))
-  ns.runDB.run = run
-  run.floorIndex, run.stage = ns.Balance.run.floorsPerAct, "bossDoor"
-  run.explored, run.cleared, run.camped, run.player = {}, {}, false, nil
-  attach(ns.State.Load(run))
-  ns.Print(id and L.devBossPortrait:format(id) or L.devBoss)
-end
-
--- Dev only (session 13): the goblin trader's portrait. No argument steps through the
--- candidates (Data/Assets.lua ns.NpcData); a number tries any display. Until /reload.
-ns.commands.goblin = function(arg)
-  local list = ns.NpcData["npc.goblin"]
-  local id = tonumber(arg)
-  if not id then
-    local cur = GR.GoblinDisplay()
-    local i = 1
-    for j, v in ipairs(list) do if v == cur then i = j end end
-    id = list[i % #list + 1]
-  end
-  GR.goblinOverride = id
-  GR.Refresh()
-  ns.Print(L.devGoblin:format(id))
-end
-
--- Dev only (session 13): swaps the counter between mine planks and Shadowfang's planks, to
--- compare. Until /reload.
-ns.commands.planks = function()
-  local T, keys = ns.MapGen.T, GR.GROUND_KEY
-  local alt = keys[T.COUNTER] ~= "ground.vault.counter.alt"
-  keys[T.COUNTER] = alt and "ground.vault.counter.alt" or "ground.vault.counter"
-  GR.Refresh()
-  ns.Print(L.devPlanks:format(alt and "Shadowfang's planks" or "mine planks"))
 end
 
 -- Provisional until the Gate exists (M4): drop the current run.

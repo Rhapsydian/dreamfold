@@ -8,6 +8,7 @@ local function boot()
   DreamfoldRunDB = nil
   local ns = wow.loadAddon()
   wow.fire("ADDON_LOADED", "Dreamfold")
+  wow.loadDevAddon() -- for its jumps (Tools/DreamfoldDev)
   wow.slash("")
   ns.GridRenderer.viewport:SetSize(600, 440)
   ns.GridRenderer.Rebuild()

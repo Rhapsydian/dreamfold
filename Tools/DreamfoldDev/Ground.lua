@@ -17,7 +17,7 @@ local ADDON, ns = ...
 local COLS, ROWS, TILE = 24, 16, 25
 local SCALES = { 4, 8, 16 }
 local ALPHAS = { 0, 0.25, 0.4, 0.6, 0.85 }
-local MEDIA = "Interface\\AddOns\\AssetProbe\\Media\\"
+local MEDIA = "Interface\\AddOns\\DreamfoldDev\\Media\\"
 local STYLES = {
   { name = "soft dark",  file = MEDIA .. "GridSoftDark" },
   { name = "soft light", file = MEDIA .. "GridSoftLight" },

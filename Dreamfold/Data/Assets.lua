@@ -111,7 +111,7 @@ ns.AssetData = {
   ["bar.conjure"]         = { "Interface\\ICONS\\INV_Misc_Food_73CinnamonRoll", "Interface\\ICONS\\INV_Misc_Food_10", "@Fallback" },
   -- A vendor's counter (session 13 refinement): mine planks, Shadowfang's planks as the fallback
   ["ground.vault.counter"] = { 127915, 127757, "@Solid" }, -- MM_MINEPLANKS_01, BM_SHDWFANG_WOODPLANKS_01
-  ["ground.vault.counter.alt"] = { 127757, "@Solid" },     -- Shadowfang's planks, to compare (/dreamfold planks)
+  ["ground.vault.counter.alt"] = { 127757, "@Solid" },     -- Shadowfang's planks, to compare (the dev add-on's /dreamfold planks)
   ["loot.gold"]           = { "Interface\\ICONS\\INV_Misc_Coin_01", "@Fallback" },
 
   -- The Slumbering Gate (session 15, D152, UI/Gate.lua): spec icons and the locked links

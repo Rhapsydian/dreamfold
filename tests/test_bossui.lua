@@ -8,6 +8,7 @@ local function boot(runDB)
   DreamfoldRunDB = runDB
   local ns = wow.loadAddon()
   wow.fire("ADDON_LOADED", "Dreamfold")
+  wow.loadDevAddon() -- for its jumps (Tools/DreamfoldDev)
   wow.slash("")
   ns.GridRenderer.viewport:SetSize(600, 440)
   ns.GridRenderer.Rebuild()
@@ -87,7 +88,7 @@ test("/dreamfold boss opens the door, Enter leads to the antechamber, his hall s
   ok(f and f.kind == "boss"); ok(logHas(ns2, ns2.L.logBossStart))
 end)
 
-test("/dreamfold boss takes a portrait to try, and refuses nonsense and fights", function()
+test("/dreamfold boss takes a portrait to try, refuses nonsense, and leaves a fight", function()
   local ns = boot()
   wow.slash("boss 227")
   eq(ns.CreatureData["creature.vault.moroes"][1], 227)
@@ -95,7 +96,8 @@ test("/dreamfold boss takes a portrait to try, and refuses nonsense and fights",
   eq(ns.CreatureData["creature.vault.moroes"][1], 227)
   local ns2, game, f = intoBoss()
   wow.slash("boss")
-  eq(game.run.stage, "boss"); ok(ns2.Explore.GetGame():Fight() == f)
+  local after = ns2.Explore.GetGame()
+  eq(after.run.stage, "bossDoor"); eq(after:Fight(), nil)
 end)
 
 test("he's drawn over 2x2 tiles with a gold ring, waiting in the hall and in the fight", function()

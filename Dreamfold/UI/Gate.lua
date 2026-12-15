@@ -670,25 +670,11 @@ end
 
 function Gate.IsDeparting() return Gate.departing ~= nil end
 
--- Dev only (session 15): /dreamfold anim <id> plays one animation on the Gate's figure, as the
--- probe's Dress page did, to find the death's wake by hand (e.g. 100, then 8, then 0).
-ns.commands.anim = function(arg)
-  local id = tonumber(arg)
-  if not id or not Gate.IsShown() then ns.Print(L.animUsage) return end
+-- Plays one animation on the Gate's figure, ending any wake (the dev add-on's `anim`).
+function Gate.PlayAnim(id)
   cancelWake()
   Gate.waking, Gate.wakeAnim = nil, nil
   Gate.frame.you:SetAlpha(1)
   setAnim(id)
   Gate.wakeAnim = nil -- don't re-apply it on a reload of the model
-  ns.Print(L.animPlaying:format(id))
-end
-
--- Dev only (session 15): /dreamfold wake fell | won replays a wake on the Gate (no run going),
--- with the last summary, to judge the animations without ending a run.
-ns.commands.wake = function(arg)
-  local kind = (arg == "won") and "won" or "fell"
-  if ns.Explore.GetGame() then ns.Print(L.wakeNeedsGate) return end
-  if not UI.frame or not UI.frame:IsShown() then UI.Show() end
-  if ns.Summary and ns.Summary.IsShown() then ns.Summary.Dismiss(false) end
-  Gate.Wake(kind, ns.db and ns.db.lastSummary)
 end

@@ -45,7 +45,7 @@ New-Item -ItemType Junction -Path "C:\Program Files (x86)\World of Warcraft\_for
 
 New media files (TGAs) need a full client restart; code changes only need `/reload`.
 
-In game: `/dreamfold` (or the minimap button) opens or closes the game; `/dreamfold minimap` hides or shows that button; `/dreamfold summary` reopens the last finished run's summary (with a line to copy into a bug report); `/dreamfold mirror` flips the layout; `/dreamfold chrome modern|refined|classic` switches the window frame; `/dreamfold speed normal|fast|instant` sets the fight animation speed (also in the cog menu); `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold seed <text>` and `/dreamfold floor <n>` are for testing (seed `elite4` has an elite on floor 1, `shop1` a vendor, a chest and a side fight); `/dreamfold boss [display ID]` jumps to the boss door, optionally trying another portrait; `/dreamfold goblin [display ID]` and `/dreamfold planks` compare the trader's portrait and the counter's wood; `/dreamfold assets` lists registry candidates that weren't found; `/dreamfold wake fell|won` replays coming back at the Gate, and `/dreamfold anim <id>` plays one animation on the Gate's figure.
+In game: `/dreamfold` (or the minimap button) opens or closes the game; `/dreamfold minimap` hides or shows that button; `/dreamfold summary` reopens the last finished run's summary (with a line to copy into a bug report); `/dreamfold mirror` flips the layout; `/dreamfold chrome modern|refined|classic` switches the window frame; `/dreamfold speed normal|fast|instant` sets the fight animation speed (also in the cog menu); `/dreamfold tiles 32|40|48` sets the tile size; `/dreamfold abandon` ends the current run; `/dreamfold assets` lists registry candidates that weren't found.
 
 ## Packaging a test build
 
@@ -63,6 +63,9 @@ Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). `To
 - `Tools\lua\lua5.1.exe Tools\check_assets.lua` checks every `Dreamfold/Data/Assets.lua` candidate against the verified inventory.
 - `Tools\lua\lua5.1.exe Tools\dump_floor.lua <seed> [<seed>...]` prints generated floors as ASCII.
 - `Tools\lua\lua5.1.exe Tools\make_fallbacks.lua` rewrites the bundled fallback textures in `Dreamfold/Media/Textures/`.
-- `Tools\lua\lua5.1.exe Tools\build_candidates.lua` rebuilds the AssetProbe candidate list (needs the listfile and the `wowf` CreatureModelData and CreatureDisplayInfo tables in `Tools\listfile\`).
-- `Tools\lua\lua5.1.exe Tools\convert_probe.lua "<WTF\Account\<acct>\SavedVariables\AssetProbe.lua>"` turns a probe run into `Tools/AssetInventory.lua` and `Tools/probe_report.md`.
-- In game, AssetProbe's commands are listed by `/probe`.
+- `Tools\lua\lua5.1.exe Tools\build_candidates.lua` rebuilds the asset probe's candidate list (needs the listfile and the `wowf` CreatureModelData and CreatureDisplayInfo tables in `Tools\listfile\`).
+- `Tools\lua\lua5.1.exe Tools\convert_probe.lua "<WTF\Account\<acct>\SavedVariables\DreamfoldDev.lua>"` turns a probe run into `Tools/AssetInventory.lua` and `Tools/probe_report.md`.
+- **Dreamfold Dev** (`Tools/DreamfoldDev/`) is a second, dev-only add-on that never ships. Link it into AddOns the same way as `Dreamfold`. All debug code belongs there; a test fails if a dev command turns up in `Dreamfold/`.
+  - `/dreamfold dev` opens its panel: jump to any act and place, the checklist of things to look at in the client (Reports), and the asset screens (`/probe`).
+  - The same jumps as commands: `/dreamfold act <n> [rest|boss] [keep]`, `floor <n>`, `boss [display ID]`, `seed <text>` (`elite4` has an elite on floor 1; `shop1` a vendor, a chest and a side fight). `goblin`, `planks`, `wake fell|won` and `anim <id>` compare looks.
+  - Jumps play on a test run. Your own run is set aside, and `/dreamfold back` returns to it.

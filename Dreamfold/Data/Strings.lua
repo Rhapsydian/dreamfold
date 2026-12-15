@@ -9,7 +9,7 @@ ns.L = {
   chatPrefix     = "|cff9f7fffDreamfold|r: ",
 
   -- Slash command
-  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, speed normal/fast/instant, minimap, assets, abandon. Dev: seed <text>, act <n> [rest|boss] [keep], floor <n>, boss, goblin, planks.",
+  help           = "/dreamfold — open or close the game. Also: summary, mirror, tiles 32/40/48, speed normal/fast/instant, minimap, assets, abandon.",
   notBuiltYet    = "That part of the fold isn't built yet.",
 
   -- Saved data
@@ -53,16 +53,6 @@ ns.L = {
   runUnreadable  = "The saved run couldn't be read and was cleared.",
   noRun          = "There's no run in progress.",
   runAbandoned   = "Run abandoned.",
-  devSeed        = "New run from seed \"%s\".",
-  devFloor       = "Jumped to floor %d.",
-  devBadFloor    = "Floor must be 1 to %d, outside a fight.",
-  devBoss        = "At the boss door.",
-  devAct         = "Jumped to act %d (%s), seed %s.",
-  devBadAct      = "Usage: act <1-%d> [rest|boss] [keep], outside a fight. Each jump rolls a new seed; keep stays on this one.",
-  devPlanks      = "The counter shows %s until you reload.",
-  devGoblin      = "The goblin trader wears portrait %d until you reload.",
-  devBossPortrait = "At the boss door. Moroes wears portrait %d until you reload.",
-  devBadBoss     = "Usage: /dreamfold boss, or boss <display ID> to try a portrait. Not during a fight.",
 
   -- Between fights (UI/Act.lua, M4 session 08)
   -- YOU's status line: gold and rations only (session 16: the strip already names the place).
@@ -164,9 +154,6 @@ ns.L = {
   gateLastRun    = "Last run: %s",
   gateNoRun      = "No runs yet.",
   gateSummary    = "Summary",
-  animUsage      = "Dev: /dreamfold anim <id> plays an animation on the Gate's figure (the Gate must be up).",
-  animPlaying    = "Gate figure: animation %d.",
-  wakeNeedsGate  = "Dev: /dreamfold wake plays at the Gate; end or abandon the run first.",
 
   -- The end-of-run summary (session 14, UI/Summary.lua): a placeholder for the waking screens.
   summaryTitleWon  = "The Heart of the Vault breaks",

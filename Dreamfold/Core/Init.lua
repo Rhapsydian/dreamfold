@@ -6,6 +6,10 @@ local L = ns.L
 
 ns.ADDON = ADDON
 
+-- The one hook for the separate dev add-on (Tools/DreamfoldDev, D176): every debug command and
+-- test tool lives there, never in this folder, and reaches the game through this table.
+DreamfoldNS = ns
+
 function ns.Print(msg)
   print(L.chatPrefix .. msg)
 end

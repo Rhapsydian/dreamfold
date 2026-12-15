@@ -1,13 +1,13 @@
--- Builds AssetProbe/Candidates.lua from the community listfile (M0).
+-- Builds DreamfoldDev/Candidates.lua from the community listfile (M0).
 -- Run from the dreamfold folder:  Tools\lua\lua5.1.exe Tools\build_candidates.lua
 --
 -- Inputs:  Tools/listfile/verified-listfile-withcapitals.csv  (fileID;path)
 --          Tools/candidate_rules.lua
 --          Tools/display_candidates.lua  (optional until it exists)
--- Output:  Tools/AssetProbe/Candidates.lua
+-- Output:  Tools/DreamfoldDev/Candidates.lua
 
 local LISTFILE = "Tools/listfile/verified-listfile-withcapitals.csv"
-local OUTPUT   = "Tools/AssetProbe/Candidates.lua"
+local OUTPUT   = "Tools/DreamfoldDev/Candidates.lua"
 
 local rules = dofile("Tools/candidate_rules.lua")
 

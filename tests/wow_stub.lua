@@ -183,6 +183,7 @@ function M.install()
     NewTicker = function(_, fn) return newHandle(fn, true) end,
   }
   DreamfoldDB, DreamfoldRunDB = nil, nil
+  DreamfoldNS, DreamfoldDevDB, AssetProbeDB = nil, nil, nil -- the dev add-on's (loadDevAddon)
   return M
 end
 
@@ -254,6 +255,23 @@ function M.loadAddon(root)
     chunk("Dreamfold", ns)
   end
   M.ns = ns
+  return ns
+end
+
+-- Loads the dev add-on on top (after loadAddon and Dreamfold's ADDON_LOADED), as the client does.
+-- Its files are parsed once and run again for each fresh client.
+local devChunks
+function M.loadDevAddon()
+  local root, ns = "Tools/DreamfoldDev", {}
+  if not devChunks then
+    devChunks = {}
+    for i, file in ipairs(M.tocFiles(root .. "/DreamfoldDev.toc")) do
+      devChunks[i] = assert(loadfile(root .. "/" .. file))
+    end
+  end
+  strtrim = strtrim or function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+  for _, chunk in ipairs(devChunks) do chunk("DreamfoldDev", ns) end
+  M.fire("ADDON_LOADED", "DreamfoldDev")
   return ns
 end
 

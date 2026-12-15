@@ -1,4 +1,4 @@
--- AssetProbe core: saved data, status window, batching helper, slash command.
+-- The asset probe's core: saved data, status window, batching helper, slash command.
 -- Dev-only tool for Dreamfold M0 (DESIGN.md §11.4). Results go to AssetProbeDB,
 -- which WoW writes to disk on /reload or logout.
 
