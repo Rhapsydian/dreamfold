@@ -634,6 +634,7 @@ function GR.Refresh()
     for _, c in ipairs(cells) do hideCell(c) end
     for _, u in ipairs(units) do u:Hide() end
     for _, l in ipairs(GR.lines) do l:Hide() end
+    GR.DrawReachOutline(nil)
     return
   end
   -- A blow that ends the fight still plays out on the fight's board (GR.playFight).
@@ -647,6 +648,7 @@ function GR.Refresh()
     local col, row = (i - 1) % GR.cols, math.floor((i - 1) / GR.cols)
     drawCell(cells[i], GR.camX + col, GR.camY + row)
   end
+  GR.DrawReachOutline(fight and GR.ReachEdges(fight, m) or nil)
 
   if fight then
     GR.DrawFightUnits(fight, drawUnit, playerPortrait)
@@ -808,6 +810,57 @@ function GR.ChimeTiles(fight, lanes)
     end
   end
   return list
+end
+
+-- The outline around where your Move can take you (session 18): drawn over every wash, so a
+-- threat zone covering the room still shows it. Each edge is a tile side where the area (the
+-- reach tiles plus your own) meets a tile outside it: { x, y, side = "N"|"S"|"W"|"E" }.
+GR.REACH_EDGE = { 0.35, 0.65, 1, 0.85 }
+GR.REACH_EDGE_PX = 2
+local SIDES = { { "N", 0, -1 }, { "S", 0, 1 }, { "W", -1, 0 }, { "E", 1, 0 } }
+function GR.ReachEdges(fight, m)
+  if not m or not next(m.reach) then return {} end
+  local hero = ns.Combat.Hero(fight)
+  local inside = {}
+  for k in pairs(m.reach) do inside[k] = true end
+  if hero then inside[key(hero.x, hero.y)] = true end
+  local list, edges = {}, {}
+  for k in pairs(inside) do list[#list + 1] = k end
+  table.sort(list) -- a stable order, so the pool's textures don't shuffle
+  for _, k in ipairs(list) do
+    local x, y = k % 1000, math.floor(k / 1000)
+    for _, s in ipairs(SIDES) do
+      if not inside[key(x + s[2], y + s[3])] then edges[#edges + 1] = { x = x, y = y, side = s[1] } end
+    end
+  end
+  return edges
+end
+
+-- Draws these edges from a pool of thin textures (nil or empty: hides them all).
+GR.edges = {}
+function GR.DrawReachOutline(edges)
+  local n = 0
+  if edges and #edges > 0 then
+    local size, px, c = tileSize(), GR.REACH_EDGE_PX, GR.REACH_EDGE
+    for _, e in ipairs(edges) do
+      n = n + 1
+      local t = GR.edges[n]
+      if not t then
+        t = canvas:CreateTexture(nil, "ARTWORK", nil, 1) -- over the washes, under the marks' icons
+        GR.edges[n] = t
+      end
+      t:SetColorTexture(c[1], c[2], c[3], c[4])
+      local x, y = (e.x - GR.camX) * size, -(e.y - GR.camY) * size
+      t:ClearAllPoints()
+      if e.side == "N" then t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y); t:SetSize(size, px)
+      elseif e.side == "S" then t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y - size + px); t:SetSize(size, px)
+      elseif e.side == "W" then t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y); t:SetSize(px, size)
+      else t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + size - px, y); t:SetSize(px, size) end
+      t:Show()
+    end
+  end
+  for i = n + 1, #GR.edges do GR.edges[i]:Hide() end
+  GR.edgesShown = n
 end
 
 -- What every tile shows this frame: sets of tile keys per kind.

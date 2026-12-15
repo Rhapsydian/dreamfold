@@ -740,6 +740,50 @@ test("each moving enemy's route is drawn from its tile to where it stops", funct
   settle(ns)
 end)
 
+-- The Move outline (session 18) ---------------------------------------------------
+
+test("a blue outline runs round where your Move can take you, over every wash", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, h = ns.GridRenderer, ns.Combat.Hero(fight)
+  local K = ns.Combat.Key
+  local inside = { [K(h.x, h.y)] = true }
+  for _, t in ipairs(ns.AI.Reachable(fight, h, ns.Combat.WalkLeft(h))) do inside[K(t.x, t.y)] = true end
+  -- Count the sides where the area meets a tile outside it.
+  local want = 0
+  for k in pairs(inside) do
+    local x, y = k % 1000, math.floor(k / 1000)
+    for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+      if not inside[K(x + d[1], y + d[2])] then want = want + 1 end
+    end
+  end
+  ok(want > 0)
+  eq(GR.edgesShown, want, "one line per boundary side")
+  for _, e in ipairs(GR.ReachEdges(fight, GR.marks)) do
+    ok(inside[K(e.x, e.y)], "every edge belongs to a tile you can reach")
+  end
+  local e1, size = GR.edges[1], ns.db.settings.tileSize
+  ok(e1:IsShown())
+  ok((e1._GetWidth == size and e1._GetHeight == GR.REACH_EDGE_PX) or (e1._GetWidth == GR.REACH_EDGE_PX and e1._GetHeight == size),
+    "a thin line one tile long")
+end)
+
+test("no Move left, or the enemy phase playing: no outline", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, h = ns.GridRenderer, ns.Combat.Hero(fight)
+  ok(GR.edgesShown > 0)
+  h.moveLeft = 0
+  GR.Refresh()
+  eq(GR.edgesShown, 0, "out of Move")
+  h.moveLeft = 4
+  GR.Refresh()
+  ok(GR.edgesShown > 0, "back")
+  press("SPACE"); press("SPACE")
+  eq(GR.edgesShown, 0, "hidden while the enemy phase plays")
+  settle(ns)
+end)
+
 -- Bolt tracking zone (D85) and cast-time Move cost (D86) -------------------------
 
 test("a Caster's bolt washes its whole tracking zone; the icon stays on the centre", function()
