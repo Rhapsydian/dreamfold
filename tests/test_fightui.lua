@@ -756,9 +756,12 @@ test("a blue outline runs round where your Move can take you, over every wash", 
     for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
       if not inside[K(x + d[1], y + d[2])] then want = want + 1 end
     end
+    for _, d in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do -- inside corners
+      if inside[K(x + d[1], y)] and inside[K(x, y + d[2])] and not inside[K(x + d[1], y + d[2])] then want = want + 1 end
+    end
   end
   ok(want > 0)
-  eq(GR.edgesShown, want, "one line per boundary side")
+  eq(GR.edgesShown, want, "one line per boundary side, one square per inside corner")
   for _, e in ipairs(GR.ReachEdges(fight, GR.marks)) do
     ok(inside[K(e.x, e.y)], "every edge belongs to a tile you can reach")
   end
@@ -766,6 +769,31 @@ test("a blue outline runs round where your Move can take you, over every wash", 
   ok(e1:IsShown())
   ok((e1._GetWidth == size and e1._GetHeight == GR.REACH_EDGE_PX) or (e1._GetWidth == GR.REACH_EDGE_PX and e1._GetHeight == size),
     "a thin line one tile long")
+end)
+
+test("a tile you can't reach inside the area (an enemy) gets its corners closed", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, h, K = ns.GridRenderer, ns.Combat.Hero(fight), ns.Combat.Key
+  local px, py = h.x + 2, h.y -- the hole, in a 3x3 block east of you
+  local reach = {}
+  for y = py - 1, py + 1 do
+    for x = px - 1, px + 1 do if not (x == px and y == py) then reach[K(x, y)] = true end end
+  end
+  local got = {}
+  for _, e in ipairs(GR.ReachEdges(fight, { reach = reach })) do got[e.x .. "," .. e.y .. e.side] = true end
+  for _, c in ipairs({ { -1, -1, "SE" }, { 1, -1, "SW" }, { -1, 1, "NE" }, { 1, 1, "NW" } }) do
+    ok(got[(px + c[1]) .. "," .. (py + c[2]) .. c[3]], "corner " .. c[3] .. " beside the hole")
+  end
+  for _, s in ipairs({ { 0, -1, "S" }, { 0, 1, "N" }, { -1, 0, "E" }, { 1, 0, "W" } }) do
+    ok(got[(px + s[1]) .. "," .. (py + s[2]) .. s[3]], "the side facing the hole")
+  end
+  local t = { ClearAllPoints = function() end, SetPoint = function(self, a, r, b, x, y) self.x, self.y = x, y end,
+              SetSize = function(self, w, hh) self.w, self.h = w, hh end }
+  GR.PlaceEdge(t, nil, 0, 0, "SE", 40, 2)
+  eq(t.x, 38); eq(t.y, -38); eq(t.w, 2); eq(t.h, 2)
+  GR.PlaceEdge(t, nil, 0, 0, "S", 40, 2)
+  eq(t.x, 0); eq(t.y, -38); eq(t.w, 40); eq(t.h, 2)
 end)
 
 test("the outline's sides on your own tile are drawn on your token, over its corner patches", function()

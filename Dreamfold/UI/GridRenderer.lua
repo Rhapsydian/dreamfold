@@ -536,7 +536,7 @@ local function makeCovers(u)
   -- The Move outline's sides on the hero's own tile (session 18): the patches and the disc sit
   -- above the canvas and would hide them, so they're drawn here, over the patches, under the ring.
   c.edges = {}
-  for _, side in ipairs({ "N", "S", "W", "E" }) do
+  for _, side in ipairs({ "N", "S", "W", "E", "NW", "NE", "SW", "SE" }) do
     c.edges[side] = u:CreateTexture(nil, "BORDER", nil, 2)
     c.edges[side]:Hide()
   end
@@ -554,11 +554,7 @@ local function drawCoverEdges(u, x, y)
   for side, t in pairs(c.edges) do
     if on and sides[side] then
       t:SetColorTexture(col[1], col[2], col[3], col[4])
-      t:ClearAllPoints()
-      if side == "N" then t:SetPoint("TOPLEFT", u, "TOPLEFT", 0, 0); t:SetSize(size, px)
-      elseif side == "S" then t:SetPoint("BOTTOMLEFT", u, "BOTTOMLEFT", 0, 0); t:SetSize(size, px)
-      elseif side == "W" then t:SetPoint("TOPLEFT", u, "TOPLEFT", 0, 0); t:SetSize(px, size)
-      else t:SetPoint("TOPRIGHT", u, "TOPRIGHT", 0, 0); t:SetSize(px, size) end
+      GR.PlaceEdge(t, u, 0, 0, side, size, px)
       t:Show()
     else
       t:Hide()
@@ -849,6 +845,9 @@ end
 GR.REACH_EDGE = { 0.35, 0.65, 1, 0.85 }
 GR.REACH_EDGE_PX = 2
 local SIDES = { { "N", 0, -1 }, { "S", 0, 1 }, { "W", -1, 0 }, { "E", 1, 0 } }
+-- An inside corner: both tiles beside it are in the area, the diagonal isn't. Their two lines
+-- stop short of each other there, so a small square at this tile's corner closes the notch.
+local CORNERS = { { "NW", -1, -1 }, { "NE", 1, -1 }, { "SW", -1, 1 }, { "SE", 1, 1 } }
 function GR.ReachEdges(fight, m)
   if not m or not next(m.reach) then return {} end
   local hero = ns.Combat.Hero(fight)
@@ -863,8 +862,25 @@ function GR.ReachEdges(fight, m)
     for _, s in ipairs(SIDES) do
       if not inside[key(x + s[2], y + s[3])] then edges[#edges + 1] = { x = x, y = y, side = s[1] } end
     end
+    for _, c in ipairs(CORNERS) do
+      if inside[key(x + c[2], y)] and inside[key(x, y + c[3])] and not inside[key(x + c[2], y + c[3])] then
+        edges[#edges + 1] = { x = x, y = y, side = c[1] }
+      end
+    end
   end
   return edges
+end
+
+-- Puts edge texture t on the tile whose top-left is (x, y) on frame rel: a side (N/S/W/E) is a
+-- px-thick line the tile's length; a corner (NW/NE/SW/SE) a px square.
+function GR.PlaceEdge(t, rel, x, y, side, size, px)
+  local w = (side == "N" or side == "S") and size or px
+  local h = (side == "W" or side == "E") and size or px
+  local ox = side:find("E") and size - px or 0
+  local oy = side:find("S") and size - px or 0
+  t:ClearAllPoints()
+  t:SetPoint("TOPLEFT", rel, "TOPLEFT", x + ox, y - oy)
+  t:SetSize(w, h)
 end
 
 -- Draws these edges from a pool of thin textures (nil or empty: hides them all).
@@ -887,12 +903,7 @@ function GR.DrawReachOutline(edges)
         GR.edges[n] = t
       end
       t:SetColorTexture(c[1], c[2], c[3], c[4])
-      local x, y = (e.x - GR.camX) * size, -(e.y - GR.camY) * size
-      t:ClearAllPoints()
-      if e.side == "N" then t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y); t:SetSize(size, px)
-      elseif e.side == "S" then t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y - size + px); t:SetSize(size, px)
-      elseif e.side == "W" then t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, y); t:SetSize(px, size)
-      else t:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + size - px, y); t:SetSize(px, size) end
+      GR.PlaceEdge(t, canvas, (e.x - GR.camX) * size, -(e.y - GR.camY) * size, e.side, size, px)
       t:Show()
     end
   end
