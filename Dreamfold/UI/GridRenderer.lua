@@ -533,8 +533,37 @@ local function makeCovers(u)
     c.grid:AddMaskTexture(c.mask)
     c.tele:AddMaskTexture(c.mask)
   end
+  -- The Move outline's sides on the hero's own tile (session 18): the patches and the disc sit
+  -- above the canvas and would hide them, so they're drawn here, over the patches, under the ring.
+  c.edges = {}
+  for _, side in ipairs({ "N", "S", "W", "E" }) do
+    c.edges[side] = u:CreateTexture(nil, "BORDER", nil, 2)
+    c.edges[side]:Hide()
+  end
   covers[u] = c
   return c
+end
+
+-- Shows the outline's sides set on (x, y) (GR.heroEdgeSides) on the hero's token, if it's there.
+local function drawCoverEdges(u, x, y)
+  local c = covers[u]
+  if not c or not c.edges then return end
+  local sides = GR.heroEdgeSides
+  local on = sides and sides.x == x and sides.y == y
+  local size, px, col = u:GetWidth(), GR.REACH_EDGE_PX, GR.REACH_EDGE
+  for side, t in pairs(c.edges) do
+    if on and sides[side] then
+      t:SetColorTexture(col[1], col[2], col[3], col[4])
+      t:ClearAllPoints()
+      if side == "N" then t:SetPoint("TOPLEFT", u, "TOPLEFT", 0, 0); t:SetSize(size, px)
+      elseif side == "S" then t:SetPoint("BOTTOMLEFT", u, "BOTTOMLEFT", 0, 0); t:SetSize(size, px)
+      elseif side == "W" then t:SetPoint("TOPLEFT", u, "TOPLEFT", 0, 0); t:SetSize(px, size)
+      else t:SetPoint("TOPRIGHT", u, "TOPRIGHT", 0, 0); t:SetSize(px, size) end
+      t:Show()
+    else
+      t:Hide()
+    end
+  end
 end
 
 -- Lays the corner patches over the square [o, o + side] of the hero's tile (x, y).
@@ -545,10 +574,12 @@ local function drawCovers(u, x, y, o, side)
   local key = code and GROUND_KEY[code]
   if not key or size <= 0 then
     c.ground:Hide(); c.grid:Hide(); c.tele:Hide()
+    for _, t in pairs(c.edges) do t:Hide() end
     heroTile = nil
     return
   end
   heroTile = { u = u, x = x, y = y }
+  drawCoverEdges(u, x, y)
   GR.HeroWash(x, y, GR.WashAt(x, y))
   for _, t in ipairs({ c.ground, c.grid, c.tele, c.mask }) do
     if t then
@@ -573,7 +604,7 @@ function GR.HeroModel(u, isHero, inset, x, y)
   if not isHero then
     if m then m:Hide() end
     local c = covers[u]
-    if c then c.ground:Hide(); c.grid:Hide(); c.tele:Hide() end
+    if c then c.ground:Hide(); c.grid:Hide(); c.tele:Hide(); for _, t in pairs(c.edges) do t:Hide() end end
     if heroTile and heroTile.u == u then heroTile = nil end
     return
   end
@@ -824,7 +855,7 @@ function GR.ReachEdges(fight, m)
   local inside = {}
   for k in pairs(m.reach) do inside[k] = true end
   if hero then inside[key(hero.x, hero.y)] = true end
-  local list, edges = {}, {}
+  local list, edges = {}, { hero = hero and { x = hero.x, y = hero.y } or nil }
   for k in pairs(inside) do list[#list + 1] = k end
   table.sort(list) -- a stable order, so the pool's textures don't shuffle
   for _, k in ipairs(list) do
@@ -840,6 +871,12 @@ end
 GR.edges = {}
 function GR.DrawReachOutline(edges)
   local n = 0
+  -- The hero's own tile's sides also go on its token (drawCoverEdges); units draw after this.
+  local hs = edges and edges.hero and { x = edges.hero.x, y = edges.hero.y } or nil
+  for _, e in ipairs(edges or {}) do
+    if hs and e.x == hs.x and e.y == hs.y then hs[e.side] = true end
+  end
+  GR.heroEdgeSides = hs
   if edges and #edges > 0 then
     local size, px, c = tileSize(), GR.REACH_EDGE_PX, GR.REACH_EDGE
     for _, e in ipairs(edges) do

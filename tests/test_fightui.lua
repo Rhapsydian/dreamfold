@@ -768,6 +768,38 @@ test("a blue outline runs round where your Move can take you, over every wash", 
     "a thin line one tile long")
 end)
 
+test("the outline's sides on your own tile are drawn on your token, over its corner patches", function()
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local GR, h = ns.GridRenderer, ns.Combat.Hero(fight)
+  local want = {}
+  for _, e in ipairs(GR.ReachEdges(fight, GR.marks)) do
+    if e.x == h.x and e.y == h.y then want[e.side] = true end
+  end
+  local c
+  for i = 1, #GR.units do
+    if GR.units[i]:IsShown() and GR.HeroCoversOf(GR.units[i]) and GR.units[i].unitId == h.id then c = GR.HeroCoversOf(GR.units[i]) end
+  end
+  ok(c, "your token has its patches")
+  for _, side in ipairs({ "N", "S", "W", "E" }) do
+    eq(c.edges[side]:IsShown() and true or false, want[side] and true or false, side)
+  end
+  -- Standing at the outline's west edge (as in a doorway): that side shows on the token.
+  local real = GR.ReachEdges
+  GR.ReachEdges = function(f, m)
+    local list = real(f, m)
+    list[#list + 1] = { x = h.x, y = h.y, side = "W" }
+    return list
+  end
+  GR.Refresh()
+  eq(c.edges.W:IsShown(), true, "west side on the token")
+  eq(c.edges.W._GetWidth, GR.REACH_EDGE_PX)
+  GR.ReachEdges = real
+  h.moveLeft = 0
+  GR.Refresh()
+  for _, side in ipairs({ "N", "S", "W", "E" }) do eq(c.edges[side]:IsShown(), false, "no Move: none") end
+end)
+
 test("no Move left, or the enemy phase playing: no outline", function()
   local ns = boot()
   local game, fight = intoFight(ns)
