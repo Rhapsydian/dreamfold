@@ -91,9 +91,29 @@ test("step just off the charge line and it follows through: a normal hit, not th
   ok(C.Do(f, { op = "move", x = 3, y = 6 }))
   local i = f.units[2].intent
   eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
-  eq(i.dest.x, 3); eq(i.dest.y, 5)
+  eq(i.dest.x, 4, "it stops at the first tile with you in reach"); eq(i.dest.y, 5)
   Turn.EndTurn(f)
-  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 3); eq(f.units[2].y, 5)
+  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 4); eq(f.units[2].y, 5)
+end)
+
+test("beside the middle of the line, the follow-through stops there and hits (session 18)", function()
+  local f = fight({ { "brute", 6, 5 } })
+  ok(C.Do(f, { op = "move", x = 4, y = 6 }))
+  local i = f.units[2].intent
+  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, true); eq(i.damage, C.Stats(f.units[2]).damage)
+  eq(i.dest.x, 5); eq(i.dest.y, 5); eq(#i.path, 1)
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60 - C.Stats(f.units[2]).damage); eq(f.units[2].x, 5)
+end)
+
+test("two tiles off the line, the Charge rushes the whole way and hits no one", function()
+  local f = fight({ { "brute", 6, 5 } })
+  ok(C.Do(f, { op = "move", x = 4, y = 7 }))
+  local i = f.units[2].intent
+  eq(i.kind, "charge"); eq(i.hit, nil); eq(i.follow, nil); eq(i.damage, nil)
+  eq(i.dest.x, 3, "to the line's end")
+  Turn.EndTurn(f)
+  eq(hero(f).hp, 60)
 end)
 
 test("get clear of the line's end and its follow-through, and the Charge hits no one", function()

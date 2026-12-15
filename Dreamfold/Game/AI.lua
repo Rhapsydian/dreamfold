@@ -34,8 +34,8 @@
 -- Rank III tricks (B1 CP3):
 --   sunder    on a hit from a rank III Brute: +sunder on every enemy hit on you until your next turn ends
 --   hobble    on a rank III Skirmisher's hit, when off cooldown: roots you for your next turn
---   follow    on a "charge" that misses: it walks its leftover Move from the line's end and
---             hits normally if that reaches you (the user's call: a dodged Charge was a free turn)
+--   follow    on a "charge" that misses: it stops at the first tile of its rush with you in
+--             reach and hits normally (the user's call: a dodged Charge was a free turn)
 --   "ward"    a rank III Caster shields `ward` (an ally below half HP) for `shield` instead of a bolt
 --   rallied   on a unit: +damage from rank III Swarmers' Rally, one per fallen packmate, all fight
 --   "roar"    a rank III Warden pulls you along `tiles` toward it (pull = how many); tracks you
@@ -285,11 +285,22 @@ local function planCharge(fight, e, lock)
   local plan = { kind = "charge", tiles = lock.tiles, target = hit and hit.id or lock.target, hit = hit and true or nil,
                  damage = s.charge.damage, dest = { x = at.x, y = at.y }, path = path }
   if hit then return plan end
-  -- Missed: it follows through (CP3), walking its leftover Move from the line's end, and hits
-  -- normally if that reaches you.
+  -- Missed: it follows through (CP3). Beside the line, it stops at the first tile of its rush
+  -- (or where it stands) that has you in reach and hits normally (session 18: with Move 3 and a
+  -- 3-tile line, nothing was left to walk after the end). Otherwise it walks its leftover Move
+  -- from the line's end and hits normally if that reaches you.
   plan.damage = nil
   local target = fight.units[lock.target]
   if not target or target.dead then return plan end
+  for i = 0, #path do
+    local p = i == 0 and e or path[i]
+    if Combat.DistAt(e, p.x, p.y, target.x, target.y) <= s.reach then
+      for j = #path, i + 1, -1 do path[j] = nil end
+      plan.dest = { x = p.x, y = p.y }
+      plan.follow, plan.damage = true, s.damage
+      return plan
+    end
+  end
   local left = math.max(0, Combat.MoveOf(e) - #path)
   local ox, oy = e.x, e.y
   e.x, e.y = at.x, at.y
