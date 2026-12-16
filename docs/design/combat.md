@@ -136,7 +136,7 @@ Each enemy ability lists what stops it in `Data/Monsters.lua`, and each spec lis
 
 - **Elites need 3 Chill to freeze, bosses 4 (D113).** Each freeze or stun that lands raises the threshold by 1 for the rest of the fight. The threshold shows as pips on the token.
 - **A Frozen boss is rooted but still acts** within its reach. That's the Shatter window.
-- **Stuns on elites and bosses become a Stagger:** the enemy loses its next move, or its next intent is delayed a round. It never skips a whole phase.
+- **Stuns on elites and bosses become a Stagger:** on its next turn it can't move, and its cast, summon, burst or Vanish fails (D214). It still hits you if you stay beside it, so it never skips a whole phase.
 - **A boss phase change clears crowd control and resets Resolve.**
 
 ## Monsters (kept from the original draft)

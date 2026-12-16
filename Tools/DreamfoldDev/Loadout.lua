@@ -94,6 +94,7 @@ end
 local ASK = "ask" -- a tier left for the pick screen (no entry in run.talents)
 local LEFT, LINE, WIDTH = 62, 26, 436
 local ICONS_PER_LINE = 11
+local TOP = 4 -- above a page's first icons, so the scroll page doesn't cut their edges
 
 local page
 local refresh
@@ -170,7 +171,7 @@ PAGES[1] = { label = "Talents",
 
 PAGES[2] = { label = "Gear",
   build = function(sub)
-    local y = 0
+    local y = -TOP
     local steps = {}
     for q in ipairs(D.Balance.economy.quality) do steps[q] = { q, D.L.quality[q] or tostring(q) } end
     sub.gear = {}
@@ -183,7 +184,7 @@ PAGES[2] = { label = "Gear",
         tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, row.quality.value)) end,
         pick = function(base) Loadout.Gear(slot, base) end,
       })
-      y = y - row.base:Fill(D.Items.bySlot[slot]) - 2
+      y = y - row.base:Fill(D.Economy.Bases(D.runDB.run or {}, slot)) - 2
       row.quality = choices(sub, sub.content, LEFT, y, 70, 5, steps, function(q) Loadout.Gear(slot, nil, q) end)
       y = y - LINE * math.ceil(#steps / 5) - 8
     end
@@ -192,6 +193,7 @@ PAGES[2] = { label = "Gear",
   update = function(sub, run)
     for slot, row in pairs(sub.gear) do
       local item = run.gear[slot]
+      row.base:Fill(D.Economy.Bases(run, slot)) -- what this run's spec can use (D209)
       row.base:Mark(function(base) return base == item.base end)
       row.quality:Set(item.q)
     end
@@ -199,15 +201,20 @@ PAGES[2] = { label = "Gear",
 
 PAGES[3] = { label = "Passives",
   build = function(sub)
-    ns.Label(sub.content, "Reveries", 0, -8)
-    sub.reveries = icons(sub, LEFT, 0, {
+    ns.Label(sub.content, "Reveries", 0, -8 - TOP)
+    sub.reveries = icons(sub, LEFT, -TOP, {
       icon = function(id) return D.Assets.Get(D.Reveries[id].icon) end,
       tip = function(owner, id) D.Gear.TipReverie(owner, id) end,
       pick = function(id) Loadout.Reverie(id, not D.State.HasReverie(D.runDB.run, id)) end,
     })
-    return sub.reveries:Fill(D.Reveries.order)
+    return sub.reveries:Fill(D.Reveries.order) + TOP
   end,
   update = function(sub, run)
+    local list = {}
+    for _, id in ipairs(D.Reveries.order) do
+      if D.Economy.Fits(run, D.Reveries[id]) then list[#list + 1] = id end
+    end
+    sub:Fit(sub.reveries:Fill(list) + TOP)
     sub.reveries:Mark(function(id) return D.State.HasReverie(run, id) end)
   end }
 

@@ -38,9 +38,24 @@ end
 -- Items and Reveries: numbers
 ---------------------------------------------------------------------------
 
+-- Can this run's spec use entry (a Reverie, trinket or relic's data)? `spec` names one spec;
+-- `resource` any spec that has it, such as "mana" (D199, D209). Neither: everyone can.
+function Economy.Fits(run, entry)
+  local spec = run.spec or "frost"
+  if entry.spec and entry.spec ~= spec then return false end
+  if entry.resource and (ns.Balance.heroes[spec][entry.resource] or 0) <= 0 then return false end
+  return true
+end
+
+-- The bases this run's spec finds in a slot, in a fixed order (D209).
+function Economy.Bases(run, slot) return ns.Specs[run.spec or "frost"].gear[slot] end
+
 function Economy.NewItem(base, q) return { base = base, q = q or 1 } end
 
 function Economy.Slot(item) return ns.Items.bases[item.base].slot end
+
+-- Is the item's effect awake (Epic and up, D203)?
+function Economy.Awake(item) return item.q >= E().maxQuality end
 
 -- What an item adds: { damage, hp, price }.
 function Economy.Quality(item) return E().quality[item.q] end
@@ -68,8 +83,15 @@ function Economy.GearDamage(run)
 end
 
 -- The fight rules the hero carries into a fight (Combat.AddHero's mods; D141: generic only).
+-- An awake item's effect goes in under its own name, with its numbers (Balance.items).
 function Economy.HeroMods(run)
   local mods = { damage = Economy.GearDamage(run) }
+  for _, slot in ipairs(ns.Items.slots) do
+    local item = run.gear and run.gear[slot]
+    local base = item and ns.Items.bases[item.base]
+    if base and base.ranged then mods.ranged = true end
+    if base and base.effect and Economy.Awake(item) then mods[base.effect] = ns.Balance.items[item.base] end
+  end
   if State.HasReverie(run, "opening") then mods.firstHit = RV().opening.damage end
   if State.HasReverie(run, "quickened") then mods.freeCast = true end
   if State.HasReverie(run, "bloom") then mods.bloom = RV().bloom.heal end
@@ -127,7 +149,7 @@ end
 function Economy.RollReveries(run, rng, n)
   local left = {}
   for _, id in ipairs(ns.Reveries.order) do
-    if not State.HasReverie(run, id) then left[#left + 1] = id end
+    if not State.HasReverie(run, id) and Economy.Fits(run, ns.Reveries[id]) then left[#left + 1] = id end
   end
   local out = {}
   while #out < n and #left > 0 do
@@ -185,7 +207,46 @@ local function wear(run, item)
   return old, false
 end
 
--- Settles the pending item: "equip", "bag" or "leave".
+-- Merging (D208): two of the same item at the same quality become one of the next, up to Epic,
+-- anywhere between fights, for free.
+local function same(a, b) return a.base == b.base and a.q == b.q end
+
+-- What item would merge with: "worn", or a bag index, or nil. The worn piece comes first, so a
+-- merge upgrades what you wear. skip: the item's own bag index.
+function Economy.Match(run, item, skip)
+  if item.q >= E().maxQuality then return nil end
+  local worn = run.gear[Economy.Slot(item)]
+  if worn and same(worn, item) then return "worn" end
+  for i, b in ipairs(run.bag) do
+    if i ~= skip and same(b, item) then return i end
+  end
+end
+
+-- What a merge makes.
+function Economy.Merged(item) return Economy.NewItem(item.base, item.q + 1) end
+
+-- Puts the merged item where its partner is. A worn piece stays worn.
+local function mergeInto(run, item, at)
+  local made = Economy.Merged(item)
+  if at == "worn" then keepingHp(run, function() run.gear[Economy.Slot(item)] = made end)
+  else run.bag[at] = made end
+  return { type = "merged", item = made, worn = at == "worn" }
+end
+
+-- Merges bag item i with its match.
+function State:Merge(i)
+  if not self:idle() then return false, "busy" end
+  local run = self.run
+  local item = run.bag[i]
+  if not item then return false, "none" end
+  local at = Economy.Match(run, item, i)
+  if not at then return false, "noMatch" end
+  local event = mergeInto(run, item, at)
+  table.remove(run.bag, i)
+  return true, { event }
+end
+
+-- Settles the pending item: "equip", "bag", "leave", or "merge" with its match (a full bag is fine).
 function State:TakePending(how)
   if not self:idle() then return false, "busy" end
   local run = self.run
@@ -199,6 +260,10 @@ function State:TakePending(how)
     if self:BagFull() then return false, "bagFull" end
     run.bag[#run.bag + 1] = p.item
     events[#events + 1] = { type = "bagged", item = p.item }
+  elseif how == "merge" then
+    local at = Economy.Match(run, p.item)
+    if not at then return false, "noMatch" end
+    events[#events + 1] = mergeInto(run, p.item, at)
   elseif how == "leave" then
     events[#events + 1] = { type = "leftItem", item = p.item }
   else
@@ -279,13 +344,18 @@ function State:VendorRoom()
   return self:CounterRoom(p.x, p.y)
 end
 
-local function rollItem(rng, weights)
+local function rollItem(run, rng, weights)
   local slot = rng:pick(ns.Items.slots)
-  local base = rng:pick(ns.Items.bySlot[slot])
+  local base = rng:pick(Economy.Bases(run, slot))
   return Economy.NewItem(base, weighted(rng, weights))
 end
 
-local function floorRow(list, floorIndex) return list[math.min(floorIndex, #list)] end
+-- The quality weights where the run is: by floor, then the late act's own row, the only one with
+-- Epics (D213). which: "findQuality" or "shopQuality".
+local function qualityRow(run, which)
+  if (run.act or 1) >= E().lateAct then return E()[which .. "Late"] end
+  return E()[which][math.min(State.RunFloor(run), #E()[which])]
+end
 
 -- A chest room's find (session 13 refinement: it lies on the floor at room.lootAt), rolled
 -- once per room from the floor's seed and kept in run.loot until picked up. Returns
@@ -306,7 +376,7 @@ function State:Loot(roomId)
     loot.id = Economy.RollReveries(run, rng, 1)[1]
     if not loot.id then loot.kind = "gold" end -- every Reverie held: gold instead
   elseif kind == "item" then
-    loot.item = rollItem(rng, floorRow(E().findQuality, State.RunFloor(run)))
+    loot.item = rollItem(run, rng, qualityRow(run, "findQuality"))
   end
   if loot.kind == "gold" then
     local r = self.floor.rooms[roomId]
@@ -389,10 +459,10 @@ function State:Shop(roomId)
   run.shops = run.shops or {}
   if run.shops[roomId] then return run.shops[roomId] end
   local rng = ns.RNG.new(State.FloorSeed(run.seed, State.FloorKey(run)) .. "/shop/" .. roomId)
-  local q = floorRow(E().shopQuality, State.RunFloor(run))
+  local q = qualityRow(run, "shopQuality")
   local stock = {}
   for _, slot in ipairs(ns.Items.slots) do
-    local item = Economy.NewItem(rng:pick(ns.Items.bySlot[slot]), weighted(rng, q))
+    local item = Economy.NewItem(rng:pick(Economy.Bases(run, slot)), weighted(rng, q))
     stock[#stock + 1] = { kind = "item", item = item, price = Economy.Price(item) }
   end
   local rev = Economy.RollReveries(run, rng, 1)[1]
@@ -450,7 +520,7 @@ function State:Sell(i)
 end
 
 ---------------------------------------------------------------------------
--- Temper (D143): the rest site's third choice, +1 quality step on a worn piece (blue is M4's cap)
+-- Temper (D143): the rest site's third choice, +1 quality step on a worn piece, up to Epic
 ---------------------------------------------------------------------------
 
 function State:CanTemper(slot)

@@ -119,6 +119,7 @@ function Act.RestCards(run)
           lines[2] = L.restTemperHpTip:format(now.hp, nxt.hp)
           lines[3] = L.restTemperHeal:format(nxt.hp - now.hp)
         end
+        if item.q + 1 == E.maxQuality then lines[#lines + 1] = L.restTemperWakes:format(G.ItemEpic(item)) end
         c.enabled, c.text = true, table.concat(lines, "\n")
       end
       cards[2 + i] = c

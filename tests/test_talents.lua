@@ -378,7 +378,10 @@ test("fights get the run's talents in tier order, without passed-over tiers", fu
   game.run.talents = { [1] = "arcticreach" }
   game:StartFight(2)
   local h = C.Hero(game:Fight())
-  eq(h.talents[1], "arcticreach"); eq(C.Stat(h, "frostbolt").range, AB.frostbolt.range + 1)
+  eq(h.talents[1], "arcticreach"); eq(C.Stat(h, "frostbolt").range, AB.frostbolt.range + 2, "the starting Staff")
+  game.run.gear.weapon.base = "dagger"
+  h = C.Hero(game:StartFight(2))
+  eq(C.Stat(h, "frostbolt").range, AB.frostbolt.range + 1)
 end)
 
 test("no picks mid-fight, and none for the dead", function()

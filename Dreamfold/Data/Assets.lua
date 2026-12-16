@@ -90,6 +90,7 @@ ns.AssetData = {
   ["mark.chime"]          = { "Interface\\ICONS\\INV_Misc_Bell_01", "@Fallback" },      -- a lane the midnight chimes will strike
 
   -- The economy (session 13): gear, Reveries, gold, the bag and Emerald Bloom's flowers
+  ["status.freespell"]    = { "Interface\\ICONS\\INV_Staff_02", "@Fallback" }, -- the Epic Staff's next spell is free
   ["item.staff"]          = { "Interface\\ICONS\\INV_Staff_02", "@Fallback" },
   ["item.wand"]           = { "Interface\\ICONS\\INV_Wand_02", "@Fallback" },
   ["item.dagger"]         = { "Interface\\ICONS\\INV_Weapon_ShortBlade_02", "@Fallback" },

@@ -29,7 +29,7 @@ function Talents.Desc(id)
     return d:format(math.floor(B.abilities.frostbolt.damage * t.share + 0.5), t.chill)
   elseif id == "arcticreach" then
     local r, base = B.talents.arcticreach.range, B.abilities.frostbolt.range
-    return d:format(r, base, base + r)
+    return d:format(r, base, base + r, B.talents.arcticreach.rangeWeapon)
   elseif id == "coneofcold" then
     local a = B.abilities.coneofcold
     return d:format(a.damage, a.chill, a.cooldown)

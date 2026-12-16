@@ -291,13 +291,13 @@ test("an elite's Reverie offer shows as cards; a click takes it", function()
   ok(logHas(ns, "Dreamer's Mantle"))
 end)
 
-test("the rest site offers Temper for each worn piece; Rare can't go higher", function()
+test("the rest site offers Temper for each worn piece; Epic can't go higher", function()
   local ns = boot()
   ns.Explore.StartRun("gearui")
   local game = ns.Explore.GetGame()
   ns.State.SkipTalents(game.run)
   game.run.stage = "rest"
-  game.run.gear.armor.q = 3
+  game.run.gear.armor.q = 4
   ns.Act.Update()
   eq(ns.Act.restPanel:IsShown(), true)
   -- The item, the next rarity by name in its color, and the gain (session 14).
@@ -306,7 +306,7 @@ test("the rest site offers Temper for each worn piece; Rare can't go higher", fu
   ok(text:find("Common|r to |cff1eff00Uncommon|r", 1, true), text)
   ok(text:find(ns.L.restTemperDmgTip:format(0, 1), 1, true), text)
   eq(DreamfoldRestTemper2:IsEnabled(), false)
-  ok(DreamfoldRestTemper2.text:GetText():find("|cff0070ddRare|r", 1, true))
+  ok(DreamfoldRestTemper2.text:GetText():find("|cffa335eeEpic|r", 1, true))
   DreamfoldRestTemper2:Click() -- maxed: nothing happens
   eq(game.run.stage, "rest")
   DreamfoldRestTemper1:Click()
@@ -373,5 +373,5 @@ test("the gear pane shows an empty trinket slot under the worn gear (session 16)
   ok(ns.Gear.pane:IsShown())
   local tr = DreamfoldGearTrinket
   eq(tr.name:GetText(), ns.L.gearTrinket); eq(tr.effect:GetText(), ns.L.gearTrinketEmpty)
-  eq(select(3, tr:GetPoint(1)), -36 - #ns.Items.slots * 42, "the row after the last worn slot")
+  eq(select(3, tr:GetPoint(1)), -36 - #ns.Items.slots * 56, "the row after the last worn slot")
 end)

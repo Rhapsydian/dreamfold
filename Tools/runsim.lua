@@ -191,9 +191,18 @@ function Run.Settle(game)
   if run.pending then
     local item = run.pending.item
     local worn = run.gear[ns.Economy.Slot(item)]
-    if not worn or item.q > worn.q then assert(game:TakePending("equip"))
+    if ns.Economy.Match(run, item) then assert(game:TakePending("merge"))
+    elseif not worn or item.q > worn.q then assert(game:TakePending("equip"))
     elseif not game:BagFull() then assert(game:TakePending("bag"))
     else assert(game:TakePending("leave")) end
+  end
+  -- Whatever matches merges (D208), then the best of each slot goes on.
+  local i = 1
+  while run.bag[i] do
+    if game:Merge(i) then i = 1 else i = i + 1 end
+  end
+  for j = 1, #run.bag do
+    if run.bag[j].q > run.gear[ns.Economy.Slot(run.bag[j])].q then assert(game:Equip(j)) end
   end
 end
 

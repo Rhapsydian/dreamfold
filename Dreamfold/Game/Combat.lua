@@ -112,6 +112,10 @@ function Combat.AddHero(fight, h)
   --   damage    added to every damaging hit you deal      firstHit  added to your first one
   --   freeCast  your first cast with a Move cost costs none  bloom  a flower's heal (see below)
   -- firstHitUsed / freeCastUsed mark them spent for this fight.
+  -- An awake item's effect (D203) is here under its name, with its numbers (Balance.items):
+  --   freeSpell { every }, killMana { mana }, near { range, damage }, startShield { shield },
+  --   firstMove { move } (Turn), lowShield { below, shield }; ranged: a staff or wand in hand
+  -- manaSpells counts the spells with a Mana cost; lowShieldUsed marks that one spent.
   if h.mods then u.mods = Combat.Clone(h.mods) end
   -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
   u.talents, u.abilities = {}, {}
@@ -126,6 +130,7 @@ function Combat.AddHero(fight, h)
   u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
   u.shields, u.shield = {}, 0
   if (h.shield or 0) > 0 then Combat.AddShield(nil, u, h.shield, "fight") end -- Warm Glow (D59)
+  if u.mods and u.mods.startShield then Combat.AddShield(nil, u, u.mods.startShield.shield, "fight") end
   fight.units[u.id] = u
   return u
 end
@@ -367,6 +372,8 @@ function Combat.Damage(fight, u, amount, events, opts)
       src.firstHitUsed = true
       opts.opening = true
     end
+    local near = src.mods.near
+    if near and Combat.DistTo(u, src.x, src.y) <= near.range then amount = amount + near.damage end
   end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
   if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
@@ -380,10 +387,23 @@ function Combat.Damage(fight, u, amount, events, opts)
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
                           source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
                           opening = opts and opts.opening or nil }
+  -- The Garb's shield (D203): once a fight, on the first hit that leaves you low.
+  local low = u.mods and u.mods.lowShield
+  if low and dealt > 0 and u.hp > 0 and not u.lowShieldUsed and u.hp < u.maxHp * low.below then
+    u.lowShieldUsed = true
+    events[#events + 1] = { type = "shield", unit = u.id, source = u.id,
+                            amount = Combat.AddShield(fight, u, low.shield, "fight") }
+  end
   if u.hp <= 0 then
     u.dead = true
     u.frozen, u.intent = false, nil
     events[#events + 1] = { type = "death", unit = u.id }
+    -- The Wand (D203): your kill gives Mana back.
+    if src and src.side == "friend" and u.side == "enemy" and src.mana and src.mods and src.mods.killMana then
+      local gain = math.min(src.maxMana - src.mana, src.mods.killMana.mana)
+      src.mana = src.mana + gain
+      if gain > 0 then events[#events + 1] = { type = "manaBack", unit = src.id, amount = gain } end
+    end
     -- A fallen enemy leaves a corpse where a Necromancer fights (session 10).
     if fight.corpses and u.side == "enemy" and not u.summoned then
       fight.corpses[key(u.x, u.y)] = true
@@ -648,8 +668,14 @@ function Combat.HasAbility(u, id)
   return false
 end
 
--- Unit u's numbers for ability id: Data/Balance.lua with its talents applied. A copy only
--- when a talent changes something, so read it, never write it.
+-- Will u's next spell with a Mana cost be free (the Staff, D203)?
+function Combat.NextSpellFree(u)
+  local free = u.mana and u.mods and u.mods.freeSpell
+  return free and (u.manaSpells or 0) % free.every == free.every - 1 or false
+end
+
+-- Unit u's numbers for ability id: Data/Balance.lua with its talents and gear applied. A copy
+-- only when one changes something, so read it, never write it.
 function Combat.Stat(u, id)
   local bal = B().abilities[id]
   if not bal or not u then return bal end
@@ -658,14 +684,18 @@ function Combat.Stat(u, id)
     bal = Combat.Clone(bal)
     bal.moveCost, bal.freeCast = 0, true
   end
+  if (bal.cost or 0) > 0 and Combat.NextSpellFree(u) then
+    bal = Combat.Clone(bal)
+    bal.cost = 0
+  end
   if not u.talents or #u.talents == 0 then return bal end
   local out
   for _, tid in ipairs(u.talents) do
     local t = ns.Talents and ns.Talents[tid]
     if t and t.modifies and t.modifies[id] and tid == "arcticreach" then
-      -- rangeWeapon (a staff or wand) waits for gear, M5.
+      local reach = B().talents.arcticreach
       out = out or Combat.Clone(bal)
-      out.range = (out.range or 0) + B().talents.arcticreach.range
+      out.range = (out.range or 0) + (u.mods and u.mods.ranged and reach.rangeWeapon or reach.range)
     end
   end
   return out or bal
@@ -911,6 +941,7 @@ function Combat.Use(fight, uid, id, target)
   if u.mana then u.mana = u.mana - (bal.cost or 0) end
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   if bal.freeCast then u.freeCastUsed = true end
+  if u.mana and (B().abilities[id].cost or 0) > 0 then u.manaSpells = (u.manaSpells or 0) + 1 end -- the Staff
   u[ab.slot] = true
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
   if ab.slot == "instant" and u.side == "friend" then fight.lastInstant = id end -- a rank II Echo copies it too (D165)

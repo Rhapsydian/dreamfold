@@ -6,10 +6,11 @@
 --   Gear pane (slides over the right column):   Found item (over the grid):
 --   ┌──────────── Gear ──────────┐               ┌──────── In the chest ────────┐
 --   │ [ic] Dreamwood Staff        │               │ [ic] Rimecut Wand (Rare)      │
---   │      Uncommon: +1 damage ...│               │ +2 damage to every damaging   │
+--   │      Uncommon: +1 damage    │               │ +2 damage to every damaging   │
+--   │      Epic: every 3rd ...    │               │ Epic: a kill gives back ...   │
 --   │ [ic] Initiate's Robe        │               │ Worn: Dreamwood Staff (Uncommon)│
---   ├──────── Bag 2/6 ───────────┤               │ [Equip] [To bag 2/6] [Leave]  │
---   │ [ic][ic][  ][  ][  ][  ]    │               └───────────────────────────────┘
+--   ├──────── Bag 2/6 ───────────┤               │ [Equip][Merge][To bag][Leave] │
+--   │ [ic+][ic+][  ][  ][  ][  ]  │  + it merges  └───────────────────────────────┘
 --   ├──────── Reveries ──────────┤
 --   │ [ic][ic]                    │   Vendor (top of the grid): 4 rows of
 --   │ Gold 42            [Close]  │   [ic] name  effect  [30g], a sell hint, [Close]
@@ -43,6 +44,36 @@ function Gear.ItemEffect(item)
   return L.itemArmor:format(q.hp)
 end
 
+-- The same in few words, for the pane's narrow rows.
+function Gear.ItemEffectShort(item)
+  if ns.Economy.Slot(item) == "weapon" then return L.itemWeaponShort:format(E().quality[item.q].damage) end
+  return Gear.ItemEffect(item)
+end
+
+-- What the item does at Epic (D203), with its numbers.
+function Gear.ItemEpic(item)
+  local b, d = ns.Balance.items[item.base], L.itemEffects[item.base]
+  if item.base == "staff" then return d:format(b.every)
+  elseif item.base == "wand" then return d:format(b.mana)
+  elseif item.base == "dagger" then return d:format(b.range, b.damage)
+  elseif item.base == "robe" then return d:format(b.shield)
+  elseif item.base == "vestments" then return d:format(b.move)
+  elseif item.base == "garb" then return d:format(math.floor(b.below * 100 + 0.5), b.shield) end
+end
+
+-- Its line as shown: grey while dormant, Epic's purple once awake.
+function Gear.EpicLine(item)
+  return ("|c%s%s|r"):format(ns.Economy.Awake(item) and L.qualityColor[4] or "ff808080", L.itemEpic:format(Gear.ItemEpic(item)))
+end
+
+-- What merging item would do, or nil. skip: its own bag index.
+function Gear.MergeText(run, item, skip)
+  local at = ns.Economy.Match(run, item, skip)
+  if not at then return nil end
+  local made = ns.Economy.Merged(item)
+  return (at == "worn" and L.mergeTipWorn or L.mergeTip):format(Gear.ItemName(made), Gear.QualityName(made.q))
+end
+
 function Gear.ReverieName(id) return L.reverieNames[id] or id end
 
 function Gear.ReverieDesc(id)
@@ -67,6 +98,7 @@ local function tipItem(owner, item, extra, anchor)
   GameTooltip:AddLine(Gear.ItemName(item))
   GameTooltip:AddLine(("%s  ·  %s"):format(L.gearSlotNames[ns.Economy.Slot(item)], Gear.QualityName(item.q)), 0.7, 0.7, 0.7)
   GameTooltip:AddLine(Gear.ItemEffect(item), 1, 1, 1, true)
+  GameTooltip:AddLine(Gear.EpicLine(item), 1, 1, 1, true)
   if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   GameTooltip:Show()
 end
@@ -187,6 +219,7 @@ function Gear.LogOne(e)
   elseif t == "bought" then UI.Log(L.logBought:format(e.price))
   elseif t == "sold" then UI.Log(L.logSold:format(Gear.ItemName(e.item), e.price))
   elseif t == "equipped" then UI.Log(L.logEquipped:format(Gear.ItemName(e.item)))
+  elseif t == "merged" then UI.Log(L.logMerged:format(Gear.ItemName(e.item), Gear.QualityName(e.item.q)))
   elseif t == "bagged" then UI.Log(L.logBagged:format(Gear.ItemName(e.item)))
   elseif t == "leftItem" then UI.Log(L.logLeft:format(Gear.ItemName(e.item)))
   elseif t == "discarded" then UI.Log(L.logDiscarded:format(Gear.ItemName(e.item)))
@@ -273,6 +306,8 @@ local function text(parent, font)
   return f
 end
 
+local ROW = 56 -- a worn piece: its name, what its quality adds, and its Epic line on up to two
+
 local function buildPane()
   local col = UI.blocks.column
   local p = CreateFrame("Frame", "DreamfoldGearPane", col, "BackdropTemplate")
@@ -288,12 +323,15 @@ local function buildPane()
   p.worn = {}
   for i, s in ipairs(ns.Items.slots) do
     local row = slot(p, "DreamfoldGearWorn" .. i, 32)
-    row:SetPoint("TOPLEFT", 12, -36 - (i - 1) * 42)
+    row:SetPoint("TOPLEFT", 12, -36 - (i - 1) * ROW)
     row.name = text(p, "GameFontNormalSmall")
     row.name:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, -2)
     row.effect = text(p)
     row.effect:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
     row.effect:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+    row.epic = text(p)
+    row.epic:SetPoint("TOPLEFT", row.effect, "BOTTOMLEFT", 0, -1)
+    row.epic:SetPoint("RIGHT", p, "RIGHT", -10, 0)
     row.slot = s
     row:SetScript("OnEnter", function(self)
       local g = game(); local item = g and g.run.gear[self.slot]
@@ -304,7 +342,7 @@ local function buildPane()
 
   -- The trinket slot (session 16): shown empty until trinkets arrive (M5, D17).
   local tr = slot(p, "DreamfoldGearTrinket", 32)
-  tr:SetPoint("TOPLEFT", 12, -36 - #ns.Items.slots * 42)
+  tr:SetPoint("TOPLEFT", 12, -36 - #ns.Items.slots * ROW)
   tr.icon:Hide()
   tr.name = text(p, "GameFontDisableSmall")
   tr.name:SetPoint("TOPLEFT", tr, "TOPRIGHT", 8, -2)
@@ -322,21 +360,27 @@ local function buildPane()
 
   -- The bag: 6 slots in a row.
   p.bagLabel = text(p, "GameFontNormal")
-  p.bagLabel:SetPoint("TOPLEFT", 12, -168)
+  p.bagLabel:SetPoint("TOPLEFT", 12, -194)
   p.bag = {}
   for i = 1, E().bag do
     local b = slot(p, "DreamfoldGearBag" .. i, 28)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 33, -188)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 33, -214)
     b.index = i
+    b.plus = b:CreateFontString(nil, "OVERLAY", "GameFontGreenLarge") -- it merges with something you have
+    b.plus:SetPoint("BOTTOMRIGHT", 1, -2)
+    b.plus:SetText("+")
     b:SetScript("OnEnter", function(self)
       local g = game(); local item = g and g.run.bag[self.index]
       if not item then return end
       local right = g:VendorRoom() and L.gearSellWord:format(ns.Economy.SellPrice(item)) or L.gearDropWord
-      tipItem(self, item, L.gearBagTip:format(right))
+      local merge = Gear.MergeText(g.run, item, self.index)
+      tipItem(self, item, L.gearBagTip:format(right) .. (merge and ("\n" .. L.gearMergeWord .. " " .. merge) or ""))
     end)
     b:SetScript("OnClick", function(self, mouse)
       local g = game(); if not g or not g.run.bag[self.index] then return end
-      if mouse == "RightButton" then
+      if mouse ~= "RightButton" and IsShiftKeyDown() then
+        ns.Input.Safe(Gear.Do, "Merge", self.index)
+      elseif mouse == "RightButton" then
         ns.Input.Safe(Gear.Do, g:VendorRoom() and "Sell" or "Discard", self.index)
       else
         ns.Input.Safe(Gear.Do, "Equip", self.index)
@@ -348,15 +392,15 @@ local function buildPane()
 
   -- Reveries: a wrapping row of icons.
   p.revLabel = text(p, "GameFontNormal")
-  p.revLabel:SetPoint("TOPLEFT", 12, -228)
+  p.revLabel:SetPoint("TOPLEFT", 12, -254)
   p.revLabel:SetText(L.gearReveries)
   p.none = text(p, "GameFontDisableSmall")
-  p.none:SetPoint("TOPLEFT", 12, -248)
+  p.none:SetPoint("TOPLEFT", 12, -274)
   p.none:SetText(L.gearNoReveries)
   p.revs = {}
   for i = 1, #ns.Reveries.order do
     local r = slot(p, "DreamfoldGearReverie" .. i, 28)
-    r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -248 - math.floor((i - 1) / 6) * 33)
+    r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -274 - math.floor((i - 1) / 6) * 33)
     r:SetScript("OnEnter", function(self) if type(self.id) == "string" then tipReverie(self, self.id) end end)
     p.revs[i] = r
   end
@@ -372,7 +416,7 @@ end
 
 local function buildFind()
   local p = CreateFrame("Frame", "DreamfoldFindPanel", UI.blocks.grid.overlay, "BackdropTemplate")
-  p:SetSize(380, 140)
+  p:SetSize(400, 164)
   p:SetPoint("CENTER", 0, 10)
   p:EnableMouse(true)
   backdrop(p)
@@ -388,19 +432,31 @@ local function buildFind()
   p.name:SetPoint("TOPLEFT", p.item, "TOPRIGHT", 10, -1)
   p.effect = text(p)
   p.effect:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3)
+  p.epic = text(p)
+  p.epic:SetPoint("TOPLEFT", p.effect, "BOTTOMLEFT", 0, -3)
+  p.epic:SetWidth(320)
   p.worn = text(p, "GameFontDisableSmall")
-  p.worn:SetPoint("TOPLEFT", p.effect, "BOTTOMLEFT", 0, -3)
-  p.equip = button(p, "DreamfoldFindEquip", L.findEquip, 100, 24)
+  p.worn:SetPoint("TOPLEFT", p.epic, "BOTTOMLEFT", 0, -3)
+  p.equip = button(p, "DreamfoldFindEquip", L.findEquip, 84, 24)
   p.equip:SetPoint("BOTTOMLEFT", 14, 12)
+  p.merge = button(p, "DreamfoldFindMerge", L.findMerge, 84, 24) -- shown only with a match
+  p.merge:SetPoint("LEFT", p.equip, "RIGHT", 6, 0)
+  p.merge:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "merge") end)
+  p.merge:SetScript("OnEnter", function(self)
+    local g = game(); local pend = g and g.run.pending
+    local what = pend and Gear.MergeText(g.run, pend.item)
+    if not what then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(what, 1, 1, 1, true); GameTooltip:Show()
+  end)
   p.equip:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "equip") end)
   p.equip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L.findEquipTip, 1, 1, 1, true); GameTooltip:Show()
   end)
-  p.bag = button(p, "DreamfoldFindBag", "", 130, 24)
-  p.bag:SetPoint("BOTTOM", 0, 12)
+  p.bag = button(p, "DreamfoldFindBag", "", 100, 24)
   p.bag:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "bag") end)
-  p.leave = button(p, "DreamfoldFindLeave", L.findLeave, 100, 24)
+  p.leave = button(p, "DreamfoldFindLeave", L.findLeave, 84, 24)
   p.leave:SetPoint("BOTTOMRIGHT", -14, 12)
+  p.bag:SetPoint("RIGHT", p.leave, "LEFT", -6, 0)
   p.leave:SetScript("OnClick", function() ns.Input.Safe(Gear.Do, "TakePending", "leave") end)
   p:Hide()
   return p
@@ -492,10 +548,15 @@ local function updatePane(run)
     local item = run.gear[row.slot]
     setItemSlot(row, item)
     row.name:SetText(item and Gear.ItemName(item) or "")
-    row.effect:SetText(item and (Gear.QualityName(item.q) .. ": " .. Gear.ItemEffect(item)) or "")
+    row.effect:SetText(item and (Gear.QualityName(item.q) .. ": " .. Gear.ItemEffectShort(item)) or "")
+    row.epic:SetText(item and Gear.EpicLine(item) or "")
   end
   p.bagLabel:SetText(L.gearBag:format(#run.bag, E().bag))
-  for i, b in ipairs(p.bag) do setItemSlot(b, run.bag[i]) end
+  for i, b in ipairs(p.bag) do
+    local item = run.bag[i]
+    setItemSlot(b, item)
+    b.plus:SetShown(item ~= nil and ns.Economy.Match(run, item, i) ~= nil)
+  end
   for i, r in ipairs(p.revs) do
     local id = run.reveries[i]
     r.id = id
@@ -513,6 +574,8 @@ local function updateFind(run)
   setItemSlot(p.item, item)
   p.name:SetText(("%s  (%s)"):format(Gear.ItemName(item), Gear.QualityName(item.q)))
   p.effect:SetText(Gear.ItemEffect(item))
+  p.epic:SetText(Gear.EpicLine(item))
+  p.merge:SetShown(ns.Economy.Match(run, item) ~= nil)
   local worn = run.gear[ns.Economy.Slot(item)]
   p.worn:SetText(worn and L.findWorn:format(("%s (%s)"):format(Gear.ItemName(worn), Gear.ItemEffect(worn))) or "")
   p.bag:SetText(L.findBag:format(#run.bag, E().bag))

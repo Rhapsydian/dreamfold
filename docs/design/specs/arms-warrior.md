@@ -1,6 +1,6 @@
 # Arms Warrior
 
-The second spec, designed live in session 21 (2026-12-16, D200–D202 and D210 in [DESIGN.md §13](../../../DESIGN.md#13-decisions)). It follows [Frost Mage](frost-mage.md), the template. Nothing here is built yet, and every number is a **placeholder** for the sim and playtesting.
+The second spec, designed live in session 21 (2026-12-16, D200–D202 and D210 in [DESIGN.md §13](../../../DESIGN.md#13-decisions)). It follows [Frost Mage](frost-mage.md), the template. Nothing here is built yet. Its 10 own items ([progression.md](../progression.md#the-betas-item-pool-session-21)) are built with it (D212), along with the Dev Loadout tab's "Show all" switch. Every number is a **placeholder** for the sim and playtesting.
 
 ## Fantasy: the Duelist (D200)
 

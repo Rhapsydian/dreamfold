@@ -400,13 +400,13 @@ end)
 
 -- Temper (D143) ------------------------------------------------------------------
 
-test("Temper at the rest site raises a worn piece a step, up to blue", function()
+test("Temper at the rest site raises a worn piece a step, up to Epic", function()
   local game = newGame()
   game.run.stage = "rest"
   ok(game:RestChoice("temper", "weapon"))
   eq(game.run.gear.weapon.q, 2); eq(game.run.stage, "bossDoor")
   game.run.stage = "rest"
-  game.run.gear.armor.q = 3
+  game.run.gear.armor.q = 4
   local no, why = game:RestChoice("temper", "armor")
   eq(no, false); eq(why, "maxed")
   game.run.hp = 40

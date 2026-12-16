@@ -579,6 +579,7 @@ function FP.Statuses(f, u)
     elseif chill > 0 then
       add("chill", L.youChill:format(chill, C.FreezeAt(u), chill))
     end
+    if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
     return out
   end
   if u.frozen then

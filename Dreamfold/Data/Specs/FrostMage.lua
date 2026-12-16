@@ -26,6 +26,10 @@ ns.Specs.frost = {
   abilities = { "frostbolt", "icelance", "frostnova", "blink" }, -- bar order (keys 1-4)
   control = { slow = true, root = true }, -- the kinds it has (Data/Monsters.lua, D125)
   freezes = true, -- its root is Frozen, built up with Chill: the UI shows Chill thresholds
+  -- The bases it finds, per slot, in a fixed order (seeded rolls pick from these lists; D209),
+  -- and what it starts a run in: white, so +0 (D136).
+  gear = { weapon = { "staff", "wand", "dagger" }, armor = { "robe", "vestments", "garb" } },
+  startGear = { weapon = "staff", armor = "robe" },
   -- The Gate dresses your character in this (D91, D152): Sorcerer's, Dungeon Set 2 (T0.5).
   outfit = { 22065, 22068, 22069, 22063, 22062, 22066, 22067, 22064 },
   -- Talent tiers (D30, session 12): ids in card order. Only `star` options are offered until

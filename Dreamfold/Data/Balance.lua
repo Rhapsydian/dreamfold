@@ -40,8 +40,8 @@ ns.Balance = {
   },
 
   -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is
-  -- lost when the run ends (D22). Quality is a step: 1 white, 2 green, 3 blue (M4's cap; Epic
-  -- and up are M5). Weapons add damage to every damaging hit, armor adds max HP (D136).
+  -- lost when the run ends (D22). Quality is a step: 1 white, 2 green, 3 blue, 4 Epic, where the
+  -- base's effect wakes (D203; numbers in `items` below). Weapons add damage to every damaging hit, armor adds max HP (D136).
   economy = {
     gold = {
       fight = { 8, 12 },    -- a path fight's gold, seeded per fight
@@ -52,8 +52,9 @@ ns.Balance = {
       { damage = 0, hp = 0,  price = 15 },
       { damage = 1, hp = 6,  price = 30 },
       { damage = 2, hp = 12, price = 50 },
+      { damage = 3, hp = 18, price = 80 },
     },
-    maxQuality = 3,         -- Temper's cap in M4 (D143)
+    maxQuality = 4,         -- where Temper and merging stop (D41, D208), and effects wake
     sellShare = 1 / 3,      -- selling at a vendor returns this share of the price (rounded down)
     rationPrice = 15,
     reveriePrice = 40,
@@ -64,8 +65,22 @@ ns.Balance = {
     -- Gear quality found in chests and sold by vendors, by floor: weights for steps 1, 2, 3.
     findQuality = { { 50, 50, 0 }, { 25, 65, 10 }, { 0, 70, 30 } },
     shopQuality = { { 0, 100, 0 }, { 0, 100, 0 }, { 0, 70, 30 } }, -- no white in shops (D156)
+    -- From this act on, these instead: the only Epics you can find (D213).
+    lateAct = 3,
+    findQualityLate = { 0, 60, 30, 10 },
+    shopQualityLate = { 0, 60, 30, 10 },
     reverieOffer = 3,       -- an elite's Reverie pick: 1 of this many (replaces D107's relic placeholder)
     rarity = { common = 50, uncommon = 33, rare = 17 }, -- Reverie weights (progression.md)
+  },
+
+  -- What each gear base does once it's Epic (D203).
+  items = {
+    staff     = { every = 3 },               -- every 3rd spell that costs Mana is free
+    wand      = { mana = 3 },                -- a kill gives this much Mana back
+    dagger    = { range = 2, damage = 3 },   -- hits on enemies this close deal this much more
+    robe      = { shield = 6 },              -- each fight starts with this shield
+    vestments = { move = 2 },                -- extra Move on a fight's first turn
+    garb      = { below = 0.3, shield = 12 }, -- the first hit a fight that leaves you below this share of max HP
   },
 
   -- Reveries' numbers (Data/Reveries.lua; D141: they read generic fields, never a spec's).
@@ -103,7 +118,7 @@ ns.Balance = {
   -- Talents that modify an ability (session 12; frost-mage.md). Learned ones are abilities above.
   talents = {
     iceshards   = { share = 0.5, chill = 1 },     -- Frostbolt's splash on one adjacent enemy
-    arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon waits for gear (M5)
+    arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon: with a staff or wand (Items ranged)
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

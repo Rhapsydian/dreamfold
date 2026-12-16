@@ -77,7 +77,8 @@ function State.FillRunDefaults(run)
   run.reveries = run.reveries or {}
   if run.gear == nil and ns.Items then
     run.gear = {}
-    for _, slot in ipairs(ns.Items.slots) do run.gear[slot] = { base = ns.Items.start[slot], q = 1 } end
+    local start = ns.Specs[run.spec or "frost"].startGear
+    for _, slot in ipairs(ns.Items.slots) do run.gear[slot] = { base = start[slot], q = 1 } end
   end
 end
 

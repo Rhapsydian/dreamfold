@@ -169,7 +169,7 @@ test("Arctic Reach shows in Frostbolt's range; Ice Shards adds its line", functi
   local ns = boot()
   intoFight(ns, { [1] = "arcticreach" })
   local tip = tooltipOf(DreamfoldAbility1)
-  ok(tip:find("Range 7 (Arctic Reach)", 1, true), tip)
+  ok(tip:find("Range 8 (Arctic Reach)", 1, true), tip)
   ns = boot()
   intoFight(ns, { [1] = "iceshards" })
   tip = tooltipOf(DreamfoldAbility1)

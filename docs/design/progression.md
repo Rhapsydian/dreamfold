@@ -59,7 +59,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 ### The beta's item pool (session 21)
 
-D203–D209. Nothing here is built yet, and all numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
+D203–D209, with D212–D214 from session 22. **Built so far:** Frost's weapons and armor, the filter, merging. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
 
 **Weapons**, one set per spec, with the effect that wakes at Epic:
 
@@ -79,6 +79,8 @@ D203–D209. Nothing here is built yet, and all numbers are placeholders. "Frost
 | Robe / Breastplate | Start each fight with a 6-point shield |
 | Vestments / Hauberk | +2 Move on the first turn of each fight |
 | Garb / Brigandine | The first time you drop below 30% HP in a fight, gain a 12-point shield |
+
+**Where Epics come from** (D213): Temper and merging, and from act 3 on about 1 in 10 pieces found in chests or sold by vendors.
 
 **Trinkets**, plain or + (D204):
 
@@ -126,7 +128,7 @@ D203–D209. Nothing here is built yet, and all numbers are placeholders. "Frost
 | Gorehowl (axe) | Arms | Mortal Strike hits every enemy beside you and gives back 1 Rage for each one hit |
 | Shroud of the Last Guardian (armor) | Both | Once per act, a blow that would kill you leaves you at 1 HP, and you get an extra turn right away |
 
-**Merging** (D208): two of the same item at the same quality become one of the next quality, anywhere between fights, for free, up to Epic. Two plain trinkets make a +. A worn item counts and stays worn.
+**Merging** (D208): two of the same item at the same quality become one of the next quality, anywhere between fights, for free, up to Epic. Two plain trinkets make a +. A worn item counts and stays worn. In the bag, a green + marks a piece with a match and Shift-click merges it; a find with a match has a Merge button, which works with a full bag.
 
 ## Relics
 

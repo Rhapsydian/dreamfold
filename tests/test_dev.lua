@@ -314,7 +314,7 @@ test("loadout: every page opens, and shows a tooltip for each icon, locked or no
     return n
   end
   for i in ipairs(page.subs) do page.menu.buttons[i]:Click(); eq(page.subs[i]:IsShown(), true) end
-  eq(hoverAll(), #ns.Items.bySlot.weapon + #ns.Items.bySlot.armor + #ns.Reveries.order)
+  eq(hoverAll(), #ns.Specs.frost.gear.weapon + #ns.Specs.frost.gear.armor + #ns.Reveries.order)
   ns.Explore.GetGame():StartFight(2)
   dev.Panel.Update()
   hoverAll()

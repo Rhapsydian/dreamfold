@@ -12,11 +12,31 @@ local ADDON, ns = ...
 --   loadout = { gear = { weapon = { base = "wand", q = 3 } }, reveries = { "bloom" } } }
 
 ns.REPORTS = {
-  { id = "s22-loadout", from = "CP0", title = "Loadout tab: four pages",
-    look = "Talents, Gear, Passives and Run all open, fit the panel and change the test run. Icons light up when on, and show their tooltip." },
-  { id = "s22-slot-line", from = "CP0", title = "Ability tooltips say Action or Instant",
-    look = "Hover the bar's abilities: the line under the name had been missing since session 13.",
-    lab = { act = 1, enemies = { "brute" } } },
+  { id = "s22-pane", from = "CP1", title = "Gear pane and find card fit",
+    look = "B: three lines per piece, the Epic one grey until Epic; nothing overlaps the bag. The Dev Gear and Passives icons aren't cut off now." },
+  { id = "s22-merge", from = "CP1", title = "Merging",
+    look = "Two of the same item at the same quality show a green +. Shift-click makes one of the next quality; a worn one stays worn. A find that matches has a Merge button, even with a full bag." },
+  { id = "s22-staff", from = "CP1", title = "Epic Staff: every 3rd Mana spell free",
+    look = "After two spells with a cost, an icon in YOU says the next is free, and its tooltip shows no cost.",
+    lab = { act = 1, enemies = { "brute", "brute" }, them = true, loadout = { gear = { weapon = { base = "staff", q = 4 } } } } },
+  { id = "s22-wand", from = "CP1", title = "Epic Wand: a kill gives 3 Mana",
+    look = "Kill a Swarmer with less than full Mana: the bar and the log show it.",
+    lab = { act = 1, enemies = { "swarmer", "swarmer", "swarmer" }, loadout = { gear = { weapon = { base = "wand", q = 4 } } } } },
+  { id = "s22-dagger", from = "CP1", title = "Epic Dagger: +3 up close",
+    look = "The damage preview is 3 higher within 2 tiles than from further off.",
+    lab = { act = 1, enemies = { "brute" }, loadout = { gear = { weapon = { base = "dagger", q = 4 } } } } },
+  { id = "s22-robe", from = "CP1", title = "Epic Robe: a 6-point shield at the start",
+    look = "The shield shows from turn 1 and adds to Warm Glow if you Camped.",
+    lab = { act = 1, enemies = { "brute" }, loadout = { gear = { armor = { base = "robe", q = 4 } } } } },
+  { id = "s22-vestments", from = "CP1", title = "Epic Vestments: +2 Move on turn 1",
+    look = "6 Move on the first turn, 4 after it.",
+    lab = { act = 1, enemies = { "brute" }, loadout = { gear = { armor = { base = "vestments", q = 4 } } } } },
+  { id = "s22-garb", from = "CP1", title = "Epic Garb: a 12-point shield when low",
+    look = "The first hit to leave you under 30% HP gives the shield, once a fight. Lower your HP in the Fight lab first.",
+    lab = { act = 1, enemies = { "brute", "caster" }, loadout = { gear = { armor = { base = "garb", q = 4 } } } } },
+  { id = "s22-reach", from = "CP1", title = "Arctic Reach: +2 with a staff or wand",
+    look = "Frostbolt and Ice Lance reach 8 tiles with a staff or wand, 7 with a dagger.",
+    lab = { act = 1, enemies = { "caster" }, loadout = { talents = { "arcticreach" } } } },
 }
 
 local Reports = {}

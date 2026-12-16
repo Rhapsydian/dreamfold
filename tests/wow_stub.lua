@@ -140,6 +140,8 @@ function M.install()
   end
   SlashCmdList = {}
   UISpecialFrames = {}
+  M.shift = false
+  IsShiftKeyDown = function() return M.shift end
   InCombatLockdown = function() return M.inCombat end
   GetScreenWidth = function() return 1920 end
   GetScreenHeight = function() return 1080 end
