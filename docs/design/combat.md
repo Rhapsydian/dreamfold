@@ -109,7 +109,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
   - Only rations, Camping and Rest raise HP above the ceiling.
   - Absorbs and shields need no rule: they vanish when the fight ends.
   - Pets follow the same rule on their own health bar (Mend Pet).
-- **Not every spec has a resource.** Frost has none (D114).
+- **Not every spec needs a resource.** Frost has a small Mana pool (D198); Rage and Energy suit others.
 - **Resources** (Mana, Rage, Energy) **reset at the start of each fight.** Each fight is about playing well, not about saving mana for later.
 - **WoW: Forever Hunters use Mana,** not Focus. Our Beast Mastery spec follows Forever.
 

@@ -186,6 +186,8 @@ end)
 
 test("reports: a mark and a note are saved, outside test runs; confirmed ones sink", function()
   local ns, dev = boot()
+  -- Two of its own, so there is always something to sort.
+  for i = 1, 2 do table.insert(dev.REPORTS, { id = "test-" .. i, from = "Test", title = "Item " .. i, look = "" }) end
   ownRun(ns)
   wow.slash("act 2")
   wow.slash("dev")

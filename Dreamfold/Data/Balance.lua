@@ -81,20 +81,21 @@ ns.Balance = {
 
   -- Heroes, by spec id. mana: the pool, full at each fight's start; 0 or unset is no Mana at all,
   -- and abilities' costs then mean nothing. regen: Mana back each turn from round 2.
-  -- Frost's is on trial (D197), off here: Dreamfold Dev's Loadout tab or a sim sets it to 10.
+  -- Frost (D198): Frostbolt, Frostbolt, Ice Lance costs 9 and 3 turns give 9 back, so that rhythm
+  -- lasts; Frostbolt every turn runs dry.
   heroes = {
-    frost = { hp = 60, mana = 0, regen = 2 },
+    frost = { hp = 60, mana = 10, regen = 3 },
   },
 
   -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a
   -- cast time, about the WoW cast in seconds; paid in full or not castable (D86). Unset = 0.
-  -- cost: Mana, for a hero that has it (D197).
+  -- cost: Mana, for a hero that has it (D198).
   abilities = {
     frostbolt = { cost = 4, moveCost = 2, range = 6, damage = 8, chill = 1 },
     icelance  = { cost = 1, range = 6, damage = 4, shatter = 4 },
     frostnova = { cost = 3, damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
-    -- Learned at T2 (session 12; D114 took their Mana costs, cooldowns stand in).
+    -- Learned at T2 (session 12; D114 gave them cooldowns, kept when Mana came back, D198).
     coneofcold = { cost = 4, damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
     icebarrier = { cost = 3, shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)
   },

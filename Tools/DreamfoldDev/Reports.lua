@@ -10,20 +10,10 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s20-mana-switch", from = "Mana trial", title = "The Mana switch",
-    look = "Loadout tab, Mana: On, then start a fight: a blue bar under YOU's HP, 10 / 10. It's still on after a /reload. "
-      .. "Off, then a new fight: no bar, and it plays as before.",
-    lab = { act = 1, enemies = { "brute", "caster" } } },
-  { id = "s20-mana-bar", from = "Mana trial", title = "The Mana bar and its preview",
-    look = "With Mana on, hover Frostbolt: the bar reads 10 -> 6 / 10 with a pale piece for the cost. Same when you hover an "
-      .. "enemy your click would hit. You get 2 back each turn.",
-    lab = { act = 1, enemies = { "brute", "caster" } } },
-  { id = "s20-mana-dry", from = "Mana trial", title = "Running low on Mana",
-    look = "With Mana on, Frostbolt every turn. When you can't pay, it greys out and its tooltip says in red what it needs. "
-      .. "Ice Lance still works.",
-    lab = { act = 1, enemies = { "brute", "warden" }, me = true, them = true } },
-  { id = "s20-heal-text", from = "Your note", title = "Heal preview in numbers",
-    look = "Below full HP, between fights, hover Eat or Conjure: YOU's bar reads now -> after / max, e.g. 28 -> 48 / 60." },
+  { id = "s20-mana-3", from = "Your call", title = "Mana for good, 3 back a turn",
+    look = "The Loadout switch is gone and Mana is always on, with 3 back a turn instead of 2. Play a boss: does it still "
+      .. "pinch enough to notice, without getting in the way?",
+    lab = { act = 2, enemies = { "heartCaster" } } },
 }
 
 local Reports = {}

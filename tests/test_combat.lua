@@ -32,11 +32,11 @@ end
 
 -- Starting state -------------------------------------------------------------
 
-test("a new fight: round 1, your phase, no Mana for Frost, fresh slots, a ceiling at your HP", function()
+test("a new fight: round 1, your phase, full Mana, fresh slots, a ceiling at your HP", function()
   local f = fight({ { "brute", 9, 5 } }, { hp = 48 })
   local h = hero(f)
   eq(f.round, 1); eq(f.phase, "player")
-  eq(h.mana, nil); eq(h.moveLeft, 4); eq(h.action, false); eq(h.instant, false)
+  eq(h.mana, 10); eq(h.maxMana, 10); eq(h.moveLeft, 4); eq(h.action, false); eq(h.instant, false)
   eq(h.hp, 48); eq(h.maxHp, 60); eq(h.ceiling, 48)
 end)
 
@@ -118,7 +118,7 @@ test("range and line of sight gate targeted abilities", function()
   ok(not okUse); eq(why, "los")
 end)
 
--- Frost's own pool is off (D114, D197), so these set one.
+-- The rules with round numbers of their own, whatever Frost's are (D198; test_mana.lua).
 local function withMana(fn)
   local hs, ab = ns.Balance.heroes.frost, ns.Balance.abilities
   local mana, regen, bolt, nova = hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost

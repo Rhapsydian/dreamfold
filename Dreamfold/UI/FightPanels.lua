@@ -517,7 +517,7 @@ end
 --   Move 4 · Action · Instant    Chill 1: Move 2
 --                                Will move 2 and hit you for 12.
 --                                Acts 2nd in the enemy phase.
--- * only for a hero with Mana (Frost's is on trial, D197); without it the pips move up.
+-- * only for a hero with Mana, as Frost (D198); without it the pips move up.
 -- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling" (a boss fight has none, D56)
 -- The boss as TARGET (session 16; the strip's boss bar is gone):
 --   Moroes  /  Boss · Phase 2 of 3  /  [HP ▓▓▓▓|▓▓░░|░░░░ 41/72], a mark where each phase begins
@@ -840,7 +840,7 @@ function FP.PendingAbility(f)
   return id and f and C.Ready(f, nil, id) and id or nil
 end
 
--- The Move (D86) and the Mana (D197) it would spend; 0 when it costs none.
+-- The Move (D86) and the Mana (D198) it would spend; 0 when it costs none.
 function FP.PendingMoveCost(f)
   local id = FP.PendingAbility(f)
   return id and ns.Balance.abilities[id].moveCost or 0
@@ -911,7 +911,7 @@ function FP.UpdatePanels()
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
     you.hp.marker:Hide()
   end
-  -- Between fights the Mana bar stays, full: that's how the next fight starts (D197).
+  -- Between fights the Mana bar stays, full: that's how the next fight starts (D198).
   local rested = not h and g and FP.RunHero()
   if rested and rested.mana then
     setBar(you.mana, rested.mana, rested.maxMana)

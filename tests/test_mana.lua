@@ -1,14 +1,14 @@
--- Frost's Mana trial (D197): off by default, its rules when on, the bar, tooltips and dev switch.
+-- Frost's Mana (D198): its rules, the bar and tooltips, and a hero without any (pool 0).
 
 local wow = require("wow_stub")
 
--- A run in the window with fight room 2 begun. mana: the pool to play with (nil: the game's own).
-local function boot(mana, devDB)
+-- A run in the window, and a function that begins fight room 2. mana: a pool to play with (nil:
+-- the game's own).
+local function boot(mana)
   wow.install()
-  DreamfoldDB, DreamfoldRunDB, DreamfoldDevDB = nil, nil, devDB
+  DreamfoldDB, DreamfoldRunDB, DreamfoldDevDB = nil, nil, nil
   local ns = wow.loadAddon()
   wow.fire("ADDON_LOADED", "Dreamfold")
-  local dev = wow.loadDevAddon()
   if mana then ns.Balance.heroes.frost.mana = mana end
   wow.slash("")
   ns.Explore.StartRun("77")
@@ -20,7 +20,7 @@ local function boot(mana, devDB)
     game:StartFight(2); ns.Fight.Begin()
     return game:Fight(), ns.Combat.Hero(game:Fight())
   end
-  return ns, dev, enter
+  return ns, enter
 end
 
 local function tip(ns, id)
@@ -29,8 +29,8 @@ local function tip(ns, id)
 end
 local function has(text, part) return text:find(part, 1, true) ~= nil end
 
-test("Mana is off by default: no pool, no bar, no costs shown, nothing refused for it", function()
-  local ns, _, enter = boot()
+test("a pool of 0 is no Mana at all: no pool, no bar, no costs shown, nothing refused for it", function()
+  local ns, enter = boot(0)
   local f, h = enter()
   eq(h.mana, nil); eq(h.maxMana, nil)
   eq(ns.UI.blocks.you.mana:IsShown(), false)
@@ -38,13 +38,15 @@ test("Mana is off by default: no pool, no bar, no costs shown, nothing refused f
   ok(ns.Combat.Ready(f, nil, "frostbolt"))
 end)
 
-test("with Mana on, a fight starts full; casts spend, a turn gives 2 back, up to the pool", function()
-  local ns, _, enter = boot(10)
+test("a fight starts full; casts spend, a turn gives 3 back, up to the pool", function()
+  local ns, enter = boot()
   local f, h = enter()
   eq(h.mana, 10)
   ok(ns.Combat.Use(f, nil, "frostnova")); eq(h.mana, 7)
   h.hp, h.maxHp = 500, 500
-  ns.Turn.EndTurn(f); eq(h.mana, 9)
+  h.mana = 4
+  ns.Turn.EndTurn(f); eq(h.mana, 7)
+  h.mana = 9
   ns.Turn.EndTurn(f); eq(h.mana, 10, "capped")
   ok(ns.Combat.Use(f, nil, "blink", (function()
     for y = h.y - 4, h.y + 4 do for x = h.x - 4, h.x + 4 do
@@ -55,7 +57,7 @@ test("with Mana on, a fight starts full; casts spend, a turn gives 2 back, up to
 end)
 
 test("dry: Frostbolt is refused for Mana, but Ice Lance is always affordable the turn after", function()
-  local ns, _, enter = boot(10)
+  local ns, enter = boot()
   local f, h = enter()
   local B = ns.Balance
   ok(B.heroes.frost.regen >= B.abilities.icelance.cost)
@@ -68,7 +70,7 @@ test("dry: Frostbolt is refused for Mana, but Ice Lance is always affordable the
 end)
 
 test("the bar shows what the hovered cast would leave, and the tooltip its cost", function()
-  local ns, _, enter = boot(10)
+  local ns, enter = boot()
   local _, h = enter()
   local FP, bar = ns.FightPanels, ns.UI.blocks.you.mana
   h.mana = 6; FP.UpdatePanels()
@@ -83,7 +85,7 @@ test("the bar shows what the hovered cast would leave, and the tooltip its cost"
 end)
 
 test("between fights the bar stays up, full", function()
-  local ns, _, enter = boot(10)
+  local ns, enter = boot()
   local bar, game = ns.UI.blocks.you.mana, ns.Explore.GetGame()
   ns.FightPanels.Update()
   ok(bar:IsShown(), "before the first fight"); eq(bar.text:GetText(), "10 / 10")
@@ -92,20 +94,13 @@ test("between fights the bar stays up, full", function()
   game.run.fight = nil; ns.FightPanels.Update()
   ok(bar:IsShown()); eq(bar.text:GetText(), "10 / 10", "refilled for the next")
   eq(ns.UI.blocks.you.pips:IsShown(), false)
-  ns = boot(); ns.FightPanels.Update()
+  ns = boot(0); ns.FightPanels.Update()
   eq(ns.UI.blocks.you.mana:IsShown(), false, "Mana off")
 end)
 
-test("the dev switch turns it on from the next fight, survives a reload, and Off restores the game's own", function()
-  local ns, dev, enter = boot()
-  local f, h = enter()
-  dev.Loadout.Mana(true)
-  eq(h.mana, nil, "the fight already on keeps its rules")
-  f, h = enter(); eq(h.mana, 10)
-  local saved = DreamfoldDevDB
-  ns, dev, enter = boot(nil, saved)
-  f, h = enter(); eq(h.mana, 10, "after a reload")
-  dev.Loadout.Mana(false)
-  f, h = enter(); eq(h.mana, nil)
-  eq(ns.Balance.heroes.frost.mana, 0)
+test("Frostbolt, Frostbolt, Ice Lance pays for itself; Frostbolt every turn runs dry", function()
+  local ns = boot()
+  local hero, ab = ns.Balance.heroes.frost, ns.Balance.abilities
+  ok(2 * ab.frostbolt.cost + ab.icelance.cost <= 3 * hero.regen)
+  ok(ab.frostbolt.cost > hero.regen)
 end)

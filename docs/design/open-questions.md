@@ -126,12 +126,21 @@ The user's requests.
 The user's idea, to toss around in the Arms and item design session (D196): **two copies of the same item at the same rarity merge into one of the next rarity.**
 
 - **What it could bring:** a reason to keep duplicates instead of selling them, and a choice between gold now and a better item later.
+- **The user's calls so far:** it sits **beside Temper**, which keeps raising an item one step at the rest site (D162). Pairs getting rarer as the item pool grows is fine; merging is still a nice use for them.
 - **To settle:**
-  - how it sits beside **Temper**, which already raises an item one step (at the rest site, up to Epic, D162): both, or one replaces the other;
   - where you merge (anywhere between fights, the rest site, a vendor) and whether it costs gold;
   - whether it stops at Epic like Temper, or can make a Legendary;
   - whether trinkets or Reveries merge too;
   - how often pairs turn up: a bigger item pool, split over two specs, makes exact copies rarer, and bag space limits holding them.
+
+## 18. Ways to ease Mana: open (raised 2026-12-16, session 20)
+
+After playing the Mana trial (D197), the user found it "fine overall": a source of friction the player can be given ways to ease. Ideas for the Arms and item design session (D196), now that Mana is in for good (D198):
+
+- **Reveries:** a bigger pool; more Mana back each turn; Mana on a kill; a kill that **drops Mana you have to walk over to pick up** (Emerald Bloom's flowers already work this way).
+- **Mana potions** on the belt, once it exists (§16). They restore Mana, not HP, so they fit "utility only, never direct healing".
+- **Talents:** Evocation, and the first Icy Veins ("Frost spells cost half"), are possible again.
+- ~~What a Mana item does for a spec without Mana~~ → **D199:** it's never offered to one. Arms gets Rage items of its own.
 
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 

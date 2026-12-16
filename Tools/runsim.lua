@@ -379,7 +379,7 @@ function Run.BossStats(results)
   return b
 end
 
--- Fight length by kind, and with Mana (D197) how often a turn starts too low for a Frostbolt.
+-- Fight length by kind, and with Mana (D198) how often a turn starts too low for a Frostbolt.
 function Run.FightLines(act, list)
   for _, kind in ipairs({ "normal", "elite", "boss" }) do
     local s = { fights = 0, rounds = 0, dryFights = 0, dryTurns = 0 }

@@ -24,7 +24,7 @@
 --   size    nil = 1 tile; 2 = a 2x2 boss (D34), with x, y its top-left tile. Measure to a unit
 --           with DistTo / DistAt and find it with UnitAt or Covers, never by comparing x and y
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
---            mana, maxMana (nil for a spec with no resource, D114), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
+--            mana, maxMana (nil for a spec with no resource), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1)
 -- }
@@ -101,7 +101,7 @@ end
 
 function Combat.AddHero(fight, h)
   local stats = B().heroes[h.spec]
-  local mana = (stats.mana or 0) > 0 and stats.mana or nil -- a pool of 0: no Mana (D197)
+  local mana = (stats.mana or 0) > 0 and stats.mana or nil -- a pool of 0: no Mana
   local u = {
     id = #fight.units + 1, side = "friend", kind = h.spec, tier = "normal",
     x = h.x, y = h.y, maxHp = h.maxHp or stats.hp, armor = h.armor or 0,

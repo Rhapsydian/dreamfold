@@ -19,11 +19,13 @@ Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gi
 - **Fingers of Frost** is a talent (T3) that speeds this up.
 - **Elites and bosses resist through Resolve** ([combat.md](../combat.md#resolve-crowd-control-on-elites-and-bosses-d53), D53): an elite needs 3 Chill to freeze and a boss 4 (D113), and each freeze raises that by 1 for the rest of the fight. Frost Nova adds 2 Chill to them instead of freezing outright (a call made while writing this up). A Frozen boss is rooted but still acts within reach, which is Frost's Shatter window.
 
-## No resource (D114)
+## Mana (D198)
 
-- **Frost has no Mana.** What limits it is the Action and Instant slots, cooldowns, and the 2 Move a Frostbolt costs (D86).
-- **Mana stays in the engine** for a spec that's built around managing it, most likely Arcane Mage. Rage (builds up in the fight) and Energy (refills every turn) still tell other specs apart.
-- **Talents below that needed a new effect or cost:** Cone of Cold and Ice Barrier became cooldown-only (D129). Evocation (only refills Mana) moved to Arcane. Icy Veins ("Frost spells cost half") still needs one.
+- **A pool of 10, full at the start of every fight, with 3 back each turn.** Frostbolt and Cone of Cold cost 4, Frost Nova and Ice Barrier 3, Ice Lance 1, Blink nothing.
+- **Frostbolt, Frostbolt, Shatter costs 9 and earns 9 back,** so that rhythm lasts. Frostbolt every turn runs dry.
+- **Dry is a weaker turn, never an empty one:** Ice Lance is always affordable the turn after. Backing off for a turn is a fair way to recover.
+- It sits on top of the slots, cooldowns and the 2 Move a Frostbolt costs (D86).
+- **History:** Frost had no Mana from session 10 to 20 (D114). In that time Cone of Cold and Ice Barrier gained cooldowns (D129), Evocation moved to Arcane, and Icy Veins was reworked (D161). Ways to ease Mana are in [open questions §18](../open-questions.md).
 
 ## Stats (placeholders)
 
@@ -73,7 +75,7 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 
 ### T4: Capstone, a learned ability (after the act 2 boss)
 
-- ★ **Icy Veins** (Instant): for 3 turns, Frostbolt costs no Move and applies +2 Chill. Once per fight. (D161: the draft's "Frost spells cost half" did nothing without Mana, D114.)
+- ★ **Icy Veins** (Instant): for 3 turns, Frostbolt costs no Move and applies +2 Chill. Once per fight. (D161. The draft's "Frost spells cost half" is possible again now that Frost has Mana, D198.)
 - ★ **Blizzard** (Action, channeled): a 3×3 area for 2 turns, damage and +1 Chill each turn.
 - **Cold Snap** (Instant): resets all your Frost cooldowns. Once per fight.
 
@@ -98,7 +100,7 @@ The mastery tier is the one designed exception to the "no talent requires a tale
 
 ## Example fight (act 1, floor 2)
 
-*Written before Frost lost its Mana (D114) and Chill's threshold dropped to 2 (D113). Kept as the record of how the tuning target was found.*
+*Written with a 100-point Mana pool (see D198 for today's) and before Chill's threshold dropped to 2 (D113). Kept as the record of how the tuning target was found.*
 
 The hero enters at 48/60 HP. There are four enemies:
 - a **Brute** with 30 HP, melee 9, 5 tiles away;
