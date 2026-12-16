@@ -112,9 +112,9 @@ The user's notes for later sessions; nothing decided yet.
 
 ## 15. To do: queued changes (raised 2026-12-14, B1 CP3 check)
 
-The user's requests, waiting to be built in a refinement round. They aren't urgent.
+The user's requests, waiting to be built.
 
-- **Inspect a room's enemies before you enter:** once a fight room is in full view, but before you step through its threshold, mousing over each enemy shows its tooltip: name, type and rank, HP, and the Alt-inspect lines (stats and rank tricks). It has no intent yet, since the fight hasn't started.
+- **Inspect a room's enemies before you enter (next session, before act 3's Heart):** once a fight room is in full view, but before you step through its threshold, mousing over each enemy shows its tooltip: name, type and rank, HP, and the Alt-inspect lines (stats and rank tricks). It has no intent yet, since the fight hasn't started.
 
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 

@@ -9,7 +9,7 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 
 - **Done:** M0–M4. M4, the one-act slice, is a full act 1 for the Frost Mage: three Vault floors with six enemy types and an elite, the Echo of Moroes boss, talents T1–T2, gold, gear and Reveries, the rest site and a goblin trader, Merrow's teaching hints, and the Slumbering Gate between runs.
 - **Friends and family, round 1:** testers download the [0.2.1-ff1 release](https://github.com/Rhapsydian/dreamfold/releases/tag/v0.2.1-ff1) ([install guide](docs/release/INSTALL.txt)). Their feedback comes in as fix rounds.
-- **In progress:** the CurseForge beta ([beta build order](DESIGN.md#release-gates-d146d149-session-14), D157), starting with **B1, the 3-act run skeleton**. Done: 3-act runs, enemy ranks II and III with their tricks, and the Archer. Next: the Unformed Heart boss (B1 CP4).
+- **In progress:** the CurseForge beta ([beta build order](DESIGN.md#release-gates-d146d149-session-14), D157), starting with **B1, the 3-act run skeleton**. Done: 3-act runs, enemy ranks II and III with their tricks, the Archer, and act 2's placeholder boss, the Unformed Heart. Next: seeing a room's enemies before you enter, then act 3's Heart.
 - Milestones: [DESIGN.md §12](DESIGN.md#12-milestones). Session history: [docs/session-logs/](docs/session-logs/). Notes for later: [open questions §9](docs/design/open-questions.md#9-future-notes-open-raised-2026-12-11-session-13).
 
 ## Documentation
@@ -56,8 +56,8 @@ In game: `/dreamfold` (or the minimap button) opens or closes the game; `/dreamf
 Run from this folder with the bundled Lua 5.1 (`Tools\lua\`, not committed). `Tools\luajit\luajit.exe` (built from source, not committed) runs the tests and sims 2–4× faster with the same results.
 
 - `Tools\luajit\luajit.exe tests\run.lua [filter]` runs the offline tests (a stubbed WoW API loads the whole add-on) in about 20 s, and has Lua 5.1 parse every add-on file, since WoW runs 5.1. `Tools\lua\lua5.1.exe tests\run.lua` (about 50 s) is the full check before a commit.
-- `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|blind|decent|good|both|all] [slip] [elite|boss] [hp]` runs the headless balance sim: seeded fights, a report and pass/fail tuning targets. Add `elite` (after a slip, normally `0.5`) for the Necromancer, or `boss` for Moroes, with an optional starting HP.
-- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>] [slip] [blind] [build=...]` plays whole act-1 runs, boss included, and checks the run-level targets (D108, D112, D121). Talents are picked at random per run by default; `build=shards+cone` (or any pair) pins one build and `build=none` plays talentless.
+- `Tools\lua\lua5.1.exe Tools\sim.lua [fights] [basic|blind|decent|good|both|all] [slip] [elite|boss] [hp]` runs the headless balance sim: seeded fights, a report and pass/fail tuning targets. Add `elite` (after a slip, normally `0.5`) for the Necromancer, or `boss` for Moroes, with an optional starting HP. The Unformed Heart is played by `runsim.lua` only.
+- `Tools\lua\lua5.1.exe Tools\runsim.lua [runs] [basic|blind|decent|good|both|all] [0|sweep|<drop>] [slip] [blind] [build=...]` plays whole 3-act runs, bosses included (`acts=<n>` stops after n acts), and checks the run-level targets (D108, D112, D121). Talents are picked at random per run by default; `build=shards+cone` (or any pair) pins one build and `build=none` plays talentless.
 - Both sims split each batch across worker processes at below-normal priority (cores less 4; `jobs=<n>` to choose, `jobs=1` for one process). A 200-run batch takes about 2 minutes on Lua 5.1.
 - Set `DREAMFOLD_SET` (such as `monsters.brute.hp=24,freezeAt=3` or `monsters.moroes.phaseAt.2=0.75`) to try balance numbers in either sim without editing files.
 - `Tools\lua\lua5.1.exe Tools\check_assets.lua` checks every `Dreamfold/Data/Assets.lua` candidate against the verified inventory.

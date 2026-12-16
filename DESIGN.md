@@ -450,7 +450,8 @@ Dreamfold/            -- the add-on: exactly what ships
     AI.lua            -- intents from the real enemy phase played on a clone: one judgement (D63) (M3)
     Turn.lua          -- phased rounds, slots, regen, cooldowns, Surprised (D51) (M3)
     Unraveling.lua    -- per-fight instability (D47, D81) (M3); set aside behind Balance.unraveling (D156)
-    Boss.lua          -- the act 1 boss: phases, Vanish, guests, chimes (D118-D122) (M4)
+    Boss.lua          -- what bosses share, and act 1's: phases, Vanish, guests, chimes (D118-D122) (M4)
+    Heart.lua         -- the Unformed Heart, the placeholder boss: order, summons, bursts (D186-D194) (B1)
   UI/
     MainFrame.lua
     Minimap.lua       -- the minimap button and Addon Compartment entry (D156)
