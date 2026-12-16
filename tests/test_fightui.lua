@@ -405,6 +405,13 @@ test("TARGET follows hover, Tab cycles enemies, and it empties when the fight en
       u:GetScript("OnEnter")(u)
       eq(FP.TargetUnit(fight).id, u.unitId, "hover wins")
       u:GetScript("OnLeave")(u)
+      eq(FP.TargetUnit(fight).id, u.unitId, "and it stays there when the mouse leaves (D185)")
+      GR.onUnitEnter(u, ns.Combat.Hero(fight).id); GR.onUnitLeave(u, ns.Combat.Hero(fight).id)
+      eq(FP.TargetUnit(fight).id, u.unitId, "hovering yourself doesn't change it")
+      GR.playing = true
+      GR.onUnitEnter(u, first.id); GR.onUnitLeave(u, first.id)
+      GR.playing = nil
+      eq(FP.TargetUnit(fight).id, u.unitId, "nor an enemy sliding under the mouse")
       break
     end
   end
@@ -1212,7 +1219,7 @@ test("debuff icons in YOU and TARGET, each with its tooltip; Move shows what Ham
   local h, e = C.Hero(f), C.Living(f, "enemy")[1]
   local function shown(row)
     local s = {}
-    for _, b in ipairs(row.icons) do if b:IsShown() then s[#s + 1] = b.status.id .. (b.text:GetText() or "") end end
+    for _, b in ipairs(row.icons) do if b:IsShown() then s[#s + 1] = b.status.id end end
     return table.concat(s, " ")
   end
   FP.selectedId = e.id
@@ -1222,25 +1229,27 @@ test("debuff icons in YOU and TARGET, each with its tooltip; Move shows what Ham
   T.StartPlayerPhase(f, {})
   C.Sunder(f, h, 2, {})
   FP.UpdatePanels()
-  eq(shown(you.debuffs), "hamstrung-1 sundered+2")
+  eq(shown(you.debuffs), "hamstrung sundered")
+  ok(FP.Statuses(f, h)[2].text:find("2 more damage"), "the number is in the tooltip")
   eq(you.pipMove:GetText(), L.pipMoveLess:format(h.moveLeft, 1))
   ok(not you.hp.text:GetText():find("Sundered"), "the icon replaces the words")
   for _, st in ipairs(FP.Statuses(f, h)) do ok(L.statusNames[st.id] and st.text and ns.Assets.Get("status." .. st.id)) end
   C.AddChill(f, h, 1, {}); FP.UpdatePanels()
-  eq(shown(you.debuffs), "hamstrung-1 sundered+2 chill1")
+  eq(shown(you.debuffs), "hamstrung sundered chill")
   eq(you.pipMove:GetText(), L.pipMoveLess:format(h.moveLeft, 2))
   C.Freeze(f, h, {}, "hobble"); FP.UpdatePanels()
-  eq(shown(you.debuffs), "hamstrung-1 sundered+2 rooted")
+  eq(shown(you.debuffs), "hamstrung sundered rooted")
   h.rootedBy = nil; FP.UpdatePanels()
-  eq(shown(you.debuffs), "hamstrung-1 sundered+2 frozen")
+  eq(shown(you.debuffs), "hamstrung sundered frozen")
   T.StartPlayerPhase(f, {})
   eq(h.hamstrungNow, nil, "Hamstring lasts one turn")
   C.AddChill(f, e, 1, {}); e.rallied = 2; FP.UpdatePanels()
-  eq(shown(t.debuffs), "chill1 rally+2")
+  eq(shown(t.debuffs), "chill rally")
   e.tier = "elite"; FP.UpdatePanels()
-  eq(shown(t.debuffs), "chill1/" .. C.FreezeAt(e) .. " rally+2")
+  eq(shown(t.debuffs), "chill rally")
+  eq(FP.Statuses(f, e)[1].text, L.foeChill:format(1, C.FreezeAt(e), 1))
   C.Freeze(f, e, {}); FP.UpdatePanels()
-  eq(shown(t.debuffs), "frozen rally+2")
+  eq(shown(t.debuffs), "frozen rally")
   eq(FP.Statuses(f, e)[1].text, L.unitFrozen)
   f.round = f.round + 1
   eq(FP.Statuses(f, e)[1].text, L.unitFrozenThaws, "it says when it thaws first")

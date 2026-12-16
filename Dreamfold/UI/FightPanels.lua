@@ -529,36 +529,31 @@ end
 -- Debuff icons (D184): one row in YOU, one in TARGET
 ---------------------------------------------------------------------------
 
--- What's on unit u, in display order: { id (Assets "status.<id>", L.statusNames), count (beside
--- the icon, or nil), text (the tooltip's), dim }. Yours: what holds this turn.
+-- What's on unit u, in display order: { id (Assets "status.<id>", L.statusNames), text (the
+-- tooltip's, with the numbers) }. Yours: what holds this turn.
 function FP.Statuses(f, u)
   local out = {}
-  local function add(id, count, text, dim) out[#out + 1] = { id = id, count = count, text = text, dim = dim } end
+  local function add(id, text) out[#out + 1] = { id = id, text = text } end
   local chill = u.chill or 0
   if u.side == "friend" then
     local ham, sunder = u.hamstrungNow or 0, C.SunderBonus(f, u)
-    if ham > 0 then add("hamstrung", "-" .. ham, L.youHamstrung:format(ham)) end
-    if sunder > 0 then add("sundered", "+" .. sunder, L.youSundered:format(sunder)) end
+    if ham > 0 then add("hamstrung", L.youHamstrung:format(ham)) end
+    if sunder > 0 then add("sundered", L.youSundered:format(sunder)) end
     if u.frozen then
-      if u.rootedBy then add("rooted", nil, L.youRooted) else add("frozen", nil, L.youFrozen) end
+      if u.rootedBy then add("rooted", L.youRooted) else add("frozen", L.youFrozen) end
     elseif chill > 0 then
-      add("chill", tostring(chill), L.youChill:format(chill, C.FreezeAt(u)))
+      add("chill", L.youChill:format(chill, C.FreezeAt(u), chill))
     end
     return out
   end
   if u.frozen then
     local thaws = C.WillThaw(f, u)
-    if u.rootedBy then add("rooted", nil, thaws and L.foeRootedThaws or L.unitRooted)
-    else add("frozen", nil, thaws and L.unitFrozenThaws or L.unitFrozen) end
-  else
-    local at, big = C.FreezeAt(u), u.tier ~= "normal"
-    if chill > 0 then
-      add("chill", big and chill .. "/" .. at or tostring(chill), L.foeChill:format(chill, at))
-    elseif big and FP.CanFreeze(f) then -- how much it takes (D53 Resolve), before you start
-      add("chill", "0/" .. at, L.foeChillNone:format(at), true)
-    end
+    if u.rootedBy then add("rooted", thaws and L.foeRootedThaws or L.unitRooted)
+    else add("frozen", thaws and L.unitFrozenThaws or L.unitFrozen) end
+  elseif chill > 0 then
+    add("chill", L.foeChill:format(chill, C.FreezeAt(u), chill))
   end
-  if (u.rallied or 0) > 0 then add("rally", "+" .. u.rallied, L.foeRally:format(u.rallied)) end
+  if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end
   return out
 end
 
@@ -578,9 +573,8 @@ local function setStatusRow(row, list)
     if not b then
       b = CreateFrame("Frame", nil, row)
       b.icon = b:CreateTexture(nil, "ARTWORK")
-      b.icon:SetSize(STATUS_SIZE, STATUS_SIZE); b.icon:SetPoint("LEFT")
-      b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      b.text:SetPoint("LEFT", b.icon, "RIGHT", 2, 0)
+      b.icon:SetAllPoints()
+      b:SetSize(STATUS_SIZE, STATUS_SIZE)
       b:EnableMouse(true)
       b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -594,9 +588,6 @@ local function setStatusRow(row, list)
     end
     b.status = st
     b.icon:SetTexture(ns.Assets.Get("status." .. st.id))
-    b.icon:SetDesaturated(st.dim or false)
-    b.text:SetText(st.count or "")
-    b:SetSize(STATUS_SIZE + (st.count and 4 + 7 * #st.count or 0), STATUS_SIZE)
     b:Show()
   end
   for i = #list + 1, #row.icons do row.icons[i]:Hide() end
@@ -710,8 +701,8 @@ function FP.BuildPanels()
   FP.panelsBuilt = true
 end
 
--- The enemy TARGET shows: the hovered one, else the one picked with Tab or a click, else the
--- one that acts first.
+-- The enemy TARGET shows: the hovered one, else the last one hovered or picked with Tab or a click
+-- (D185), else the one that acts first.
 function FP.TargetUnit(f)
   if not f then return nil end
   local function live(id)

@@ -264,13 +264,13 @@ test("what stops an ability is named only for the control your spec has", functi
   arrange(ns, f, e, { 1, 3 }, { 7, 4 }, { vanishNext = true })
   ok(FP.IntentText(f, e):find("Stopped by: root (Frozen).", 1, true))
   eq(FP.StopText(f, "bolt"), nil, "Frost has no interrupt")
-  eq(row.icons[1].status.id, "chill"); eq(row.icons[1].text:GetText(), "0/4")
+  eq(#row.icons, 0, "no Chill icon before you Chill him (D184)")
   ns.Specs.frost.control = { interrupt = true, stun = true }
   eq(FP.StopText(f, "bolt"), "Stopped by: interrupt, stun."); eq(FP.StopText(f, "vanish"), "Stopped by: stun.")
   eq(FP.StopText(f, "phase"), L.controlNothing)
   ns.Specs.frost.freezes, ns.Specs.frost.control = nil, {}
   FP.UpdatePanels()
-  eq(FP.IntentText(f, e), L.intentVanish:format(e.intent.damage)); eq(row.icons[1]:IsShown(), false, "no freeze count for a spec that cannot freeze")
+  eq(FP.IntentText(f, e), L.intentVanish:format(e.intent.damage)); eq(#row.icons, 0)
   arrange(ns, f, e, { 1, 3 }, { 7, 4 }, { hp = 48 })
   eq(FP.IntentText(f, e), L.intentPhase[2])
 end)

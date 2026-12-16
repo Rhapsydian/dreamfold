@@ -1326,6 +1326,11 @@ GR.onUnitEnter = function(owner, unitId)
   if ns.FightPanels and ns.Fight.Active() then
     ns.FightPanels.UnitTooltip(owner, unitId)
     ns.FightPanels.hoverId = unitId -- TARGET follows the mouse
+    -- and stays on the last enemy you moused over (D185); one sliding under the mouse as the
+    -- enemies move doesn't count.
+    local f = ns.Fight.Get()
+    local u = f and f.units[unitId]
+    if u and u.side == "enemy" and not GR.playing then ns.FightPanels.selectedId = unitId end
     ns.FightPanels.UpdatePanels()
   end
 end

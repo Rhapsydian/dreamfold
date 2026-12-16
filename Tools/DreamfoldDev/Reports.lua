@@ -10,18 +10,12 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s19-shading", from = "Session 19", title = "Range shading only for Aimed Shot",
-    look = "The Warden's shots aren't shaded; the Archer's Aimed Shot is, while it aims and on the turn it fires.",
-    lab = { act = 3, enemies = { "archer", "warden" }, me = true, them = true } },
-  { id = "s19-icons-you", from = "Session 19", title = "Debuff icons in YOU",
-    look = "Get hit by all three: Hamstrung, Sundered and Rooted icons beside Frost, with tooltips. Move reads like "
-      .. "'3 (-1)'. Does the row fit, and are the icons clear?",
-    lab = { act = 3, enemies = { "swarmer", "brute", "skirmisher" }, me = true, them = true } },
-  { id = "s19-icons-target", from = "Session 19", title = "Debuff icons in TARGET",
-    look = "Chill, then freeze one; kill a Swarmer to see Rally on the other. Hover each icon under the HP bar.",
-    lab = { act = 3, enemies = { "swarmer", "swarmer", "brute" }, me = true, them = false } },
-  { id = "s19-icons-elite", from = "Session 19", title = "An elite's Chill count",
-    look = "TARGET shows a dim 0/N before you Chill it, then counts up until it freezes.",
+  { id = "s19-target-stays", from = "Session 19", title = "TARGET stays on the last enemy you moused over",
+    look = "Mouse over an enemy, then move away: TARGET keeps it, so you can reach its icons. Another enemy, Tab or a "
+      .. "click changes it.",
+    lab = { act = 3, enemies = { "swarmer", "swarmer", "brute" }, me = true, them = true } },
+  { id = "s19-icons-clean", from = "Session 19", title = "Debuff icons without numbers",
+    look = "Icons only; the numbers are in the tooltips. The elite shows no Chill icon until you Chill it.",
     lab = { act = 1, enemies = { "necromancer", "skirmisher" }, me = true, them = true } },
 }
 
