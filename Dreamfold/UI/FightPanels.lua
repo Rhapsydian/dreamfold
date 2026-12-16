@@ -248,7 +248,16 @@ end
 function FP.UnitTooltip(owner, unitId, full)
   local f = fight()
   local u = f and f.units[unitId]
-  if not u or u.dead then return end
+  if u and not u.dead then FP.ShowUnit(owner, f, u, full) end
+end
+
+-- From outside its room (D195): the same lines in full, less what needs a running fight.
+function FP.PreviewTooltip(owner)
+  local f, u = FP.PreviewUnit()
+  if u then FP.ShowUnit(owner, f, u, true, true) end
+end
+
+function FP.ShowUnit(owner, f, u, full, preview)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   GameTooltip:AddLine(ns.Fight.Name(f, u), 1, 1, 1)
   if u.side == "enemy" then
@@ -327,7 +336,7 @@ function FP.UnitTooltip(owner, unitId, full)
       for _, line in ipairs(FP.TrickLines(u)) do GameTooltip:AddLine(line, 1, 0.6, 0.3, true) end
       if (u.armor or 0) > 0 then GameTooltip:AddLine(L.inspectArmor:format(u.armor, u.armor), 0.9, 0.9, 0.9, true) end
       if FP.CanFreeze(f) then GameTooltip:AddLine(L.inspectFreeze:format(C.FreezeAt(u)), 0.5, 0.8, 1) end
-      GameTooltip:AddLine(L.inspectZone, 1, 0.4, 0.3, true)
+      if not preview then GameTooltip:AddLine(L.inspectZone, 1, 0.4, 0.3, true) end
     else
       if not ns.Fight.targeting then GameTooltip:AddLine(L.unitClickHint, 0.5, 0.5, 0.5, true) end
       GameTooltip:AddLine(L.inspectHint, 0.5, 0.5, 0.5, true)
@@ -639,7 +648,7 @@ function FP.BuildPanels()
   end)
   you.hp:SetPoint("TOPLEFT", 10, -42)
   you.hp.gain = you.hp:CreateTexture(nil, "ARTWORK") -- what the hovered Eat or Conjure would add
-  you.hp.gain:SetColorTexture(0.6, 1, 0.6, 0.55)
+  you.hp.gain:SetColorTexture(0.8, 1, 0.8, 0.55)
   you.hp.gain:Hide()
   you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
     local h = heroNow()
@@ -673,7 +682,7 @@ function FP.BuildPanels()
   t.kind = t:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   t.kind:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -3)
   t.hp = makeBar(t, 12, 0.85, 0.2, 0.2, function()
-    local e = FP.TargetUnit(fight())
+    local _, e = FP.ShownTarget()
     return { (e and ns.Boss.Is(e)) and L.bossTip or L.hpTip }
   end)
   t.hp:SetPoint("TOPLEFT", 10, -70)
@@ -743,6 +752,31 @@ function FP.TargetUnit(f)
     first = first or e
   end
   return first
+end
+
+-- Outside a fight, the enemy last moused over (D195): { floor, room, id }, its id the one it will
+-- have in the fight. The grid forgets it once it's out of sight.
+FP.previewed = nil
+
+-- It and the fight its room holds, built afresh so a new Reverie counts; nil when there's none.
+function FP.PreviewUnit()
+  local p, g = FP.previewed, ns.Explore.GetGame()
+  if not p or not g or fight() or p.floor ~= g.floor or g.run.cleared[p.room] then return nil end
+  local f = g:BuildFight(p.room, true)
+  return f, f.units[p.id]
+end
+
+function FP.SetPreviewed(room, id)
+  local g = ns.Explore.GetGame()
+  FP.previewed = room and g and { floor = g.floor, room = room, id = id } or nil
+  FP.UpdatePanels()
+end
+
+-- What TARGET shows: the running fight and its enemy, else the previewed one.
+function FP.ShownTarget()
+  local f = fight()
+  if f then return f, FP.TargetUnit(f) end
+  return FP.PreviewUnit()
 end
 
 -- What the hovered ability or click would do to e, in words (CP4), or nil.
@@ -860,16 +894,16 @@ function FP.UpdatePanels()
   you.mana:SetShown(h ~= nil and h.mana ~= nil); you.pips:SetShown(h ~= nil)
 
   -- TARGET
-  local e = FP.TargetUnit(f)
+  local tf, e = FP.ShownTarget()
   for _, w in ipairs({ t.portrait, t.ring, t.name, t.kind, t.hp, t.debuffs, t.intent, t.order }) do w:SetShown(e ~= nil) end
   t.empty:SetShown(f ~= nil and e == nil)
   t.empty:SetText(L.targetNone)
   if e then
-    local id = ns.GridRenderer.DisplayFor(f, e)
+    local id = ns.GridRenderer.DisplayFor(tf, e)
     if t.portraitId ~= id then SetPortraitTextureFromCreatureDisplayID(t.portrait, id); t.portraitId = id end
     local ring = e.tier ~= "normal" and ns.GridRenderer.RING.elite or ns.GridRenderer.RING.hostile
     t.ring:SetVertexColor(ring[1], ring[2], ring[3])
-    t.name:SetText(ns.Fight.Name(f, e))
+    t.name:SetText(ns.Fight.Name(tf, e))
     t.kind:SetText(FP.KindText(e))
     local shownE = ns.GridRenderer.positions and ns.GridRenderer.positions[e.id]
     setBar(t.hp, shownE and shownE.hp or e.hp, e.maxHp)
@@ -894,11 +928,11 @@ function FP.UpdatePanels()
         m:SetPoint("CENTER", t.hp, "LEFT", BAR_W * 0.5, 0)
       end
     end
-    setStatusRow(t.debuffs, FP.Statuses(f, e))
-    t.intent:SetText(FP.IntentText(f, e) or "")
+    setStatusRow(t.debuffs, FP.Statuses(tf, e))
+    t.intent:SetText(FP.IntentText(tf, e) or "") -- blank for a preview: it has none yet
     local o = e.intent and not e.intent.surprised and e.intent.order
     t.order:SetText(o and L.intentOrder:format(L.ordinals[o] or tostring(o)) or "")
-    local pt = FP.PreviewText(f, e)
+    local pt = f and FP.PreviewText(f, e)
     t.preview:SetText(pt or "")
     t.order:SetShown(pt == nil)
   end

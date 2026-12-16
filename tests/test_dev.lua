@@ -423,6 +423,9 @@ end)
 
 test("reports: every Start button's fight starts and plays three rounds", function()
   local ns, dev = boot()
+  -- One of its own, so the button is tested even when no listed item has a fight.
+  table.insert(dev.REPORTS, { id = "test-lab", from = "Test", title = "A fight", look = "",
+    lab = { act = 2, enemies = { "brute", "archer" }, me = true, them = true } })
   ownRun(ns)
   wow.slash("dev")
   local page, n = tabPage(dev, "Reports"), 0

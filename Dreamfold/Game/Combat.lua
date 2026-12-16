@@ -95,7 +95,7 @@ function Combat.New(spec)
       if u.side == "enemy" then u.hp = math.max(1, u.hp - loss); u.ceiling = u.hp end
     end
   end
-  if ns.Turn then ns.Turn.StartPlayerPhase(fight, {}) end
+  if ns.Turn and not spec.preview then ns.Turn.StartPlayerPhase(fight, {}) end -- preview: only a look (D195)
   return fight
 end
 

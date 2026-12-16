@@ -10,13 +10,17 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s19-heart-burst-3", from = "B1 CP4", title = "The Heart's bursts close in",
-    look = "Press Next phase twice, then end your turn. Bursts don't overlap. You can walk out of the first with 3 Move "
-      .. "and Blink out of the second; after that you may be shut in.",
-    lab = { act = 2, enemies = { "heartCaster" }, me = true, them = true } },
-  { id = "s19-heal-preview", from = "Your note", title = "Eat and Conjure preview",
-    look = "Between fights, below full HP, hover Eat, then Conjure. A pale green piece on YOU's health bar shows what each "
-      .. "would add, and stops at full. (Loadout can lower your HP.)" },
+  { id = "s20-doorway", from = "Your request", title = "Inspect enemies from the doorway",
+    look = "Outside a fight, mouse over an enemy you can see. Its tooltip gives name, type and rank, HP, stats, tricks and "
+      .. "Freeze point, with no intent. Walk while it's open: it should follow or close, never go stale." },
+  { id = "s20-doorway-target", from = "Your question", title = "TARGET fills in from the doorway",
+    look = "Mouse over an enemy from outside: TARGET shows its portrait, name, type and HP, and stays after the mouse leaves. "
+      .. "It clears once the enemy is out of sight. Step into its room: it's still your TARGET." },
+  { id = "s20-doorway-boss", from = "Your request", title = "Inspect a boss from the antechamber",
+    look = "Jump to act 1's boss, then act 2's. Before crossing into the hall, mouse over it: where its phases start (and the "
+      .. "Heart's move order) in the tooltip, and phase marks on TARGET's HP bar." },
+  { id = "s20-heal-paler", from = "Your note", title = "Paler heal preview",
+    look = "Below full HP, hover Eat or Conjure. The piece on YOU's health bar is a paler green. Pale enough?" },
 }
 
 local Reports = {}

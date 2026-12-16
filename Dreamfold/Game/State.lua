@@ -390,8 +390,9 @@ end
 ---------------------------------------------------------------------------
 
 -- Builds the fight for a path fight room: its group comes from the fight's own seed, and
--- stands on the room's enemy spots (MapGen). The hero starts where they crossed in.
-function State:StartFight(roomId)
+-- stands on the room's enemy spots (MapGen). The hero starts where they crossed in. The run
+-- isn't touched. preview: a look from outside (D195), with no round begun and so no intents.
+function State:BuildFight(roomId, preview)
   local run = self.run
   local room = self.floor.rooms[roomId]
   local seed = self:FightSeed(roomId)
@@ -400,6 +401,7 @@ function State:StartFight(roomId)
   local E = ns.Economy
   local fight = ns.Combat.New({
     rules = E and E.FightRules(run) or nil,
+    preview = preview,
     kind = self:IsBoss(roomId) and "boss" or elite and "elite" or "normal", seed = seed,
     corpses = elite and (room.corpses or {}) or nil,
     rank = math.min(run.act or 1, 3), -- act n's enemies are rank n (B1, D33)
@@ -410,6 +412,13 @@ function State:StartFight(roomId)
     enemies = enemies,
   })
   fight.room = roomId
+  return fight
+end
+
+-- Starts that fight: it becomes the run's.
+function State:StartFight(roomId)
+  local run = self.run
+  local fight = self:BuildFight(roomId)
   run.fight = fight
   run.shield = 0 -- Warm Glow is spent on this fight
   return fight

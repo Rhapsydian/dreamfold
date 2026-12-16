@@ -125,10 +125,12 @@ local function getUnit(n)
     u:SetScript("OnEnter", function(self)
       if self.npc then
         if GR.onNpcEnter then GR.onNpcEnter(self, self.npc) end
+      elseif self.preview then GR.onPreviewEnter(self)
       elseif GR.onUnitEnter and self.unitId then GR.onUnitEnter(self, self.unitId) end
     end)
     u:SetScript("OnLeave", function(self)
       GameTooltip:Hide()
+      if GR.previewOwner == self then GR.previewOwner = nil end
       if GR.onUnitLeave then GR.onUnitLeave(self, self.unitId) end
     end)
     u:SetScript("OnMouseDown", function(self, button)
@@ -475,7 +477,7 @@ local function drawUnit(n, x, y, ring, setPortrait, info, span)
   u.ring:SetVertexColor(ring[1], ring[2], ring[3])
   u:SetAlpha((info and info.alpha or 1) * (info and info.alphaOver or 1))
   u.tileX, u.tileY = x, y
-  u.npc = nil
+  u.npc, u.preview = false, false
   GR.DrawUnitExtras(u, size, info, width)
   u:Show()
 end
@@ -679,6 +681,7 @@ function GR.Refresh()
 
   if fight then
     GR.DrawFightUnits(fight, drawUnit, playerPortrait)
+    GR.UpdatePreview()
     return
   end
 
@@ -706,6 +709,7 @@ function GR.Refresh()
         key = id,
         fn = function(tex) SetPortraitTextureFromCreatureDisplayID(tex, id) end,
       }, nil, span)
+      if e.kind then units[n].preview = { room = e.room, id = e.index + 1 } end
     end
   end
   -- The goblin trader behind each vendor's counter, once in sight.
@@ -721,8 +725,40 @@ function GR.Refresh()
       units[n].npc = "goblin"
     end
   end
-  for i = n + 1, #units do units[i]:Hide() end
+  for i = n + 1, #units do units[i]:Hide(); units[i].preview = false end
   GR.unitsShown = n
+  GR.UpdatePreview()
+end
+
+-- An enemy moused over from outside its room (D195): its tooltip, and TARGET.
+function GR.onPreviewEnter(token)
+  local FP, p = ns.FightPanels, token.preview
+  if not FP then return end
+  GR.previewOwner, GR.previewShown = token, p
+  FP.SetPreviewed(p.room, p.id)
+  FP.PreviewTooltip(token)
+end
+
+-- After a redraw: tokens are shared out anew, so a tooltip left open follows its token's new
+-- enemy or closes, and TARGET forgets an enemy no longer in sight.
+function GR.UpdatePreview()
+  local FP, token = ns.FightPanels, GR.previewOwner
+  if token then
+    local now, was = token.preview, GR.previewShown
+    if not now then
+      GR.previewOwner = nil
+      GameTooltip:Hide()
+    elseif now.room ~= was.room or now.id ~= was.id then
+      GR.onPreviewEnter(token)
+    end
+  end
+  local p = FP and FP.previewed
+  if not p then return end
+  for i = 1, GR.unitsShown do
+    local s = units[i].preview
+    if s and s.room == p.room and s.id == p.id and p.floor == game.floor then return end
+  end
+  FP.SetPreviewed(nil)
 end
 
 -- The goblin trader's portrait: one of the goblins, seeded per run, floor and room (so the

@@ -9,7 +9,7 @@ Long ago, Medivh began an experiment beneath Karazhan: a way to speak with the l
 
 - **Done:** M0–M4. M4, the one-act slice, is a full act 1 for the Frost Mage: three Vault floors with six enemy types and an elite, the Echo of Moroes boss, talents T1–T2, gold, gear and Reveries, the rest site and a goblin trader, Merrow's teaching hints, and the Slumbering Gate between runs.
 - **Friends and family, round 1:** testers download the [0.2.1-ff1 release](https://github.com/Rhapsydian/dreamfold/releases/tag/v0.2.1-ff1) ([install guide](docs/release/INSTALL.txt)). Their feedback comes in as fix rounds.
-- **In progress:** the CurseForge beta ([beta build order](DESIGN.md#release-gates-d146d149-session-14), D157), starting with **B1, the 3-act run skeleton**. Done: 3-act runs, enemy ranks II and III with their tricks, the Archer, and act 2's placeholder boss, the Unformed Heart. Next: seeing a room's enemies before you enter, then act 3's Heart.
+- **In progress:** the CurseForge beta ([beta build order](DESIGN.md#release-gates-d146d149-session-14), D157), starting with **B1, the 3-act run skeleton**. Done: 3-act runs, enemy ranks II and III with their tricks, the Archer, act 2's placeholder boss, the Unformed Heart, and inspecting a room's enemies before you enter. Next: act 3's Heart.
 - Milestones: [DESIGN.md §12](DESIGN.md#12-milestones). Session history: [docs/session-logs/](docs/session-logs/). Notes for later: [open questions §9](docs/design/open-questions.md#9-future-notes-open-raised-2026-12-11-session-13).
 
 ## Documentation

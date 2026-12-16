@@ -197,6 +197,9 @@ end
 function Fight.Begin()
   armed, Fight.targeting = false, nil
   local fight = Fight.Get()
+  local seen = ns.FightPanels.previewed -- moused over from the doorway: still your TARGET (D195)
+  if fight and seen and seen.room == fight.room then ns.FightPanels.selectedId = seen.id end
+  ns.FightPanels.previewed = nil
   local boss = fight and ns.Boss.Find(fight)
   UI.Log(boss and UI.BossText(boss.kind, "logBossStart") or L.logFightStart)
   GR.Follow(false) -- glides over to center the room (session 09), no snap

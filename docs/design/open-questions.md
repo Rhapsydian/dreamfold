@@ -110,11 +110,11 @@ The user's notes for later sessions; nothing decided yet.
 - **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
-## 15. To do: queued changes (raised 2026-12-14, B1 CP3 check)
+## 15. ~~To do: queued changes~~ → built in session 20 (raised 2026-12-14, B1 CP3 check)
 
-The user's requests, waiting to be built.
+The user's requests.
 
-- **Inspect a room's enemies before you enter (next session, before act 3's Heart):** once a fight room is in full view, but before you step through its threshold, mousing over each enemy shows its tooltip: name, type and rank, HP, and the Alt-inspect lines (stats and rank tricks). It has no intent yet, since the fight hasn't started.
+- ~~**Inspect a room's enemies before you enter**~~ → **D195**, built in session 20: the full tooltip and TARGET, with no intent yet.
 
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 
