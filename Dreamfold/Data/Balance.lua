@@ -129,11 +129,11 @@ ns.Balance = {
     -- The Unformed Heart, act 2's version (D186 on; every field is explained in Game/Heart.lua).
     -- damage and twin are its bolts. Tuned in session 19 on saved act 2 runs
     -- (D191): the pressure comes from the adds, whose 13 HP outlasts one spell, not from big hits.
-    heartCaster = { hp = 108, phaseAt = { [2] = 0.85, [3] = 0.5 }, damage = 10, move = 4, range = 6, prefer = 5,
-                    twin = { spread = 3, damage = 8, third = true }, burst = { radius = 2, damage = 18 },
+    heartCaster = { hp = 106, phaseAt = { [2] = 0.85, [3] = 0.5 }, damage = 9, move = 4, range = 6, prefer = 5,
+                    twin = { spread = 3, damage = 7, third = true }, burst = { radius = 2, damage = 17 },
                     adds = { kinds = { "swarmer", "archer" }, hp = 13, cap = 4 },
                     order = { { "attack" }, { "summon", "attack", "attack" },
-                              { "burst", "attack", "summon", "attack" } } },
+                              { "burst", "summon", "attack" } } },
     -- The Archer (CP3b): two Frostbolts kill it. It never melees: `shot` at any distance.
     archer      = { hp = 10, damage = 5, move = 3, reach = 0, shot = { range = 4, damage = 5 }, prefer = 3 },
   },
