@@ -118,12 +118,13 @@ test("range and line of sight gate targeted abilities", function()
   ok(not okUse); eq(why, "los")
 end)
 
--- Frost has no resource (D114); the engine keeps Mana for specs that set it.
+-- Frost's own pool is off (D114, D197), so these set one.
 local function withMana(fn)
   local hs, ab = ns.Balance.heroes.frost, ns.Balance.abilities
+  local mana, regen, bolt, nova = hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost
   hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost = 100, 5, 10, 20
   local okRun, err = pcall(fn)
-  hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost = nil, nil, nil, nil
+  hs.mana, hs.regen, ab.frostbolt.cost, ab.frostnova.cost = mana, regen, bolt, nova
   if not okRun then error(err, 0) end
 end
 

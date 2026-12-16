@@ -106,10 +106,12 @@ test("hovering Eat or Conjure shows on YOU's bar what it would add, never past f
   eq(bar.gain:IsShown(), false)
   hover(DreamfoldEat)
   ok(bar.gain:IsShown()); eq(bar.gain:GetWidth(), 20 * 216 / 60)
+  eq(bar.text:GetText(), "30 -> 50 / 60")
   DreamfoldEat:Click() -- 50 of 60 now: the next one would be cut short
   ok(bar.gain:IsShown()); eq(bar.gain:GetWidth(), 10 * 216 / 60)
+  eq(bar.text:GetText(), "50 -> 60 / 60", "never past full")
   leave(DreamfoldEat)
-  eq(bar.gain:IsShown(), false)
+  eq(bar.gain:IsShown(), false); eq(bar.text:GetText(), "50 / 60")
   hover(DreamfoldConjure)
   ok(bar.gain:IsShown()); eq(bar.gain:GetWidth(), 10 * 216 / 60)
   DreamfoldConjure:Click() -- full, and used up

@@ -73,8 +73,12 @@ function Run.PlayFight(game, botName)
   local function send(cmd)
     if game:Fight() and game:Fight().phase == "player" then game:FightCommand(cmd) end
   end
+  local dry, rounds, kind = 0, 0, game:Fight() and game:Fight().kind
   while game:Fight() and game:Fight().round <= 30 do
     local f = game:Fight()
+    local h = C.Hero(f)
+    rounds = f.round
+    if h.mana and h.mana < (C.Stat(h, "frostbolt").cost or 0) then dry = dry + 1 end -- no Frostbolt this turn
     if botName == "basic" then
       local cmds, after = Sim.Basic(f)
       for _, cmd in ipairs(cmds) do send(cmd) end
@@ -83,6 +87,12 @@ function Run.PlayFight(game, botName)
       for _, cmd in ipairs(Sim.Commands(f, botName)) do send(cmd) end
     end
     send({ op = "end" })
+  end
+  if game.tally and kind then
+    local t = game.tally[kind] or { fights = 0, rounds = 0, dryFights = 0, dryTurns = 0 }
+    game.tally[kind] = t
+    t.fights, t.rounds, t.dryTurns = t.fights + 1, t.rounds + rounds, t.dryTurns + dry
+    if dry > 0 then t.dryFights = t.dryFights + 1 end
   end
   if game:Fight() then return "stalled" end
   return game.run.dead and "lost" or "won"
@@ -253,7 +263,7 @@ end
 
 -- One act's record (B1): the fields act 1's report has always read.
 function Run.NewAct()
-  return { fights = 0, eaten = 0, hpLost = {}, door = false, spent = 0, chests = 0, vendors = 0, sideFights = 0 }
+  return { fights = 0, eaten = 0, hpLost = {}, door = false, spent = 0, chests = 0, vendors = 0, sideFights = 0, tally = {} }
 end
 
 Run.acts = B.run.acts -- acts=<n>
@@ -282,6 +292,7 @@ end
 -- Plays the run's current act into res: its path, side rooms, the rest site and its boss.
 function Run.PlayAct(game, botName, res)
   local run = game.run
+  game.tally = res.tally
   for floor = 1, B.run.floorsPerAct do
     for _, roomId in ipairs({ 2, 3 }) do
       res.eaten = res.eaten + Run.EatPolicy(game, botName)
@@ -366,6 +377,20 @@ function Run.BossStats(results)
     end
   end
   return b
+end
+
+-- Fight length by kind, and with Mana (D197) how often a turn starts too low for a Frostbolt.
+function Run.FightLines(act, list)
+  for _, kind in ipairs({ "normal", "elite", "boss" }) do
+    local s = { fights = 0, rounds = 0, dryFights = 0, dryTurns = 0 }
+    for _, rec in ipairs(list) do
+      for k, v in pairs(rec.tally and rec.tally[kind] or {}) do s[k] = s[k] + v end
+    end
+    if s.fights > 0 then
+      write(("  fights: act %d %-6s  %4d, %.1f rounds; dry in %d%%, %.1f dry turns a fight\n"):format(
+        act, kind, s.fights, s.rounds / s.fights, pct(s.dryFights, s.fights), s.dryTurns / s.fights))
+    end
+  end
 end
 
 function Run.Report(results, label)
@@ -463,6 +488,7 @@ function Run.Report(results, label)
       list[#list + 1] = rec
     end
   end
+  Run.FightLines(1, results)
   local runWins = 0
   for _, r in ipairs(results) do if r.runWon then runWins = runWins + 1 end end
   for a, list in ipairs(later) do
@@ -475,6 +501,7 @@ function Run.Report(results, label)
       a + 1, #list, pct(doorN, #list), quantile(hpd, 0.5), pct(bs.wins, bs.n), bs.n,
       bs.wins > 0 and (" (medians: %d rounds, HP %d -> %d)"):format(quantile(bs.rounds, 0.5), quantile(bs.hpIn, 0.5),
         quantile(bs.hpOut, 0.5)) or ""))
+    Run.FightLines(a + 1, list)
   end
   if Run.acts == B.run.acts and Run.acts > 1 then
     write(("  whole run won  %d%%\n"):format(pct(runWins, n)))

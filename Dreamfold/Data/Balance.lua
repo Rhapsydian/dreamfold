@@ -79,22 +79,24 @@ ns.Balance = {
     bloom     = { heal = 4 },    -- a flower where an enemy dies; stepping on it heals (D54's ceiling)
   },
 
-  -- Heroes, by spec id. A spec that manages a resource sets mana and regen, and its abilities
-  -- a cost; Frost has none (D114): slots and cooldowns are its economy.
+  -- Heroes, by spec id. mana: the pool, full at each fight's start; 0 or unset is no Mana at all,
+  -- and abilities' costs then mean nothing. regen: Mana back each turn from round 2.
+  -- Frost's is on trial (D197), off here: Dreamfold Dev's Loadout tab or a sim sets it to 10.
   heroes = {
-    frost = { hp = 60 },
+    frost = { hp = 60, mana = 0, regen = 2 },
   },
 
   -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a
   -- cast time, about the WoW cast in seconds; paid in full or not castable (D86). Unset = 0.
+  -- cost: Mana, for a hero that has it (D197).
   abilities = {
-    frostbolt = { moveCost = 2, range = 6, damage = 8, chill = 1 },
-    icelance  = { range = 6, damage = 4, shatter = 4 },
-    frostnova = { damage = 3, cooldown = 4 },
+    frostbolt = { cost = 4, moveCost = 2, range = 6, damage = 8, chill = 1 },
+    icelance  = { cost = 1, range = 6, damage = 4, shatter = 4 },
+    frostnova = { cost = 3, damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
     -- Learned at T2 (session 12; D114 took their Mana costs, cooldowns stand in).
-    coneofcold = { damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
-    icebarrier = { shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)
+    coneofcold = { cost = 4, damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
+    icebarrier = { cost = 3, shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)
   },
 
   -- Talents that modify an ability (session 12; frost-mage.md). Learned ones are abilities above.

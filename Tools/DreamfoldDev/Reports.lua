@@ -10,17 +10,20 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s20-doorway", from = "Your request", title = "Inspect enemies from the doorway",
-    look = "Outside a fight, mouse over an enemy you can see. Its tooltip gives name, type and rank, HP, stats, tricks and "
-      .. "Freeze point, with no intent. Walk while it's open: it should follow or close, never go stale." },
-  { id = "s20-doorway-target", from = "Your question", title = "TARGET fills in from the doorway",
-    look = "Mouse over an enemy from outside: TARGET shows its portrait, name, type and HP, and stays after the mouse leaves. "
-      .. "It clears once the enemy is out of sight. Step into its room: it's still your TARGET." },
-  { id = "s20-doorway-boss", from = "Your request", title = "Inspect a boss from the antechamber",
-    look = "Jump to act 1's boss, then act 2's. Before crossing into the hall, mouse over it: where its phases start (and the "
-      .. "Heart's move order) in the tooltip, and phase marks on TARGET's HP bar." },
-  { id = "s20-heal-paler", from = "Your note", title = "Paler heal preview",
-    look = "Below full HP, hover Eat or Conjure. The piece on YOU's health bar is a paler green. Pale enough?" },
+  { id = "s20-mana-switch", from = "Mana trial", title = "The Mana switch",
+    look = "Loadout tab, Mana: On, then start a fight: a blue bar under YOU's HP, 10 / 10. It's still on after a /reload. "
+      .. "Off, then a new fight: no bar, and it plays as before.",
+    lab = { act = 1, enemies = { "brute", "caster" } } },
+  { id = "s20-mana-bar", from = "Mana trial", title = "The Mana bar and its preview",
+    look = "With Mana on, hover Frostbolt: the bar reads 10 -> 6 / 10 with a pale piece for the cost. Same when you hover an "
+      .. "enemy your click would hit. You get 2 back each turn.",
+    lab = { act = 1, enemies = { "brute", "caster" } } },
+  { id = "s20-mana-dry", from = "Mana trial", title = "Running low on Mana",
+    look = "With Mana on, Frostbolt every turn. When you can't pay, it greys out and its tooltip says in red what it needs. "
+      .. "Ice Lance still works.",
+    lab = { act = 1, enemies = { "brute", "warden" }, me = true, them = true } },
+  { id = "s20-heal-text", from = "Your note", title = "Heal preview in numbers",
+    look = "Below full HP, between fights, hover Eat or Conjure: YOU's bar reads now -> after / max, e.g. 28 -> 48 / 60." },
 }
 
 local Reports = {}

@@ -169,7 +169,7 @@ local function score(before, after)
     if i and (i.kind == "charge" or i.kind == "pounce") and i.hit then s = s - i.damage * 3 end
     s = s - C.DistTo(e, h1.x, h1.y) * 0.5 -- fights end faster up close
   end
-  s = s + (h1.mana or 0) * 0.1
+  if h1.mana then s = s + h1.mana / h1.maxMana * 10 end -- a full pool is worth one damage
   return s
 end
 

@@ -273,6 +273,7 @@ ns.L = {
   abilityCost    = "%d Mana",
   abilityRange   = "Range %d",
   abilityRangeBy = "(%s)",
+  abilityNeedsMana = "Needs %d Mana (you have %d).",
   abilityMoveCost = "%d Move",
   abilityNeedsMove = "Needs %d Move (%d left).",
   abilityCd      = "Cooldown %d turns",
@@ -450,6 +451,7 @@ ns.L = {
   -- YOU, TARGET and the Unraveling bar (UI/FightPanels.lua)
   specNames      = { frost = "Frost Mage" },
   barValue       = "%d / %d",
+  barPreview     = "%d -> %d / %d", -- now, after what's hovered, the maximum
   pipMove        = "Move %d",
   pipMoveSpend   = "Move %d > %d",
   pipAction      = "Action",

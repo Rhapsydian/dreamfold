@@ -70,6 +70,20 @@ function Loadout.Hp(by)
   end)
 end
 
+-- Frost's Mana trial (D197): a pool of MANA, or the game's own (none). It's a Balance number, so a
+-- fight already on keeps what it started with. Kept in the dev settings across a /reload.
+Loadout.MANA = 10
+local ownMana = D.Balance.heroes.frost.mana
+
+local function applyMana() D.Balance.heroes.frost.mana = ns.db.mana and Loadout.MANA or ownMana end
+
+function Loadout.Mana(on)
+  ns.db.mana = on or nil
+  applyMana()
+  if D.FightPanels then D.FightPanels.Update() end
+end
+ns.onLoad[#ns.onLoad + 1] = applyMana
+
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
@@ -83,6 +97,7 @@ local function refresh()
   local run, why = D.runDB.run, Loadout.Blocked()
   page.status:SetText(why or "Changes apply at once, on the test run.")
   for _, b in ipairs(page.buttons) do b:SetEnabled(why == nil) end
+  page.mana:Set(ns.db.mana == true)
   if not run then return end
   for tier, row in ipairs(page.tiers) do row:Set(run.talents[tier] or ASK) end
   for slot, row in pairs(page.gear) do
@@ -169,6 +184,10 @@ ns.AddTab("Loadout", function(p)
   button("+1", 44, 192, function() Loadout.Hp(1) end)
   button("+10", 44, 240, function() Loadout.Hp(10) end)
   button("Full", 60, 288, function() Loadout.Hp() end)
+  y = y - LINE
+  ns.Label(p, "Mana", 0, y - 5)
+  p.mana = ns.Choices(p, LEFT, y, 60, 2, { { false, "Off" }, { true, "On" } }, function(v) Loadout.Mana(v) refresh() end)
+  ns.Label(p, "Frost's Mana trial: from the next fight.", LEFT + 136, y - 5, "GameFontDisableSmall")
   y = y - LINE
   p.status = ns.Label(p, "", 0, y - 4, "GameFontDisableSmall")
 end, function() refresh() end, 2)

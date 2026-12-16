@@ -53,7 +53,7 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   GameTooltip:AddLine(L.abilityNames[id] or id, 1, 1, 1)
   GameTooltip:AddLine(L.slotNames[ab.slot], 0.6, 0.8, 1)
   local parts = {}
-  if (bal.cost or 0) > 0 then parts[1] = L.abilityCost:format(bal.cost) end
+  if (bal.cost or 0) > 0 and h0 and h0.mana then parts[1] = L.abilityCost:format(bal.cost) end
   if (bal.moveCost or 0) > 0 then parts[#parts + 1] = L.abilityMoveCost:format(bal.moveCost) end -- D86
   if bal.range then
     local r = L.abilityRange:format(bal.range)
@@ -78,6 +78,9 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   local hero = f and C.Hero(f)
   if hero and (hero.cd[id] or 0) > 0 then
     GameTooltip:AddLine(L.abilityCdLeft:format(hero.cd[id]), 1, 0.3, 0.3)
+  end
+  if hero and hero.mana and f.phase == "player" and hero.mana < (bal.cost or 0) then
+    GameTooltip:AddLine(L.abilityNeedsMana:format(bal.cost, hero.mana), 1, 0.3, 0.3)
   end
   if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
     GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
@@ -514,7 +517,7 @@ end
 --   Move 4 · Action · Instant    Chill 1: Move 2
 --                                Will move 2 and hit you for 12.
 --                                Acts 2nd in the enemy phase.
--- * only for a spec with Mana; Frost has none (D114), and the pips move up into its place.
+-- * only for a hero with Mana (Frost's is on trial, D197); without it the pips move up.
 -- The strip (right side): Calm 5 ▮▮▮▮▮▯  ·  then "Unraveling" (a boss fight has none, D56)
 -- The boss as TARGET (session 16; the strip's boss bar is gone):
 --   Moroes  /  Boss · Phase 2 of 3  /  [HP ▓▓▓▓|▓▓░░|░░░░ 41/72], a mark where each phase begins
@@ -655,6 +658,9 @@ function FP.BuildPanels()
     return { L.manaTip:format(h and ns.Balance.heroes[h.kind].regen or 0) }
   end)
   you.mana:SetPoint("TOPLEFT", you.hp, "BOTTOMLEFT", 0, -6)
+  you.mana.spend = you.mana:CreateTexture(nil, "ARTWORK", nil, 1) -- what the hovered cast would cost
+  you.mana.spend:SetColorTexture(0.75, 0.88, 1, 0.8)
+  you.mana.spend:Hide()
   you.pips = CreateFrame("Frame", nil, you)
   you.pips:SetSize(BAR_W, 16)
   you.pips:SetPoint("TOPLEFT", you.mana, "BOTTOMLEFT", 0, -10)
@@ -822,17 +828,35 @@ function FP.Cycle()
   FP.UpdatePanels()
 end
 
--- The Move an ability about to be cast would spend (D86): the hovered button, else the
--- default click on a hovered enemy, else the picked ability. 0 when nothing costs Move.
-function FP.PendingMoveCost(f)
+-- The ability about to be cast: the hovered button, else the default click on a hovered enemy,
+-- else the picked ability. nil when there's none, or it can't be cast now.
+function FP.PendingAbility(f)
   local id = FP.hoverAbility
   if not id then
     local s = ns.FightHover and ns.FightHover.state
     local cmd = s and s.cmd
     id = (cmd and cmd.op == "use" and cmd.ability) or (ns.Fight and ns.Fight.targeting)
   end
-  if not id or not f or not C.Ready(f, nil, id) then return 0 end
-  return ns.Balance.abilities[id].moveCost or 0
+  return id and f and C.Ready(f, nil, id) and id or nil
+end
+
+-- The Move (D86) and the Mana (D197) it would spend; 0 when it costs none.
+function FP.PendingMoveCost(f)
+  local id = FP.PendingAbility(f)
+  return id and ns.Balance.abilities[id].moveCost or 0
+end
+
+function FP.PendingManaCost(f)
+  local id, h = FP.PendingAbility(f), f and C.Hero(f)
+  return id and h and h.mana and C.Stat(h, id).cost or 0
+end
+
+-- A bar's piece from value `from` to `to`, shown on texture x.
+local function setPiece(f, x, from, to, max)
+  local per = f.w / max
+  x:ClearAllPoints()
+  x:SetPoint("TOPLEFT", from * per, 0); x:SetPoint("BOTTOMLEFT", from * per, 0)
+  x:SetWidth((to - from) * per)
 end
 
 local function setPip(fs, text, available)
@@ -863,7 +887,15 @@ function FP.UpdatePanels()
     you.hp.marker:ClearAllPoints()
     you.hp.marker:SetPoint("CENTER", you.hp, "LEFT", BAR_W * h.ceiling / h.maxHp, 0)
     you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
-    if h.mana then setBar(you.mana, h.mana, h.maxMana) end
+    if h.mana then
+      setBar(you.mana, h.mana, h.maxMana)
+      local cost = FP.PendingManaCost(f)
+      if cost > 0 then
+        setPiece(you.mana, you.mana.spend, h.mana - cost, h.mana, h.maxMana)
+        you.mana.text:SetText(L.barPreview:format(h.mana, h.mana - cost, h.maxMana))
+      end
+      you.mana.spend:SetShown(cost > 0)
+    end
     you.pips:ClearAllPoints()
     you.pips:SetPoint("TOPLEFT", h.mana and you.mana or you.hp, "BOTTOMLEFT", 0, -10)
     local spend = FP.PendingMoveCost(f)
@@ -881,10 +913,9 @@ function FP.UpdatePanels()
   end
   local gain = g and not h and FP.hoverHeal and g:HealPreview(FP.hoverHeal) or 0
   if gain > 0 then
-    local x, perHp = you.hp.gain, BAR_W / ns.State.MaxHp(g.run)
-    x:ClearAllPoints()
-    x:SetPoint("TOPLEFT", g.run.hp * perHp, 0); x:SetPoint("BOTTOMLEFT", g.run.hp * perHp, 0)
-    x:SetWidth(gain * perHp)
+    local hp, max = g.run.hp, ns.State.MaxHp(g.run)
+    setPiece(you.hp, you.hp.gain, hp, hp + gain, max)
+    you.hp.text:SetText(L.barPreview:format(hp, hp + gain, max))
   end
   you.hp.gain:SetShown(gain > 0)
   -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.

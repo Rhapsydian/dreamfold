@@ -101,10 +101,11 @@ end
 
 function Combat.AddHero(fight, h)
   local stats = B().heroes[h.spec]
+  local mana = (stats.mana or 0) > 0 and stats.mana or nil -- a pool of 0: no Mana (D197)
   local u = {
     id = #fight.units + 1, side = "friend", kind = h.spec, tier = "normal",
     x = h.x, y = h.y, maxHp = h.maxHp or stats.hp, armor = h.armor or 0,
-    mana = stats.mana, maxMana = stats.mana, cd = {},
+    mana = mana, maxMana = mana, cd = {},
     moveLeft = B().move, action = false, instant = false,
   }
   -- Gear and Reveries (session 13, Game/Economy.lua): generic rules, never ability ids (D141).
