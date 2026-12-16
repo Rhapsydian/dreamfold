@@ -970,7 +970,7 @@ function GR.FightMarks(fight)
   for _, e in ipairs(ns.Combat.Living(fight, "enemy")) do
     local i = e.intent
     if i and i.kind == "bolt" and i.tile then
-      for _, tile in ipairs({ i.tile, i.tile2 }) do -- a rank II Caster marks two (B1)
+      for _, tile in ipairs({ i.tile, i.tile2, i.tile3 }) do -- a rank II Caster marks two, the act 2 Heart three (B1)
         m.bolt[key(tile.x, tile.y)] = true
         local r = i.track or 0 -- D85: the target is still hit anywhere in this square
         for y = tile.y - r, tile.y + r do
@@ -1024,7 +1024,7 @@ function GR.FightMarks(fight)
       for _, g in ipairs(i.guests or {}) do m.called[key(g.x, g.y)] = true end
     end
     if i and i.kind == "burst" then
-      m.burst[key(i.tile.x, i.tile.y)] = true
+      for _, c in ipairs(i.centres or { i.tile }) do m.burst[key(c.x, c.y)] = true end
       for _, t in ipairs(i.tiles or {}) do m.burstZone[key(t.x, t.y)] = true end
     end
     if i and i.kind == "raise" and i.tile then

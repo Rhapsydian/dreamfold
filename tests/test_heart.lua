@@ -8,9 +8,10 @@ local C, Boss, Heart, AI = ns.Combat, ns.Boss, ns.Heart, ns.AI
 
 -- Fixed numbers, so tuning Data/Balance.lua never breaks these.
 local HEART = { hp = 100, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 10, move = 4, range = 6, prefer = 5,
-  twin = { spread = 3, damage = 8 }, burst = { radius = 2, damage = 20 }, adds = { kind = "swarmer", hp = 6, cap = 2 },
+  twin = { spread = 3, damage = 8, third = true }, burst = { radius = 2, damage = 20 }, adds = { kinds = { "swarmer", "archer" }, hp = 6, cap = 4 },
   order = { { "attack" }, { "summon", "attack", "attack" }, { "burst", "attack", "summon", "attack" } } }
-ns.Balance.monsters = { heartCaster = HEART, swarmer = { hp = 8, damage = 3, move = 4, reach = 1 } }
+ns.Balance.monsters = { heartCaster = HEART, swarmer = { hp = 8, damage = 3, move = 4, reach = 1 },
+  archer = { hp = 11, damage = 4, move = 3, reach = 1, shot = { range = 4, damage = 4 } } }
 ns.Balance.ranks = { swarmer = { [2] = { hp = 10, damage = 5, hamstring = 1 } } }
 
 -- The 13x9 hall at (1, 1); the Heart at (10, 4), you at (4, 5) unless opts say otherwise.
@@ -72,12 +73,15 @@ test("a new phase is announced a turn ahead, clears Chill and Frozen, and takes 
   eq(e.intent.kind, "summon", "its new order starts from the top")
 end)
 
-test("its bolt marks you and a second tile 3 away, and both can hit", function()
+test("it fires three bolts: at you, and two 3 tiles off, each tracked on its own tile", function()
   local f = fight()
   local i = f.units[2].intent
-  eq(i.tile.x, 4); eq(i.tile.y, 5); eq(C.Dist(i.tile2.x, i.tile2.y, 4, 5), 3); eq(i.damage, 8)
-  endTurn(f)
-  eq(C.Hero(f).hp, 1992)
+  eq(i.tile.x, 4); eq(i.tile.y, 5); eq(i.damage, 8)
+  eq(C.Dist(i.tile2.x, i.tile2.y, 4, 5), 3); eq(C.Dist(i.tile3.x, i.tile3.y, 4, 5), 3)
+  ok(C.Dist(i.tile2.x, i.tile2.y, i.tile3.x, i.tile3.y) >= 2, "not on top of each other")
+  local ev, n = endTurn(f), 0
+  for _, e in ipairs(ev) do if e.type == "bolt" then n = n + 1 end end
+  eq(n, 3); eq(C.Hero(f).hp, 1992)
 end)
 
 test("closer than it likes, it backs off before it bolts, all four tiles on the floor", function()
@@ -94,23 +98,30 @@ test("closer than it likes, it backs off before it bolts, all four tiles on the 
   eq(#fight({ hx = 4, hy = 5, x = 10, y = 4 }).units[2].intent.path, 0)
 end)
 
-test("a summon brings one add on its marked tile, at the act's rank with the Heart's HP for it", function()
+test("a summon brings an add from each side of the hall, at the act's rank with the Heart's HP for it", function()
+  for seed = 1, 12 do
+    local f, e = inPhase(2, { seed = seed })
+    local g = e.intent.guests
+    eq(#g, 2)
+    ok(math.min(g[1].x, g[2].x) <= 2 and math.max(g[1].x, g[2].x) >= 12, "one at each side")
+    for _, t in ipairs(g) do ok(C.Dist(t.x, t.y, 4, 5) >= 3, "not on top of you") end
+    endTurn(f)
+    eq(Heart.Adds(f, e), 2)
+    for id = 3, 4 do
+      local u = f.units[id]
+      eq(u.kind, id == 3 and "swarmer" or "archer"); eq(u.rank, 2); eq(u.maxHp, 6); eq(u.calledBy, e.id)
+    end
+    eq(C.Stats(f.units[3]).hamstring, 1)
+  end
+  -- Someone on a marked tile: that add arrives beside it.
   local f, e = inPhase(2)
-  local g = e.intent.guests[1]
-  ok(C.Dist(g.x, g.y, 4, 5) >= 3, "not on top of you")
-  local ev = endTurn(f)
-  local s = find(ev, "summon")
-  local u = f.units[s.unit]
-  eq(u.kind, "swarmer"); eq(u.rank, 2); eq(u.maxHp, 6); eq(u.calledBy, e.id); eq(C.Stats(u).hamstring, 1)
-  -- Someone on the tile: it arrives beside it.
-  local f2, e2 = inPhase(2)
-  local t = e2.intent.guests[1]
-  C.Hero(f2).x, C.Hero(f2).y = t.x, t.y
-  local u2 = f2.units[find(endTurn(f2), "summon").unit]
-  ok(u2 and not (u2.x == t.x and u2.y == t.y))
+  local t = e.intent.guests[1]
+  C.Hero(f).x, C.Hero(f).y = t.x, t.y
+  endTurn(f)
+  eq(Heart.Adds(f, e), 2)
 end)
 
-test("never more than two adds: with two alive it attacks instead", function()
+test("never more than four adds: it brings what there's room for, and attacks when full", function()
   local f, e = inPhase(2)
   local most, seen = 0, {}
   for i = 1, 9 do
@@ -118,13 +129,16 @@ test("never more than two adds: with two alive it attacks instead", function()
     endTurn(f)
     most = math.max(most, Heart.Adds(f, e))
   end
-  eq(most, 2); eq(table.concat(seen, " "), "summon bolt bolt summon bolt bolt bolt bolt bolt")
+  eq(most, 4); eq(table.concat(seen, " "), "summon bolt bolt summon bolt bolt bolt bolt bolt")
+  for _, u in ipairs(f.units) do if u.calledBy then C.Damage(f, u, 99, {}) break end end
+  e.turn = 1; AI.Announce(f, {}); AI.Refresh(f, {})
+  eq(#e.intent.guests, 1, "room for one")
 end)
 
 test("the adds crumble when it dies, and the fight is won", function()
   local f, e = inPhase(2)
   endTurn(f)
-  eq(Heart.Adds(f, e), 1)
+  eq(Heart.Adds(f, e), 2)
   C.Damage(f, e, 999, {})
   eq(#C.Living(f, "enemy"), 0); eq(f.phase, "won")
 end)
@@ -157,13 +171,78 @@ test("from every tile of the hall, 3 Move is enough to leave the burst (Hamstrun
         if not C.Covers(e, x, y) then
           h.x, h.y = x, y
           local inside, out = {}, false
-          for _, t in ipairs(Heart.BurstTiles(f, e, { x = x, y = y })) do inside[t.y * 100 + t.x] = true end
+          for _, t in ipairs(Heart.BurstTiles(f, e, { { x = x, y = y } })) do inside[t.y * 100 + t.x] = true end
           for _, t in ipairs(AI.Reachable(f, h, 3)) do out = out or not inside[t.y * 100 + t.x] end
           ok(out, ("stuck at %d,%d with the Heart at %d,%d"):format(x, y, at[1], at[2]))
         end
       end
     end
   end
+end)
+
+test("each burst marks one more tile than the last, the first always on you", function()
+  local f, e = inPhase(3)
+  for n = 1, 4 do
+    e.turn, e.bursts = 1, n - 1
+    AI.Announce(f, {}); AI.Refresh(f, {})
+    eq(e.intent.kind, "burst"); eq(#e.intent.centres, n)
+    eq(e.intent.centres[1].x, C.Hero(f).x); eq(e.intent.centres[1].y, C.Hero(f).y)
+  end
+  eq(e.bursts, 3); endTurn(f); eq(e.bursts, 4)
+  -- Caught by two at once, you're still hit once.
+  local g, d = inPhase(3)
+  d.bursts = 2; d.turn = 1; AI.Announce(g, {}); AI.Refresh(g, {})
+  local before, h = C.Hero(g).hp, C.Hero(g)
+  local c2 = d.intent.centres[2]
+  for _, t in ipairs(Heart.BurstTiles(g, d, { d.intent.centres[1] })) do
+    if C.Dist(t.x, t.y, c2.x, c2.y) <= 2 and C.Free(g, t.x, t.y) then h.x, h.y = t.x, t.y break end
+  end
+  AI.Refresh(g, {})
+  endTurn(g)
+  eq(h.hp, before - 20)
+end)
+
+-- Calls fn(f, e, h, label) with you on every tile of the hall, the Heart in four places and two adds about.
+local function everywhere(fn)
+  for _, at in ipairs({ { 10, 4 }, { 1, 1 }, { 6, 4 }, { 12, 8 } }) do
+    local f = fight({ x = at[1], y = at[2], hx = at[1] == 1 and 6 or 1, hy = 1 })
+    local e, h = f.units[2], C.Hero(f)
+    for y = 1, 9 do
+      for x = 1, 13 do
+        if not C.Covers(e, x, y) then
+          h.x, h.y = x, y
+          fn(f, e, h, ("at %d,%d with the Heart at %d,%d"):format(x, y, at[1], at[2]))
+        end
+      end
+    end
+  end
+end
+
+test("however many bursts, 3 Move always leaves them, from every tile of the hall", function()
+  everywhere(function(f, e, h, where)
+    for n = 0, 5 do
+      e.bursts = n
+      local inside, out = {}, false
+      for _, t in ipairs(Heart.BurstTiles(f, e, Heart.BurstCentres(f, e, h))) do inside[C.Key(t.x, t.y)] = true end
+      for _, t in ipairs(AI.Reachable(f, h, 3)) do out = out or not inside[C.Key(t.x, t.y)] end
+      ok(out, "stuck " .. where .. " after " .. n)
+    end
+  end)
+end)
+
+test("3 Move always leaves all three bolts too", function()
+  everywhere(function(f, e, h, where)
+    e.lock = nil
+    Heart.Announce(f, e, {})
+    local l, out = e.lock, false
+    if l and l.x then
+      for _, t in ipairs(AI.Reachable(f, h, 3)) do
+        out = out or not (C.Dist(t.x, t.y, l.x, l.y) <= 1 or l.x2 and C.Dist(t.x, t.y, l.x2, l.y2) <= 1
+          or l.x3 and C.Dist(t.x, t.y, l.x3, l.y3) <= 1)
+      end
+      ok(out, "stuck " .. where)
+    end
+  end)
 end)
 
 test("an interrupt or stun stops its summon and burst; a root doesn't", function()

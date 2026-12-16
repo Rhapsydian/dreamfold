@@ -10,17 +10,17 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s19-heart-fight", from = "B1 CP4", title = "The act 2 Heart, a real fight",
+  { id = "s19-heart-fight-2", from = "B1 CP4", title = "The act 2 Heart, a real fight (harder)",
     look = "You can die. Is it fair, and about as hard as act 2's boss should be? Does it drag? (Pick gear and talents in "
       .. "Loadout first.)",
     lab = { act = 2, enemies = { "heartCaster" }, me = false, them = false } },
-  { id = "s19-heart-summon", from = "B1 CP4", title = "The Heart summons",
-    look = "Press Next phase once, then end your turn. A marked tile, then a Swarmer there; never more than two. Phase 2 "
+  { id = "s19-heart-summon-2", from = "B1 CP4", title = "The Heart summons",
+    look = "Press Next phase once, then end your turn. Two marked tiles, one each side of the hall, then a Swarmer and an Archer; never more than four. Phase 2 "
       .. "goes summon, bolts, bolts.",
     lab = { act = 2, enemies = { "heartCaster" }, me = true, them = true } },
-  { id = "s19-heart-burst", from = "B1 CP4", title = "The Heart's burst",
-    look = "Press Next phase twice, then end your turn. The 5x5 stays put when you move, you can always walk out with 3 "
-      .. "Move, and it hits its own Swarmers.",
+  { id = "s19-heart-burst-2", from = "B1 CP4", title = "The Heart's burst",
+    look = "Press Next phase twice, then end your turn. The first marks one 5x5, the next burst two, then three. They stay put when you move, you can always walk out with 3 "
+      .. "Move, and they hit its own adds.",
     lab = { act = 2, enemies = { "heartCaster" }, me = true, them = true } },
   { id = "s19-heart-look", from = "B1 CP4", title = "The Heart's look and words",
     look = "The golem portrait, the summon and burst icons, TARGET's text and its tooltip. '/dreamfold boss <ID>' tries "

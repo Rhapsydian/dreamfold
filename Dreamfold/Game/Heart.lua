@@ -4,19 +4,24 @@
 --
 -- A 2x2 body, all of it data (Balance.monsters.<kind>), so each act's version can be tuned alone:
 --   order    one list of moves per phase, played in turn, one a round, then again from the top:
---              "attack"  a Caster's bolt (with `twin`, two), keeping `prefer` tiles away
---              "summon"  one add arrives on a marked tile; with `adds.cap` alive it attacks instead
---              "burst"   everything within `burst.radius` of the marked tile (over you as it was
---                        marked) is hit, its own adds too. The mark never moves
+--              "attack"  a Caster's bolts: one at you, and with `twin` a second (`twin.third`: and a
+--                        third) closing in around you; it keeps `prefer` tiles away
+--              "summon"  adds arrive on marked tiles, one from each side of the hall (D190); with
+--                        `adds.cap` alive it attacks instead
+--              "burst"   everything within `burst.radius` of a marked tile is hit, its own adds
+--                        too. The first burst of a fight marks you; each one after marks one tile
+--                        more (D190), cutting off your ways out, but always leaving one within
+--                        EXIT Move. The marks never move
 --   phaseAt  the share of HP where phases 2 and 3 begin. A new phase is announced a turn ahead,
 --            clears Chill, Frozen and Resolve, takes its turn, and starts its order from the top
---   adds     { kind, hp, cap }: they fight at the act's rank, and crumble when it dies
+--   adds     { kinds = { one, the other }, hp, cap }, a kind per side: they fight at the act's rank, and crumble when it dies
 -- Every move is locked at the start of your phase. An interrupt or stun stops any of them (the
 -- turn is spent); a root only holds it where it stands.
 --
 -- unit.turn  which move of the phase's order comes next (1 = the first)
--- unit.lock  { phase = n } | { summon = { kind, x, y } } | { burst = { x, y }, target }
---            | { x, y, x2, y2, target, path } (a bolt, as a Caster's)
+-- unit.bursts how many bursts it has cast this fight
+-- unit.lock  { phase = n } | { summon = { {kind, x, y}... } } | { burst = { {x, y}... }, target }
+--            | { x, y, x2, y2, x3, y3, target, path } (bolts, as a Caster's)
 -- An add carries calledBy = the Heart's id.
 
 local ADDON, ns = ...
@@ -25,6 +30,9 @@ local Heart = {}
 ns.Heart = Heart
 
 local Combat, AI = ns.Combat, ns.AI
+local key = Combat.Key
+
+Heart.EXIT = 3 -- every set of marks can be left with this much Move: yours when Hamstrung
 
 local function stats(e) return Combat.Stats(e) end
 
@@ -48,14 +56,92 @@ function Heart.Move(fight, e)
   return move
 end
 
--- The open tiles a burst marked at `at` strikes.
-function Heart.BurstTiles(fight, e, at)
-  local r, list = stats(e).burst.radius, {}
-  for y = at.y - r, at.y + r do
-    for x = at.x - r, at.x + r do
-      if Combat.Open(fight, x, y) then list[#list + 1] = { x = x, y = y } end
+-- The open tiles bursts marked at `centres` strike, each once.
+function Heart.BurstTiles(fight, e, centres)
+  local r, list, seen = stats(e).burst.radius, {}, {}
+  for _, at in ipairs(centres) do
+    for y = at.y - r, at.y + r do
+      for x = at.x - r, at.x + r do
+        if not seen[key(x, y)] and Combat.Open(fight, x, y) then
+          seen[key(x, y)] = true
+          list[#list + 1] = { x = x, y = y }
+        end
+      end
     end
   end
+  return list
+end
+
+-- The tiles its next burst marks: the target's, then one more for each burst already cast. Each
+-- extra one covers the most floor the target could still walk to, then the most new floor, then
+-- the lower tile key, and always leaves a way out within EXIT Move. Fewer when none fits.
+function Heart.BurstCentres(fight, e, target)
+  local a, r = fight.arena, stats(e).burst.radius
+  local centres, covered = { { x = target.x, y = target.y } }, {}
+  local function cover(c)
+    for _, t in ipairs(Heart.BurstTiles(fight, e, { c })) do covered[key(t.x, t.y)] = true end
+  end
+  cover(centres[1])
+  local walk, exits = {}, {}
+  for _, t in ipairs(AI.Reachable(fight, target, math.max(Combat.WalkLeft(target), Heart.EXIT))) do
+    walk[key(t.x, t.y)] = true
+    if t.steps <= Heart.EXIT then exits[#exits + 1] = t end
+  end
+  for _ = 1, e.bursts or 0 do
+    local best, bestScore
+    for y = a.y, a.y + a.h - 1 do
+      for x = a.x, a.x + a.w - 1 do
+        if Combat.Open(fight, x, y) then
+          local cut, new, out = 0, 0, false
+          for ty = y - r, y + r do
+            for tx = x - r, x + r do
+              local k = key(tx, ty)
+              if not covered[k] and Combat.Open(fight, tx, ty) then
+                new = new + 1
+                if walk[k] then cut = cut + 1 end
+              end
+            end
+          end
+          for _, t in ipairs(exits) do
+            if not covered[key(t.x, t.y)] and Combat.Dist(t.x, t.y, x, y) > r then out = true break end
+          end
+          local score = -cut * 1e10 - new * 1e8 + key(x, y)
+          if out and new > 0 and (not bestScore or score < bestScore) then best, bestScore = { x = x, y = y }, score end
+        end
+      end
+    end
+    if not best then break end
+    centres[#centres + 1] = best
+    cover(best)
+  end
+  return centres
+end
+
+-- Where its adds arrive: one within 2 columns of the hall's left edge, one of its right, up to
+-- the cap; 3 or more from the hero if there's room. Drawn from the fight's own RNG.
+function Heart.SideSpots(fight, e)
+  local a, h, adds = fight.arena, Combat.Hero(fight), stats(e).adds
+  local r = ns.RNG.fromState(fight.rng)
+  local sides = { a.x, a.x + a.w - 2 }
+  if r:chance(0.5) then sides[1], sides[2] = sides[2], sides[1] end -- with room for one, either side
+  local list = {}
+  for i = 1, math.min(2, adds.cap - Heart.Adds(fight, e)) do
+    local far, any = {}, {}
+    for y = a.y, a.y + a.h - 1 do
+      for x = sides[i], sides[i] + 1 do
+        if Combat.Free(fight, x, y) then
+          any[#any + 1] = { x = x, y = y }
+          if Combat.Dist(x, y, h.x, h.y) >= 3 then far[#far + 1] = any[#any] end
+        end
+      end
+    end
+    local pool = #far > 0 and far or any
+    if #pool > 0 then
+      local t = r:pick(pool)
+      list[#list + 1] = { kind = adds.kinds[i], x = t.x, y = t.y }
+    end
+  end
+  fight.rng = r:state()
   return list
 end
 
@@ -83,28 +169,42 @@ function Heart.Announce(fight, e, taken)
   local target, move = AI.NearestFriend(fight, e), Heart.Move(fight, e)
   if not target then return end
   if move == "summon" then
-    e.lock = { summon = ns.Boss.ArrivalSpots(fight, { stats(e).adds.kind })[1] }
-    if e.lock.summon then return end -- no room for one: it attacks
+    e.lock = { summon = Heart.SideSpots(fight, e) }
+    if #e.lock.summon > 0 then return end -- no room for one: it attacks
   elseif move == "burst" then
-    e.lock = { burst = { x = target.x, y = target.y }, target = target.id }
+    e.lock = { burst = Heart.BurstCentres(fight, e, target), target = target.id }
     return
   end
   local spot = Heart.BoltSpot(fight, e, target)
   e.lock = spot and { x = spot.tile.x, y = spot.tile.y, target = target.id, path = spot.path } or nil
   if not spot then return end
   taken[#taken + 1] = spot.tile
-  local second = AI.TwinTile(fight, e, target, spot.dest, taken)
-  if second then e.lock.x2, e.lock.y2 = second.x, second.y; taken[#taken + 1] = second end
+  -- A bolt more only where EXIT Move still gets you clear of them all.
+  local track, near = AI.SpellStat(e, "bolt", "track") or 0, AI.Reachable(fight, target, Heart.EXIT)
+  local function fair(x, y)
+    for _, t in ipairs(near) do
+      local clear = Combat.Dist(t.x, t.y, x, y) > track
+      for _, o in ipairs(taken) do clear = clear and Combat.Dist(t.x, t.y, o.x, o.y) > track end
+      if clear then return true end
+    end
+    return false
+  end
+  local second = AI.TwinTile(fight, e, target, spot.dest, taken, fair)
+  if not second then return end
+  e.lock.x2, e.lock.y2 = second.x, second.y
+  taken[#taken + 1] = second
+  local third = stats(e).twin.third and AI.TwinTile(fight, e, target, spot.dest, taken, fair)
+  if third then e.lock.x3, e.lock.y3 = third.x, third.y; taken[#taken + 1] = third end
 end
 
 function Heart.Plan(fight, e)
   local lock, here = e.lock or {}, { x = e.x, y = e.y }
   if lock.summon then
     if Combat.Stopped(e, "summon") then return { kind = "idle", dest = here, path = {} } end
-    return { kind = "summon", guests = { lock.summon }, dest = here, path = {} }
+    return { kind = "summon", guests = lock.summon, dest = here, path = {} }
   elseif lock.burst then
     if Combat.Stopped(e, "burst") then return { kind = "idle", dest = here, path = {} } end
-    return { kind = "burst", tile = lock.burst, tiles = Heart.BurstTiles(fight, e, lock.burst), target = lock.target,
+    return { kind = "burst", tile = lock.burst[1], centres = lock.burst, tiles = Heart.BurstTiles(fight, e, lock.burst), target = lock.target,
              damage = stats(e).burst.damage, dest = here, path = {} }
   end
   return AI.PlanCaster(fight, e) -- the locked bolt, or a walk toward a clear shot
@@ -115,14 +215,17 @@ function Heart.Act(fight, e, plan, events)
   e.lock = nil
   e.turn = (e.turn or 1) + 1
   if plan.kind == "summon" then
-    local g, add = plan.guests[1], stats(e).adds
-    local x, y = g.x, g.y
-    if not Combat.Free(fight, x, y) then x, y = Combat.NearestFree(fight, x, y) end
-    if not x then return end
-    local u = Combat.AddEnemy(fight, { kind = g.kind, x = x, y = y, hp = add.hp, summoned = true })
-    u.calledBy = e.id
-    events[#events + 1] = { type = "summon", unit = u.id, source = e.id, called = true }
+    for _, g in ipairs(plan.guests) do
+      local x, y = g.x, g.y
+      if not Combat.Free(fight, x, y) then x, y = Combat.NearestFree(fight, x, y) end
+      if x then
+        local u = Combat.AddEnemy(fight, { kind = g.kind, x = x, y = y, hp = stats(e).adds.hp, summoned = true })
+        u.calledBy = e.id
+        events[#events + 1] = { type = "summon", unit = u.id, source = e.id, called = true }
+      end
+    end
   elseif plan.kind == "burst" then
+    e.bursts = (e.bursts or 0) + 1
     local t = fight.units[plan.target]
     if t then plan.bonus = Combat.SunderBonus(fight, t) end
     events[#events + 1] = { type = "burst", unit = e.id, tiles = plan.tiles, tile = plan.tile }

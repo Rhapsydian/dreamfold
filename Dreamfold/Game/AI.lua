@@ -40,7 +40,8 @@
 --   "roar"    a rank III Warden pulls you along `tiles` toward it (pull = how many); tracks you
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
 -- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze. The
--- Unformed Heart (Game/Heart.lua) adds "summon" (guests = its one add) and "burst" (tile, tiles).
+-- Unformed Heart (Game/Heart.lua) adds "summon" (guests = its adds), "burst" (tile, centres, tiles) and a
+-- third bolt (tile3).
 
 local ADDON, ns = ...
 
@@ -503,6 +504,7 @@ local function planCaster(fight, e)
     local dest, path = lockedWalk(fight, e, e.lock, AI.SpellStat(e, "bolt", "moveCost") or 0)
     return { kind = "bolt", tile = { x = e.lock.x, y = e.lock.y }, target = e.lock.target,
              tile2 = twin and { x = e.lock.x2, y = e.lock.y2 } or nil,
+             tile3 = twin and e.lock.x3 and { x = e.lock.x3, y = e.lock.y3 } or nil, -- the act 2 Heart's
              track = AI.SpellStat(e, "bolt", "track"), damage = twin and twin.damage or stats(e).damage,
              dest = dest, path = path }
   end
@@ -548,15 +550,16 @@ end
 -- against the one on you: its whole 3x3 on open floor if it can (a wall cuts you off already,
 -- D179), then over the most floor you could still walk to this turn, then the most open floor,
 -- then farthest from its caster. With no such tile, the closest other one to you. Never over a
--- `taken` tile's 3x3 (session 18), always one e can mark from `from`. Or nil.
-function AI.ExtraTile(fight, e, target, from, r, taken)
+-- `taken` tile's 3x3 (session 18), always one e can mark from `from`, and
+-- only where `fair(x, y)`, if given, allows. Or nil.
+function AI.ExtraTile(fight, e, target, from, r, taken, fair)
   from = from or e
   local walkable = {}
   for _, t in ipairs(AI.Reachable(fight, target, Combat.WalkLeft(target))) do walkable[key(t.x, t.y)] = true end
   local function usable(x, y)
     if not Combat.Open(fight, x, y) then return false end
     for _, t in ipairs(taken or {}) do if Combat.Dist(x, y, t.x, t.y) <= 2 then return false end end
-    return canMark(fight, e, from.x, from.y, { x = x, y = y })
+    return canMark(fight, e, from.x, from.y, { x = x, y = y }) and (not fair or fair(x, y))
   end
   local function scoreOf(x, y)
     local open, cut = 0, 0
@@ -585,9 +588,9 @@ function AI.ExtraTile(fight, e, target, from, r, taken)
 end
 
 -- A rank II Caster's second tile, or nil. `taken` holds every tile marked so far, its first included.
-function AI.TwinTile(fight, e, target, from, taken)
+function AI.TwinTile(fight, e, target, from, taken, fair)
   local tw = stats(e).twin
-  return tw and AI.ExtraTile(fight, e, target, from, tw.spread, taken) or nil
+  return tw and AI.ExtraTile(fight, e, target, from, tw.spread, taken, fair) or nil
 end
 
 -- A bolt's tile, moved when another bolt this phase already marks that place (session 18).
@@ -1078,8 +1081,8 @@ function AI.Act(fight, e, events)
     e.lock = nil
     local t = fight.units[plan.target]
     if t then plan.bonus = Combat.SunderBonus(fight, t) end
-    -- One bolt, or two from a rank II Caster: each tracked on its own tile.
-    for _, tile in ipairs({ plan.tile, plan.tile2 }) do
+    -- One bolt, two from a rank II Caster, three from the act 2 Heart: each tracked on its own tile.
+    for _, tile in ipairs({ plan.tile, plan.tile2, plan.tile3 }) do
       local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, tile.x, tile.y) <= plan.track
       events[#events + 1] = { type = "bolt", unit = e.id, tile = tile, target = plan.target, hit = hit,
                               ability = plan.ability, twin = plan.tile2 and true or nil }
@@ -1157,6 +1160,7 @@ function AI.LockShard(fight, shard, parent)
     local l = e.lock
     if l and l.x then taken[#taken + 1] = { x = l.x, y = l.y } end
     if l and l.x2 then taken[#taken + 1] = { x = l.x2, y = l.y2 } end
+    if l and l.x3 then taken[#taken + 1] = { x = l.x3, y = l.y3 } end
   end
   shard.copyAction, shard.copyInstant = parent.copyAction, parent.copyInstant
   lockEcho(fight, shard, taken)
@@ -1207,6 +1211,8 @@ local function sameIntent(a, b)
     or a.aimed ~= b.aimed or a.disengage ~= b.disengage or a.sunder ~= b.sunder or a.hobble ~= b.hobble or a.pull ~= b.pull or a.shot ~= b.shot then return false end
   local a2, b2 = a.tile2 or {}, b.tile2 or {}
   if a2.x ~= b2.x or a2.y ~= b2.y then return false end
+  local a3, b3 = a.tile3 or {}, b.tile3 or {}
+  if a3.x ~= b3.x or a3.y ~= b3.y then return false end
   local aa, ba = a.aim or {}, b.aim or {}
   if aa.x ~= ba.x or aa.y ~= ba.y then return false end
   local ad, bd = a.dest or {}, b.dest or {}
@@ -1237,7 +1243,7 @@ function AI.Refresh(fight, events)
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
-                       tile2 = plan.tile2, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink, selfCopy = plan.selfCopy, selfShield = plan.selfShield,
+                       tile2 = plan.tile2, tile3 = plan.tile3, centres = plan.centres, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink, selfCopy = plan.selfCopy, selfShield = plan.selfShield,
                        shot = plan.shot, range = plan.range, blinkAt = plan.blinkAt }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]

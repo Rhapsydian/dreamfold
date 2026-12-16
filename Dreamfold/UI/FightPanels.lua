@@ -12,6 +12,13 @@
 local ADDON, ns = ...
 local L = ns.L
 local UI = ns.UI
+
+-- "Swarmer, Archer" for a list of enemy kinds.
+local function kindNames(kinds)
+  local names = {}
+  for k, kind in ipairs(kinds) do names[k] = ns.L.monsterKinds[kind] end
+  return table.concat(names, ", ")
+end
 local C = ns.Combat
 
 local FP = {}
@@ -114,7 +121,7 @@ function FP.TrickLines(u)
   local s, lines = C.Stats(u), {}
   if s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.cooldown, s.charge.length, s.charge.damage) end
   if s.pounce then lines[#lines + 1] = L.trickPounce:format(s.pounce.range, s.pounce.damage) end
-  if s.twin then lines[#lines + 1] = L.trickTwin:format(s.twin.spread, s.twin.damage) end
+  if s.twin then lines[#lines + 1] = (s.twin.third and L.trickTriple or L.trickTwin):format(s.twin.spread, s.twin.damage) end
   if s.hamstring then lines[#lines + 1] = L.trickHamstring:format(s.hamstring) end
   if s.shot then lines[#lines + 1] = (ns.Monsters[u.kind].archer and L.trickArcherShot or L.trickShot):format(s.shot.range, s.shot.damage) end
   if s.copyMove then lines[#lines + 1] = L.trickCopyMove end
@@ -127,7 +134,7 @@ function FP.TrickLines(u)
   if s.aimed then lines[#lines + 1] = L.trickAimed:format(s.aimed.cooldown, s.aimed.damage) end
   if s.roar then lines[#lines + 1] = L.trickRoar:format(s.roar.cooldown, s.roar.pull, s.roar.range) end
   if s.burst then lines[#lines + 1] = L.trickBurst:format(s.burst.radius, s.burst.damage) end
-  if s.adds then lines[#lines + 1] = L.trickAdds:format(L.monsterKinds[s.adds.kind], s.adds.cap) end
+  if s.adds then lines[#lines + 1] = L.trickAdds:format(kindNames(s.adds.kinds), s.adds.cap) end
   return lines
 end
 
@@ -158,8 +165,12 @@ function FP.IntentBody(f, e)
   if not i then return nil end
   if i.surprised then return L.intentSurprised end
   if i.kind == "phase" then return ns.UI.BossText(e.kind, "intentPhase")[i.phase] end
-  if i.kind == "summon" then return L.intentSummon:format(L.monsterKinds[i.guests[1].kind]) end
-  if i.kind == "burst" then return L.intentBurst:format(i.damage) end
+  if i.kind == "summon" then
+    local kinds = {}
+    for k, g in ipairs(i.guests) do kinds[k] = g.kind end
+    return L.intentSummon:format(kindNames(kinds))
+  end
+  if i.kind == "burst" then return L.intentBurst:format(#(i.centres or { 1 }), i.damage) end
   if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
     local copy = i.blink and (L.intentBlink:format(L.abilityNames[i.blink] or i.blink) .. " ") or ""
@@ -223,7 +234,7 @@ function FP.IntentBody(f, e)
   elseif i.kind == "bolt" then -- it may walk first (D166)
     local steps = i.path and #i.path or 0
     local first = steps > 0 and (L.intentMovesFirst:format(steps) .. " ") or ""
-    return first .. (i.tile2 and L.intentTwin or L.intentBolt):format(i.damage, i.track or 0)
+    return first .. (i.tile3 and L.intentTriple or i.tile2 and L.intentTwin or L.intentBolt):format(i.damage, i.track or 0)
   elseif i.kind == "move" and i.blink then
     return L.intentBlinkMove:format(L.abilityNames[i.blink] or i.blink)
   elseif i.kind == "move" then

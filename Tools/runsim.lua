@@ -473,7 +473,8 @@ function Run.Report(results, label)
     local bs = Run.BossStats(list)
     write(("  act %d: %d runs started; reached the door %d%% (HP median %d); Heart won %d%% of %d%s\n"):format(
       a + 1, #list, pct(doorN, #list), quantile(hpd, 0.5), pct(bs.wins, bs.n), bs.n,
-      bs.wins > 0 and (" (rounds median %d)"):format(quantile(bs.rounds, 0.5)) or ""))
+      bs.wins > 0 and (" (medians: %d rounds, HP %d -> %d)"):format(quantile(bs.rounds, 0.5), quantile(bs.hpIn, 0.5),
+        quantile(bs.hpOut, 0.5)) or ""))
   end
   if Run.acts == B.run.acts and Run.acts > 1 then
     write(("  whole run won  %d%%\n"):format(pct(runWins, n)))
