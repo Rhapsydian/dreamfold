@@ -593,3 +593,49 @@ test("two Casters never mark the same place: the second bolt is offset 3 from yo
   eq(C.Dist(b.tile.x, b.tile.y, 3, 5), 3, "the second, 3 off")
   ok(C.Dist(a.tile.x, a.tile.y, b.tile.x, b.tile.y) > 2, "their areas don't overlap")
 end)
+
+test("with two twin Casters, every extra bolt lands 3 from you, none overlapping (D182)", function()
+  for _, at in ipairs({ { 6, 5 }, { 5, 4 }, { 6, 8 }, { 10, 3 } }) do
+    local f = fight({ { "caster", 9, 4 }, { "caster", 8, 7 } }, { hx = at[1], hy = at[2] })
+    local marks = {}
+    for id = 2, 3 do
+      local i = f.units[id].intent
+      marks[#marks + 1] = i.tile; marks[#marks + 1] = i.tile2
+    end
+    eq(#marks, 4)
+    eq(C.Dist(marks[1].x, marks[1].y, at[1], at[2]), 0, "the first is on you")
+    for n = 2, 4 do eq(C.Dist(marks[n].x, marks[n].y, at[1], at[2]), 3, ("mark %d at %d,%d"):format(n, at[1], at[2])) end
+    for a = 1, 4 do for b = a + 1, 4 do ok(C.Dist(marks[a].x, marks[a].y, marks[b].x, marks[b].y) > 2, "overlap") end end
+  end
+end)
+
+test("an extra bolt covers the most floor you can still walk to (D182)", function()
+  -- Pillars wall you off from everything above: the floor below is where you could go.
+  local blocked = {}
+  for x = 2, 11 do blocked[#blocked + 1] = { x = x, y = 4 } end
+  local f = fight({ { "caster", 9, 6 } }, { hx = 5, hy = 6, blocked = blocked })
+  local t = f.units[2].intent.tile2
+  ok(t.y >= 6, "not behind the wall")
+  local walk, n = {}, 0
+  for _, r in ipairs(AI.Reachable(f, hero(f), C.WalkLeft(hero(f)))) do walk[r.y * 100 + r.x] = true end
+  for y = t.y - 1, t.y + 1 do for x = t.x - 1, t.x + 1 do if walk[y * 100 + x] then n = n + 1 end end end
+  ok(n >= 6, n .. " tiles cut off")
+end)
+
+test("a Shard copies from the moment it tears off: its parent's Action and Instant (D180)", function()
+  local f = fight({ { "echo", 8, 5 } }, { rank = 3 })
+  local e = f.units[2]
+  f.lastAction, f.lastInstant = "frostbolt", "icebarrier"
+  AI.Announce(f, {})
+  f.lastAction = "icelance" -- what you use this turn is for the next round, for both
+  C.Damage(f, e, e.maxHp - 2, {})
+  AI.Refresh(f, {})
+  local s = f.units[3]
+  eq(s.intent.kind, "bolt"); eq(s.intent.mimic, "frostbolt"); eq(s.intent.selfCopy, "icebarrier")
+  ok(C.Dist(s.intent.tile.x, s.intent.tile.y, e.intent.tile.x, e.intent.tile.y) > 2, "its bolt doesn't overlap its parent's")
+  local _, ev = Turn.EndTurn(f)
+  local fired
+  for _, x in ipairs(ev) do if x.type == "bolt" and x.unit == s.id then fired = true end end
+  ok(fired, "it acts on the round it appears")
+  eq(s.intent.mimic, "icelance")
+end)

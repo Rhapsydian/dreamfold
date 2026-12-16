@@ -538,48 +538,58 @@ function AI.WardTarget(fight, e)
   return best
 end
 
--- Rank II Caster: the second tile it marks, `spread` from the first: open, one it could mark
--- from where it stands, as far from it as can be (so the two zones split your escape), then
--- the lower tile key. Or nil.
--- A tile `r` from (tx, ty) that e can mark from `from`: with its whole 3x3 on open floor if any has
--- (else the most open), then as far from e as it can (the way you'd flee),
--- whose 3x3 overlaps none of the `taken` tiles' (session 18: two bolts never mark the same place).
-function AI.OffsetTile(fight, e, tx, ty, from, r, taken)
+-- Where an extra bolt goes (D182): a twin's second one, or one that would overlap another bolt's
+-- mark. It's there to cut off your escape, so it lands exactly `r` from the target, its 3x3 right
+-- against the one on you: its whole 3x3 on open floor if it can (a wall cuts you off already,
+-- D179), then over the most floor you could still walk to this turn, then the most open floor,
+-- then farthest from its caster. With no such tile, the closest other one to you. Never over a
+-- `taken` tile's 3x3 (session 18), always one e can mark from `from`. Or nil.
+function AI.ExtraTile(fight, e, target, from, r, taken)
   from = from or e
-  local best, bestScore
-  -- How many of a tile's 3x3 are open floor: an extra bolt is there to cut off your escape, and
-  -- a wall does that already (D179).
-  local function open(x, y)
-    local n = 0
-    for ty = y - 1, y + 1 do for tx = x - 1, x + 1 do if Combat.Open(fight, tx, ty) then n = n + 1 end end end
-    return n
+  local walkable = {}
+  for _, t in ipairs(AI.Reachable(fight, target, Combat.WalkLeft(target))) do walkable[key(t.x, t.y)] = true end
+  local function usable(x, y)
+    if not Combat.Open(fight, x, y) then return false end
+    for _, t in ipairs(taken or {}) do if Combat.Dist(x, y, t.x, t.y) <= 2 then return false end end
+    return canMark(fight, e, from.x, from.y, { x = x, y = y })
   end
-  for y = ty - r, ty + r do
-    for x = tx - r, tx + r do
-      local clear = true
-      for _, t in ipairs(taken or {}) do if Combat.Dist(x, y, t.x, t.y) <= 2 then clear = false end end
-      if clear and Combat.Dist(x, y, tx, ty) == r and Combat.Open(fight, x, y) and canMark(fight, e, from.x, from.y, { x = x, y = y }) then
-        local score = -open(x, y) * 1e10 - Combat.DistAt(e, from.x, from.y, x, y) * 1e7 + key(x, y)
-        if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
+  local function scoreOf(x, y)
+    local open, cut = 0, 0
+    for ty = y - 1, y + 1 do
+      for tx = x - 1, x + 1 do
+        if Combat.Open(fight, tx, ty) then open = open + 1 end
+        if walkable[key(tx, ty)] then cut = cut + 1 end
       end
     end
+    return (open == 9 and 0 or 1e12) - cut * 1e10 - open * 1e9 - Combat.DistAt(e, from.x, from.y, x, y) * 1e7 + key(x, y)
   end
-  return best
+  local a = fight.arena
+  for d = r, math.max(a.w, a.h) do
+    local best, bestScore
+    for y = target.y - d, target.y + d do
+      for x = target.x - d, target.x + d do
+        if Combat.Dist(x, y, target.x, target.y) == d and usable(x, y) then
+          local score = scoreOf(x, y)
+          if not bestScore or score < bestScore then best, bestScore = { x = x, y = y }, score end
+        end
+      end
+    end
+    if best then return best end
+  end
+  return nil
 end
 
-function AI.TwinTile(fight, e, tx, ty, from, taken)
+-- A rank II Caster's second tile, or nil. `taken` holds every tile marked so far, its first included.
+function AI.TwinTile(fight, e, target, from, taken)
   local tw = stats(e).twin
-  if not tw then return nil end
-  local list = { { x = tx, y = ty } }
-  for _, t in ipairs(taken or {}) do list[#list + 1] = t end
-  return AI.OffsetTile(fight, e, tx, ty, from, tw.spread, taken and list or nil)
+  return tw and AI.ExtraTile(fight, e, target, from, tw.spread, taken) or nil
 end
 
--- A bolt's tile, moved 3 off when another bolt this phase already marks that place (session 18).
-local function spreadBolt(fight, e, tile, from, taken)
+-- A bolt's tile, moved when another bolt this phase already marks that place (session 18).
+local function spreadBolt(fight, e, target, tile, from, taken)
   for _, t in ipairs(taken) do
     if Combat.Dist(tile.x, tile.y, t.x, t.y) <= 2 then
-      return AI.OffsetTile(fight, e, tile.x, tile.y, from, 3, taken) or tile
+      return AI.ExtraTile(fight, e, target, from, 3, taken) or tile
     end
   end
   return tile
@@ -1117,6 +1127,36 @@ function AI.BasicAttack(u)
   return spec and spec.abilities[1] or nil
 end
 
+-- An Echo locks the copy it has chosen (copyAction): a bolt's tile now, an area spell live later.
+local function lockEcho(fight, e, taken)
+  local ability, target = e.copyAction, nearestFriend(fight, e)
+  local how = ability and AI.EchoDelivery(ability)
+  if how == "area" and target then -- planned live on its turn (planEchoArea)
+    e.lock = { ability = ability, delivery = "area" }
+  elseif how == "bolt" and target then
+    local spot = AI.BoltSpot(fight, e, target, copyCost(ability))
+    if spot then
+      spot.tile = spreadBolt(fight, e, target, spot.tile, spot.dest, taken)
+      taken[#taken + 1] = spot.tile
+      e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, ability = ability,
+                 path = spot.path, blink = spot.blink, blinkAt = spot.blinkAt }
+    end
+  end
+end
+
+-- A Shard torn off `parent` in the middle of your turn (D180): it copies what its parent is
+-- copying, from this round on, so it's locked and telegraphed as it appears.
+function AI.LockShard(fight, shard, parent)
+  local taken = {}
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do
+    local l = e.lock
+    if l and l.x then taken[#taken + 1] = { x = l.x, y = l.y } end
+    if l and l.x2 then taken[#taken + 1] = { x = l.x2, y = l.y2 } end
+  end
+  shard.copyAction, shard.copyInstant = parent.copyAction, parent.copyInstant
+  lockEcho(fight, shard, taken)
+end
+
 -- Start of your phase: casters lock their target and its tile (D50, D85), then every intent
 -- is computed.
 function AI.Announce(fight, events)
@@ -1129,21 +1169,10 @@ function AI.Announce(fight, events)
     if isBoss(e) then
       ns.Boss.Announce(fight, e, events)
     elseif isEcho(e) then
-      e.copyInstant = fight.lastInstant -- fixed now, like the Action (D165)
       local target = nearestFriend(fight, e)
-      local ability = fight.lastAction or target and AI.BasicAttack(target)
-      local how = ability and AI.EchoDelivery(ability)
-      if how == "area" and target then -- planned live on its turn (planEchoArea)
-        e.lock = { ability = ability, delivery = "area" }
-      elseif how == "bolt" and target then
-        local spot = AI.BoltSpot(fight, e, target, copyCost(ability))
-        if spot then
-          spot.tile = spreadBolt(fight, e, spot.tile, spot.dest, taken)
-          taken[#taken + 1] = spot.tile
-          e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, ability = ability,
-                     path = spot.path, blink = spot.blink, blinkAt = spot.blinkAt }
-        end
-      end
+      e.copyInstant = fight.lastInstant -- fixed now, like the Action (D165)
+      e.copyAction = fight.lastAction or target and AI.BasicAttack(target)
+      lockEcho(fight, e, taken)
     elseif isRaiser(e) and not e.boltNext and AI.RaiseTile(fight, e) then
       e.lock = { raise = AI.RaiseTile(fight, e) }
     elseif archetype(e) == "caster" and AI.WardTarget(fight, e) then -- rank III: Ward a hurt ally (CP3)
@@ -1152,10 +1181,10 @@ function AI.Announce(fight, events)
       local target = nearestFriend(fight, e)
       local spot = target and AI.BoltSpot(fight, e, target, AI.SpellStat(e, "bolt", "moveCost") or 0)
       if spot then
-        spot.tile = spreadBolt(fight, e, spot.tile, spot.dest, taken)
+        spot.tile = spreadBolt(fight, e, target, spot.tile, spot.dest, taken)
         taken[#taken + 1] = spot.tile
         e.lock = { x = spot.tile.x, y = spot.tile.y, target = target.id, path = spot.path }
-        local t2 = AI.TwinTile(fight, e, spot.tile.x, spot.tile.y, spot.dest, taken) -- rank II: a second tile
+        local t2 = AI.TwinTile(fight, e, target, spot.dest, taken) -- rank II: a second tile
         if t2 then e.lock.x2, e.lock.y2 = t2.x, t2.y; taken[#taken + 1] = t2 end
       end
     end

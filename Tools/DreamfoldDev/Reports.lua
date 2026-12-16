@@ -10,31 +10,14 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "dev-phase-now", from = "Dev notes", title = "Next phase, at once",
-    look = "Moroes announces his next phase the moment you press it. Press it twice to go straight to phase 3 "
-      .. "(phase 2's guests don't come then).",
-    lab = { act = 1, enemies = { "moroes" }, me = true, them = true } },
-  { id = "dev-reload-window", from = "Dev notes", title = "A typed /reload brings the game back too",
-    look = "/reload with this panel and the game open: both return." },
-  { id = "s19-net", from = "Session 19", title = "Rooted shows a net on you",
-    look = "Let the Skirmisher Hobble you: your token shows the net, not the freeze icon.",
-    lab = { act = 3, enemies = { "skirmisher" }, me = true, them = true } },
-  { id = "s19-charge", from = "Session 19", title = "The Charge follows you",
-    look = "Its walk and line move with you, and the line always ends on you. Getting out of reach, or a pillar "
-      .. "or Swarmer in the way, stops it. Then 4 rounds until the next.",
-    lab = { act = 2, enemies = { "brute", "swarmer" }, me = true, them = true } },
-  { id = "s19-aimed", from = "Session 19", title = "Aimed Shot through a root",
-    look = "Freeze the Archer while it aims: it still fires for 18 if you're within 4 and in sight.",
-    lab = { act = 3, enemies = { "archer" }, me = true, them = true } },
-  { id = "s19-bolts", from = "Session 19", title = "Extra bolts stay off walls",
-    look = "Stand by a wall: the bolt aimed at you may overlap it, the extra ones keep their whole 3x3 on the floor.",
+  { id = "s19-bolts-around", from = "Session 19", title = "Extra bolts close in around you",
+    look = "One bolt is on you, the other three sit right against it, with a gap to find. Off walls where there's room. "
+      .. "Is it fair to dodge?",
     lab = { act = 2, enemies = { "caster", "caster" }, me = true, them = true } },
-  { id = "s19-shard", from = "Session 19", title = "A Shard copies your Instant too",
-    look = "Get the Echo below half HP, then Blink: from the next round, both the Echo and its Shard can Blink.",
+  { id = "s19-shard-now", from = "Session 19", title = "A Shard copies at once",
+    look = "Get the Echo below half HP: its Shard marks the same copied bolt straight away and fires it this round. "
+      .. "With Ice Barrier (Loadout, tier 2) used the turn before, both shield themselves.",
     lab = { act = 3, enemies = { "echo" }, me = true, them = false } },
-  { id = "s19-opener", from = "Session 19", title = "An Echo opens with Frostbolt",
-    look = "On round 1 it already marks a Frostbolt on you for 4, before you've cast anything.",
-    lab = { act = 1, enemies = { "echo" }, me = true, them = true } },
   { id = "s18-pack-archer", from = "Session 18", title = "New pack: Archer + 3 Swarmers",
     look = "How it feels in act 1, where it turns up from floor 3 on. You can die in this one.",
     lab = { act = 1, enemies = { "archer", "swarmer", "swarmer", "swarmer" }, me = false, them = false } },

@@ -548,6 +548,7 @@ function Combat.TrySplit(fight, u, events)
   local s = Combat.AddEnemy(fight, { kind = u.kind, rank = 2, x = x, y = y, summoned = true,
                                      hp = math.max(1, math.floor(u.maxHp / 2)) })
   s.splitFrom = u.id -- it looks like, and is named after, the Echo it tore off (session 18)
+  if ns.AI and fight.phase == "player" then ns.AI.LockShard(fight, s, u) end
   events[#events + 1] = { type = "summon", unit = s.id, source = u.id, split = true }
 end
 
