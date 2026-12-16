@@ -8,8 +8,15 @@
 local ADDON, ns = ...
 
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
+-- Its loadout puts on what the item is about: lab = { act = 1, enemies = { "brute" },
+--   loadout = { gear = { weapon = { base = "wand", q = 3 } }, reveries = { "bloom" } } }
 
 ns.REPORTS = {
+  { id = "s22-loadout", from = "CP0", title = "Loadout tab: four pages",
+    look = "Talents, Gear, Passives and Run all open, fit the panel and change the test run. Icons light up when on, and show their tooltip." },
+  { id = "s22-slot-line", from = "CP0", title = "Ability tooltips say Action or Instant",
+    look = "Hover the bar's abilities: the line under the name had been missing since session 13.",
+    lab = { act = 1, enemies = { "brute" } } },
 }
 
 local Reports = {}

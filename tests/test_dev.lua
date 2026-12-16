@@ -222,11 +222,19 @@ test("loadout: talents, gear and Reveries reach the next fight; your own run kee
   local mine = ownRun(ns)
   wow.slash("dev")
   local page = tabPage(dev, "Loadout")
-  page.tiers[1].buttons[1]:Click(); page.tiers[2].buttons[1]:Click()
+  local subs = page.subs
+  subs[1].tiers[1].buttons[1]:Click(); subs[1].tiers[2].buttons[1]:Click()
   eq(dev.Session.Active(), true, "the first change starts a test run")
-  page.gear.weapon.base:Click(); page.gear.weapon.quality.buttons[3]:Click()
-  page.gear.armor.quality.buttons[3]:Click()
-  page.reveries.mantle:Click(); page.reveries.opening:Click(); page.reveries.opening:Click()
+  page.menu.buttons[2]:Click()
+  eq(subs[2]:IsShown(), true); eq(subs[1]:IsShown(), false)
+  local gear = subs[2].gear
+  gear.weapon.base:Of("wand"):Click(); gear.weapon.quality.buttons[3]:Click()
+  gear.armor.quality.buttons[3]:Click()
+  eq(gear.weapon.base:Of("wand").on, true); eq(gear.weapon.base:Of("staff").on, false)
+  page.menu.buttons[3]:Click()
+  local revs = subs[3].reveries
+  revs:Of("mantle"):Click(); revs:Of("opening"):Click(); revs:Of("opening"):Click()
+  eq(revs:Of("mantle").on, true); eq(revs:Of("opening").on, false)
   local run = ns.runDB.run
   eq(run.talents[1], "iceshards"); eq(run.talents[2], "coneofcold")
   eq(run.gear.weapon.base, "wand"); eq(run.gear.weapon.q, 3)
@@ -266,7 +274,7 @@ test("loadout: a tier can be skipped, or handed back to the pick screen", functi
   dev.Loadout.Talent(2, ns.State.NO_TALENT)
   eq(game:DueTier(), nil)
   wow.slash("dev")
-  local row = tabPage(dev, "Loadout").tiers[2]
+  local row = tabPage(dev, "Loadout").subs[1].tiers[2]
   row.buttons[#row.buttons]:Click()
   eq(game:DueTier(), 2)
 end)
@@ -275,14 +283,63 @@ test("loadout: nothing changes during a fight or without a run", function()
   local ns, dev = boot()
   wow.slash("dev")
   local page = tabPage(dev, "Loadout")
-  eq(page.buttons[1]:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
+  page.menu.buttons[4]:Click()
+  local first = page.subs[4].controls[1]
+  eq(first:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
   eq(dev.Session.Active(), false)
   ownRun(ns)
+  dev.Panel.Update()
+  eq(first:IsEnabled(), true)
   local game = ns.Explore.GetGame()
   game:StartFight(2)
   dev.Panel.Update()
-  eq(page.buttons[1]:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
+  eq(first:IsEnabled(), false); eq(dev.Loadout.Gold(10), false)
   eq(ns.runDB.run.gold, 77); eq(dev.Session.Active(), false)
+end)
+
+test("loadout: every page opens, and shows a tooltip for each icon, locked or not", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  wow.slash("dev")
+  local page = tabPage(dev, "Loadout")
+  local function hoverAll()
+    local n = 0
+    for _, grid in ipairs({ page.subs[2].gear.weapon.base, page.subs[2].gear.armor.base, page.subs[3].reveries }) do
+      for _, b in ipairs(grid.buttons) do
+        b:GetScript("OnEnter")(b)
+        ok(#GameTooltip._lines >= 3, tostring(b.value)); ok(b.icon:GetTextureFileID(), tostring(b.value)); n = n + 1
+        ok(b:GetMotionScriptsWhileDisabled(), "a tooltip while locked")
+      end
+    end
+    return n
+  end
+  for i in ipairs(page.subs) do page.menu.buttons[i]:Click(); eq(page.subs[i]:IsShown(), true) end
+  eq(hoverAll(), #ns.Items.bySlot.weapon + #ns.Items.bySlot.armor + #ns.Reveries.order)
+  ns.Explore.GetGame():StartFight(2)
+  dev.Panel.Update()
+  hoverAll()
+end)
+
+test("icon grid: wraps, and a shorter list hides the rest", function()
+  local _, dev = boot()
+  local picked
+  local g = dev.IconGrid(UIParent, 0, 0, { per = 3, size = 30, icon = function() return 1 end,
+    tip = function() end, pick = function(v) picked = v end })
+  eq(g:Fill({ "a", "b", "c", "d" }), 68, "two lines")
+  g:Of("d"):Click(); eq(picked, "d")
+  eq(g:Fill({ "x" }), 34)
+  eq(g:Of("b"), nil); ok(g:Of("x"))
+end)
+
+test("scroll page: stays within its content", function()
+  local _, dev = boot()
+  local s = dev.ScrollPage(UIParent, 100)
+  s:SetSize(100, 200); s:Fit(250)
+  local wheel = s:GetScript("OnMouseWheel")
+  for _ = 1, 5 do wheel(s, -1) end
+  eq(s.at, 50)
+  s:Fit(150); eq(s.at, 0, "shorter content comes back up")
+  wheel(s, 1); eq(s.at, 0)
 end)
 
 ---------------------------------------------------------------------------
@@ -340,6 +397,25 @@ test("lab: the enemies asked for are there, at the act's rank, a step or two ins
       eq(f.kind, ({ necromancer = "elite", moroes = "boss" })[o.enemies[2]] or "normal")
     end
   end
+  wow.slash("back")
+  same(mine, ns.db, ns.runDB)
+end)
+
+test("a report's loadout is worn in its fight, on top of the run's own things", function()
+  local ns, dev = boot()
+  local mine = ownRun(ns)
+  table.insert(dev.REPORTS, { id = "test-loadout", from = "Test", title = "Worn", look = "",
+    lab = { act = 2, enemies = { "brute" }, loadout = { talents = { "icebarrier" },
+      gear = { weapon = { base = "dagger", q = 2 } }, reveries = { "opening" } } } })
+  eq(dev.Reports.Start("test-loadout"), true)
+  local run = ns.runDB.run
+  eq(run.gear.weapon.base, "dagger"); eq(run.gear.armor.base, "robe", "what it doesn't name stays")
+  eq(run.talents[1], "arcticreach"); eq(run.talents[2], "icebarrier")
+  eq(run.hp, ns.State.MaxHp(run))
+  run.gear.weapon.q = 3
+  eq(dev.REPORTS[#dev.REPORTS].lab.loadout.gear.weapon.q, 2, "a copy")
+  local hero = ns.Combat.Hero(walkIn(ns))
+  eq(hero.mods.firstHit, ns.Balance.reveries.opening.damage); ok(ns.Combat.HasAbility(hero, "icebarrier"))
   wow.slash("back")
   same(mine, ns.db, ns.runDB)
 end)

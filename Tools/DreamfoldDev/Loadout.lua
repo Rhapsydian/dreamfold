@@ -1,5 +1,6 @@
--- The Loadout tab (D176): the test run's talents, gear, Reveries, gold, rations and HP. Every
--- list comes from the game's own data, so new tiers, items and Reveries show up by themselves.
+-- The Loadout tab (D176): the test run's talents, gear, Reveries, gold, rations and HP, on four
+-- pages (session 22). Every list comes from the game's own data, so new tiers, specs, items and
+-- Reveries show up by themselves.
 --
 -- Between fights only: a fight copies the hero when it starts, so a change made during one
 -- wouldn't reach it. The first change starts a test run, as a jump does.
@@ -70,60 +71,64 @@ function Loadout.Hp(by)
   end)
 end
 
+-- Puts a whole loadout on a run that isn't in a fight; what o doesn't name stays as it is. For a
+-- report's suggested test (Reports.lua), through Lab.Start. At full HP afterwards.
+--   o = { talents = { id... }, gear = { [slot] = { base, q } }, reveries = { id... } }
+function Loadout.Apply(run, o)
+  for _, id in ipairs(o.talents or {}) do run.talents[D.Talents[id].tier] = id end
+  for slot, item in pairs(o.gear or {}) do run.gear[slot] = D.Combat.Clone(item) end
+  if o.reveries then run.reveries = D.Combat.Clone(o.reveries) end
+  run.hp = D.State.MaxHp(run)
+end
+
 ---------------------------------------------------------------------------
 -- The tab
+--
+--   [Talents] [Gear] [Passives] [Run]
+--   Weapon   [ic][ic][ic]
+--            [Common][Uncommon][Rare]
+--   ...
+--   Changes apply at once, on the test run.
 ---------------------------------------------------------------------------
 
 local ASK = "ask" -- a tier left for the pick screen (no entry in run.talents)
-local LEFT, LINE = 62, 26
+local LEFT, LINE, WIDTH = 62, 26, 436
+local ICONS_PER_LINE = 11
 
 local page
+local refresh
 
-local function refresh()
-  local run, why = D.runDB.run, Loadout.Blocked()
-  page.status:SetText(why or "Changes apply at once, on the test run.")
-  for _, b in ipairs(page.buttons) do b:SetEnabled(why == nil) end
-  if not run then return end
-  for tier, row in ipairs(page.tiers) do row:Set(run.talents[tier] or ASK) end
-  for slot, row in pairs(page.gear) do
-    local item = run.gear[slot]
-    row.base:SetText(D.L.itemNames[item.base] or item.base)
-    row.quality:Set(item.q)
-  end
-  for id, b in pairs(page.reveries) do
-    if D.State.HasReverie(run, id) then b:LockHighlight() else b:UnlockHighlight() end
-  end
-  page.gold:SetText("Gold " .. run.gold)
-  page.rations:SetText(("Rations %d/%d"):format(#run.rations, D.Balance.run.ration.cap))
-  local hp = run.fight and D.Combat.Hero(run.fight).hp or run.hp
-  page.hp:SetText(("HP %d/%d"):format(hp, D.State.MaxHp(run)))
+-- Each page: { label, build(content, sub), update(sub, run) }. build returns the content's height;
+-- sub.controls is everything on it that a fight locks (anything with SetEnabled).
+local PAGES = {}
+
+local function track(sub, control) sub.controls[#sub.controls + 1] = control return control end
+
+-- A refused change snaps the marks back to what the run really has.
+local function button(sub, text, width, x, y, fn)
+  local b = track(sub, ns.Button(sub.content, text, width, function() fn() refresh() end))
+  b:SetPoint("TOPLEFT", x, y)
+  return b
 end
 
--- The base after the worn one, in the game's order.
-local function nextBase(slot)
-  local list, worn = D.Items.bySlot[slot], D.runDB.run.gear[slot].base
-  for i, base in ipairs(list) do if base == worn then return list[i % #list + 1] end end
-  return list[1]
+local function choices(sub, parent, x, y, width, per, options, fn)
+  local row = ns.Choices(parent, x, y, width, per, options, function(v) fn(v) refresh() end)
+  for _, b in ipairs(row.buttons) do track(sub, b) end
+  return row
 end
 
-ns.AddTab("Loadout", function(p)
-  page = p
-  p.buttons, p.tiers, p.gear, p.reveries = {}, {}, {}, {}
+local function icons(sub, x, y, o)
+  local pick = o.pick
+  o.per, o.pick = o.per or ICONS_PER_LINE, function(v) pick(v) refresh() end
+  return track(sub, ns.IconGrid(sub.content, x, y, o))
+end
+
+-- Talents: a block of tiers per spec, built the first time a run of that spec is shown.
+local function talentBlock(sub, spec)
+  local block = CreateFrame("Frame", nil, sub.content)
+  block:SetAllPoints(sub.content)
+  block.tiers = {}
   local y = 0
-  -- A refused change snaps the marks back to what the run really has.
-  local function button(text, width, x, fn)
-    local b = ns.Button(p, text, width, function() fn() refresh() end)
-    b:SetPoint("TOPLEFT", x, y)
-    p.buttons[#p.buttons + 1] = b
-    return b
-  end
-  local function choices(x, width, per, options, fn)
-    local row = ns.Choices(p, x, y, width, per, options, function(v) fn(v) refresh() end)
-    for _, b in ipairs(row.buttons) do p.buttons[#p.buttons + 1] = b end
-    return row
-  end
-
-  local spec = D.runDB.run and D.runDB.run.spec or "frost"
   for tier in ipairs(D.Specs[spec].talents) do
     local options = {}
     for _, o in ipairs(D.State.TalentOptions({ spec = spec }, tier)) do
@@ -131,44 +136,134 @@ ns.AddTab("Loadout", function(p)
     end
     options[#options + 1] = { D.State.NO_TALENT, "None" }
     options[#options + 1] = { ASK, "Ask in play" }
-    ns.Label(p, "Tier " .. tier, 0, y - 5)
-    p.tiers[tier] = choices(LEFT, 90, 4, options, function(id) Loadout.Talent(tier, id ~= ASK and id or nil) end)
+    ns.Label(block, "Tier " .. tier, 0, y - 5)
+    local row = choices(sub, block, LEFT, y, 90, 4, options, function(id) Loadout.Talent(tier, id ~= ASK and id or nil) end)
+    for _, b in ipairs(row.buttons) do
+      if D.Talents[b.value] then
+        b:SetMotionScriptsWhileDisabled(true)
+        b:SetScript("OnEnter", function(self)
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          GameTooltip:AddLine(D.L.talentNames[self.value] or self.value, 1, 1, 1)
+          GameTooltip:AddLine(D.TalentsUI.Desc(self.value), 1, 0.82, 0, true)
+          GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      end
+    end
+    block.tiers[tier] = row
     y = y - LINE * math.ceil(#options / 4)
   end
+  block.height = -y
+  return block
+end
 
-  local steps = {}
-  for q in ipairs(D.Balance.economy.quality) do steps[q] = { q, D.L.quality[q] or tostring(q) } end
-  for _, slot in ipairs(D.Items.slots) do
-    ns.Label(p, slot:sub(1, 1):upper() .. slot:sub(2), 0, y - 5)
-    local row = {}
-    p.gear[slot] = row
-    row.base = button("", 136, LEFT, function() Loadout.Gear(slot, nextBase(slot)) end)
-    row.quality = choices(LEFT + 142, 74, 3, steps, function(q) Loadout.Gear(slot, nil, q) end)
-    y = y - LINE
+PAGES[1] = { label = "Talents",
+  build = function(sub) sub.blocks = {} return 1 end,
+  update = function(sub, run)
+    local spec = run.spec or "frost"
+    if not sub.blocks[spec] then sub.blocks[spec] = talentBlock(sub, spec) end
+    for id, block in pairs(sub.blocks) do block:SetShown(id == spec) end
+    sub.tiers = sub.blocks[spec].tiers
+    sub:Fit(sub.blocks[spec].height)
+    for tier, row in ipairs(sub.tiers) do row:Set(run.talents[tier] or ASK) end
+  end }
+
+PAGES[2] = { label = "Gear",
+  build = function(sub)
+    local y = 0
+    local steps = {}
+    for q in ipairs(D.Balance.economy.quality) do steps[q] = { q, D.L.quality[q] or tostring(q) } end
+    sub.gear = {}
+    for _, slot in ipairs(D.Items.slots) do
+      ns.Label(sub.content, D.L.gearSlotNames[slot] or slot, 0, y - 8)
+      local row = {}
+      sub.gear[slot] = row
+      row.base = icons(sub, LEFT, y, {
+        icon = function(base) return D.Assets.Get(D.Items.bases[base].icon) end,
+        tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, row.quality.value)) end,
+        pick = function(base) Loadout.Gear(slot, base) end,
+      })
+      y = y - row.base:Fill(D.Items.bySlot[slot]) - 2
+      row.quality = choices(sub, sub.content, LEFT, y, 70, 5, steps, function(q) Loadout.Gear(slot, nil, q) end)
+      y = y - LINE * math.ceil(#steps / 5) - 8
+    end
+    return -y
+  end,
+  update = function(sub, run)
+    for slot, row in pairs(sub.gear) do
+      local item = run.gear[slot]
+      row.base:Mark(function(base) return base == item.base end)
+      row.quality:Set(item.q)
+    end
+  end }
+
+PAGES[3] = { label = "Passives",
+  build = function(sub)
+    ns.Label(sub.content, "Reveries", 0, -8)
+    sub.reveries = icons(sub, LEFT, 0, {
+      icon = function(id) return D.Assets.Get(D.Reveries[id].icon) end,
+      tip = function(owner, id) D.Gear.TipReverie(owner, id) end,
+      pick = function(id) Loadout.Reverie(id, not D.State.HasReverie(D.runDB.run, id)) end,
+    })
+    return sub.reveries:Fill(D.Reveries.order)
+  end,
+  update = function(sub, run)
+    sub.reveries:Mark(function(id) return D.State.HasReverie(run, id) end)
+  end }
+
+PAGES[4] = { label = "Run",
+  build = function(sub)
+    local y = 0
+    local function row(steps, fn)
+      local label = ns.Label(sub.content, "", 0, y - 5)
+      for i, o in ipairs(steps) do button(sub, o[1], 48, 110 + (i - 1) * 52, y, function() fn(o[2]) end) end
+      y = y - LINE
+      return label
+    end
+    sub.gold = row({ { "-10", -10 }, { "+10", 10 }, { "+100", 100 } }, Loadout.Gold)
+    sub.rations = row({ { "-1", -1 }, { "+1", 1 } }, Loadout.Rations)
+    sub.hp = row({ { "-10", -10 }, { "-1", -1 }, { "+1", 1 }, { "+10", 10 }, { "Full" } }, Loadout.Hp)
+    return -y
+  end,
+  update = function(sub, run)
+    sub.gold:SetText("Gold " .. run.gold)
+    sub.rations:SetText(("Rations %d/%d"):format(#run.rations, D.Balance.run.ration.cap))
+    local hp = run.fight and D.Combat.Hero(run.fight).hp or run.hp
+    sub.hp:SetText(("HP %d/%d"):format(hp, D.State.MaxHp(run)))
+  end }
+
+function refresh()
+  local run, why = D.runDB.run, Loadout.Blocked()
+  page.status:SetText(why or "Changes apply at once, on the test run.")
+  local sub = page.subs[page.shown]
+  if run then PAGES[page.shown].update(sub, run) end
+  for _, c in ipairs(sub.controls) do c:SetEnabled(why == nil) end
+end
+
+-- Shows page i.
+function Loadout.Show(i)
+  page.shown = i
+  for j, sub in ipairs(page.subs) do sub:SetShown(i == j) end
+  page.menu:Set(i)
+  refresh()
+end
+
+ns.AddTab("Loadout", function(p)
+  page = p
+  p.subs = {}
+  local options = {}
+  for i, def in ipairs(PAGES) do
+    options[i] = { i, def.label }
+    local sub = ns.ScrollPage(p, WIDTH)
+    sub:SetPoint("TOPLEFT", 0, -34)
+    sub:SetPoint("BOTTOMRIGHT", 0, 22)
+    sub.controls = {}
+    sub:Fit(def.build(sub))
+    p.subs[i] = sub
   end
-
-  ns.Label(p, "Reveries", 0, y - 5)
-  for i, id in ipairs(D.Reveries.order) do
-    p.reveries[id] = button(D.L.reverieNames[id] or id, 121, LEFT + ((i - 1) % 3) * 125, function()
-      Loadout.Reverie(id, not D.State.HasReverie(D.runDB.run, id))
-    end)
-    if i % 3 == 0 or i == #D.Reveries.order then y = y - LINE end
-  end
-
-  p.gold = ns.Label(p, "", 0, y - 5)
-  button("-10", 44, 96, function() Loadout.Gold(-10) end)
-  button("+10", 44, 144, function() Loadout.Gold(10) end)
-  button("+100", 44, 192, function() Loadout.Gold(100) end)
-  p.rations = ns.Label(p, "", 250, y - 5)
-  button("-", 30, 350, function() Loadout.Rations(-1) end)
-  button("+", 30, 384, function() Loadout.Rations(1) end)
-  y = y - LINE
-  p.hp = ns.Label(p, "", 0, y - 5)
-  button("-10", 44, 96, function() Loadout.Hp(-10) end)
-  button("-1", 44, 144, function() Loadout.Hp(-1) end)
-  button("+1", 44, 192, function() Loadout.Hp(1) end)
-  button("+10", 44, 240, function() Loadout.Hp(10) end)
-  button("Full", 60, 288, function() Loadout.Hp() end)
-  y = y - LINE
-  p.status = ns.Label(p, "", 0, y - 4, "GameFontDisableSmall")
+  p.menu = ns.Choices(p, 0, 0, 84, 5, options, Loadout.Show)
+  p.status = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.status:SetPoint("BOTTOMLEFT", 0, 4)
+  p.shown = 1
+  Loadout.Show(1)
 end, function() refresh() end, 2)

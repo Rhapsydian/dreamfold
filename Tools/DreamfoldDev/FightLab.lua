@@ -141,11 +141,12 @@ local function outside(game, roomId)
   return floor.entry
 end
 
--- Sets up a fight: { act, enemies, seed, quick, me, them }.
+-- Sets up a fight: { act, enemies, seed, quick, me, them, loadout }.
 --   enemies  up to 4 types; nil or empty: whoever the room holds
 --   seed     the room's; nil rolls a new one
 --   quick    skip unpicked talents, so no pick screen is in the way (a report's Start)
 --   me, them whether you and they can't die; nil leaves it as it is
+--   loadout  what to wear and know for it (Loadout.Apply)
 function Lab.Start(o)
   local enemies
   if o.enemies and #o.enemies > 0 then
@@ -165,6 +166,7 @@ function Lab.Start(o)
   local run = game.run
   local room = elite and not boss and 3 or 2
   local door = outside(game, room)
+  if o.loadout then ns.Loadout.Apply(run, o.loadout) end
   if o.quick then State.SkipTalents(run) end
   run.lab = { act = run.act, floor = run.floorIndex, stage = run.stage, room = room, enemies = enemies,
               door = { x = door.x, y = door.y } }
