@@ -360,13 +360,18 @@ function State.Groups(floorIndex)
   return #fits > 0 and fits or ns.Encounters.normal
 end
 
+-- The bosses that can end act n: its own, or act 1's.
+function State.BossGroups(act)
+  return ns.Encounters.bossOf and ns.Encounters.bossOf[act or 1] or ns.Encounters.boss
+end
+
 -- The group a path fight room holds and where each starts: { {kind, x, y}, ... }. Drawn
 -- from the fight's own seed, on the room's spots (MapGen).
 function State:FightGroup(roomId)
   local run = self.run
   local room = self.floor.rooms[roomId]
   local seed = self:FightSeed(roomId)
-  local pool = self:IsBoss(roomId) and ns.Encounters.boss or self:IsElite(roomId) and ns.Encounters.elite
+  local pool = self:IsBoss(roomId) and State.BossGroups(run.act) or self:IsElite(roomId) and ns.Encounters.elite
     or State.Groups(State.RunFloor(run))
   local group = ns.RNG.new(seed .. "/group"):pick(pool)
   if self:IsTeachingFloor() and room.kind == "fight" then -- rooms 2 and 3: fixed groups (D71)

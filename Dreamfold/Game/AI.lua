@@ -39,7 +39,8 @@
 --   rallied   on a unit: +damage from rank III Swarmers' Rally, one per fallen packmate, all fight
 --   "roar"    a rank III Warden pulls you along `tiles` toward it (pull = how many); tracks you
 -- The boss (Game/Boss.lua) adds "vanish" (tile = the marked 2x2's top-left) and "phase"
--- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze.
+-- (phase, guests), and sets cancelled on the turn that replaces a Vanish lost to a freeze. The
+-- Unformed Heart (Game/Heart.lua) adds "summon" (guests = its one add) and "burst" (tile, tiles).
 
 local ADDON, ns = ...
 
@@ -427,6 +428,8 @@ local function canMark(fight, e, x, y, target)
   return false
 end
 
+AI.CanMark = canMark
+
 -- A bolt-caster's turn (D166): a cast costs `cost` Move. At the start of your phase it plans
 -- the whole turn and locks it: in range and in sight of you, it marks your tile and stands;
 -- otherwise it walks up to its Move less the cost (a rank II Echo may jump first with a copied
@@ -476,7 +479,7 @@ local function lockedWalk(fight, e, lock, cost)
     local jump = i == 1 and lock.blink ~= nil
     if not jump and left <= 0 then break end
     if jump and Combat.ControlOn(e).root then break end
-    if not Combat.Free(fight, st.x, st.y) then break end
+    if not Combat.FreeFor(fight, e, st.x, st.y) then break end
     if not jump then left = left - 1 end
     path[#path + 1] = { x = st.x, y = st.y }
     at = st
@@ -521,6 +524,8 @@ local function planCaster(fight, e)
   if best.steps == 0 then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
   return { kind = "move", dest = { x = best.x, y = best.y }, path = best.path, blink = best.blink, blinkAt = best.at }
 end
+
+AI.PlanCaster = planCaster
 
 -- Rank III Caster: the ally it would Ward, or nil. Another living enemy below half HP, in its
 -- range and sight; the most hurt (by share of max HP) first, then the lower id.
@@ -1167,7 +1172,7 @@ function AI.Announce(fight, events)
     local thaws = not isBoss(e) and Combat.WillThaw(fight, e)
     if thaws then e.frozen = false end
     if isBoss(e) then
-      ns.Boss.Announce(fight, e, events)
+      ns.Boss.Announce(fight, e, events, taken)
     elseif isEcho(e) then
       local target = nearestFriend(fight, e)
       e.copyInstant = fight.lastInstant -- fixed now, like the Action (D165)

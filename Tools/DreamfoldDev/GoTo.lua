@@ -84,7 +84,7 @@ D.commands.floor = function(arg)
   ns.GoTo({ place = "floor" .. n, keep = true })
 end
 
--- boss [display]: the boss door, on this act and seed. A number shows Moroes with that creature
+-- boss [display]: the boss door, on this act and seed. A number shows this act's boss with that creature
 -- display until the next /reload, to compare portraits (D89).
 D.commands.boss = function(arg)
   local id = tonumber(arg)
@@ -93,8 +93,9 @@ D.commands.boss = function(arg)
     return
   end
   if ns.GoTo({ place = "bossDoor", keep = true }) and id then
-    D.CreatureData["creature.vault.moroes"] = { id }
-    ns.Say(("Moroes wears portrait %d until you reload."):format(id))
+    local kind = D.State.BossGroups(D.Explore.GetGame().run.act)[1][1]
+    D.CreatureData["creature.vault." .. kind] = { id }
+    ns.Say(("%s wears portrait %d until you reload."):format(D.L.eliteNames[kind], id))
   end
 end
 

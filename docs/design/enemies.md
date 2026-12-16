@@ -34,7 +34,13 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - Destroying the Heart collapses the fold and ends the act.
 - **The Unformed Heart, a placeholder boss** (D159): a reusable template for any new biome or act until its real Heart exists; it ends acts 2 and 3 in B1.
   - A 2×2 body; its name and display ID come from the act's data (a neutral default).
-  - Three **additive** phases: phase 1 a strike or bolt; phase 2 adds summoning adds at the act's rank; phase 3 keeps both and adds a telegraphed area attack.
+  - **Two versions** (D186): act 2's is the caster (**built**, B1 CP4), act 3's the brute (next; act 3 ends with Moroes until then). Each is tuned to where that act's boss should sit, so the real Heart has a target to match.
+  - Three **additive** phases, at 3/4 and 1/2 HP (D187): phase 1 attacks; phase 2 adds summoning; phase 3 adds a telegraphed area attack.
+  - **One move a turn, in a fixed repeating order** (D187), written as a list in the data: attack / summon, attack, attack / area, attack, summon, attack. A phase change takes its turn and starts the new order from the top.
+  - **Summons** (D188): one add at a time on a marked tile, at most two alive (it attacks instead when full), at the act's rank with less HP. They crumble when it dies.
+  - **Area attack** (D189): marked at the start of your turn and never moves; it hits the adds too. Every mark can be left with 3 Move, so Hamstring never traps you; a test checks it from every tile of the hall.
+  - An interrupt or stun stops a summon or an area attack; a root doesn't.
+  - **Act 2, the caster:** two bolts, like a rank II Caster's. Closer than 5 tiles, it first backs off with the Move its cast leaves it. It summons Swarmers. Its area is a **burst**, 5×5 over you: walking out costs the Move a Frostbolt needs, so you Blink, or walk and Ice Lance.
   - Tunable **per biome and per act** in data: HP, damage, the add count and types, the area's shape, the cooldowns.
   - A real Heart replaces it by pointing the act at its own boss data or module; the act-end hooks (the Heart falls → the boss relic pick → the next act) are shared.
 

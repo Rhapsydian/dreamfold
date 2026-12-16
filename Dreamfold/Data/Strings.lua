@@ -217,6 +217,24 @@ ns.L = {
   -- The act 1 boss (session 11)
   logPhaseMark   = { [2] = "Echo of Moroes rings for his dinner guests.", [3] = "A clock begins to strike midnight." },
   logPhase       = { [2] = "The dinner guests arrive.", [3] = "Midnight. The chimes will strike every round." },
+  -- What the Unformed Heart (B1 CP4) says in place of Moroes's lines above and below; looked up
+  -- by name through UI.BossText.
+  heart = {
+    locationBoss = "The Unformed Heart",
+    logBossStart = "The Unformed Heart stirs. Your move.",
+    logPhaseMark = { [2] = "The Unformed Heart cracks: something moves inside it.", [3] = "The Unformed Heart begins to come apart." },
+    logPhase     = { [2] = "It starts calling pieces of the fold to its side.", [3] = "Its power spills out in bursts." },
+    intentPhase  = { [2] = "Changes: from now on it also summons.", [3] = "Changes: from now on it also bursts." },
+    unitBoss     = "One move a turn, in a fixed order: %s. New phases start at %d and %d HP.",
+  },
+  heartMoves     = { attack = "bolts", summon = "summon", burst = "burst" }, -- its order, in unitBoss
+  intentSummon   = "Summons a %s on the marked tile.",
+  intentBurst    = "Burst: hits everything on the marked tiles for %d, its own adds too. The marks don't move.",
+  logCalled      = "%s summons a %s.",
+  logBurst       = "%s bursts.",
+  unitCalled     = "Summoned by the Unformed Heart: crumbles when it does.",
+  trickBurst     = "Burst: marks everything within %d tiles of you, then hits it for %d.",
+  trickAdds      = "Summons: a %s at a time, up to %d at once.",
   logVanish      = "%s vanishes, and strikes from the shadows.",
   logVanishCancelled = "Frozen in place, %s can't Vanish.",
   logChime       = "The chimes ring out.",
@@ -358,7 +376,7 @@ ns.L = {
   controlNothing = "No control effect stops it.",
   controlNames   = { root = "root", interrupt = "interrupt", stun = "stun", displace = "displacement" },
   controlVia     = { frost = { root = "root (Frozen)" } }, -- how your spec does it
-  unitBossFreeze = "Announcing a new phase also clears his Chill and Frozen.",
+  unitBossFreeze = "Announcing a new phase also clears Chill and Frozen.",
   intentVanishCancelled = "Frozen: his Vanish is cancelled.",
   intentPhase    = { [2] = "Calls his dinner guests: two arrive on the marked tiles.",
                      [3] = "The clock strikes midnight: marked rows and columns are hit each round." },
@@ -443,7 +461,7 @@ ns.L = {
   unravelTip     = "The fold holds for %d more round(s). After that it unravels: each round a marked collapse or echo strikes, announced a round ahead.",
   unravelTipNow  = "The fold is unraveling: each round a marked collapse or echo strikes. Finish the fight.",
   bossPhase      = "Phase %d of %d",
-  bossTip        = "The marks on the bar are where he changes phase.",
+  bossTip        = "The marks on the bar are where its phase changes.",
 
   -- Creature names by portrait display ID (Data/Assets.lua ns.CreatureData)
   creatureNames = {
@@ -455,9 +473,9 @@ ns.L = {
     [158] = "Bone Archer", [201] = "Skeletal Bowman", -- Archer stand-ins (CP3b)
   },
   monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer", skirmisher = "Skirmisher", warden = "Warden", echo = "Echo", archer = "Archer",
-                   necromancer = "Elite Caster", moroes = "Boss", guest = "Melee", guestCaster = "Caster" },
+                   necromancer = "Elite Caster", moroes = "Boss", heartCaster = "Boss", guest = "Melee", guestCaster = "Caster" },
   -- Names that go with the type, whatever its portrait.
-  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes",
+  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes", heartCaster = "The Unformed Heart",
                    guest = "Dinner Guest", guestCaster = "Dinner Guest" },
 
   -- Auto-pause (UI/Pause.lua)

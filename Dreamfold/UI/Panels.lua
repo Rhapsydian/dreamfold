@@ -18,6 +18,12 @@ ns.UI = UI
 
 -- Fixed chrome sizes in pixels (D75: only the grid pane grows).
 UI.CHROME = { pad = 12, strip = 28, gap = 4, column = 240, bar = 74, you = 128, target = 240 }
+
+-- A boss's own line for L[key]: the Unformed Heart has its own set (L.heart), else Moroes's.
+function UI.BossText(kind, key)
+  local m = ns.Monsters and ns.Monsters[kind]
+  return m and m.heart and ns.L.heart[key] or ns.L[key]
+end
 UI.ROOM = { w = 15, h = 11 }  -- the largest fight room (D67) must always fit
 
 -- Extra room a chrome style needs (session 16, UI/MainFrame.lua's ApplyChrome): above the

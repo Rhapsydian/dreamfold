@@ -103,7 +103,9 @@ function H.Threat(e)
     for _, t in ipairs(ns.GridRenderer.VanishTiles(f, e, e.intent.tile)) do zone[key(t.x, t.y)] = true end
   elseif plan == "area" then -- an Echo's copied area spell: exactly the tiles it will strike
     for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
-  elseif plan ~= "phase" then
+  elseif plan == "burst" then -- the Unformed Heart's: exactly the marked tiles
+    for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
+  elseif plan ~= "phase" and plan ~= "summon" then
     local s = C.Stats(e)
     local caster = ns.Monsters[e.kind].archetype == "caster"
     local r = caster and s.range or s.reach
@@ -115,11 +117,18 @@ function H.Threat(e)
       move = math.max(0, move - (ns.AI.SpellStat(e, "bolt", "moveCost") or 0))
       r = r + (ns.AI.SpellStat(e, "bolt", "track") or 0)
     end
+    -- In sight from any tile it would stand on; its own body never blocks it.
+    local function sees(t, x, y)
+      for cy = t.y, t.y + far do
+        for cx = t.x, t.x + far do if C.LOS(f, cx, cy, x, y, e) then return true end end
+      end
+      return false
+    end
     for _, t in ipairs(ns.AI.Reachable(f, e, move)) do
       for y = t.y - r, t.y + far + r do
         for x = t.x - r, t.x + far + r do
           local tk = key(x, y)
-          if not zone[tk] and C.Open(f, x, y) and (not caster or C.LOS(f, t.x, t.y, x, y)) then
+          if not zone[tk] and C.Open(f, x, y) and (not caster or sees(t, x, y)) then
             zone[tk] = true
           end
         end

@@ -668,7 +668,7 @@ function GR.Refresh()
   local fight = game:Fight() or (GR.playing and GR.playFight) or nil
   GR.marks = fight and GR.FightMarks(fight) or nil
   local m = GR.marks -- a telegraphed or locked attack on the board: Merrow's hint (D150)
-  if m and ns.Hints and (next(m.bolt) or next(m.echoArea) or next(m.vanish) or next(m.chime)) then
+  if m and ns.Hints and (next(m.bolt) or next(m.echoArea) or next(m.vanish) or next(m.chime) or next(m.burst)) then
     ns.Hints.Fire("telegraph")
   end
   for i = 1, GR.cols * GR.rows do
@@ -788,6 +788,11 @@ GR.WASH.guest      = { 0.75, 0.45, 0.9, 0.4 }  -- a dinner guest arrives here
 GR.WASH.chime      = { 1, 0.8, 0.2, 0.34 }     -- the middle of a lane the midnight chimes will strike
 GR.WASH.chimeZone  = { 1, 0.8, 0.2, 0.22 }     -- the rest of the lane; the bells run down its middle
 GR.MARK_ICON.vanish, GR.MARK_ICON.guest, GR.MARK_ICON.chime = "intent.vanish", "mark.guest", "mark.chime"
+-- The Unformed Heart (B1 CP4): its burst, and where the add it summons arrives.
+GR.WASH.burst      = { 0.9, 0.15, 0.15, 0.42 } -- the middle, with the icon
+GR.WASH.burstZone  = { 0.9, 0.15, 0.15, 0.26 }
+GR.WASH.called     = { 0.75, 0.45, 0.9, 0.4 }
+GR.MARK_ICON.burst, GR.MARK_ICON.called = "intent.burst", "intent.summon"
 -- An Echo's copied area spell (session 12): the shape at the spot it walks to. The copied
 -- ability's icon sits on the shape's middle line (none for a shape without an aim).
 GR.WASH.echoArea   = { 0.85, 0.2, 0.55, 0.34 }
@@ -805,8 +810,8 @@ GR.MARK_ICON.pullTo = "intent.roar"
 -- A rank II Archer's Disengage (CP3b): where it jumps to before it shoots.
 GR.WASH.disengageTo = { 0.6, 0.8, 0.4, 0.35 }
 GR.MARK_ICON.disengageTo = "intent.disengage"
-local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest",
-                   "echoArea", "boltZone", "vanishZone", "chime", "chimeZone", "echo", "ends", "pullPath", "shotZone", "threat", "flower", "corpse", "reach" }
+local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst",
+                   "echoArea", "boltZone", "vanishZone", "burstZone", "chime", "chimeZone", "echo", "ends", "pullPath", "shotZone", "threat", "flower", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -915,7 +920,7 @@ end
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
-              corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, chime = {}, chimeZone = {},
+              corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, chime = {}, chimeZone = {},
               echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
@@ -1015,6 +1020,13 @@ function GR.FightMarks(fight)
     if i and i.kind == "phase" then
       for _, g in ipairs(i.guests or {}) do m.guest[key(g.x, g.y)] = true end
     end
+    if i and i.kind == "summon" then
+      for _, g in ipairs(i.guests or {}) do m.called[key(g.x, g.y)] = true end
+    end
+    if i and i.kind == "burst" then
+      m.burst[key(i.tile.x, i.tile.y)] = true
+      for _, t in ipairs(i.tiles or {}) do m.burstZone[key(t.x, t.y)] = true end
+    end
     if i and i.kind == "raise" and i.tile then
       local covered = ns.Combat.UnitAt(fight, i.tile.x, i.tile.y) ~= nil
       m[covered and "raiseBlocked" or "raise"][key(i.tile.x, i.tile.y)] = true
@@ -1099,8 +1111,10 @@ end
 
 local INTENT_ICON = { attack = "intent.attack", bolt = "intent.bolt", move = "intent.move", idle = "intent.idle",
                       raise = "intent.raise", vanish = "intent.vanish", charge = "intent.charge", pounce = "intent.pounce",
-                      ward = "intent.ward", roar = "intent.roar", aim = "intent.aim" }
+                      ward = "intent.ward", roar = "intent.roar", aim = "intent.aim",
+                      summon = "intent.summon", burst = "intent.burst" }
 local PHASE_ICON = { [2] = "mark.guest", [3] = "mark.chime" } -- the boss's phase changes
+local HEART_PHASE_ICON = { [2] = "intent.summon", [3] = "intent.burst" }
 
 -- HP bar along the ring's bottom, the intent badge on top, Chill/Frozen at the bottom.
 -- size: a tile; width: the whole unit (2 tiles for the boss).
@@ -1162,7 +1176,7 @@ function GR.DrawUnitExtras(u, size, info, width)
     local icon = info.intent.mimic and ("ability." .. info.intent.mimic)
       or ((info.intent.kind == "aim" or info.intent.aimed) and "intent.aim") or (info.intent.ranged and "intent.shot")
       or (info.intent.blink and info.intent.kind == "move" and ("ability." .. info.intent.blink))
-      or INTENT_ICON[info.intent.kind] or PHASE_ICON[info.intent.phase] or "intent.idle"
+      or INTENT_ICON[info.intent.kind] or (info.heart and HEART_PHASE_ICON or PHASE_ICON)[info.intent.phase] or "intent.idle"
     b.icon:SetTexture(ns.Assets.Get(icon))
     b.order:ClearAllPoints(); b.order:SetPoint("RIGHT", b.icon, "LEFT", -1, 0)
     b.order:SetText(info.intent.order and tostring(info.intent.order) or "")
@@ -1217,9 +1231,10 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
         info.rooted = u.rootedBy
+        info.heart = ns.Monsters[u.kind].heart
         if GR.playing then info.intent = nil end -- the new intents show once it's over
         if u.tier ~= "normal" then info.freezeAt = ns.Combat.FreezeAt(u) end
-        info.alpha = u.summoned and not ns.Monsters[u.kind].guest and 0.65 or 1
+        info.alpha = u.summoned and not ns.Monsters[u.kind].guest and not u.calledBy and 0.65 or 1
         if hitters and not hitters[u.id] then info.badgeAlpha = 0.3 end -- not a threat there
         if inspect and inspect ~= u.id then info.alpha = info.alpha * 0.35 end -- Alt inspect
         local id = GR.DisplayFor(fight, u)

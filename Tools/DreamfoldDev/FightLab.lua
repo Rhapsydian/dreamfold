@@ -32,6 +32,9 @@ Lab.GROUPS = {}
 for _, list in ipairs({ D.Encounters.normal, D.Encounters.elite, D.Encounters.boss }) do
   for _, g in ipairs(list) do Lab.GROUPS[#Lab.GROUPS + 1] = g end
 end
+for act = 1, 3 do -- the Hearts of single acts
+  for _, g in ipairs((D.Encounters.bossOf or {})[act] or {}) do Lab.GROUPS[#Lab.GROUPS + 1] = g end
+end
 
 local function tierIn(enemies, tier)
   for _, kind in ipairs(enemies) do if D.Monsters[kind].tier == tier then return true end end
@@ -82,10 +85,10 @@ function State:FightGroup(roomId)
   if not lab or not lab.enemies then return fightGroup(self, roomId) end
   addSpots(self, roomId, lab.enemies)
   local E, mine = D.Encounters, { lab.enemies }
-  local groups, elite, boss = State.Groups, E.elite, E.boss
-  State.Groups, E.elite, E.boss = function() return mine end, mine, mine
+  local groups, elite, boss = State.Groups, E.elite, State.BossGroups
+  State.Groups, E.elite, State.BossGroups = function() return mine end, mine, function() return mine end
   local fine, result = pcall(fightGroup, self, roomId)
-  State.Groups, E.elite, E.boss = groups, elite, boss
+  State.Groups, E.elite, State.BossGroups = groups, elite, boss
   if not fine then error(result, 0) end
   return result
 end

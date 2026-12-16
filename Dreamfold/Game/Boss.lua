@@ -1,3 +1,6 @@
+-- The act bosses. What they share (being one, finding one, phases), and Echo of Moroes; a boss whose
+-- Data/Monsters.lua entry has `heart` takes its turns from Game/Heart.lua instead (D159).
+--
 -- Echo of Moroes, Heart of the Vault: the act 1 boss (enemies.md, D34, D53, D118-D120). Pure Lua.
 --
 -- A 2x2 boss with three phases (Balance phaseAt sets where 2 and 3 begin). Each phase keeps the last one's moves
@@ -76,8 +79,9 @@ function Boss.VanishSpot(fight, e, target)
   return best
 end
 
--- Tiles for the arriving guests: free, 3 or more from the hero if there's room.
-local function guestSpots(fight, e)
+-- Tiles for arriving guests or adds, one per kind: { {kind, x, y}... }. Free ones, 3 or more from the
+-- hero if there's room, drawn from the fight's own RNG.
+function Boss.ArrivalSpots(fight, kinds)
   local h = Combat.Hero(fight)
   local a = fight.arena
   local far, any = {}, {}
@@ -89,7 +93,6 @@ local function guestSpots(fight, e)
       end
     end
   end
-  local kinds = stats(e).guests
   local pool = #far >= #kinds and far or any
   local r = ns.RNG.fromState(fight.rng)
   r:shuffle(pool)
@@ -102,12 +105,15 @@ local function guestSpots(fight, e)
 end
 
 -- Sets his lock for the coming enemy phase (called from AI.Announce, which cleared the old one).
-function Boss.Announce(fight, e, events)
+function Boss.Announce(fight, e, events, taken)
+  local heart = ns.Monsters[e.kind].heart
   e.phase = e.phase or 1
   if Boss.PhaseDue(e) then
     e.chill, e.frozen, e.frozenRound, e.resolveAdd = 0, false, nil, 0
-    e.lock = { phase = e.phase + 1, guests = e.phase == 1 and guestSpots(fight, e) or nil }
+    e.lock = { phase = e.phase + 1, guests = not heart and e.phase == 1 and Boss.ArrivalSpots(fight, stats(e).guests) or nil }
     events[#events + 1] = { type = "phaseMark", unit = e.id, phase = e.lock.phase }
+  elseif heart then
+    ns.Heart.Announce(fight, e, taken)
   elseif e.vanishNext then
     local target = AI.NearestFriend(fight, e)
     local spot = target and Boss.VanishSpot(fight, e, target)
@@ -120,7 +126,7 @@ end
 function Boss.OnPlayerPhase(fight, events)
   fight.chimes = nil
   local e, h = Boss.Find(fight), Combat.Hero(fight)
-  if not e or (e.phase or 1) < 3 or not h or h.dead then return end
+  if not e or not stats(e).chime or (e.phase or 1) < 3 or not h or h.dead then return end
   local a = fight.arena
   local r = ns.RNG.fromState(fight.rng)
   local onRow = r:chance(0.5)
@@ -174,6 +180,8 @@ function Boss.Plan(fight, e)
   local lock = e.lock
   if lock and lock.phase then
     return { kind = "phase", phase = lock.phase, guests = lock.guests, dest = { x = e.x, y = e.y }, path = {} }
+  elseif ns.Monsters[e.kind].heart then
+    return ns.Heart.Plan(fight, e)
   elseif lock and lock.vanish and not Combat.Stopped(e, "vanish") then
     return { kind = "vanish", tile = { x = lock.vanish.x, y = lock.vanish.y }, target = lock.target,
              damage = stats(e).vanish.damage, dest = landing(fight, e, lock.vanish), path = {} }
@@ -188,6 +196,7 @@ function Boss.Act(fight, e, plan, events)
   e.lock = nil
   if plan.kind == "phase" then
     e.phase = plan.phase
+    if ns.Monsters[e.kind].heart then e.turn = 1 end -- its new order starts from the top
     events[#events + 1] = { type = "phase", unit = e.id, phase = e.phase }
     for _, g in ipairs(plan.guests or {}) do
       local x, y = g.x, g.y
@@ -199,6 +208,7 @@ function Boss.Act(fight, e, plan, events)
     end
     return
   end
+  if ns.Monsters[e.kind].heart then return ns.Heart.Act(fight, e, plan, events) end
   e.vanishNext = not e.vanishNext or nil -- cane and Vanish in turn; a cancelled Vanish is spent
   if plan.cancelled then events[#events + 1] = { type = "vanishCancelled", unit = e.id } end
   if plan.kind ~= "vanish" then return end

@@ -84,6 +84,8 @@ ns.AssetData = {
   ["mark.corpse"]         = { "Interface\\ICONS\\INV_Misc_Bone_01", "@Fallback" },      -- a bone pile (session 10)
   ["intent.raise"]        = { "Interface\\ICONS\\Spell_Shadow_RaiseDead", "@Fallback" }, -- a Necromancer's raise
   ["intent.vanish"]       = { "Interface\\ICONS\\Ability_Vanish", "@Fallback" },        -- Moroes: a Vanish and where it lands (session 11)
+  ["intent.burst"]        = { "Interface\\ICONS\\Spell_Nature_WispSplode", "@Fallback" },  -- the Unformed Heart's burst (B1 CP4)
+  ["intent.summon"]       = { "Interface\\ICONS\\Spell_Shadow_SummonVoidWalker", "@Fallback" }, -- and an add it calls
   ["mark.guest"]          = { "Interface\\ICONS\\INV_Drink_04", "@Fallback" },          -- a dinner guest arrives here
   ["mark.chime"]          = { "Interface\\ICONS\\INV_Misc_Bell_01", "@Fallback" },      -- a lane the midnight chimes will strike
 
@@ -178,4 +180,5 @@ ns.CreatureData = {
   ["creature.vault.moroes"] = { 14697 },
   ["creature.vault.guest"] = { 227, 429 },
   ["creature.vault.guestCaster"] = { 108, 190 },
+  ["creature.vault.heartCaster"] = { 473 }, -- the Unformed Heart: a stone golem, whatever the biome (D186)
 }

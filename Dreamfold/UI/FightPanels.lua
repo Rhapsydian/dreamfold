@@ -105,7 +105,7 @@ end
 -- An enemy's type, with its rank from II up (B1): "Brute II".
 function FP.KindText(u)
   local kind = L.monsterKinds[u.kind] or u.kind
-  local rank = u.rank and L.rankNames[u.rank]
+  local rank = u.rank and not ns.Boss.Is(u) and L.rankNames[u.rank] -- a boss is tuned for its act, not by rank
   return rank and L.monsterRank:format(kind, rank) or kind
 end
 
@@ -126,6 +126,8 @@ function FP.TrickLines(u)
   if s.disengage then lines[#lines + 1] = L.trickDisengage:format(s.disengage) end
   if s.aimed then lines[#lines + 1] = L.trickAimed:format(s.aimed.cooldown, s.aimed.damage) end
   if s.roar then lines[#lines + 1] = L.trickRoar:format(s.roar.cooldown, s.roar.pull, s.roar.range) end
+  if s.burst then lines[#lines + 1] = L.trickBurst:format(s.burst.radius, s.burst.damage) end
+  if s.adds then lines[#lines + 1] = L.trickAdds:format(L.monsterKinds[s.adds.kind], s.adds.cap) end
   return lines
 end
 
@@ -155,7 +157,9 @@ function FP.IntentBody(f, e)
   local i = e.intent
   if not i then return nil end
   if i.surprised then return L.intentSurprised end
-  if i.kind == "phase" then return L.intentPhase[i.phase] end
+  if i.kind == "phase" then return ns.UI.BossText(e.kind, "intentPhase")[i.phase] end
+  if i.kind == "summon" then return L.intentSummon:format(L.monsterKinds[i.guests[1].kind]) end
+  if i.kind == "burst" then return L.intentBurst:format(i.damage) end
   if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
     local copy = i.blink and (L.intentBlink:format(L.abilityNames[i.blink] or i.blink) .. " ") or ""
@@ -277,9 +281,16 @@ function FP.UnitTooltip(owner, unitId, full)
       end
     end
     if ns.Boss.Is(u) then
-      GameTooltip:AddLine(L.unitBoss:format(ns.Boss.PhaseHp(u, 2), ns.Boss.PhaseHp(u, 3)), 1, 0.8, 0.2, true)
+      local at2, at3, order = ns.Boss.PhaseHp(u, 2), ns.Boss.PhaseHp(u, 3), C.Stats(u).order
+      if order then -- the Unformed Heart: this phase's moves, in turn
+        local moves = {}
+        for k, m in ipairs(order[u.phase or 1]) do moves[k] = L.heartMoves[m] end
+        GameTooltip:AddLine(UI.BossText(u.kind, "unitBoss"):format(table.concat(moves, ", "), at2, at3), 1, 0.8, 0.2, true)
+      else
+        GameTooltip:AddLine(L.unitBoss:format(at2, at3), 1, 0.8, 0.2, true)
+      end
       if FP.CanFreeze(f) then GameTooltip:AddLine(L.unitBossFreeze, 1, 0.8, 0.2, true) end
-      if (u.phase or 1) >= 3 then
+      if (u.phase or 1) >= 3 and C.Stats(u).chime then
         GameTooltip:AddLine(L.unitBossChimes:format(ns.Balance.monsters[u.kind].chime.damage), 1, 0.8, 0.2, true)
       end
     end
@@ -287,6 +298,7 @@ function FP.UnitTooltip(owner, unitId, full)
       GameTooltip:AddLine(L.unitRaiser:format(ns.Balance.monsters[u.kind].raiseCap or 0), 0.6, 0.85, 0.5, true)
     end
     if u.raisedBy then GameTooltip:AddLine(L.unitRaised, 0.6, 0.85, 0.5, true)
+    elseif u.calledBy then GameTooltip:AddLine(L.unitCalled, 1, 0.8, 0.2, true)
     elseif ns.Monsters[u.kind].guest then GameTooltip:AddLine(L.unitGuest, 1, 0.8, 0.2, true)
     elseif u.summoned then GameTooltip:AddLine(L.unitEcho, 0.7, 0.5, 0.9, true) end
     if (u.shield or 0) > 0 then GameTooltip:AddLine(L.unitShield:format(u.shield), 0.6, 0.8, 1, true) end

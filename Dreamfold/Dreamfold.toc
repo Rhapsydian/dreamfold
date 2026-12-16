@@ -26,6 +26,7 @@ Game\AI.lua
 Game\Turn.lua
 Game\Unraveling.lua
 Game\Boss.lua
+Game\Heart.lua
 UI\Input.lua
 UI\Panels.lua
 UI\GridRenderer.lua

@@ -26,7 +26,7 @@ function Explore.GetGame() return game end
 function Explore.UpdateLocation()
   local stage = game and game.run.stage
   if stage == "boss" then
-    UI.SetLocation(L.locationBoss)
+    UI.SetLocation(UI.BossText(ns.State.BossGroups(game.run.act)[1][1], "locationBoss"))
   elseif stage == "won" or stage == "actDone" then
     UI.SetLocation(L.locationWon:format(game.run.act or 1))
   elseif game then

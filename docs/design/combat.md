@@ -126,7 +126,7 @@ The Unraveling is instability inside a fight (Decision 47). It replaces the orig
 |---|---|---|
 | **Slow** (Chill) | Less Move | Nothing by itself |
 | **Root** (Frozen) | Can't move, still acts | Vanish, leaps and charges |
-| **Interrupt** | Stops a cast | Bolts, the Necromancer's raise |
+| **Interrupt** | Stops a cast | Bolts, the Necromancer's raise, the Unformed Heart's summon and area attack |
 | **Stun** | Loses its turn (a Stagger on elites and bosses) | All of these, and melee hits |
 | **Displacement** (D178) | Pushed, pulled or knocked off its tile | An Archer's Aimed Shot. What else waits for the first class that has it |
 

@@ -69,7 +69,7 @@ function Fight.Report(fight, events)
     elseif e.type == "unravelMark" then hint("unravel") end
   end
   for _, e in ipairs(events) do
-    local t = e.type
+    local t, u = e.type, e.unit and fight.units[e.unit]
     if t == "use" then
       UI.Log(L.logUse:format(L.abilityNames[e.ability] or e.ability))
     elseif t == "damage" then
@@ -126,11 +126,13 @@ function Fight.Report(fight, events)
     elseif t == "collapse" then UI.Log(L.logCollapse)
     elseif t == "summon" and e.raise then UI.Log(L.logRaise:format(name(e.source)))
     elseif t == "summon" and e.guest then -- the phase line says it
+    elseif t == "summon" and e.called then UI.Log(L.logCalled:format(name(e.source), L.monsterKinds[fight.units[e.unit].kind]))
+    elseif t == "burst" then UI.Log(L.logBurst:format(name(e.unit)))
     elseif t == "summon" and e.split then UI.Log(L.logSplit:format(name(e.source)))
     elseif t == "summon" then UI.Log(L.logEcho)
     elseif t == "raiseBlocked" then UI.Log(L.logRaiseBlocked:format(name(e.unit)))
-    elseif t == "phaseMark" then UI.Log(L.logPhaseMark[e.phase])
-    elseif t == "phase" then UI.Log(L.logPhase[e.phase])
+    elseif t == "phaseMark" then UI.Log(UI.BossText(u.kind, "logPhaseMark")[e.phase])
+    elseif t == "phase" then UI.Log(UI.BossText(u.kind, "logPhase")[e.phase])
     elseif t == "vanish" then UI.Log(L.logVanish:format(name(e.unit)))
     elseif t == "vanishCancelled" then UI.Log(L.logVanishCancelled:format(name(e.unit)))
     elseif t == "chime" then UI.Log(L.logChime)
@@ -195,7 +197,8 @@ end
 function Fight.Begin()
   armed, Fight.targeting = false, nil
   local fight = Fight.Get()
-  UI.Log(fight and ns.Boss.Find(fight) and L.logBossStart or L.logFightStart)
+  local boss = fight and ns.Boss.Find(fight)
+  UI.Log(boss and UI.BossText(boss.kind, "logBossStart") or L.logFightStart)
   GR.Follow(false) -- glides over to center the room (session 09), no snap
   changed()
 end
@@ -398,7 +401,7 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "summon" then
       local u = fight.units[e.unit]
       beat(Fight.BEAT_HIT, true)
-      if e.raise or e.guest then add({ kind = "flash", tiles = { { x = u.x, y = u.y } } }) end
+      if e.raise or e.guest or e.called then add({ kind = "flash", tiles = { { x = u.x, y = u.y } } }) end
       add({ kind = "show", unit = e.unit, x = u.x, y = u.y, hp = u.maxHp })
       sim[e.unit] = { x = u.x, y = u.y, hp = u.maxHp }
     elseif t == "shunt" and sim[e.unit] then
@@ -460,6 +463,9 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "chime" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = GR.ChimeTiles(fight, e.lanes) })
+    elseif t == "burst" then -- its hits land on the same beat
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = e.tiles })
     elseif t == "raiseBlocked" then -- the raise fizzles on whoever covers the bones
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = { e.tile } })
