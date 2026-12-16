@@ -94,6 +94,12 @@ ns.Balance = {
     quickened = {},              -- the first cast each fight with a Move cost costs no Move
     opening   = { damage = 5 },  -- your first damaging hit each fight deals this much more
     bloom     = { heal = 4 },    -- a flower where an enemy dies; stepping on it heals (D54's ceiling)
+    sleeper    = { move = 1 },     -- extra Move on the turn after an attack missed you, however many did
+    dominoes   = { range = 2 },    -- a kill's leftover damage hits the nearest enemy this close to the fallen
+    lucid      = { actions = 1 },  -- extra Actions from your first kill each fight, that turn only
+    clearwater = { mana = 3 },     -- max Mana
+    motes      = { mana = 4 },     -- a mote where an enemy falls; stepping on it gives this much
+    moment     = {},               -- a Shatter takes the cooldown off ns.Reveries.moment.readies
   },
 
   -- Heroes, by spec id. mana: the pool, full at each fight's start; 0 or unset is no Mana at all,

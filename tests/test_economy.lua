@@ -166,7 +166,7 @@ end)
 
 -- Reveries --------------------------------------------------------------------
 
-test("Reveries never name a spec's ability or talent (D141)", function()
+test("only a spec's own Reverie names an ability (D141, D209)", function()
   local banned = {}
   for id in pairs(ns.Abilities) do banned[id] = true end
   for id in pairs(ns.Talents) do banned[id] = true end
@@ -177,7 +177,10 @@ test("Reveries never name a spec's ability or talent (D141)", function()
       if type(v) == "table" then scan(v, path .. "." .. tostring(k)) end
     end
   end
-  scan(ns.Reveries, "Reveries"); scan(B.reveries, "Balance.reveries")
+  for _, id in ipairs(ns.Reveries.order) do
+    if not ns.Reveries[id].spec then scan(ns.Reveries[id], "Reveries." .. id) end
+  end
+  scan(B.reveries, "Balance.reveries")
   for _, id in ipairs(ns.Reveries.order) do ok(B.reveries[id], id .. " has numbers") end
 end)
 

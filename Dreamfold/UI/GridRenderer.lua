@@ -62,6 +62,7 @@ local function makeCell()
   c.icon = canvas:CreateTexture(nil, "ARTWORK")
   c.mark = canvas:CreateTexture(nil, "ARTWORK", nil, 2)
   c.bloom = canvas:CreateTexture(nil, "ARTWORK", nil, 3) -- a bloom under another mark, in the corner
+  c.mote = canvas:CreateTexture(nil, "ARTWORK", nil, 3) -- a mana mote, in the other
   c.fog = canvas:CreateTexture(nil, "OVERLAY")
   c.fog:SetColorTexture(0, 0, 0, FOG_ALPHA)
   return c
@@ -81,6 +82,9 @@ local function placeCell(c, col, row, size)
   c.mark:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + m, y - m)
   c.mark:SetSize(size - 2 * m, size - 2 * m)
   local b = math.floor(size * 0.3)
+  c.mote:ClearAllPoints()
+  c.mote:SetPoint("TOPRIGHT", canvas, "TOPLEFT", x + size - 2, y - 2)
+  c.mote:SetSize(b, b)
   c.bloom:ClearAllPoints()
   c.bloom:SetPoint("TOPLEFT", canvas, "TOPLEFT", x + 2, y - 2)
   c.bloom:SetSize(b, b)
@@ -807,6 +811,7 @@ GR.WASH = {
   raiseBlocked = { 0.6, 0.6, 0.6, 0.3 }, -- marked bones someone stands on: the raise fails
   corpse   = { 0.85, 0.8, 0.65, 0.12 },  -- a bone pile it could raise later (session 10)
   flower   = { 0.35, 0.9, 0.45, 0.22 },  -- Emerald Bloom: step on it to heal (session 13)
+  mote     = { 0.3, 0.55, 1, 0.22 },     -- Mana Motes: step on it for Mana (session 22)
 }
 GR.WASH.target = { 0.35, 0.75, 1, 0.45 }  -- a valid target for the picked ability
 GR.WASH.area   = { 0.55, 0.85, 1, 0.35 }  -- the area a no-target ability hits (Frost Nova)
@@ -814,7 +819,7 @@ GR.WASH.threat = { 0.95, 0.2, 0.2, 0.2 }  -- a hovered enemy's threat zone (D84)
 GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be hit
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack", raise = "intent.raise", raiseBlocked = "intent.raise",
-                 corpse = "mark.corpse", flower = "mark.flower" }
+                 corpse = "mark.corpse", flower = "mark.flower", mote = "mark.mote" }
 GR.WASH.splash = { 0.45, 0.8, 1, 0.35 }   -- the enemy a hovered Frostbolt's Ice Shards would hit
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
@@ -848,7 +853,7 @@ GR.MARK_ICON.pullTo = "intent.roar"
 GR.WASH.disengageTo = { 0.6, 0.8, 0.4, 0.35 }
 GR.MARK_ICON.disengageTo = "intent.disengage"
 local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst",
-                   "echoArea", "boltZone", "vanishZone", "burstZone", "chime", "chimeZone", "echo", "ends", "pullPath", "shotZone", "threat", "flower", "corpse", "reach" }
+                   "echoArea", "boltZone", "vanishZone", "burstZone", "chime", "chimeZone", "echo", "ends", "pullPath", "shotZone", "threat", "flower", "mote", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -957,7 +962,7 @@ end
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
-              corpse = fight.corpses or {}, flower = fight.flowers or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, chime = {}, chimeZone = {},
+              corpse = fight.corpses or {}, flower = fight.flowers or {}, mote = fight.motes or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, chime = {}, chimeZone = {},
               echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
@@ -1108,6 +1113,7 @@ function GR.DrawFightCell(c, x, y)
   local m = GR.marks
   if GR.HeroWash then GR.HeroWash(x, y, GR.WashAt(x, y)) end
   if c.bloom then c.bloom:Hide() end
+  if c.mote then c.mote:Hide() end
   if not m then c.tele:Hide(); c.mark:Hide(); return end
   local k = key(x, y)
   for _, kind in ipairs(PRIORITY) do
@@ -1131,6 +1137,10 @@ function GR.DrawFightCell(c, x, y)
       if m.flower[k] and kind ~= "flower" then
         if not icon then icon = "mark.flower"
         elseif c.bloom then c.bloom:SetTexture(ns.Assets.Get("mark.flower")); c.bloom:Show() end
+      end
+      if m.mote[k] and kind ~= "mote" then -- a mana mote the same way, in the other corner
+        if not icon then icon = "mark.mote"
+        elseif c.mote then c.mote:SetTexture(ns.Assets.Get("mark.mote")); c.mote:Show() end
       end
       if icon then c.mark:SetTexture(ns.Assets.Get(icon)); c.mark:Show() else c.mark:Hide() end
       c.markKind = kind

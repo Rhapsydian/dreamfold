@@ -15,9 +15,14 @@ function Turn.StartPlayerPhase(fight, events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
     u.moveLeft = math.max(0, Combat.MoveOf(u) - (u.hamstrung or 0)) -- Swarmer Hamstring (B1)
     if fight.round == 1 and u.mods and u.mods.firstMove then u.moveLeft = u.moveLeft + u.mods.firstMove.move end -- Vestments (D203)
+    if u.missed and u.mods and u.mods.missMove then -- Light Sleeper (D206): once, however many missed
+      u.moveLeft = u.moveLeft + u.mods.missMove
+      events[#events + 1] = { type = "lightSleeper", unit = u.id, amount = u.mods.missMove }
+    end
+    u.missed = nil
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
-    u.action, u.instant, u.undo = false, false, nil
+    u.action, u.instant, u.undo, u.extraActions = false, false, nil, nil
     if fight.round > 1 then
       local stats = ns.Balance.heroes[u.kind]
       if u.mana then u.mana = math.min(u.maxMana, u.mana + (stats and stats.regen or 0)) end
@@ -30,6 +35,22 @@ function Turn.StartPlayerPhase(fight, events)
   if ns.Boss then ns.Boss.OnPlayerPhase(fight, events) end
   if ns.AI then ns.AI.Announce(fight, events) end
   events[#events + 1] = { type = "round", round = fight.round }
+end
+
+-- The missed-attack rule (D200): an enemy whose intent would have hit you as your phase began
+-- (e.threatens, set by AI.Announce), and whose turn just hit nobody on your side, has missed.
+-- That covers an attack you walked away from and one you froze or stunned it out of. A dead enemy
+-- doesn't count. events from `first` on are its turn's.
+local function checkMiss(fight, e, events, first)
+  if not e.threatens or e.dead then return end
+  for k = first, #events do
+    local ev = events[k]
+    if ev.type == "damage" and ev.source == e.id and fight.units[ev.unit].side == "friend" then return end
+  end
+  local t = fight.units[e.threatens]
+  if not t or t.dead then return end
+  t.missed = true
+  events[#events + 1] = { type = "missed", unit = e.id, target = t.id }
 end
 
 -- Ends your phase: the enemies act in order, then a new round begins.
@@ -48,7 +69,9 @@ function Turn.EndTurn(fight)
     for _, e in ipairs(Turn.EnemyOrder(fight)) do
       if fight.phase ~= "enemy" then break end
       if not e.dead then
+        local first = #events + 1
         if ns.AI then ns.AI.Act(fight, e, events) end
+        checkMiss(fight, e, events, first)
       end
     end
   end

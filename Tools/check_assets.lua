@@ -5,7 +5,7 @@
 -- Rules:
 --   * keys look like "word.word[.word...]" (lowercase letters, digits, dots)
 --   * a path candidate must be in the inventory (case-insensitive, as WoW is)
---   * a file-ID candidate must be in the inventory
+--   * a file-ID candidate must be in the inventory, or in SEEN below
 --   * an "@Name" candidate must exist as Dreamfold/Media/Textures/Name.tga
 --   * an "item:<id>" or "spell:<id>" candidate (its icon, asked of the client at run time) is taken on
 --     trust: the inventory lists files, not items, so it must be followed by a checked candidate
@@ -22,6 +22,11 @@ local function fileExists(path)
 end
 
 local function normPath(p) return (p:gsub("/", "\\"):lower()) end
+
+-- Icons the probe missed, seen in the client's macro window (the ID is in WTF's macros-cache.txt).
+local SEEN = {
+  [458224] = true, -- an hourglass (session 22)
+}
 
 -- data: the AssetData table; inventory: DreamfoldAssetInventory; exists(path) -> bool.
 -- Returns a sorted list of problem strings (empty when everything passes).
@@ -47,7 +52,7 @@ local function check(data, inventory, exists)
     else
       for i, c in ipairs(chain) do
         if type(c) == "number" then
-          if not ids[c] then bad(key, ("candidate %d: file ID %d not in the inventory"):format(i, c)) end
+          if not ids[c] and not SEEN[c] then bad(key, ("candidate %d: file ID %d not in the inventory"):format(i, c)) end
         elseif type(c) == "string" and (c:match("^item:%d+$") or c:match("^spell:%d+$")) then
           if i == #chain then bad(key, ("candidate %d: an item icon can't end a chain"):format(i)) end
         elseif type(c) == "string" and c:sub(1, 1) == "@" then

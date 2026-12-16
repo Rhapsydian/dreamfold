@@ -56,7 +56,8 @@ A.manaruby     = { id = "manaruby", slot = "instant", target = "self", trinket =
 --   ration    ration heals (State.RationHeal) fight  a fight rule the hero unit carries (Combat)
 -- The list is in a fixed order for seeded picks.
 ns.Reveries = {
-  order = { "mantle", "purse", "appetite", "frayed", "quickened", "opening", "bloom" },
+  order = { "mantle", "purse", "appetite", "frayed", "quickened", "opening", "bloom",
+            "sleeper", "dominoes", "lucid", "clearwater", "motes", "moment" },
   mantle    = { rarity = "common",   hook = "hp",     icon = "reverie.mantle" },
   purse     = { rarity = "common",   hook = "gold",   icon = "reverie.purse" },
   appetite  = { rarity = "common",   hook = "ration", icon = "reverie.appetite" },
@@ -64,4 +65,11 @@ ns.Reveries = {
   quickened = { rarity = "uncommon", hook = "fight",  icon = "reverie.quickened" },
   opening   = { rarity = "uncommon", hook = "fight",  icon = "reverie.opening" },
   bloom     = { rarity = "rare",     hook = "fight",  icon = "reverie.bloom" },
+  -- Session 22 (D206). `resource` or `spec`: who finds it (D209). readies: what a Shatter makes ready.
+  sleeper    = { rarity = "uncommon", hook = "fight", icon = "reverie.sleeper" },
+  dominoes   = { rarity = "uncommon", hook = "fight", icon = "reverie.dominoes" },
+  lucid      = { rarity = "rare",     hook = "fight", icon = "reverie.lucid" },
+  clearwater = { rarity = "common",   hook = "fight", icon = "reverie.clearwater", resource = "mana" },
+  motes      = { rarity = "uncommon", hook = "fight", icon = "reverie.motes", resource = "mana" },
+  moment     = { rarity = "rare",     hook = "fight", icon = "reverie.moment", spec = "frost", readies = "blink" },
 }

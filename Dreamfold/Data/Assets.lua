@@ -91,8 +91,8 @@ ns.AssetData = {
 
   -- The economy (session 13): gear, Reveries, gold, the bag and Emerald Bloom's flowers
   ["ability.wardingcharm"] = { "Interface\\ICONS\\INV_Jewelry_Talisman_07", "@Fallback" }, -- the trinkets (D204)
-  ["ability.hourglass"]   = { "Interface\\ICONS\\INV_Misc_PocketWatch_01", "@Fallback" },
-  ["ability.mirror"]      = { "Interface\\ICONS\\Spell_Magic_LesserInvisibilty", "@Fallback" },
+  ["ability.hourglass"]   = { 458224, "@Fallback" },
+  ["ability.mirror"]      = { "item:277844", "Interface\\ICONS\\Spell_Nature_MirrorImage", "@Fallback" }, -- Mirage Mirror's
   ["ability.tidalcharm"]  = { "Interface\\ICONS\\INV_Misc_Rune_02", "@Fallback" },
   ["ability.manaruby"]    = { "Interface\\ICONS\\INV_Misc_Gem_Ruby_01", "@Fallback" },
   ["status.stunned"]      = { "Interface\\ICONS\\Spell_Frost_Stun", "@Fallback" },
@@ -111,6 +111,13 @@ ns.AssetData = {
   ["reverie.quickened"]   = { "Interface\\ICONS\\Spell_Arcane_Arcane04", "@Fallback" },
   ["reverie.opening"]     = { "Interface\\ICONS\\Ability_Rogue_Ambush", "@Fallback" },
   ["reverie.bloom"]       = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
+  ["reverie.sleeper"]     = { "Interface\\ICONS\\Spell_Nature_Sleep", "@Fallback" },
+  ["reverie.dominoes"]    = { "Interface\\ICONS\\INV_Misc_Rune_09", "@Fallback" },
+  ["reverie.lucid"]       = { "Interface\\ICONS\\Spell_Nature_WispSplode", "@Fallback" },
+  ["reverie.clearwater"]  = { "Interface\\ICONS\\Spell_Frost_SummonWaterElemental", "@Fallback" },
+  ["reverie.motes"]       = { "Interface\\ICONS\\INV_Elemental_Mote_Mana", "@Fallback" },
+  ["reverie.moment"]      = { "Interface\\ICONS\\Spell_Frost_FrozenCore", "@Fallback" },
+  ["mark.mote"]           = { "Interface\\ICONS\\INV_Elemental_Mote_Mana", "@Fallback" },
   ["mark.flower"]         = { "Interface\\ICONS\\INV_Misc_Flower_02", "@Fallback" },
   ["icon.ration"]         = { "Interface\\ICONS\\INV_Misc_Food_95_Grainbread", "Interface\\ICONS\\INV_Misc_Food_02", "@Fallback" },
   ["rest.rest"]           = { "Interface\\ICONS\\Spell_Nature_Sleep", "@Fallback" },

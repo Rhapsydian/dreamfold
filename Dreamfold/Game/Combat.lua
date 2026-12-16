@@ -118,8 +118,12 @@ function Combat.AddHero(fight, h)
   --   freeSpell { every }, killMana { mana }, near { range, damage }, startShield { shield },
   --   firstMove { move } (Turn), lowShield { below, shield }; longReach: a staff in hand;
   --   trinket { id, q }: the worn trinket, an ability on the bar (D204)
+  -- And Reveries of session 22 (D206): missMove (Turn: extra Move after a miss), overkill (a kill's
+  --   leftover damage, this far), killAction (extra Actions, first kill), maxMana, mote (Mana
+  --   from one), shatterReady (the ability a Shatter makes ready)
   -- manaSpells counts the spells with a Mana cost; lowShieldUsed marks that one spent.
   if h.mods then u.mods = Combat.Clone(h.mods) end
+  if u.mana and u.mods and u.mods.maxMana then u.maxMana = u.maxMana + u.mods.maxMana; u.mana = u.maxMana end
   -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
   u.talents, u.abilities = {}, {}
   for _, id in ipairs(h.talents or {}) do u.talents[#u.talents + 1] = id end
@@ -339,6 +343,9 @@ end
 -- Effects
 ---------------------------------------------------------------------------
 
+-- Actions left this turn: the one every turn has, and any extra (Lucid Instant, D206).
+function Combat.ActionsLeft(u) return (u.action and 0 or 1) + (u.extraActions or 0) end
+
 local function checkEnd(fight, events)
   if fight.phase == "won" or fight.phase == "lost" then return end
   if #Combat.Living(fight, "friend") == 0 then
@@ -365,12 +372,24 @@ local function crumble(fight, dead, events)
   end
 end
 
--- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log.
+-- Falling Dominoes' next one (D206): the nearest living enemy within range of fallen unit u
+-- (ties: the least HP, then the lower id).
+function Combat.DominoTarget(fight, u, range)
+  local best, bestGap
+  for _, o in ipairs(Combat.Living(fight, u.side)) do
+    local gap = Combat.UnitGap(o, u)
+    if gap <= range and (not best or gap < bestGap or gap == bestGap and o.hp < best.hp) then best, bestGap = o, gap end
+  end
+  return best
+end
+
+-- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log;
+-- opts.domino a kill's leftover damage, which gets no gear bonus and passes nothing on.
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead then return 0 end
   -- The hero's gear and Reveries add to each damaging hit they deal (session 13).
   local src = opts and opts.source and fight.units[opts.source]
-  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 then
+  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not opts.domino then
     amount = amount + (src.mods.damage or 0)
     if src.mods.firstHit and not src.firstHitUsed then
       amount = amount + src.mods.firstHit
@@ -386,12 +405,14 @@ function Combat.Damage(fight, u, amount, events, opts)
   end
   local dealt = math.max(0, amount - (u.armor or 0))
   local absorbed = Combat.DrainShields(u, dealt)
-  dealt = math.min(dealt - absorbed, u.hp)
+  dealt = dealt - absorbed
+  local leftover = math.max(0, dealt - u.hp)
+  dealt = dealt - leftover
   u.hp = u.hp - dealt
   if u.hp > 0 then Combat.TrySplit(fight, u, events) end -- a rank III Echo (B1)
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
                           source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
-                          opening = opts and opts.opening or nil }
+                          opening = opts and opts.opening or nil, domino = opts and opts.domino or nil }
   -- The Garb's shield (D203): once a fight, on the first hit that leaves you low.
   local low = u.mods and u.mods.lowShield
   if low and dealt > 0 and u.hp > 0 and not u.lowShieldUsed and u.hp < u.maxHp * low.below then
@@ -420,6 +441,12 @@ function Combat.Damage(fight, u, amount, events, opts)
       fight.flowers[key(u.x, u.y)] = true
       events[#events + 1] = { type = "flower", x = u.x, y = u.y }
     end
+    -- Mana Motes (D206): the same, with Mana.
+    if u.side == "enemy" and not u.summoned and Combat.MoteHero(fight) then
+      fight.motes = fight.motes or {}
+      fight.motes[key(u.x, u.y)] = true
+      events[#events + 1] = { type = "mote", x = u.x, y = u.y }
+    end
     -- Rally (rank III Swarmer, B1): the rest of its kind hit harder for the rest of the fight.
     local rally = u.side == "enemy" and Combat.Stats(u).rally
     if rally then
@@ -437,6 +464,19 @@ function Combat.Damage(fight, u, amount, events, opts)
     end
     if u.side == "enemy" and not u.summoned then crumble(fight, u, events) end
     checkEnd(fight, events)
+    local mods = src and src.side == "friend" and u.side == "enemy" and fight.phase == "player" and src.mods
+    if mods and mods.killAction and not src.killActionUsed then -- Lucid Instant
+      src.killActionUsed = true
+      src.extraActions = (src.extraActions or 0) + mods.killAction
+      events[#events + 1] = { type = "extraAction", unit = src.id }
+    end
+    if mods and mods.overkill and leftover > 0 and not opts.domino then -- Falling Dominoes
+      local nextOne = Combat.DominoTarget(fight, u, mods.overkill)
+      if nextOne then
+        events[#events + 1] = { type = "domino", unit = nextOne.id, from = u.id }
+        Combat.Damage(fight, nextOne, leftover, events, { source = src.id, domino = true })
+      end
+    end
   end
   return dealt
 end
@@ -519,6 +559,31 @@ function Combat.BloomHero(fight)
   for _, o in ipairs(fight.units) do
     if o.side == "friend" and not o.dead and o.mods and o.mods.bloom then return o end
   end
+end
+
+-- A living hero who finds motes (Mana Motes), or nil.
+function Combat.MoteHero(fight)
+  for _, o in ipairs(fight.units) do
+    if o.side == "friend" and not o.dead and o.mana and o.mods and o.mods.mote then return o end
+  end
+end
+
+-- What lies on (x, y) for hero u to step on: a flower, a mote.
+function Combat.PickUp(fight, u, x, y, events)
+  Combat.PickFlower(fight, u, x, y, events)
+  Combat.PickMote(fight, u, x, y, events)
+end
+
+-- A mote gives Mana, up to the pool; with the pool full it stays for later. No undo past one.
+function Combat.PickMote(fight, u, x, y, events)
+  local k = key(x, y)
+  if not (fight.motes and fight.motes[k] and u.mana and u.mods and u.mods.mote) or u.mana >= u.maxMana then return end
+  fight.motes[k] = nil
+  local gain = math.min(u.maxMana - u.mana, u.mods.mote)
+  u.mana = u.mana + gain
+  events[#events + 1] = { type = "motePicked", x = x, y = y, unit = u.id }
+  events[#events + 1] = { type = "manaGain", unit = u.id, amount = gain }
+  u.undo = nil
 end
 
 -- A hero with Emerald Bloom stepping on a flower picks it: a heal under the fight's ceiling
@@ -638,7 +703,7 @@ function Combat.MoveTo(fight, uid, x, y)
   u.x, u.y = x, y
   u.moveLeft = u.moveLeft - #path
   local events = { { type = "move", unit = u.id, path = path } }
-  for _, t in ipairs(path) do Combat.PickFlower(fight, u, t.x, t.y, events) end
+  for _, t in ipairs(path) do Combat.PickUp(fight, u, t.x, t.y, events) end
   if ns.AI and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end
@@ -844,6 +909,11 @@ Combat.EFFECTS = {
       t.frozen = false
       events[#events + 1] = { type = "shatter", unit = t.id }
       Combat.Damage(fight, t, amount * bal.shatter, events, { shatter = true, source = src.id })
+      local ready = src.mods and src.mods.shatterReady -- Frozen Moment (D206)
+      if ready and (src.cd[ready] or 0) > 0 then
+        src.cd[ready] = nil
+        events[#events + 1] = { type = "ready", unit = src.id, ability = ready }
+      end
     else
       Combat.Damage(fight, t, amount, events, { source = src.id })
     end
@@ -893,7 +963,7 @@ function Combat.Ready(fight, uid, id)
   local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
   if not ab or not bal then return false, "ability" end
   if u.side == "friend" and not Combat.HasAbility(u, id) then return false, "ability" end
-  if u[ab.slot] then return false, "slot" end
+  if ab.slot == "action" and Combat.ActionsLeft(u) <= 0 or ab.slot ~= "action" and u[ab.slot] then return false, "slot" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
   if u.spent and u.spent[id] then return false, "spent" end
   if ab.needs == "cooldown" and not Combat.CoolingDown(u) then return false, "noCooldown" end
@@ -983,7 +1053,7 @@ end
 deliveries.move = function(fight, u, id, bal, target, events)
   events[#events + 1] = { type = "blink", unit = u.id, from = { x = u.x, y = u.y }, to = { x = target.x, y = target.y } }
   u.x, u.y = target.x, target.y
-  Combat.PickFlower(fight, u, u.x, u.y, events)
+  Combat.PickUp(fight, u, u.x, u.y, events)
 end
 
 -- Trades places with one enemy (Trickster's Mirror). What it had locked in, it does from its new
@@ -995,7 +1065,7 @@ deliveries.swap = function(fight, u, id, bal, target, events)
   events[#events + 1] = { type = "swap", unit = u.id, target = t.id, from = from, to = to }
   if t.lock and t.lock.path then t.lock.path, t.lock.blink, t.lock.blinkAt = {}, nil, nil end
   if t.aiming then t.displaced = true end
-  Combat.PickFlower(fight, u, u.x, u.y, events)
+  Combat.PickUp(fight, u, u.x, u.y, events)
 end
 
 function Combat.Use(fight, uid, id, target)
@@ -1007,7 +1077,7 @@ function Combat.Use(fight, uid, id, target)
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   if bal.freeCast then u.freeCastUsed = true end
   if u.mana and (B().abilities[id].cost or 0) > 0 then u.manaSpells = (u.manaSpells or 0) + 1 end -- the Staff
-  u[ab.slot] = true
+  if ab.slot == "action" and u.action then u.extraActions = u.extraActions - 1 else u[ab.slot] = true end
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
   if ab.slot == "instant" and u.side == "friend" and not ab.trinket then fight.lastInstant = id end -- a rank II Echo copies it too (D165), never a trinket
   if bal.cooldown then u.cd[id] = bal.cooldown end

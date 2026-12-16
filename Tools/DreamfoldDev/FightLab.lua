@@ -244,7 +244,7 @@ end
 function Lab.Refill()
   return Lab.Edit(function(f)
     local h = Combat.Hero(f)
-    h.moveLeft, h.action, h.instant = Combat.MoveOf(h), false, false
+    h.moveLeft, h.action, h.instant, h.extraActions = Combat.MoveOf(h), false, false, nil
     if h.maxMana then h.mana = h.maxMana end
   end)
 end

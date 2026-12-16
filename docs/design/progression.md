@@ -59,7 +59,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 ### The beta's item pool (session 21)
 
-D203–D209, with D212–D216 from session 22. **Built so far:** Frost's weapons and armor, the filter, merging, the five trinkets Frost can find. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
+D203–D209, with D212–D217 from session 22. **Built so far:** Frost's weapons and armor, the filter, merging, the five trinkets and six new Reveries Frost can find. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
 
 **Weapons**, one set per spec, with the effect that wakes at Epic:
 
@@ -126,6 +126,13 @@ D203–D209, with D212–D216 from session 22. **Built so far:** Frost's weapons
 | Lingering Rage | Arms | Common | Carry up to 3 unspent Rage into the next fight |
 | Red Harvest | Arms | Uncommon | A kill gives 2 Rage |
 | Momentum | Arms | Rare | When Overpower lights up, Charge is ready again |
+
+**The fine print** (D217):
+- **An attack misses you** when an enemy's intent would have hit you as your turn began, and its turn then hits nobody. Walking away counts, and so does freezing or stunning it out of the attack. Killing it doesn't, and neither does a hit your shield soaks. Light Sleeper gives +1 in all, however many missed. Overpower will use the same rule.
+- **Falling Dominoes** gets no gear bonus and passes nothing on from a second kill. Between two equally near enemies it takes the one with less HP.
+- **Lucid Instant**'s extra Action is gone at the end of the turn.
+- **A mote** stays on its tile while your Mana is full.
+- **Frozen Moment** takes Blink off cooldown. It doesn't give back a spent Instant.
 
 **Legendaries** (D207), with Epic stats; you can wear one:
 

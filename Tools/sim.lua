@@ -257,6 +257,24 @@ function Sim.Good(f)
       end
     end
   end
+  -- An extra Action (Lucid Instant, D206), from where the plan ends or a tile it can still reach.
+  local first = run(f, best or {})
+  if first and first.phase == "player" and (C.Hero(first).extraActions or 0) > 0 then
+    local plan = best or {}
+    for _, t in ipairs(ns.AI.Reachable(first, C.Hero(first), C.WalkLeft(C.Hero(first)))) do
+      local mv = (t.steps > 0) and { op = "move", x = t.x, y = t.y } or nil
+      local moved = mv and run(first, { mv }) or first
+      for _, a in ipairs(moved and actions(moved) or {}) do
+        if a then
+          local cmds = {}
+          for i, c in ipairs(plan) do cmds[i] = c end
+          if mv then cmds[#cmds + 1] = mv end
+          cmds[#cmds + 1] = a
+          consider(cmds)
+        end
+      end
+    end
+  end
   -- Then Blink, if it helps.
   local base = best or {}
   local after = run(f, base)

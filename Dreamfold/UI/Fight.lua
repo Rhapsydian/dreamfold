@@ -84,6 +84,7 @@ function Fight.Report(fight, events)
         elseif e.chime and e.absorbed then UI.Log(L.logChimeYouShield:format(e.amount, e.absorbed))
         elseif e.chime then UI.Log(L.logChimeYou:format(e.amount))
         end
+      elseif e.domino then UI.Log(L.logDomino:format(name(e.unit), e.amount))
       elseif e.splash then
         local tb = ns.Balance.talents[e.splash] or {}
         UI.Log(L.logSplash:format(L.talentNames[e.splash] or e.splash, name(e.unit), e.amount, tb.chill or 0))
@@ -139,6 +140,9 @@ function Fight.Report(fight, events)
     elseif t == "stunned" then UI.Log((e.stagger and L.logStaggered or L.logStunned):format(name(e.unit)))
     elseif t == "hastened" then UI.Log(L.logHastened:format(e.turns))
     elseif t == "manaGain" then UI.Log(L.logManaGain:format(e.amount))
+    elseif t == "extraAction" then UI.Log(L.logExtraAction)
+    elseif t == "lightSleeper" then UI.Log(L.logSleeper:format(e.amount))
+    elseif t == "ready" then UI.Log(L.logReady:format(L.abilityNames[e.ability]))
     elseif t == "swap" then UI.Log(L.logSwap:format(name(e.target)))
     elseif t == "manaBack" then UI.Log(L.logManaBack:format(e.amount))
     elseif t == "actWon" then UI.Log(L.logActWon)
@@ -254,7 +258,7 @@ function Fight.EndTurn()
   local fight = Fight.Get()
   if not fight then return end
   local hero = C.Hero(fight)
-  if hero and not hero.action and not armed then
+  if hero and C.ActionsLeft(hero) > 0 and not armed then
     armed = true
     UI.Log(L.logEndConfirm)
     hint("endTurn")
@@ -460,6 +464,12 @@ function Fight.Beats(fight, events, before, own)
       add({ kind = "alpha", unit = e.unit, a = 1 }); add({ kind = "alpha", unit = e.target, a = 1 })
       add({ kind = "flash", tiles = { e.from, e.to }, color = "frost" })
       sim[e.unit].x, sim[e.unit].y, sim[e.target].x, sim[e.target].y = e.to.x, e.to.y, e.from.x, e.from.y
+    elseif t == "domino" and sim[e.unit] and sim[e.from] then -- the leftover damage flies on
+      beat(Fight.BEAT_CAST)
+      add({ kind = "missile", icon = "reverie.dominoes", from = middle(fight.units[e.from], sim[e.from]),
+            to = middle(fight.units[e.unit], sim[e.unit]) })
+    elseif t == "extraAction" and sim[e.unit] then
+      add({ kind = "float", unit = e.unit, text = L.floatExtraAction, color = "frost" })
     elseif t == "stunned" and sim[e.unit] then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "float", unit = e.unit, text = e.stagger and L.floatStaggered or L.floatStunned, color = "frost" })

@@ -939,7 +939,8 @@ function FP.UpdatePanels()
     if h.frozen then moveText = L.pipMoveRooted:format(h.moveLeft)
     elseif less > 0 and spend == 0 then moveText = L.pipMoveLess:format(h.moveLeft, less) end
     setPip(you.pipMove, moveText, h.moveLeft > 0)
-    setPip(you.pipAction, L.pipAction, not h.action)
+    local actions = C.ActionsLeft(h)
+    setPip(you.pipAction, actions > 1 and L.pipActions:format(actions) or L.pipAction, actions > 0)
     setPip(you.pipInstant, L.pipInstant, not h.instant)
   elseif g then
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))

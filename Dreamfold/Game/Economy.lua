@@ -112,6 +112,12 @@ function Economy.HeroMods(run)
   if State.HasReverie(run, "opening") then mods.firstHit = RV().opening.damage end
   if State.HasReverie(run, "quickened") then mods.freeCast = true end
   if State.HasReverie(run, "bloom") then mods.bloom = RV().bloom.heal end
+  if State.HasReverie(run, "sleeper") then mods.missMove = RV().sleeper.move end
+  if State.HasReverie(run, "dominoes") then mods.overkill = RV().dominoes.range end
+  if State.HasReverie(run, "lucid") then mods.killAction = RV().lucid.actions end
+  if State.HasReverie(run, "clearwater") then mods.maxMana = RV().clearwater.mana end
+  if State.HasReverie(run, "motes") then mods.mote = RV().motes.mana end
+  if State.HasReverie(run, "moment") then mods.shatterReady = ns.Reveries.moment.readies end
   return mods
 end
 

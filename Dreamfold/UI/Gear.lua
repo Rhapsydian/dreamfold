@@ -121,6 +121,10 @@ function Gear.ReverieDesc(id)
   elseif id == "frayed" then return d:format(n.hp)
   elseif id == "opening" then return d:format(n.damage)
   elseif id == "bloom" then return d:format(n.heal)
+  elseif id == "sleeper" then return d:format(n.move)
+  elseif id == "dominoes" then return d:format(n.range)
+  elseif id == "clearwater" or id == "motes" then return d:format(n.mana)
+  elseif id == "moment" then return d:format(L.abilityNames[ns.Reveries.moment.readies])
   end
   return d
 end
@@ -269,6 +273,8 @@ function Gear.LogOne(e)
   elseif t == "tempered" then UI.Log(L.logTempered:format(L.itemNames[e.item.base] or L.abilityNames[e.item.base] or e.item.base, Gear.Grade(e.item)))
   elseif t == "flower" then UI.Log(L.logFlower)
   elseif t == "flowerPicked" then UI.Log(L.logFlowerPicked)
+  elseif t == "mote" then UI.Log(L.logMote)
+  elseif t == "motePicked" then UI.Log(L.logMotePicked)
   else return false end
   return true
 end

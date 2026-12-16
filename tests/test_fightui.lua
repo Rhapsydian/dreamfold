@@ -1328,3 +1328,43 @@ test("a hit a shield takes part of shows both numbers", function()
   for _, b in ipairs(beats) do for _, fx in ipairs(b.fx) do if fx.kind == "hp" then seen = fx.absorbed end end end
   eq(seen, 7)
 end)
+
+-- Session 22's Reveries on screen ----------------------------------------------------
+
+test("an extra Action shows on the pip, and End Turn asks again while it's unused", function()
+  local ns = boot()
+  local _, fight = intoFight(ns)
+  local h = ns.Combat.Hero(fight)
+  h.extraActions = 1
+  ns.FightPanels.UpdatePanels()
+  eq(ns.UI.blocks.you.pipAction:GetText(), ns.L.pipActions:format(2))
+  h.action = true
+  ns.FightPanels.UpdatePanels()
+  eq(ns.UI.blocks.you.pipAction:GetText(), ns.L.pipAction)
+  DreamfoldEndTurn:Click(); eq(fight.round, 1)
+  h.extraActions = nil
+  DreamfoldEndTurn:Click(); eq(fight.round, 2)
+end)
+
+test("a mana mote shows on its tile, in the corner under another mark", function()
+  local ns = boot()
+  local _, fight = intoFight(ns)
+  local h = ns.Combat.Hero(fight)
+  local GR = ns.GridRenderer
+  fight.motes = { [ns.Combat.Key(h.x, h.y)] = true }
+  GR.Refresh()
+  local c = cellFor(GR, h.x, h.y)
+  ok(c.markKind == "mote" or c.mote:IsShown(), tostring(c.markKind))
+end)
+
+test("a domino's leftover damage flies on to the next enemy and is logged", function()
+  local ns = boot()
+  local _, fight = intoFight(ns)
+  crowd(ns, fight)
+  local h, list = ns.Combat.Hero(fight), ns.Combat.Living(fight, "enemy")
+  h.mods = h.mods or {}; h.mods.overkill, h.mods.killAction = 9, 1
+  list[1].hp = 1
+  press("1"); ns.GridRenderer.onClick(list[1].x, list[1].y, "LeftButton")
+  settle(ns)
+  ok(logHas(ns, "Falling Dominoes")); ok(logHas(ns, "another Action"))
+end)

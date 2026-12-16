@@ -1216,6 +1216,7 @@ function AI.Announce(fight, events)
     if thaws then e.frozen = true end
   end
   AI.Refresh(fight, events)
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do e.threatens = e.intent and e.intent.lands or nil end -- Turn's missed-attack rule
 end
 
 local function sameIntent(a, b)
@@ -1249,8 +1250,12 @@ function AI.Refresh(fight, events)
   for _, se in ipairs(ns.Turn.EnemyOrder(sim)) do
     if not se.dead then
       order = order + 1
-      local plan = AI.Act(sim, se, {})
-      local intent = { kind = plan.kind, order = order, target = plan.target,
+      local acts, lands = {}, nil
+      local plan = AI.Act(sim, se, acts)
+      for _, ev in ipairs(acts) do -- whom it would hit as things stand (a unit id), or nil
+        if ev.type == "damage" and ev.source == se.id and sim.units[ev.unit].side == "friend" then lands = ev.unit end
+      end
+      local intent = { kind = plan.kind, order = order, target = plan.target, lands = lands,
                        damage = plan.damage and plan.damage + (plan.bonus or 0), -- with Sunder's (CP3)
                        sunder = plan.sunder, hobble = plan.hobble, pull = plan.pull,
                        aimed = plan.aimed, disengage = plan.disengage,

@@ -178,7 +178,8 @@ end
 ---------------------------------------------------------------------------
 
 Run.economy = true -- econ=off: no side rooms (offers and finds are still settled)
-Run.REVERIE_VALUE = { opening = 5, frayed = 5, quickened = 4, mantle = 4, bloom = 3, appetite = 3, purse = 2 }
+Run.REVERIE_VALUE = { opening = 5, frayed = 5, quickened = 4, mantle = 4, bloom = 3, appetite = 3, purse = 2,
+  lucid = 5, dominoes = 3, clearwater = 3, motes = 3, moment = 3, sleeper = 2 }
 Run.SIDE_HP = { fight = 0.75, elite = 0.9 } -- take a side fight at this share of max HP or more
 
 -- Settles a waiting Reverie pick (the most valued) and a found item: wear it if it beats the
