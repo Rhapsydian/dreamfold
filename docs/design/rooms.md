@@ -62,12 +62,14 @@ Each shrine offers **2 blessings, and you take 1.** A blessing lasts the rest of
 There's a rest site **before every act boss**, and one can also appear as a door reward. **Choose one:**
 
 - **Rest:** restore about 40% of max HP.
-- **Temper:** raise one equipped item by one quality step (see Gear quality below). **This stops at Epic.**
-- **Forage:** gain **1 ration** and 1 consumable (D58). If your rations are already at the cap, you get a second consumable instead.
+- **Temper:** raise one equipped item by one quality step (see Gear quality below), or a plain trinket to its + version (D208). **This stops at Epic.** Two matching copies also merge, anywhere between fights (D208).
+- **Forage:** gain **1 ration** and 1 consumable (D58), plus 1 firewood once Camping costs it (D211). If your rations are already at the cap, you get a second consumable instead.
 
 Each choice has its own identity: Rest is the biggest heal right now, Forage is supplies you carry, and Temper is the greedy option.
 
 ## Gear quality and legendaries (D41)
+
+**Trinkets no longer have qualities (D204):** they're plain or +. The trinket column below is kept as the original design.
 
 | Quality | Weapon and armor | Trinket |
 |---|---|---|
@@ -85,6 +87,7 @@ Each choice has its own identity: Rest is the biggest heal right now, Forage is 
   - **A Heart Ember plus Temper at a rest site turns one Epic into its Legendary form.**
   - **Event chains** (see Events) can also end in a Legendary or a Heart Ember.
   - You can wear at most one Legendary.
+  - **In the beta (D207)** the Heart Ember is the only source, with a 1 in 5 chance at each Heart's relic pick.
 - **Legendaries are tied to a slot** (a legendary weapon changes your attacks), while relics are broad passives, so the two don't overlap.
 
 ## Route doors (D38)

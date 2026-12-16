@@ -107,7 +107,7 @@ The user's notes for later sessions; nothing decided yet.
 - ~~**The vendor counter's planks:** mine or Shadowfang's (`/dreamfold planks`).~~ → **Settled in session 14:** mine planks (`MM_MINEPLANKS_01`), as built. They may be revisited later.
 - ~~**The add-on's icon (session 16):** use Dreamless Waking's for the **minimap button** when one is built.~~ → **Done in session 17 (D156):** the minimap button uses it, and the add-on list's `## IconTexture` uses its file, `INV_Legion_Faction_DreamWeavers` (1394953).
 - **The Unraveling, set aside (session 17, D156):** it barely came up in fights and added nothing, so it's switched off (`Balance.unraveling`), with its code and tests kept. It may come back as **a boss mechanic or an ascension modifier**.
-- **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
+- **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. Merging (D208) gives whites a use. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
 ## 15. ~~To do: queued changes~~ → built in session 20 (raised 2026-12-14, B1 CP3 check)
@@ -121,7 +121,9 @@ The user's requests.
 - **Frost's 7 unlockable talents** (Winter's Chill, Frostfire Bolt, Shatter Splash, Cold Snap, Frostbite, Second Snap, Snap Freeze): the beta needs all 22 (D146), but B1 builds the 15 others. Frostfire Bolt waits for damage over time (Affliction).
 - **Belt consumables:** D162 left them for "a later chunk".
 
-## 17. Merging two copies of an item: open (raised 2026-12-16, session 20)
+## 17. ~~Merging two copies of an item~~ → **D208** (raised 2026-12-16, session 20; settled in session 21)
+
+Free, anywhere between fights, up to Epic; two plain trinkets make a +; Reveries and relics don't merge. The original note follows.
 
 The user's idea, to toss around in the Arms and item design session (D196): **two copies of the same item at the same rarity merge into one of the next rarity.**
 
@@ -133,7 +135,9 @@ The user's idea, to toss around in the Arms and item design session (D196): **tw
   - whether trinkets or Reveries merge too;
   - how often pairs turn up: a bigger item pool, split over two specs, makes exact copies rarer, and bag space limits holding them.
 
-## 18. Ways to ease Mana: open (raised 2026-12-16, session 20)
+## 18. ~~Ways to ease Mana~~ → **D203–D206** (raised 2026-12-16, session 20; settled in session 21)
+
+Through items, not talents: the Staff, the Wand, Mana Ruby, Clearwater, Mana Motes and the Bottomless Vial ([progression.md](progression.md#the-betas-item-pool-session-21)). Mana potions wait for the belt (§16). The original note follows.
 
 After playing the Mana trial (D197), the user found it "fine overall": a source of friction the player can be given ways to ease. Ideas for the Arms and item design session (D196), now that Mana is in for good (D198):
 
@@ -141,6 +145,14 @@ After playing the Mana trial (D197), the user found it "fine overall": a source 
 - **Mana potions** on the belt, once it exists (§16). They restore Mana, not HP, so they fit "utility only, never direct healing".
 - **Talents:** Evocation, and the first Icy Veins ("Frost spells cost half"), are possible again.
 - ~~What a Mana item does for a spec without Mana~~ → **D199:** it's never offered to one. Arms gets Rage items of its own.
+
+## 19. Shadow Priest instead of Affliction: open (raised 2026-12-16, session 21)
+
+The user's idea: make **Shadow Priest** the beta's third spec (D146) instead of Affliction Warlock. Not decided yet; settle it before that spec's design session (B6).
+
+- **For it (recommended):** Shadow is Priest's only true damage spec and overlaps Affliction in many ways (damage over time, draining, attrition). Warlock can come later as Destruction or Demonology, which play differently.
+- **Cost:** little. Only Affliction's locked icon and text at the Gate exist. Damage over time is needed either way.
+- **To check:** whether a Priest outfit set loads in the client. D91 only tested the five v1 classes.
 
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 

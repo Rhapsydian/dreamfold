@@ -56,7 +56,7 @@ Death or victory → meta currency → Hub unlocks
   - They come from chests, fights, vendors and route rewards.
   - Rations have their own stack and don't take bag space.
   - Mages can **Conjure** once **per act** (a WoW nod, D57): a free Eat at half a ration's heal that uses no ration (D168).
-- **Class perks (D57):** every class gets one small out-of-combat perk of about that size, each a WoW nod. Mage's is Conjure. Others are designed with their specs, for example Hunters forage better, Rogues open locked chests, and a Priest's Rest heals a little more.
+- **Class perks (D57):** every class gets one small out-of-combat perk of about that size, each a WoW nod. Mage's is Conjure. Others are designed with their specs, for example Hunters forage better, Rogues open locked chests, and a Priest's Rest heals a little more. Arms' is **Battle Shout** (D210): once per act, +2 damage on every hit for one whole fight.
 - **Camping** is a light ritual, a nod to WoW: Forever's camping system:
   - **Once per floor**, out of combat, you can **Camp**: light a fire, sit (a short "Welcoming Campfire" wind-up), and eat if you want.
   - Camping grants **Camp Benefits** for the next fight, from the **camp features** you own, for example:
@@ -65,7 +65,8 @@ Death or victory → meta currency → Hub unlocks
     - **First Aid Kit:** rations eaten at camp heal more.
   - Features are **meta unlocks** found as **blueprints**. **Campfire tiers** (Basic 1 feature slot → Journeyman 2 → Expert 3) are a meta upgrade path.
   - **Warm Glow** is the default feature that everyone owns (D59): the next fight starts with a shield worth about 10% of max HP. It fills the Basic slot until you own a blueprint, and stays selectable after that. That way Camping teaches itself on the first run.
-  - Within a run, the only decision is **when** to camp.
+  - Within a run, the only decision is **when** to camp, until firewood.
+  - **Firewood (D211; built with the first camp features):** Camping stays once per floor, the boss antechamber included, and costs wood: **1 for each camp feature you light**, up to your campfire tier's slots. You start with 1 and hold at most 3, in a stack of their own. About 3 turn up an act, from chests, vendors (about 10 gold), side rooms and Forage.
   - Forever's camps give buffs, not healing; healing from food is our own addition.
 
 ## Economy

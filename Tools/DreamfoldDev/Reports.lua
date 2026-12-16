@@ -10,10 +10,6 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s20-mana-3", from = "Your call", title = "Mana for good, 3 back a turn",
-    look = "The Loadout switch is gone and Mana is always on, with 3 back a turn instead of 2. Play a boss: does it still "
-      .. "pinch enough to notice, without getting in the way?",
-    lab = { act = 2, enemies = { "heartCaster" } } },
 }
 
 local Reports = {}

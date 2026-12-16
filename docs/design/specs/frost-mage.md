@@ -25,7 +25,7 @@ Forever's Frost (see [research-notes.md](../research-notes.md#1-wow-forever)) gi
 - **Frostbolt, Frostbolt, Shatter costs 9 and earns 9 back,** so that rhythm lasts. Frostbolt every turn runs dry.
 - **Dry is a weaker turn, never an empty one:** Ice Lance is always affordable the turn after. Backing off for a turn is a fair way to recover.
 - It sits on top of the slots, cooldowns and the 2 Move a Frostbolt costs (D86).
-- **History:** Frost had no Mana from session 10 to 20 (D114). In that time Cone of Cold and Ice Barrier gained cooldowns (D129), Evocation moved to Arcane, and Icy Veins was reworked (D161). Ways to ease Mana are in [open questions §18](../open-questions.md).
+- **History:** Frost had no Mana from session 10 to 20 (D114). In that time Cone of Cold and Ice Barrier gained cooldowns (D129), Evocation moved to Arcane, and Icy Veins was reworked (D161). Items ease it ([progression.md](../progression.md#the-betas-item-pool-session-21), session 21). The user confirmed 3 a turn in the client.
 
 ## Stats (placeholders)
 

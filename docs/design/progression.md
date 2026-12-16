@@ -36,7 +36,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 - **Balance tracking:** locally, record how often each talent is picked in its tier alongside the clear rate. A talent picked far more often than its siblings is a problem even if its win rate looks normal.
 - **Forever flavor:** the talent screen can use Forever's "gold medal" milestones (11/16/21/31 points) as visual markers.
 - **Content cost:** see the tier template above (22 per spec). A 4th option in the modify and learn tiers would add 5 more per spec.
-- **Worked example:** [specs/frost-mage.md](specs/frost-mage.md).
+- **Worked examples:** [specs/frost-mage.md](specs/frost-mage.md) and [specs/arms-warrior.md](specs/arms-warrior.md).
 
 ## Gear: three slots
 
@@ -55,7 +55,78 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 **M4 (session 13):** weapon and armor only, white to blue: a weapon adds damage to every damaging hit (+0/+1/+2), armor adds max HP (+0/+6/+12) (D136, D137). The trinket slot waits for M5.
 
-**B1 (D162):** Epic quality, +3 damage / +18 HP, with a spec-neutral dormant effect on each of the 6 items; Temper caps at Epic. 4 spec-neutral trinkets (on-use, the Instant, one limit each). The effects are drafted for the user's review before they're built.
+**B1 (D162):** Epic quality, +3 damage / +18 HP, with a spec-neutral dormant effect on each of the 6 items; Temper caps at Epic. 4 spec-neutral trinkets (on-use, the Instant, one limit each). The effects are drafted for the user's review before they're built. → **Settled in session 21**, below.
+
+### The beta's item pool (session 21)
+
+D203–D209. Nothing here is built yet, and all numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
+
+**Weapons**, one set per spec, with the effect that wakes at Epic:
+
+| Weapon | For | Effect at Epic |
+|---|---|---|
+| Staff | Frost | Every 3rd spell that costs Mana is free |
+| Wand | Frost | A kill gives back 3 Mana |
+| Dagger | Frost | Hits on enemies within 2 tiles deal +3 |
+| Axe | Arms | Hits on enemies below half HP deal +3 |
+| Mace | Arms | Your first hit on each enemy takes 2 Move from it on its next turn |
+| Sword | Arms | After an attack misses you, your next hit deals +4 |
+
+**Armor**, the same effects in two looks:
+
+| Frost / Arms | Effect at Epic |
+|---|---|
+| Robe / Breastplate | Start each fight with a 6-point shield |
+| Vestments / Hauberk | +2 Move on the first turn of each fight |
+| Garb / Brigandine | The first time you drop below 30% HP in a fight, gain a 12-point shield |
+
+**Trinkets**, plain or + (D204):
+
+| Trinket | For | Effect (+ version) | Limit |
+|---|---|---|---|
+| Warding Charm | Both | An 8-point shield until your next turn (12) | Cooldown 6 |
+| Hourglass Shard | Both | Your abilities' cooldowns drop by 2 turns (3) | Cooldown 6 |
+| Trickster's Mirror | Both | Swap places with an enemy up to 4 tiles away, not bosses (6) | Cooldown 5 |
+| Tidal Charm | Both | Stun an enemy up to 3 tiles away for its next turn (5); elites and bosses Stagger (D53) | Once per fight |
+| Mana Ruby | Frost | Restore 5 Mana (7) | Cooldown 5 |
+| Diamond Flask | Arms | Gain 4 Rage (6) | Cooldown 5 |
+
+**Boss relics**, pick 1 of 3 or leave them for 40 gold (D205):
+
+| Relic | For | Gain | Drawback |
+|---|---|---|---|
+| Ruby Slippers | Both | +2 Move every turn | −12 max HP |
+| The Violet Signet | Both | Your hits deal +3 | Enemy hits deal +2 |
+| Moroes' Lucky Pocket Watch | Both | Two Actions on the first turn of each fight | No Instants on the first 2 turns |
+| The Blackened Urn | Both | Rest sites give you both Temper and Forage | You can't Rest any more |
+| Bottomless Vial | Frost | 2 more Mana back each turn | Start each fight at half Mana |
+| Unmelting Crystal | Frost | Elites and bosses freeze with 1 less Chill | Blink's cooldown is 2 turns longer |
+| Boiling Blood | Arms | Start each fight with 5 Rage | Being hit costs you 1 Rage instead of giving 1 |
+| Executioner's Creed | Arms | Mortal Strike deals +8 | It costs 7 Rage instead of 5 |
+
+**New Reveries** (D206), beside the seven from M4:
+
+| Reverie | For | Rarity | Effect |
+|---|---|---|---|
+| Light Sleeper | Both | Uncommon | After an attack misses you, +1 Move on your next turn |
+| Falling Dominoes | Both | Uncommon | Damage beyond what a kill needed hits the nearest enemy within 2 tiles |
+| Lucid Instant | Both | Rare | Your first kill each fight gives you another Action that turn |
+| Clearwater | Frost | Common | +3 max Mana |
+| Mana Motes | Frost | Uncommon | A fallen enemy leaves a mote; step on it for 4 Mana |
+| Frozen Moment | Frost | Rare | A Shatter makes Blink ready again |
+| Lingering Rage | Arms | Common | Carry up to 3 unspent Rage into the next fight |
+| Red Harvest | Arms | Uncommon | A kill gives 2 Rage |
+| Momentum | Arms | Rare | When Overpower lights up, Charge is ready again |
+
+**Legendaries** (D207), with Epic stats; you can wear one:
+
+| Legendary | For | Effect |
+|---|---|---|
+| Atiesh, Greatstaff of the Guardian (staff) | Frost | After you Blink, your next spell that turn costs no Mana or Move and is cast twice |
+| Gorehowl (axe) | Arms | Mortal Strike hits every enemy beside you and gives back 1 Rage for each one hit |
+| Shroud of the Last Guardian (armor) | Both | Once per act, a blow that would kill you leaves you at 1 HP, and you get an extra turn right away |
+
+**Merging** (D208): two of the same item at the same quality become one of the next quality, anywhere between fights, for free, up to Epic. Two plain trinkets make a +. A worn item counts and stays worn.
 
 ## Relics
 
