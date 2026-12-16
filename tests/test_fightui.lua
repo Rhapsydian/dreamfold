@@ -1071,7 +1071,7 @@ test("rank II tricks: charge, pounce and twin-bolt marks; intent text; rank on t
   eq(#ns.FightPanels.TrickLines(f.units[5]), 1, "the Warden's shot")
   local w = f.units[5]
   ok(w.intent.ranged and w.intent.range == 3, "the Warden shows its shot")
-  ok(next(m.shotZone) ~= nil, "and its range is shaded")
+  eq(next(m.shotZone), nil, "an ordinary shot's range isn't shaded (D183)")
   ok(ns.FightPanels.IntentText(f, w):find("Will shoot") or ns.FightPanels.IntentText(f, w):find("shoot you"), ns.FightPanels.IntentText(f, w))
   local _, ev = T.EndTurn(f)
   ns.Fight.Report(f, ev)
@@ -1178,6 +1178,7 @@ test("the Archer: Aim and Disengage intents, the Disengage mark, inspect lines, 
   ok(ns.FightPanels.IntentText(f, near):find("Jumps back"), ns.FightPanels.IntentText(f, near))
   local m = ns.GridRenderer.FightMarks(f)
   ok(m.disengageTo[C.Key(near.intent.dest.x, near.intent.dest.y)], "where it jumps is marked")
+  ok(next(m.shotZone) ~= nil, "Aimed Shot's range is shaded while it aims")
   eq(ns.FightPanels.KindText(far), L.monsterKinds.archer .. " III")
   eq(#ns.FightPanels.TrickLines(far), 3, "shot, Disengage, Aimed Shot")
   local _, ev = T.EndTurn(f)
@@ -1185,6 +1186,9 @@ test("the Archer: Aim and Disengage intents, the Disengage mark, inspect lines, 
   ok(logHas(ns, "takes aim"), table.concat(ns.UI.logLines, "\n"))
   ok(logHas(ns, "disengages"), table.concat(ns.UI.logLines, "\n"))
   ok(ns.FightPanels.IntentText(f, far):find("Aimed Shot"), ns.FightPanels.IntentText(f, far))
+  ok(next(ns.GridRenderer.FightMarks(f).shotZone) ~= nil, "and on the turn it fires")
+  C.Damage(f, far, 999, {}); ns.AI.Refresh(f, {})
+  eq(next(ns.GridRenderer.FightMarks(f).shotZone), nil, "not for a rank II Archer's shots")
 end)
 
 test("a Split Echo wears its parent's portrait and is named for it (session 18)", function()
@@ -1198,4 +1202,46 @@ test("a Split Echo wears its parent's portrait and is named for it (session 18)"
   eq(s.splitFrom, e.id)
   eq(ns.GridRenderer.DisplayFor(f, s), ns.GridRenderer.DisplayFor(f, e))
   eq(ns.Fight.Name(f, s), ns.Fight.Name(f, e) .. " Shard")
+end)
+
+test("debuff icons in YOU and TARGET, each with its tooltip; Move shows what Hamstring took (D184)", function()
+  local ns = boot()
+  local _, f = intoFight(ns)
+  local C, T, FP, L = ns.Combat, ns.Turn, ns.FightPanels, ns.L
+  local you, t = ns.UI.blocks.you, ns.UI.blocks.target
+  local h, e = C.Hero(f), C.Living(f, "enemy")[1]
+  local function shown(row)
+    local s = {}
+    for _, b in ipairs(row.icons) do if b:IsShown() then s[#s + 1] = b.status.id .. (b.text:GetText() or "") end end
+    return table.concat(s, " ")
+  end
+  FP.selectedId = e.id
+  FP.UpdatePanels()
+  eq(shown(you.debuffs), ""); eq(shown(t.debuffs), "", "nothing on either")
+  h.hamstrung = 1
+  T.StartPlayerPhase(f, {})
+  C.Sunder(f, h, 2, {})
+  FP.UpdatePanels()
+  eq(shown(you.debuffs), "hamstrung-1 sundered+2")
+  eq(you.pipMove:GetText(), L.pipMoveLess:format(h.moveLeft, 1))
+  ok(not you.hp.text:GetText():find("Sundered"), "the icon replaces the words")
+  for _, st in ipairs(FP.Statuses(f, h)) do ok(L.statusNames[st.id] and st.text and ns.Assets.Get("status." .. st.id)) end
+  C.AddChill(f, h, 1, {}); FP.UpdatePanels()
+  eq(shown(you.debuffs), "hamstrung-1 sundered+2 chill1")
+  eq(you.pipMove:GetText(), L.pipMoveLess:format(h.moveLeft, 2))
+  C.Freeze(f, h, {}, "hobble"); FP.UpdatePanels()
+  eq(shown(you.debuffs), "hamstrung-1 sundered+2 rooted")
+  h.rootedBy = nil; FP.UpdatePanels()
+  eq(shown(you.debuffs), "hamstrung-1 sundered+2 frozen")
+  T.StartPlayerPhase(f, {})
+  eq(h.hamstrungNow, nil, "Hamstring lasts one turn")
+  C.AddChill(f, e, 1, {}); e.rallied = 2; FP.UpdatePanels()
+  eq(shown(t.debuffs), "chill1 rally+2")
+  e.tier = "elite"; FP.UpdatePanels()
+  eq(shown(t.debuffs), "chill1/" .. C.FreezeAt(e) .. " rally+2")
+  C.Freeze(f, e, {}); FP.UpdatePanels()
+  eq(shown(t.debuffs), "frozen rally+2")
+  eq(FP.Statuses(f, e)[1].text, L.unitFrozen)
+  f.round = f.round + 1
+  eq(FP.Statuses(f, e)[1].text, L.unitFrozenThaws, "it says when it thaws first")
 end)

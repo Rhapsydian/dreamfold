@@ -794,7 +794,7 @@ GR.WASH.echoArea   = { 0.85, 0.2, 0.55, 0.34 }
 -- Rank II tricks (B1): a Brute's charge line, a Skirmisher's pounce tile.
 GR.WASH.charge     = { 1, 0.45, 0.1, 0.34 }
 GR.WASH.pounce     = { 1, 0.45, 0.1, 0.42 }
-GR.WASH.shotZone   = { 1, 0.6, 0.2, 0.14 }  -- a rank II Warden's shot range, from where it will stand
+GR.WASH.shotZone   = { 1, 0.6, 0.2, 0.14 }  -- an Aimed Shot's range, from where it stands (D183)
 GR.MARK_ICON.charge, GR.MARK_ICON.pounce = "intent.charge", "intent.pounce"
 GR.WASH.blinkTo    = { 0.55, 0.2, 0.8, 0.38 } -- where a rank II Echo's copied Blink lands (D165)
 GR.MARK_ICON.blinkTo = "ability.blink"
@@ -987,7 +987,9 @@ function GR.FightMarks(fight)
       local at = i.blinkAt or i.dest
       if at then m.blinkTo[key(at.x, at.y)] = true end
     end
-    if i and i.ranged and i.range and i.dest then -- the Warden's shot: in range and in sight of its spot
+    -- Aimed Shot only, aiming or firing (D183): the tiles in range and in sight of its spot. An
+    -- ordinary shot's line and the move preview already say it.
+    if i and (i.kind == "aim" or i.aimed) and i.range and i.dest then
       local d = i.dest
       for y = d.y - i.range, d.y + i.range do
         for x = d.x - i.range, d.x + i.range do

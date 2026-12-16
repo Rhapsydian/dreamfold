@@ -10,17 +10,19 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 
 ns.REPORTS = {
-  { id = "s19-bolts-around", from = "Session 19", title = "Extra bolts close in around you",
-    look = "One bolt is on you, the other three sit right against it, with a gap to find. Off walls where there's room. "
-      .. "Is it fair to dodge?",
-    lab = { act = 2, enemies = { "caster", "caster" }, me = true, them = true } },
-  { id = "s19-shard-now", from = "Session 19", title = "A Shard copies at once",
-    look = "Get the Echo below half HP: its Shard marks the same copied bolt straight away and fires it this round. "
-      .. "With Ice Barrier (Loadout, tier 2) used the turn before, both shield themselves.",
-    lab = { act = 3, enemies = { "echo" }, me = true, them = false } },
-  { id = "s18-pack-archer", from = "Session 18", title = "New pack: Archer + 3 Swarmers",
-    look = "How it feels in act 1, where it turns up from floor 3 on. You can die in this one.",
-    lab = { act = 1, enemies = { "archer", "swarmer", "swarmer", "swarmer" }, me = false, them = false } },
+  { id = "s19-shading", from = "Session 19", title = "Range shading only for Aimed Shot",
+    look = "The Warden's shots aren't shaded; the Archer's Aimed Shot is, while it aims and on the turn it fires.",
+    lab = { act = 3, enemies = { "archer", "warden" }, me = true, them = true } },
+  { id = "s19-icons-you", from = "Session 19", title = "Debuff icons in YOU",
+    look = "Get hit by all three: Hamstrung, Sundered and Rooted icons beside Frost, with tooltips. Move reads like "
+      .. "'3 (-1)'. Does the row fit, and are the icons clear?",
+    lab = { act = 3, enemies = { "swarmer", "brute", "skirmisher" }, me = true, them = true } },
+  { id = "s19-icons-target", from = "Session 19", title = "Debuff icons in TARGET",
+    look = "Chill, then freeze one; kill a Swarmer to see Rally on the other. Hover each icon under the HP bar.",
+    lab = { act = 3, enemies = { "swarmer", "swarmer", "brute" }, me = true, them = false } },
+  { id = "s19-icons-elite", from = "Session 19", title = "An elite's Chill count",
+    look = "TARGET shows a dim 0/N before you Chill it, then counts up until it freezes.",
+    lab = { act = 1, enemies = { "necromancer", "skirmisher" }, me = true, them = true } },
 }
 
 local Reports = {}

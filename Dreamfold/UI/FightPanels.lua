@@ -525,12 +525,92 @@ local function heroNow()
   if f then return C.Hero(f), f end
 end
 
+---------------------------------------------------------------------------
+-- Debuff icons (D184): one row in YOU, one in TARGET
+---------------------------------------------------------------------------
+
+-- What's on unit u, in display order: { id (Assets "status.<id>", L.statusNames), count (beside
+-- the icon, or nil), text (the tooltip's), dim }. Yours: what holds this turn.
+function FP.Statuses(f, u)
+  local out = {}
+  local function add(id, count, text, dim) out[#out + 1] = { id = id, count = count, text = text, dim = dim } end
+  local chill = u.chill or 0
+  if u.side == "friend" then
+    local ham, sunder = u.hamstrungNow or 0, C.SunderBonus(f, u)
+    if ham > 0 then add("hamstrung", "-" .. ham, L.youHamstrung:format(ham)) end
+    if sunder > 0 then add("sundered", "+" .. sunder, L.youSundered:format(sunder)) end
+    if u.frozen then
+      if u.rootedBy then add("rooted", nil, L.youRooted) else add("frozen", nil, L.youFrozen) end
+    elseif chill > 0 then
+      add("chill", tostring(chill), L.youChill:format(chill, C.FreezeAt(u)))
+    end
+    return out
+  end
+  if u.frozen then
+    local thaws = C.WillThaw(f, u)
+    if u.rootedBy then add("rooted", nil, thaws and L.foeRootedThaws or L.unitRooted)
+    else add("frozen", nil, thaws and L.unitFrozenThaws or L.unitFrozen) end
+  else
+    local at, big = C.FreezeAt(u), u.tier ~= "normal"
+    if chill > 0 then
+      add("chill", big and chill .. "/" .. at or tostring(chill), L.foeChill:format(chill, at))
+    elseif big and FP.CanFreeze(f) then -- how much it takes (D53 Resolve), before you start
+      add("chill", "0/" .. at, L.foeChillNone:format(at), true)
+    end
+  end
+  if (u.rallied or 0) > 0 then add("rally", "+" .. u.rallied, L.foeRally:format(u.rallied)) end
+  return out
+end
+
+local STATUS_SIZE = 16
+
+local function makeStatusRow(parent)
+  local row = CreateFrame("Frame", nil, parent)
+  row:SetSize(1, 1)
+  row.icons = {}
+  return row
+end
+
+-- Shows `list` in the row. An empty row is 1 px high, so what's anchored under it moves up.
+local function setStatusRow(row, list)
+  for i, st in ipairs(list) do
+    local b = row.icons[i]
+    if not b then
+      b = CreateFrame("Frame", nil, row)
+      b.icon = b:CreateTexture(nil, "ARTWORK")
+      b.icon:SetSize(STATUS_SIZE, STATUS_SIZE); b.icon:SetPoint("LEFT")
+      b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      b.text:SetPoint("LEFT", b.icon, "RIGHT", 2, 0)
+      b:EnableMouse(true)
+      b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L.statusNames[self.status.id], 1, 1, 1)
+        GameTooltip:AddLine(self.status.text, 1, 0.82, 0, true)
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      if i == 1 then b:SetPoint("LEFT") else b:SetPoint("LEFT", row.icons[i - 1], "RIGHT", 4, 0) end
+      row.icons[i] = b
+    end
+    b.status = st
+    b.icon:SetTexture(ns.Assets.Get("status." .. st.id))
+    b.icon:SetDesaturated(st.dim or false)
+    b.text:SetText(st.count or "")
+    b:SetSize(STATUS_SIZE + (st.count and 4 + 7 * #st.count or 0), STATUS_SIZE)
+    b:Show()
+  end
+  for i = #list + 1, #row.icons do row.icons[i]:Hide() end
+  row:SetSize(BAR_W, #list > 0 and STATUS_SIZE or 1)
+end
+
 function FP.BuildPanels()
   local b = UI.blocks
   -- YOU
   local you = b.you
   you.spec = you:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   you.spec:SetPoint("TOPLEFT", 10, -22)
+  you.debuffs = makeStatusRow(you)
+  you.debuffs:SetPoint("LEFT", you.spec, "RIGHT", 8, 0)
   you.hp = makeBar(you, 14, 0.2, 0.75, 0.2, function()
     local lines = { L.hpTip }
     local h = heroNow()
@@ -588,10 +668,10 @@ function FP.BuildPanels()
     m:Hide()
     t.marks[i] = m
   end
-  t.status = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  t.status:SetPoint("TOPLEFT", t.hp, "BOTTOMLEFT", 0, -5)
+  t.debuffs = makeStatusRow(t)
+  t.debuffs:SetPoint("TOPLEFT", t.hp, "BOTTOMLEFT", 0, -5)
   t.intent = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  t.intent:SetPoint("TOPLEFT", t.status, "BOTTOMLEFT", 0, -3)
+  t.intent:SetPoint("TOPLEFT", t.debuffs, "BOTTOMLEFT", 0, -3)
   t.intent:SetWidth(BAR_W); t.intent:SetJustifyH("LEFT")
   t.order = t:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   t.order:SetPoint("TOPLEFT", t.intent, "BOTTOMLEFT", 0, -2)
@@ -732,8 +812,9 @@ function FP.UpdatePanels()
     local spend = FP.PendingMoveCost(f)
     local moveText = spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
       or L.pipMove:format(h.moveLeft)
+    local less = (h.hamstrungNow or 0) + (h.chill or 0) -- what Hamstring and Chill took this turn
     if h.frozen then moveText = L.pipMoveRooted:format(h.moveLeft)
-    elseif (h.chill or 0) > 0 and spend == 0 then moveText = L.pipMoveChill:format(h.moveLeft) end
+    elseif less > 0 and spend == 0 then moveText = L.pipMoveLess:format(h.moveLeft, less) end
     setPip(you.pipMove, moveText, h.moveLeft > 0)
     setPip(you.pipAction, L.pipAction, not h.action)
     setPip(you.pipInstant, L.pipInstant, not h.instant)
@@ -744,13 +825,12 @@ function FP.UpdatePanels()
   -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.
   local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
-  local sundered = h and C.SunderBonus(f, h) or 0 -- a rank III Brute's Sunder (CP3)
-  if sundered > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.sunderSuffix:format(sundered)) end
+  setStatusRow(you.debuffs, h and FP.Statuses(f, h) or {})
   you.mana:SetShown(h ~= nil and h.mana ~= nil); you.pips:SetShown(h ~= nil)
 
   -- TARGET
   local e = FP.TargetUnit(f)
-  for _, w in ipairs({ t.portrait, t.ring, t.name, t.kind, t.hp, t.status, t.intent, t.order }) do w:SetShown(e ~= nil) end
+  for _, w in ipairs({ t.portrait, t.ring, t.name, t.kind, t.hp, t.debuffs, t.intent, t.order }) do w:SetShown(e ~= nil) end
   t.empty:SetShown(f ~= nil and e == nil)
   t.empty:SetText(L.targetNone)
   if e then
@@ -783,15 +863,7 @@ function FP.UpdatePanels()
         m:SetPoint("CENTER", t.hp, "LEFT", BAR_W * 0.5, 0)
       end
     end
-    if e.frozen then
-      t.status:SetText(L.unitFrozen)
-    elseif e.tier ~= "normal" and (FP.CanFreeze(f) or (e.chill or 0) > 0) then
-      t.status:SetText(L.unitChillResolve:format(e.chill or 0, C.FreezeAt(e))) -- D53 Resolve
-    elseif (e.chill or 0) > 0 then
-      t.status:SetText(L.unitChill:format(e.chill, C.MoveOf(e)))
-    else
-      t.status:SetText("")
-    end
+    setStatusRow(t.debuffs, FP.Statuses(f, e))
     t.intent:SetText(FP.IntentText(f, e) or "")
     local o = e.intent and not e.intent.surprised and e.intent.order
     t.order:SetText(o and L.intentOrder:format(L.ordinals[o] or tostring(o)) or "")
