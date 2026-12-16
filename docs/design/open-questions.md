@@ -116,6 +116,11 @@ The user's requests.
 
 - ~~**Inspect a room's enemies before you enter**~~ → **D195**, built in session 20: the full tooltip and TARGET, with no intent yet.
 
+## 16. Beta work with no home yet: open (raised 2026-12-16, session 20)
+
+- **Frost's 7 unlockable talents** (Winter's Chill, Frostfire Bolt, Shatter Splash, Cold Snap, Frostbite, Second Snap, Snap Freeze): the beta needs all 22 (D146), but B1 builds the 15 others. Frostfire Bolt waits for damage over time (Affliction).
+- **Belt consumables:** D162 left them for "a later chunk".
+
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 
 Fight rooms have no pillars or rubble, and most are too small to stand out of a Caster's range. So line of sight never matters in a fight, and walk-then-cast (D166) for Casters and an Echo's copied bolt mostly shows only at a fight's start, when a Caster spawns at the far edge of a big room. The user couldn't check the cut-short walk or the Echo's bolt walk in the client for this reason; tests cover both.
