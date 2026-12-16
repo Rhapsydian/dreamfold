@@ -59,7 +59,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 ### The beta's item pool (session 21)
 
-D203–D209, with D212–D214 from session 22. **Built so far:** Frost's weapons and armor, the filter, merging. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
+D203–D209, with D212–D216 from session 22. **Built so far:** Frost's weapons and armor, the filter, merging, the five trinkets Frost can find. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
 
 **Weapons**, one set per spec, with the effect that wakes at Epic:
 
@@ -92,6 +92,13 @@ D203–D209, with D212–D214 from session 22. **Built so far:** Frost's weapons
 | Tidal Charm | Both | Stun an enemy up to 3 tiles away for its next turn (5); elites and bosses Stagger (D53) | Once per fight |
 | Mana Ruby | Frost | Restore 5 Mana (7) | Cooldown 5 |
 | Diamond Flask | Arms | Gain 4 Rage (6) | Cooldown 5 |
+
+**How trinkets work in the game** (D216):
+- It has its own button after your Instants, key **T**. Cooldowns and the once-per-fight limit start fresh each fight.
+- One that would do nothing is refused: the Shard with nothing on cooldown, the Ruby at full Mana.
+- After a Mirror swap, the enemy still casts the bolt or summon it had marked, from its new tile. A shot being aimed is lost (D178).
+- An Echo never copies one.
+- **Found** plain: a quarter of a chest's gear, and one on each vendor's shelf for 45 gold. A + is worth 80.
 
 **Boss relics**, pick 1 of 3 or leave them for 40 gold (D205):
 

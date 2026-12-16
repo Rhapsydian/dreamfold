@@ -170,6 +170,9 @@ local function score(before, after)
     s = s - C.DistTo(e, h1.x, h1.y) * 0.5 -- fights end faster up close
   end
   if h1.mana then s = s + h1.mana / h1.maxMana * 10 end -- a full pool is worth one damage
+  if h1.mods and h1.mods.trinket and h1.mods.trinket.id == "hourglass" then -- only this one makes it matter
+    for id, n in pairs(h1.cd) do if not ns.Abilities[id].trinket then s = s - n * 4 end end
+  end
   return s
 end
 
@@ -221,12 +224,12 @@ end
 function Sim.Good(f)
   local h = C.Hero(f)
   local best, bestScore
-  local function consider(cmds)
+  local function consider(cmds, price)
     local c = run(f, cmds)
     if not c then return end
     local done = c.phase ~= "player" and c or run(c, { { op = "end" } })
     if not done then return end
-    local s = score(f, done)
+    local s = score(f, done) - (price or 0)
     if not bestScore or s > bestScore then best, bestScore = cmds, s end
   end
   local tiles = ns.AI.Reachable(f, h, C.WalkLeft(h))
@@ -281,11 +284,33 @@ function Sim.Good(f)
     local bar = (fh.abilities and #fh.abilities > 0) and fh.abilities or ns.Specs[fh.kind].abilities
     for _, id in ipairs(bar) do
       local ab = ns.Abilities[id]
-      if ab.slot == "instant" and ab.delivery == "self" and C.CanUse(final, nil, id) then
+      if ab.slot == "instant" and ab.delivery == "self" and not ab.trinket and C.CanUse(final, nil, id) then
         local cmds = {}
         for i, c in ipairs(plan) do cmds[i] = c end
         cmds[#cmds + 1] = { op = "use", ability = id }
         consider(cmds)
+      end
+    end
+  end
+  -- The trinket (D204) on top of the plan from before Blink, as both take the Instant: last, or
+  -- before moving and acting. It has a price, so it isn't spent on next to nothing: a
+  -- once-a-fight one the most.
+  local trinket = h.mods and h.mods.trinket and h.mods.trinket.id
+  if trinket then
+    local price = ns.Balance.abilities[trinket].once and 60 or trinket == "manaruby" and 2 or 15 -- Mana scores low: a full pool is worth 10
+    local function with(cmd, first)
+      local cmds = first and { cmd } or {}
+      for _, c in ipairs(base) do cmds[#cmds + 1] = c end
+      if not first then cmds[#cmds + 1] = cmd end
+      consider(cmds, price)
+    end
+    for i, at in ipairs({ f, after or false }) do
+      if at and at.phase == "player" then
+        if ns.Abilities[trinket].target == "enemy" then
+          for _, e in ipairs(C.Living(at, "enemy")) do
+            if C.CanUse(at, nil, trinket, e.id) then with({ op = "use", ability = trinket, target = e.id }, i == 1) end
+          end
+        elseif C.CanUse(at, nil, trinket) then with({ op = "use", ability = trinket }, i == 1) end
       end
     end
   end

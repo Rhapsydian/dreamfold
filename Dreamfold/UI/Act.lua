@@ -4,7 +4,7 @@
 --
 --   FLOOR MAP block:  Floor 2/3 · Rations 2/3 (1 conjured)
 --   bar (exploring):                                  [Eat] [Camp] [Conjure]
---   grid overlay at the rest site:   Rest site, four cards in a 2x2:
+--   grid overlay at the rest site:   Rest site, two rows of cards (a third Temper with a trinket):
 --                                      [Rest]                  [Forage]
 --                                      [Temper Dreamwood Staff] [Temper Initiate's Robe]
 --   grid overlay at the boss door:   The boss door — [Enter]
@@ -91,7 +91,7 @@ local function button(parent, name, text, w, h)
 end
 
 -- The rest site's four choices as cards (session 14, like the Reverie pick's): Rest, Forage,
--- then Temper for the worn weapon and armor. Each is { choice, slot, icon, name, text, enabled },
+-- then Temper for what you wear, the trinket too. Each is { choice, slot, icon, name, text, enabled },
 -- or nil where there's no piece to temper.
 function Act.RestCards(run)
   local cap = ns.Balance.run.ration.cap
@@ -103,13 +103,17 @@ function Act.RestCards(run)
       text = full and L.restForageFullText:format(#run.rations, cap) or L.restForageText:format(cap) },
   }
   local G, E = ns.Gear, ns.Balance.economy
-  for i, slot in ipairs({ "weapon", "armor" }) do
+  for i, slot in ipairs(ns.Items.worn) do
     local item = run.gear and run.gear[slot]
     if item then
       local c = { choice = "temper", slot = slot, icon = ns.Items.bases[item.base].icon,
                   name = L.restTemperName:format(G.ItemName(item)) }
-      if item.q >= E.maxQuality then
-        c.enabled, c.text = false, L.restTemperMaxText:format(G.QualityName(item.q))
+      if item.q >= ns.Economy.MaxQ(item) then
+        c.enabled, c.text = false, L.restTemperMaxText:format(G.Grade(item))
+      elseif slot == "trinket" then
+        c.enabled = true
+        c.text = L.restTemperStep:format(G.Grade(item), G.Grade(ns.Economy.Merged(item))) .. "\n" .. G.ItemEffectShort(item)
+          .. "\n" .. G.PlusLine(item)
       else
         local now, nxt = E.quality[item.q], E.quality[item.q + 1]
         local lines = { L.restTemperStep:format(G.QualityName(item.q), G.QualityName(item.q + 1)) }
@@ -187,7 +191,7 @@ function Act.Build()
     tip(self, lines, L.conjure)
   end)
 
-  -- The rest site (D40): four cards in a 2x2 (session 14), styled like the Reverie pick's.
+  -- The rest site (D40): two rows of cards (session 14; Act.PlaceRest), styled like the Reverie pick's.
   local CW, CH, GAP = 210, 116, 10
   Act.restPanel = panel(L.restTitle, L.restText)
   Act.restPanel:SetSize(2 * CW + GAP + 40, 2 * CH + GAP + 76)
@@ -196,21 +200,17 @@ function Act.Build()
   Act.restPanel.hint:SetPoint("BOTTOM", 0, 10)
   Act.restPanel.hint:SetText(L.restCardHint)
   Act.restCards = {}
-  local names = { "DreamfoldRestRest", "DreamfoldRestForage", "DreamfoldRestTemper1", "DreamfoldRestTemper2" }
-  for i = 1, 4 do
+  local names = { "DreamfoldRestRest", "DreamfoldRestForage", "DreamfoldRestTemper1", "DreamfoldRestTemper2", "DreamfoldRestTemper3" }
+  for i = 1, 5 do
     local c = CreateFrame("Button", names[i], Act.restPanel, "BackdropTemplate")
-    c:SetSize(CW, CH)
-    c:SetPoint("TOPLEFT", 20 + ((i - 1) % 2) * (CW + GAP), -56 - math.floor((i - 1) / 2) * (CH + GAP))
     UI.Skin(c, "card")
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(32, 32)
     c.icon:SetPoint("TOP", 0, -8)
     c.name = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     c.name:SetPoint("TOP", c.icon, "BOTTOM", 0, -4)
-    c.name:SetWidth(CW - 12)
     c.text = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     c.text:SetPoint("TOP", c.name, "BOTTOM", 0, -3)
-    c.text:SetWidth(CW - 16)
     c:SetScript("OnClick", function(self)
       if self.card and self.card.enabled then ns.Input.Safe(Act.Rest, self.card.choice, self.card.slot) end
     end)
@@ -222,6 +222,23 @@ function Act.Build()
     end)
     Act.restCards[i] = c
   end
+  -- Rest and Forage on top, the Tempers below: three of those are narrower and taller, with the
+  -- top row cut down to make room, so the panel still fits a small window.
+  function Act.PlaceRest(tempers)
+    local three = tempers >= 3
+    local topH, lowH = three and 100 or CH, three and 156 or CH
+    for i, c in ipairs(Act.restCards) do
+      local top, k = i <= 2, i <= 2 and i - 1 or i - 3
+      local w = (top or not three) and CW or (2 * CW + GAP - 2 * 8) / 3
+      c:SetSize(w, top and topH or lowH)
+      c:ClearAllPoints()
+      c:SetPoint("TOPLEFT", 20 + k * (w + (three and not top and 8 or GAP)), top and -56 or -56 - topH - GAP)
+      c.name:SetWidth(w - 12)
+      c.text:SetWidth(w - 12)
+    end
+    Act.restPanel:SetHeight(topH + lowH + GAP + 76)
+  end
+  Act.PlaceRest(2)
 
   -- The boss door, and the panel after the boss falls (session 11).
   Act.doorPanel = panel(L.bossDoorTitle, L.bossDoorText)
@@ -285,6 +302,7 @@ function Act.Update()
   if stage == "actDone" then ns.Explore.NextAct() end
   if stage == "rest" then
     local cards = Act.RestCards(run)
+    Act.PlaceRest(cards[5] and 3 or 2)
     for i, c in ipairs(Act.restCards) do
       local d = cards[i]
       c.card = d

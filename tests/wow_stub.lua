@@ -56,6 +56,7 @@ Widget.methods = {
   GetTextColor = function(self) local c = self._textColor or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] or 1 end,
   SetVertexColor = function(self, r, g, b) self._color = { r, g, b } end,
   SetDesaturated = function(self, v) self._desaturated = v end,
+  IsDesaturated = function(self) return self._desaturated == true end,
   SetTexture = function(self, path) self._texture = path; return true end,
   GetTextureFileID = function(self)
     local p = self._texture

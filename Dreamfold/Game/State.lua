@@ -544,7 +544,7 @@ function State:Camp()
 end
 
 -- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap), "temper"
--- raises a worn piece one quality step (slot: "weapon" or "armor"; session 13, D143). Then the
+-- raises a worn piece one quality step (slot: "weapon", "armor" or "trinket"; session 13, D143). Then the
 -- boss door (State:EnterBoss).
 function State:RestChoice(choice, slot)
   local run = self.run

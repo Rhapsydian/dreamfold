@@ -25,8 +25,10 @@
 --           with DistTo / DistAt and find it with UnitAt or Covers, never by comparing x and y
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
 --            mana, maxMana (nil for a spec with no resource), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
+--            spent { [abilityId] = true } (a once-per-fight trinket, used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
---   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1)
+--   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
+--            stunned ("stun" | "stagger", until its next turn is over), displaced (an aim lost, D178)
 -- }
 --
 -- Commands return true, events or false, reason. Events are { type = ..., ... } tables for
@@ -114,7 +116,8 @@ function Combat.AddHero(fight, h)
   -- firstHitUsed / freeCastUsed mark them spent for this fight.
   -- An awake item's effect (D203) is here under its name, with its numbers (Balance.items):
   --   freeSpell { every }, killMana { mana }, near { range, damage }, startShield { shield },
-  --   firstMove { move } (Turn), lowShield { below, shield }; ranged: a staff or wand in hand
+  --   firstMove { move } (Turn), lowShield { below, shield }; longReach: a staff in hand;
+  --   trinket { id, q }: the worn trinket, an ability on the bar (D204)
   -- manaSpells counts the spells with a Mana cost; lowShieldUsed marks that one spent.
   if h.mods then u.mods = Combat.Clone(h.mods) end
   -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
@@ -126,6 +129,7 @@ function Combat.AddHero(fight, h)
     local t = ns.Talents and ns.Talents[id]
     if t and t.learns then u.abilities[#u.abilities + 1] = t.learns end
   end
+  if u.mods and u.mods.trinket then u.abilities[#u.abilities + 1] = u.mods.trinket.id end
   u.hp = h.hp or u.maxHp
   u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
   u.shields, u.shield = {}, 0
@@ -290,10 +294,11 @@ function Combat.WillThaw(fight, u)
   return u.frozen and (u.frozenRound or 0) < fight.round
 end
 
--- The kinds of control on unit u right now (Data/Monsters.lua, D125). Interrupts and stuns
--- join here when a spec brings them; being displaced is a moment, not a state (D178).
+-- The kinds of control on unit u right now (Data/Monsters.lua, D125). A Stagger (D214) is a root
+-- plus an interrupt. Being displaced is a moment, kept only to spoil a shot being aimed (D178).
 function Combat.ControlOn(u)
-  return { slow = (u.chill or 0) > 0, root = u.frozen == true }
+  return { slow = (u.chill or 0) > 0, root = u.frozen == true or u.stunned ~= nil,
+           stun = u.stunned == "stun", interrupt = u.stunned == "stagger", displace = u.displaced == true }
 end
 
 -- Does the control on u stop this ability of its (an intent kind)?
@@ -305,10 +310,10 @@ function Combat.Stopped(u, ability)
   return false
 end
 
--- A unit's Move this turn: the base, less 1 per Chill stack; 0 for a Frozen enemy (D27). A rooted
+-- A unit's Move this turn: the base, less 1 per Chill stack; 0 for a Frozen or stunned enemy (D27, D214). A rooted
 -- hero keeps its Move for casting (D86) and only can't walk (D173: Combat.WalkLeft).
 function Combat.MoveOf(u)
-  if u.frozen and u.side ~= "friend" then return 0 end
+  if (u.frozen or u.stunned) and u.side ~= "friend" then return 0 end
   local base = u.side == "friend" and B().move or Combat.Stats(u).move
   return math.max(0, base - (u.chill or 0))
 end
@@ -546,6 +551,17 @@ function Combat.Freeze(fight, u, events, how)
   events[#events + 1] = { type = "frozen", unit = u.id, root = how }
 end
 
+-- Stuns unit u for its next turn: a normal enemy loses it. An elite or boss Staggers instead
+-- (D53, D214): it can't move and its cast fails, but it still hits whoever is beside it. Resolve
+-- grows by 1, as from a freeze. AI.Act clears it once that turn is over.
+function Combat.Stun(fight, u, events)
+  if u.dead then return end
+  local stagger = B().resolve[u.tier] ~= nil
+  u.stunned = stagger and "stagger" or "stun"
+  if stagger then u.resolveAdd = (u.resolveAdd or 0) + 1 end
+  events[#events + 1] = { type = "stunned", unit = u.id, stagger = stagger or nil }
+end
+
 -- The nearest free tile to (x, y), ring by ring, or nil.
 function Combat.NearestFree(fight, x, y)
   local a = fight.arena
@@ -674,11 +690,31 @@ function Combat.NextSpellFree(u)
   return free and (u.manaSpells or 0) % free.every == free.every - 1 or false
 end
 
+-- A trinket's numbers, plain (q = 1) or + (q = 2). Read it, never write it.
+function Combat.TrinketStat(id, q)
+  local bal = B().abilities[id]
+  if (q or 1) < 2 then return bal end
+  bal = Combat.Clone(bal)
+  for k, v in pairs(bal.plus) do bal[k] = v end
+  return bal
+end
+
+-- Does u have an ability on cooldown? Its trinket doesn't count: the Hourglass Shard never
+-- shortens itself.
+function Combat.CoolingDown(u)
+  for id, n in pairs(u.cd or {}) do
+    if n > 0 and not ns.Abilities[id].trinket then return true end
+  end
+  return false
+end
+
 -- Unit u's numbers for ability id: Data/Balance.lua with its talents and gear applied. A copy
 -- only when one changes something, so read it, never write it.
 function Combat.Stat(u, id)
   local bal = B().abilities[id]
   if not bal or not u then return bal end
+  local trinket = u.mods and u.mods.trinket
+  if trinket and trinket.id == id then return Combat.TrinketStat(id, trinket.q) end
   -- Quickened Dream (session 13): the first cast each fight with a Move cost costs none.
   if u.mods and u.mods.freeCast and not u.freeCastUsed and (bal.moveCost or 0) > 0 then
     bal = Combat.Clone(bal)
@@ -695,7 +731,7 @@ function Combat.Stat(u, id)
     if t and t.modifies and t.modifies[id] and tid == "arcticreach" then
       local reach = B().talents.arcticreach
       out = out or Combat.Clone(bal)
-      out.range = (out.range or 0) + (u.mods and u.mods.ranged and reach.rangeWeapon or reach.range)
+      out.range = (out.range or 0) + (u.mods and u.mods.longReach and reach.rangeWeapon or reach.range)
     end
   end
   return out or bal
@@ -827,6 +863,19 @@ Combat.EFFECTS = {
     local gain = Combat.AddShield(fight, t, amount, bal.lifetime or "fight")
     events[#events + 1] = { type = "shield", unit = t.id, source = src.id, amount = gain }
   end,
+  -- The trinkets' (D204). stun: Combat.Stun. hasten: t's abilities are ready `turns` sooner.
+  stun = function(fight, src, t, bal, events) Combat.Stun(fight, t, events) end,
+  hasten = function(fight, src, t, bal, events)
+    for id, n in pairs(t.cd) do
+      if not ns.Abilities[id].trinket then t.cd[id] = n > bal.turns and n - bal.turns or nil end
+    end
+    events[#events + 1] = { type = "hastened", unit = t.id, turns = bal.turns }
+  end,
+  mana = function(fight, src, t, bal, events)
+    local gain = math.min(t.maxMana - t.mana, bal.mana)
+    t.mana = t.mana + gain
+    events[#events + 1] = { type = "manaGain", unit = t.id, amount = gain }
+  end,
 }
 
 -- Runs ability id's effects on unit t. bal: the numbers (Combat.Stat for the caster's own,
@@ -846,6 +895,9 @@ function Combat.Ready(fight, uid, id)
   if u.side == "friend" and not Combat.HasAbility(u, id) then return false, "ability" end
   if u[ab.slot] then return false, "slot" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
+  if u.spent and u.spent[id] then return false, "spent" end
+  if ab.needs == "cooldown" and not Combat.CoolingDown(u) then return false, "noCooldown" end
+  if ab.needs == "mana" and (u.mana or 0) >= (u.maxMana or 0) then return false, "fullMana" end
   if u.mana and u.mana < (bal.cost or 0) then return false, "mana" end
   if (u.moveLeft or 0) < (bal.moveCost or 0) then return false, "move" end -- D86
   return true
@@ -864,6 +916,7 @@ function Combat.CanUse(fight, uid, id, target)
   elseif ab.target == "enemy" then
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end
+    if ab.notBoss and t.tier == "boss" then return false, "boss" end
     local reach, whyNot = Combat.CanReach(fight, u.x, u.y, t, bal.range)
     if not reach then return false, whyNot end
   elseif ab.target == "tile" then
@@ -933,6 +986,18 @@ deliveries.move = function(fight, u, id, bal, target, events)
   Combat.PickFlower(fight, u, u.x, u.y, events)
 end
 
+-- Trades places with one enemy (Trickster's Mirror). What it had locked in, it does from its new
+-- tile, without the walk it had planned; a shot being aimed is lost (D178).
+deliveries.swap = function(fight, u, id, bal, target, events)
+  local t = fight.units[target]
+  local from, to = { x = u.x, y = u.y }, { x = t.x, y = t.y }
+  u.x, u.y, t.x, t.y = to.x, to.y, from.x, from.y
+  events[#events + 1] = { type = "swap", unit = u.id, target = t.id, from = from, to = to }
+  if t.lock and t.lock.path then t.lock.path, t.lock.blink, t.lock.blinkAt = {}, nil, nil end
+  if t.aiming then t.displaced = true end
+  Combat.PickFlower(fight, u, u.x, u.y, events)
+end
+
 function Combat.Use(fight, uid, id, target)
   local okUse, why = Combat.CanUse(fight, uid, id, target)
   if not okUse then return false, why end
@@ -944,8 +1009,9 @@ function Combat.Use(fight, uid, id, target)
   if u.mana and (B().abilities[id].cost or 0) > 0 then u.manaSpells = (u.manaSpells or 0) + 1 end -- the Staff
   u[ab.slot] = true
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
-  if ab.slot == "instant" and u.side == "friend" then fight.lastInstant = id end -- a rank II Echo copies it too (D165)
+  if ab.slot == "instant" and u.side == "friend" and not ab.trinket then fight.lastInstant = id end -- a rank II Echo copies it too (D165), never a trinket
   if bal.cooldown then u.cd[id] = bal.cooldown end
+  if bal.once then u.spent = u.spent or {}; u.spent[id] = true end
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }
   local run = handlers[id] or deliveries[ab.delivery]
@@ -975,17 +1041,18 @@ end
 -- Returns false, reason, or true, preview:
 --   preview = { fight = the clone afterwards, events,
 --               damage = { [unitId] = total }, kills = { [unitId] = true },
---               frozen = { [unitId] = true }, intents = { [unitId] = true } (changed) }
+--               frozen = { [unitId] = true }, stunned = { [unitId] = true }, intents = { [unitId] = true } (changed) }
 -- The UI's hover, the enemy intents (AI.Refresh) and the sim's bots all use this one judgement.
 function Combat.Preview(fight, cmd)
   local clone = Combat.Clone(fight)
   local okDo, events = Combat.Do(clone, cmd)
   if not okDo then return false, events end
-  local p = { fight = clone, events = events, damage = {}, kills = {}, frozen = {}, intents = {} }
+  local p = { fight = clone, events = events, damage = {}, kills = {}, frozen = {}, stunned = {}, intents = {} }
   for _, e in ipairs(events) do
     if e.type == "damage" then p.damage[e.unit] = (p.damage[e.unit] or 0) + e.amount
     elseif e.type == "death" then p.kills[e.unit] = true
     elseif e.type == "frozen" then p.frozen[e.unit] = true
+    elseif e.type == "stunned" then p.stunned[e.unit] = true
     elseif e.type == "intent" then p.intents[e.unit] = true
     end
   end

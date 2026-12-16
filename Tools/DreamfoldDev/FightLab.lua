@@ -231,7 +231,7 @@ end
 function Lab.Cooldowns()
   return Lab.Edit(function(f)
     for _, u in ipairs(f.units) do
-      if u.side == "friend" then u.cd = {}
+      if u.side == "friend" then u.cd, u.spent = {}, nil
       else
         local used = {}
         for k, v in pairs(u) do if type(v) == "number" and k:find("%lAt$") then used[#used + 1] = k end end

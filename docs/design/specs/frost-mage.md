@@ -51,7 +51,7 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 ### T1: Modify (after act 1, floor 1)
 
 - ★ **Ice Shards:** when Frostbolt hits, a shard strikes one enemy touching its target (diagonals count) for 50% damage (4) and +1 Chill. If several touch it, the one with the least HP (ties: the lower id). No neighbour, no shard. Hovering a Frostbolt target marks the enemy it would hit (D131).
-- ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff or wand. *(Run context: weapon; the +2 waits for gear in M5.)*
+- ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff (D215). *(Run context: weapon.)*
 - **Winter's Chill** *(quest; unlocked by the mastery track, M6)*: Shatter 5 enemies. Reward: Frostbolt applies +2 Chill.
 
 ### T2: Learn (after the act 1 boss; the M4 slice picked it at the rest site, D128, until B1, D158)

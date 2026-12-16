@@ -45,6 +45,15 @@ function Loadout.Gear(slot, base, q)
   end)
 end
 
+-- A trinket, plain (q = 1) or + (q = 2); q = 0 takes it off. Either may be nil to keep what's worn.
+function Loadout.Trinket(base, q)
+  return Loadout.Change(function(run)
+    local worn = run.gear.trinket
+    base, q = base or worn and worn.base or D.Economy.Bases(run, "trinket")[1], q or worn and worn.q or 1
+    run.gear.trinket = q > 0 and D.Economy.NewItem(base, q) or nil
+  end)
+end
+
 function Loadout.Reverie(id, on)
   return Loadout.Change(function(run)
     for i = #run.reveries, 1, -1 do if run.reveries[i] == id then table.remove(run.reveries, i) end end
@@ -188,6 +197,16 @@ PAGES[2] = { label = "Gear",
       row.quality = choices(sub, sub.content, LEFT, y, 70, 5, steps, function(q) Loadout.Gear(slot, nil, q) end)
       y = y - LINE * math.ceil(#steps / 5) - 8
     end
+    ns.Label(sub.content, D.L.gearSlotNames.trinket, 0, y - 8)
+    sub.trinket = icons(sub, LEFT, y, {
+      icon = function(base) return D.Assets.Get(D.Items.bases[base].icon) end,
+      tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, math.max(1, sub.plus.value or 1))) end,
+      pick = function(base) Loadout.Trinket(base) end,
+    })
+    y = y - sub.trinket:Fill(D.Economy.Bases(D.runDB.run or {}, "trinket")) - 2
+    sub.plus = choices(sub, sub.content, LEFT, y, 70, 5, { { 0, "None" }, { 1, "Plain" }, { 2, "+" } },
+      function(q) Loadout.Trinket(nil, q) end)
+    y = y - LINE - 8
     return -y
   end,
   update = function(sub, run)
@@ -197,6 +216,10 @@ PAGES[2] = { label = "Gear",
       row.base:Mark(function(base) return base == item.base end)
       row.quality:Set(item.q)
     end
+    local worn = run.gear.trinket
+    sub.trinket:Fill(D.Economy.Bases(run, "trinket"))
+    sub.trinket:Mark(function(base) return worn ~= nil and base == worn.base end)
+    sub.plus:Set(worn and worn.q or 0)
   end }
 
 PAGES[3] = { label = "Passives",

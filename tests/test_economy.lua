@@ -341,14 +341,15 @@ test("walking into a vendor room opens nothing; stepping up to the counter opens
   eq(has(ev2, "vendor"), nil); eq(game:VendorRoom(), id)
 end)
 
-test("a vendor rolls its stock once: a weapon, an armor, a Reverie and rations", function()
+test("a vendor rolls its stock once: a weapon, an armor, a trinket, a Reverie and rations", function()
   local game, id = gameWith("vendor")
   local ev = toCounter(game, id)
   ok(has(ev, "vendor")); eq(game:VendorRoom(), id)
   local stock = game:Shop(id)
-  eq(#stock, 4)
+  eq(#stock, 5)
   eq(E.Slot(stock[1].item), "weapon"); eq(E.Slot(stock[2].item), "armor")
-  eq(stock[3].kind, "reverie"); eq(stock[4].kind, "ration")
+  eq(E.Slot(stock[3].item), "trinket"); eq(stock[3].item.q, 1); eq(stock[3].price, B.economy.trinketPrice[1])
+  eq(stock[4].kind, "reverie"); eq(stock[5].kind, "ration")
   eq(stock[1].price, B.economy.quality[stock[1].item.q].price)
   ok(game:Shop(id) == stock, "the same stock on the next visit")
 end)
@@ -360,7 +361,7 @@ test("vendors never stock white gear (D156); chests still can", function()
     for i = 1, 40 do
       local stock = game:Shop("probe" .. i)
       for _, e in ipairs(stock) do
-        if e.kind == "item" then ok(e.item.q >= 2, "floor " .. floor .. " shop " .. i) end
+        if e.kind == "item" and not E.IsTrinket(e.item) then ok(e.item.q >= 2, "floor " .. floor .. " shop " .. i) end
       end
     end
   end
@@ -382,8 +383,8 @@ test("buying needs the gold; an item waits as a find, a ration goes in the pack"
   no, why = game:Buy(1)
   eq(no, false); eq(why, "sold")
   local rations = #game.run.rations
-  ok(game:Buy(4)); eq(#game.run.rations, rations + 1)
-  ok(game:Buy(3)); ok(State.HasReverie(game.run, game:Shop(id)[3].id))
+  ok(game:Buy(5)); eq(#game.run.rations, rations + 1)
+  ok(game:Buy(4)); ok(State.HasReverie(game.run, game:Shop(id)[4].id))
 end)
 
 test("selling at a vendor returns a third of the price; only at a vendor", function()

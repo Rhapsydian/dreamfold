@@ -12,7 +12,7 @@
 --   ├──────── Bag 2/6 ───────────┤               │ [Equip][Merge][To bag][Leave] │
 --   │ [ic+][ic+][  ][  ][  ][  ]  │  + it merges  └───────────────────────────────┘
 --   ├──────── Reveries ──────────┤
---   │ [ic][ic]                    │   Vendor (top of the grid): 4 rows of
+--   │ [ic][ic]                    │   Vendor (top of the grid): 5 rows of
 --   │ Gold 42            [Close]  │   [ic] name  effect  [30g], a sell hint, [Close]
 --   └────────────────────────────┘
 
@@ -34,11 +34,34 @@ function Gear.QualityName(q)
   return ("|c%s%s|r"):format(L.qualityColor[q] or "ffffffff", L.quality[q] or "?")
 end
 
+-- A trinket has no quality (D204): plain wears green, a + blue.
 function Gear.ItemName(item)
+  if ns.Economy.IsTrinket(item) then
+    return ("|c%s%s%s|r"):format(L.qualityColor[item.q + 1], L.abilityNames[item.base], item.q > 1 and " +" or "")
+  end
   return ("|c%s%s|r"):format(L.qualityColor[item.q] or "ffffffff", L.itemNames[item.base] or item.base)
 end
 
+-- Its quality in words, or for a trinket "Trinket" / "Trinket +".
+function Gear.Grade(item)
+  if ns.Economy.IsTrinket(item) then
+    return ("|c%s%s|r"):format(L.qualityColor[item.q + 1], L.trinketGrade[item.q])
+  end
+  return Gear.QualityName(item.q)
+end
+
+-- The one number each trinket's text names, and a + improves.
+local TRINKET_NUMBER = { wardingcharm = "shield", hourglass = "turns", mirror = "range", tidalcharm = "range", manaruby = "mana" }
+
+-- What trinket id does, with the numbers in bal (Combat.Stat or TrinketStat).
+function Gear.TrinketText(id, bal) return L.trinketDesc[id]:format(bal[TRINKET_NUMBER[id]]) end
+
+local function trinketLimit(bal) return bal.once and L.trinketOnce or L.trinketCd:format(bal.cooldown) end
+
 function Gear.ItemEffect(item)
+  if ns.Economy.IsTrinket(item) then
+    return Gear.TrinketText(item.base, ns.Combat.TrinketStat(item.base, item.q))
+  end
   local q = E().quality[item.q]
   if ns.Economy.Slot(item) == "weapon" then return L.itemWeapon:format(q.damage) end
   return L.itemArmor:format(q.hp)
@@ -46,6 +69,10 @@ end
 
 -- The same in few words, for the pane's narrow rows.
 function Gear.ItemEffectShort(item)
+  if ns.Economy.IsTrinket(item) then
+    local bal = ns.Combat.TrinketStat(item.base, item.q)
+    return L.trinketShort[item.base]:format(bal[TRINKET_NUMBER[item.base]]) .. ", " .. trinketLimit(bal)
+  end
   if ns.Economy.Slot(item) == "weapon" then return L.itemWeaponShort:format(E().quality[item.q].damage) end
   return Gear.ItemEffect(item)
 end
@@ -61,8 +88,18 @@ function Gear.ItemEpic(item)
   elseif item.base == "garb" then return d:format(math.floor(b.below * 100 + 0.5), b.shield) end
 end
 
--- Its line as shown: grey while dormant, Epic's purple once awake.
+-- What a trinket's + changes, as "12 instead of 8".
+function Gear.PlusLine(item)
+  local id, n = item.base, TRINKET_NUMBER[item.base]
+  local plain, plus = ns.Combat.TrinketStat(id, 1)[n], ns.Combat.TrinketStat(id, 2)[n]
+  return (item.q > 1 and L.trinketPlus or L.trinketPlain):format(plus, plain)
+end
+
+-- Its line as shown: grey while dormant, Epic's purple once awake. A trinket's is about its +.
 function Gear.EpicLine(item)
+  if ns.Economy.IsTrinket(item) then
+    return ("|c%s%s|r"):format(item.q > 1 and L.qualityColor[3] or "ff808080", Gear.PlusLine(item))
+  end
   return ("|c%s%s|r"):format(ns.Economy.Awake(item) and L.qualityColor[4] or "ff808080", L.itemEpic:format(Gear.ItemEpic(item)))
 end
 
@@ -71,7 +108,7 @@ function Gear.MergeText(run, item, skip)
   local at = ns.Economy.Match(run, item, skip)
   if not at then return nil end
   local made = ns.Economy.Merged(item)
-  return (at == "worn" and L.mergeTipWorn or L.mergeTip):format(Gear.ItemName(made), Gear.QualityName(made.q))
+  return (at == "worn" and L.mergeTipWorn or L.mergeTip):format(Gear.ItemName(made), Gear.Grade(made))
 end
 
 function Gear.ReverieName(id) return L.reverieNames[id] or id end
@@ -96,8 +133,14 @@ end
 local function tipItem(owner, item, extra, anchor)
   GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   GameTooltip:AddLine(Gear.ItemName(item))
-  GameTooltip:AddLine(("%s  ·  %s"):format(L.gearSlotNames[ns.Economy.Slot(item)], Gear.QualityName(item.q)), 0.7, 0.7, 0.7)
+  local trinket = ns.Economy.IsTrinket(item)
+  GameTooltip:AddLine(trinket and Gear.Grade(item)
+    or ("%s  ·  %s"):format(L.gearSlotNames[ns.Economy.Slot(item)], Gear.Grade(item)), 0.7, 0.7, 0.7)
   GameTooltip:AddLine(Gear.ItemEffect(item), 1, 1, 1, true)
+  if trinket then
+    local bal = ns.Combat.TrinketStat(item.base, item.q)
+    GameTooltip:AddLine(bal.once and L.abilityOnce or L.abilityCd:format(bal.cooldown), 0.8, 0.8, 0.8)
+  end
   GameTooltip:AddLine(Gear.EpicLine(item), 1, 1, 1, true)
   if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   GameTooltip:Show()
@@ -219,11 +262,11 @@ function Gear.LogOne(e)
   elseif t == "bought" then UI.Log(L.logBought:format(e.price))
   elseif t == "sold" then UI.Log(L.logSold:format(Gear.ItemName(e.item), e.price))
   elseif t == "equipped" then UI.Log(L.logEquipped:format(Gear.ItemName(e.item)))
-  elseif t == "merged" then UI.Log(L.logMerged:format(Gear.ItemName(e.item), Gear.QualityName(e.item.q)))
+  elseif t == "merged" then UI.Log(L.logMerged:format(Gear.ItemName(e.item), Gear.Grade(e.item)))
   elseif t == "bagged" then UI.Log(L.logBagged:format(Gear.ItemName(e.item)))
   elseif t == "leftItem" then UI.Log(L.logLeft:format(Gear.ItemName(e.item)))
   elseif t == "discarded" then UI.Log(L.logDiscarded:format(Gear.ItemName(e.item)))
-  elseif t == "tempered" then UI.Log(L.logTempered:format(L.itemNames[e.item.base] or e.item.base, Gear.QualityName(e.item.q)))
+  elseif t == "tempered" then UI.Log(L.logTempered:format(L.itemNames[e.item.base] or L.abilityNames[e.item.base] or e.item.base, Gear.Grade(e.item)))
   elseif t == "flower" then UI.Log(L.logFlower)
   elseif t == "flowerPicked" then UI.Log(L.logFlowerPicked)
   else return false end
@@ -340,7 +383,7 @@ local function buildPane()
     p.worn[i] = row
   end
 
-  -- The trinket slot (session 16): shown empty until trinkets arrive (M5, D17).
+  -- The trinket slot (D17, D204): empty until you find one.
   local tr = slot(p, "DreamfoldGearTrinket", 32)
   tr:SetPoint("TOPLEFT", 12, -36 - #ns.Items.slots * ROW)
   tr.icon:Hide()
@@ -350,7 +393,13 @@ local function buildPane()
   tr.effect = text(p, "GameFontDisableSmall")
   tr.effect:SetPoint("TOPLEFT", tr.name, "BOTTOMLEFT", 0, -2)
   tr.effect:SetText(L.gearTrinketEmpty)
+  tr.effect:SetPoint("RIGHT", p, "RIGHT", -10, 0)
+  tr.epic = text(p)
+  tr.epic:SetPoint("TOPLEFT", tr.effect, "BOTTOMLEFT", 0, -1)
+  tr.epic:SetPoint("RIGHT", p, "RIGHT", -10, 0)
   tr:SetScript("OnEnter", function(self)
+    local g = game(); local item = g and g.run.gear.trinket
+    if item then tipItem(self, item) return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(L.gearTrinket, 1, 1, 1)
     GameTooltip:AddLine(L.gearTrinketTip, 0.7, 0.7, 0.7, true)
@@ -432,6 +481,7 @@ local function buildFind()
   p.name:SetPoint("TOPLEFT", p.item, "TOPRIGHT", 10, -1)
   p.effect = text(p)
   p.effect:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3)
+  p.effect:SetWidth(320)
   p.epic = text(p)
   p.epic:SetPoint("TOPLEFT", p.effect, "BOTTOMLEFT", 0, -3)
   p.epic:SetWidth(320)
@@ -464,7 +514,7 @@ end
 
 local function buildVendor()
   local p = CreateFrame("Frame", "DreamfoldVendorPanel", UI.blocks.grid.overlay, "BackdropTemplate")
-  p:SetSize(400, 214)
+  p:SetSize(400, 246)
   p:SetPoint("TOP", 0, -10)
   p:EnableMouse(true)
   backdrop(p)
@@ -474,7 +524,7 @@ local function buildVendor()
   p.gold = text(p, "GameFontNormal")
   p.gold:SetPoint("TOPRIGHT", -14, -12)
   p.rows = {}
-  for i = 1, 4 do
+  for i = 1, 5 do
     local row = slot(p, "DreamfoldVendorIcon" .. i, 26)
     row:SetPoint("TOPLEFT", 14, -38 - (i - 1) * 32)
     row.index = i
@@ -548,9 +598,14 @@ local function updatePane(run)
     local item = run.gear[row.slot]
     setItemSlot(row, item)
     row.name:SetText(item and Gear.ItemName(item) or "")
-    row.effect:SetText(item and (Gear.QualityName(item.q) .. ": " .. Gear.ItemEffectShort(item)) or "")
+    row.effect:SetText(item and (Gear.Grade(item) .. ": " .. Gear.ItemEffectShort(item)) or "")
     row.epic:SetText(item and Gear.EpicLine(item) or "")
   end
+  local tr, trinket = p.trinket, run.gear.trinket
+  setItemSlot(tr, trinket)
+  tr.name:SetText(trinket and Gear.ItemName(trinket) or L.gearTrinket)
+  tr.effect:SetText(trinket and ("|cffffffff" .. Gear.ItemEffectShort(trinket) .. "|r") or L.gearTrinketEmpty)
+  tr.epic:SetText(trinket and Gear.EpicLine(trinket) or "")
   p.bagLabel:SetText(L.gearBag:format(#run.bag, E().bag))
   for i, b in ipairs(p.bag) do
     local item = run.bag[i]
@@ -572,12 +627,12 @@ local function updateFind(run)
   local item = pend.item
   p.title:SetText(L.findTitle[pend.source] or L.findTitle.chest)
   setItemSlot(p.item, item)
-  p.name:SetText(("%s  (%s)"):format(Gear.ItemName(item), Gear.QualityName(item.q)))
+  p.name:SetText(("%s  (%s)"):format(Gear.ItemName(item), Gear.Grade(item)))
   p.effect:SetText(Gear.ItemEffect(item))
   p.epic:SetText(Gear.EpicLine(item))
   p.merge:SetShown(ns.Economy.Match(run, item) ~= nil)
   local worn = run.gear[ns.Economy.Slot(item)]
-  p.worn:SetText(worn and L.findWorn:format(("%s (%s)"):format(Gear.ItemName(worn), Gear.ItemEffect(worn))) or "")
+  p.worn:SetText(worn and L.findWorn:format(("%s (%s)"):format(Gear.ItemName(worn), ns.Economy.IsTrinket(worn) and Gear.ItemEffectShort(worn) or Gear.ItemEffect(worn))) or "")
   p.bag:SetText(L.findBag:format(#run.bag, E().bag))
   if p.bag.SetEnabled then p.bag:SetEnabled(#run.bag < E().bag) end
 end
@@ -592,8 +647,8 @@ local function updateVendor(g, run, room)
     if e then
       if e.kind == "item" then
         setItemSlot(row, e.item)
-        row.name:SetText(("%s  (%s)"):format(Gear.ItemName(e.item), Gear.QualityName(e.item.q)))
-        row.effect:SetText(Gear.ItemEffect(e.item))
+        row.name:SetText(("%s  (%s)"):format(Gear.ItemName(e.item), Gear.Grade(e.item)))
+        row.effect:SetText(ns.Economy.IsTrinket(e.item) and Gear.ItemEffectShort(e.item) or Gear.ItemEffect(e.item))
       elseif e.kind == "reverie" then
         row.icon:SetTexture(ns.Assets.Get(ns.Reveries[e.id].icon)); row.icon:Show()
         row.name:SetText(("%s  (%s %s)"):format(Gear.ReverieName(e.id), Gear.ReverieRarity(e.id), L.vendorReverie))

@@ -367,7 +367,7 @@ end
 local function withRetreat(fight, e, target, best, s)
   local plan = { kind = "attack", target = target.id, damage = s.damage, path = best.path,
                  strike = { x = best.x, y = best.y }, dest = { x = best.x, y = best.y } }
-  local steps = e.frozen and 0 or math.max(0, (s.retreat or 0) - (e.chill or 0))
+  local steps = Combat.ControlOn(e).root and 0 or math.max(0, (s.retreat or 0) - (e.chill or 0))
   if steps == 0 then return plan end
   local field = distanceField(fight, target.x, target.y, e)
   local ox, oy = e.x, e.y
@@ -500,6 +500,7 @@ local function planCaster(fight, e)
     return { kind = "ward", ward = w.id, shield = stats(e).ward.shield, dest = { x = e.x, y = e.y }, path = {} }
   end
   if e.lock then
+    if Combat.Stopped(e, "bolt") then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
     local twin = e.lock.x2 and stats(e).twin
     local dest, path = lockedWalk(fight, e, e.lock, AI.SpellStat(e, "bolt", "moveCost") or 0)
     return { kind = "bolt", tile = { x = e.lock.x, y = e.lock.y }, target = e.lock.target,
@@ -688,7 +689,7 @@ local function planArcher(fight, e)
     return plan
   end
   local adjacent = Combat.DistTo(e, target.x, target.y) <= 1
-  if adjacent and s.disengage and not e.frozen then
+  if adjacent and s.disengage and not Combat.ControlOn(e).root then
     local t = AI.DisengageTile(fight, e, target, s.disengage)
     if t then
       local plan = shotPlan(fight, e, s, { x = t.x, y = t.y, path = { { x = t.x, y = t.y } } }, target)
@@ -892,7 +893,7 @@ local planEchoCopy
 local function planEcho(fight, e)
   local plan = planEchoCopy(fight, e)
   local own = copiedSelf(fight, e)
-  if own then
+  if own and not Combat.ControlOn(e).interrupt then
     plan.selfCopy = own
     local bal = ns.Balance.abilities[own] or {}
     if bal.shield then plan.selfShield = math.floor(bal.shield * (stats(e).mimic or 0.5) + 0.5) end
@@ -903,6 +904,9 @@ end
 planEchoCopy = function(fight, e)
   local lock = e.lock
   if lock and lock.delivery == "area" then return planEchoArea(fight, e, lock) end
+  if lock and Combat.Stopped(e, "bolt") then
+    return { kind = "idle", mimic = lock.ability, dest = { x = e.x, y = e.y }, path = {} }
+  end
   if lock then -- a copied bolt: the caster's rule (D166), walking (or jumping) first if it must
     local dest, path, blink, blinkAt = lockedWalk(fight, e, lock, copyCost(lock.ability))
     return { kind = "bolt", tile = { x = lock.x, y = lock.y }, target = lock.target, ability = lock.ability,
@@ -956,6 +960,7 @@ end
 local function planNecromancer(fight, e)
   local lock = e.lock
   if lock and lock.raise then
+    if Combat.Stopped(e, "raise") then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end
     return { kind = "raise", tile = { x = lock.raise.x, y = lock.raise.y },
              dest = { x = e.x, y = e.y }, path = {} }
   end
@@ -993,6 +998,9 @@ end
 
 local planFor
 function AI.Plan(fight, e)
+  if e.stunned == "stun" then -- it loses the turn (D214), and the shot it was aiming
+    return { kind = "idle", dest = { x = e.x, y = e.y }, path = {}, aimed = e.aiming, cancelled = e.aiming }
+  end
   return riders(fight, e, planFor(fight, e))
 end
 
@@ -1006,8 +1014,16 @@ planFor = function(fight, e)
   return stats(e).charge and planCharge(fight, e) or planMelee(fight, e)
 end
 
--- Carries out enemy e's turn. Returns the plan it followed.
+-- Carries out enemy e's turn. Returns the plan it followed. A stun, a Stagger or being moved off
+-- its tile lasts until that turn is over.
+local act
 function AI.Act(fight, e, events)
+  local plan = act(fight, e, events)
+  e.stunned, e.displaced = nil, nil
+  return plan
+end
+
+act = function(fight, e, events)
   -- Sim-only (Tools/sim.lua's Decent bot, D105): on a bot's scoring clone, an enemy it
   -- failed to notice sits the phase out. Never set on a real fight.
   if e.simIgnore then return { kind = "idle", dest = { x = e.x, y = e.y }, path = {} } end

@@ -51,19 +51,21 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   local base = ns.Balance.abilities[id]
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
   GameTooltip:AddLine(L.abilityNames[id] or id, 1, 1, 1)
-  GameTooltip:AddLine(L.slotNames[ab.slot], 0.6, 0.8, 1)
+  GameTooltip:AddLine(ab.trinket and L.trinketSlot or L.slotNames[ab.slot], 0.6, 0.8, 1)
   local parts = {}
   if (bal.cost or 0) > 0 and h0 and h0.mana then parts[1] = L.abilityCost:format(bal.cost) end
   if (bal.moveCost or 0) > 0 then parts[#parts + 1] = L.abilityMoveCost:format(bal.moveCost) end -- D86
   if bal.range then
     local r = L.abilityRange:format(bal.range)
-    if bal.range ~= base.range then r = r .. " " .. L.abilityRangeBy:format(changedBy(h0, id) or "") end
+    if bal.range ~= base.range and not ab.trinket then r = r .. " " .. L.abilityRangeBy:format(changedBy(h0, id) or "") end
     parts[#parts + 1] = r
   end
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
+  if bal.once then parts[#parts + 1] = L.abilityOnce end
   if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8) end
   local desc = L.abilityDesc[id]
-  if id == "frostbolt" then desc = desc:format(bal.damage, bal.chill, ns.Balance.freezeAt)
+  if ab.trinket then desc = ns.Gear.TrinketText(id, bal)
+  elseif id == "frostbolt" then desc = desc:format(bal.damage, bal.chill, ns.Balance.freezeAt)
   elseif id == "icelance" then desc = desc:format(bal.damage, bal.shatter)
   elseif id == "frostnova" then desc = desc:format(bal.damage, ns.Balance.novaResolveChill)
   elseif id == "blink" then desc = desc:format(bal.range)
@@ -85,8 +87,9 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
     GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
   end
+  if hero and hero.spent and hero.spent[id] then GameTooltip:AddLine(L.fightRefused.spent, 1, 0.3, 0.3) end
   if not f0 then GameTooltip:AddLine(L.abilityCombatOnly, 1, 0.3, 0.3) end -- read between fights (session 18)
-  GameTooltip:AddLine(L.abilityKey:format(slotIndex), 0.5, 0.5, 0.5, true)
+  GameTooltip:AddLine(ab.trinket and L.trinketKey or L.abilityKey:format(slotIndex), 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
 end
 
@@ -146,6 +149,8 @@ function FP.IntentText(f, e)
   local i = e.intent
   local text = FP.IntentBody(f, e)
   if not text or i.surprised then return text end
+  if e.stunned == "stun" then return L.intentStunned end
+  if e.stunned == "stagger" then return i.kind == "idle" and L.intentStaggered or L.intentStaggered .. " " .. text end
   if i.cancelled then text = L.intentVanishCancelled .. " " .. text end
   if i.selfCopy then -- a rank II Echo's copied self Instant (D167)
     local name = L.abilityNames[i.selfCopy] or i.selfCopy
@@ -372,7 +377,7 @@ function FP.BarIds(f)
   for _, slot in ipairs({ "action", "instant" }) do
     for _, id in ipairs(list) do
       local ab = ns.Abilities[id]
-      if ab and ab.slot == slot then out[#out + 1] = id end
+      if ab and ab.slot == slot and not ab.trinket then out[#out + 1] = id end
     end
   end
   for _, id in ipairs(list) do -- anything else, last
@@ -380,6 +385,12 @@ function FP.BarIds(f)
     if not ab or (ab.slot ~= "action" and ab.slot ~= "instant") then out[#out + 1] = id end
   end
   return out
+end
+
+-- The worn trinket's ability (key T), or nil.
+function FP.TrinketId(f)
+  local h = (f and C.Hero(f)) or (not f and FP.RunHero()) or nil
+  return h and h.mods and h.mods.trinket and h.mods.trinket.id or nil
 end
 
 local function abilityButton(parent, index)
@@ -426,6 +437,10 @@ function FP.Build()
   for i = 1, FP.BAR_MAX do
     FP.abilities[i] = abilityButton(bar, i) -- placed by FP.Update, around the divider
   end
+  FP.trinket = abilityButton(bar, "T") -- after them, when you wear one (D204)
+  FP.trinket.plus = FP.trinket:CreateFontString(nil, "OVERLAY", "GameFontGreenLarge")
+  FP.trinket.plus:SetPoint("BOTTOMRIGHT", 0, -1)
+  FP.trinket.plus:SetText("+")
   -- A thin line between your Actions and your Instants (session 18).
   FP.divider = bar:CreateTexture(nil, "ARTWORK")
   FP.divider:SetColorTexture(0.75, 0.75, 0.8, 0.5)
@@ -468,6 +483,21 @@ function FP.Update()
   local ids = (f or runHero) and FP.BarIds(f) or {}
   local x, divided = 10, false
   FP.divider:Hide()
+  local trinket = (f or runHero) and FP.TrinketId(f) or nil
+  setAbility(FP.trinket, trinket)
+  FP.trinket:SetShown(trinket ~= nil)
+  local gap = trinket and 5 or 8 -- closer together with a sixth button, to fit the smallest window
+  local function show(b) -- at x, as it can be used now
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", x, -8)
+    x = x + FP.BUTTON + gap
+    local ready = (inFight and C.Ready(f, nil, b.abilityId)) or (not f)
+    b.icon:SetDesaturated(not ready)
+    b.icon:SetVertexColor(ready and 1 or 0.5, ready and 1 or 0.5, ready and 1 or 0.5)
+    local cd = hero and hero.cd[b.abilityId]
+    b.cd:SetText(cd and cd > 0 and tostring(cd) or "")
+    b.selected:SetShown(ns.Fight.targeting == b.abilityId)
+  end
   for i, b in ipairs(FP.abilities) do
     setAbility(b, ids[i])
     b:SetShown(b.abilityId ~= false)
@@ -481,16 +511,12 @@ function FP.Update()
         x = x + 14
       end
       if slot ~= "action" then divided = true end
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", x, -8)
-      x = x + FP.BUTTON + 8
-      local ready = (inFight and C.Ready(f, nil, b.abilityId)) or (not f)
-      b.icon:SetDesaturated(not ready)
-      b.icon:SetVertexColor(ready and 1 or 0.5, ready and 1 or 0.5, ready and 1 or 0.5)
-      local cd = hero and hero.cd[b.abilityId]
-      b.cd:SetText(cd and cd > 0 and tostring(cd) or "")
-      b.selected:SetShown(ns.Fight.targeting == b.abilityId)
+      show(b)
     end
+  end
+  if trinket then
+    show(FP.trinket)
+    FP.trinket.plus:SetShown((hero or runHero).mods.trinket.q > 1)
   end
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
@@ -589,6 +615,8 @@ function FP.Statuses(f, u)
   elseif chill > 0 then
     add("chill", L.foeChill:format(chill, C.FreezeAt(u), chill))
   end
+  if u.stunned == "stun" then add("stunned", L.intentStunned)
+  elseif u.stunned then add("staggered", L.intentStaggered) end
   if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end
   return out
 end
@@ -799,6 +827,11 @@ function FP.PreviewText(f, e)
     lines[#lines + 1] = L.previewHit:format(name, p.damage[e.id], p.fight.units[e.id].hp)
   end
   if p.frozen[e.id] then lines[#lines + 1] = L.previewFreeze:format(name) end
+  if p.stunned[e.id] then
+    return (p.fight.units[e.id].stunned == "stun" and L.previewStun or L.previewStagger):format(name) .. " "
+      .. L.previewThen:format(FP.IntentText(p.fight, p.fight.units[e.id]))
+  end
+  if s.unit == e.id and ns.Abilities[s.cmd.ability].delivery == "swap" then lines[#lines + 1] = L.previewSwap:format(name) end
   local after = p.fight.units[e.id]
   if e.tier ~= "normal" and not p.frozen[e.id] and (after.chill or 0) > (e.chill or 0) then
     lines[#lines + 1] = L.previewChill:format(after.chill, C.FreezeAt(after)) -- short of a freeze (D53)

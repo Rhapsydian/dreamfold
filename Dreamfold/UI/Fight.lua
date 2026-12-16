@@ -136,6 +136,10 @@ function Fight.Report(fight, events)
     elseif t == "vanish" then UI.Log(L.logVanish:format(name(e.unit)))
     elseif t == "vanishCancelled" then UI.Log(L.logVanishCancelled:format(name(e.unit)))
     elseif t == "chime" then UI.Log(L.logChime)
+    elseif t == "stunned" then UI.Log((e.stagger and L.logStaggered or L.logStunned):format(name(e.unit)))
+    elseif t == "hastened" then UI.Log(L.logHastened:format(e.turns))
+    elseif t == "manaGain" then UI.Log(L.logManaGain:format(e.amount))
+    elseif t == "swap" then UI.Log(L.logSwap:format(name(e.target)))
     elseif t == "manaBack" then UI.Log(L.logManaBack:format(e.amount))
     elseif t == "actWon" then UI.Log(L.logActWon)
     elseif t == "relicPlaceholder" then UI.Log(L.logRelicPlaceholder)
@@ -305,6 +309,9 @@ ns.Input.onAction = function(action)
   if action == "endTurn" then Fight.EndTurn()
   elseif action == "undo" then Fight.Undo()
   elseif action == "cycle" then ns.FightPanels.Cycle()
+  elseif action == "trinket" then
+    local id = ns.FightPanels.TrinketId(Fight.Get())
+    if id then Fight.Select(id) end
   elseif action:match("^ability%d$") then
     local id = ns.FightPanels.BarIds(Fight.Get())[tonumber(action:sub(-1))]
     if id then Fight.Select(id) end
@@ -414,7 +421,7 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "damage" and sim[e.unit] then
       if not cur.hit then beat(Fight.BEAT_HIT, true) end
       sim[e.unit].hp = math.max(0, sim[e.unit].hp - e.amount)
-      add({ kind = "hp", unit = e.unit, hp = sim[e.unit].hp, amount = e.amount })
+      add({ kind = "hp", unit = e.unit, hp = sim[e.unit].hp, amount = e.amount, absorbed = e.absorbed })
     elseif t == "death" then
       add({ kind = "dead", unit = e.unit })
     elseif t == "use" and sim[e.unit] then
@@ -445,6 +452,17 @@ function Fight.Beats(fight, events, before, own)
       add({ kind = "alpha", unit = e.unit, a = 1 })
       add({ kind = "flash", tiles = { e.to }, color = "frost" })
       sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif t == "swap" and sim[e.unit] and sim[e.target] then -- both fade, and come back in each other's place
+      beat(Fight.BEAT_CAST)
+      add({ kind = "alpha", unit = e.unit, a = 0.15 }); add({ kind = "alpha", unit = e.target, a = 0.15 })
+      beat(Fight.BEAT_CAST)
+      add({ kind = "pos", unit = e.unit, x = e.to.x, y = e.to.y }); add({ kind = "pos", unit = e.target, x = e.from.x, y = e.from.y })
+      add({ kind = "alpha", unit = e.unit, a = 1 }); add({ kind = "alpha", unit = e.target, a = 1 })
+      add({ kind = "flash", tiles = { e.from, e.to }, color = "frost" })
+      sim[e.unit].x, sim[e.unit].y, sim[e.target].x, sim[e.target].y = e.to.x, e.to.y, e.from.x, e.from.y
+    elseif t == "stunned" and sim[e.unit] then
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "float", unit = e.unit, text = e.stagger and L.floatStaggered or L.floatStunned, color = "frost" })
     elseif (t == "phaseMark" or t == "phase") and sim[e.unit] then -- announced, then done
       local u = fight.units[e.unit]
       beat(Fight.BEAT_HIT)
@@ -495,7 +513,7 @@ local function applyBeat(b)
     elseif fx.kind == "hp" and v then
       v.hp = fx.hp
       local f = GR.floats[fx.unit]
-      GR.floats[fx.unit] = { text = "-" .. fx.amount .. (f and (" " .. f.text) or ""), color = f and f.color }
+      GR.floats[fx.unit] = { text = (fx.absorbed and L.floatShielded:format(-fx.amount, fx.absorbed) or "-" .. fx.amount) .. (f and (" " .. f.text) or ""), color = f and f.color }
     elseif fx.kind == "float" and v then
       local f = GR.floats[fx.unit]
       GR.floats[fx.unit] = { text = (f and (f.text .. " ") or "") .. fx.text, color = fx.color }

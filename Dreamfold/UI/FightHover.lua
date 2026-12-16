@@ -105,14 +105,14 @@ function H.Threat(e)
     for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
   elseif plan == "burst" then -- the Unformed Heart's: exactly the marked tiles
     for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
-  elseif plan ~= "phase" and plan ~= "summon" then
+  elseif e.stunned ~= "stun" and plan ~= "phase" and plan ~= "summon" then -- a stunned enemy hits nothing
     local s = C.Stats(e)
     local caster = ns.Monsters[e.kind].archetype == "caster"
     local r = caster and s.range or s.reach
     if s.shot and s.shot.range > r then r, caster = s.shot.range, true end -- a rank II Warden shoots (B1)
     local far = (e.size or 1) - 1
     local move = C.MoveOf(e)
-    if C.WillThaw(f, e) then move = math.max(0, s.move - (e.chill or 0)) end
+    if C.WillThaw(f, e) and not e.stunned then move = math.max(0, s.move - (e.chill or 0)) end
     if caster and not s.shot then -- a cast costs Move (D166); the bolt reaches `track` past its tile
       move = math.max(0, move - (ns.AI.SpellStat(e, "bolt", "moveCost") or 0))
       r = r + (ns.AI.SpellStat(e, "bolt", "track") or 0)

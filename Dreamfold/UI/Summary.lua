@@ -64,10 +64,10 @@ function Summary.Build(run, outcome)
     end
   end
   local gear, gearIds = {}, {}
-  for _, slot in ipairs(ns.Items.slots) do
+  for _, slot in ipairs(ns.Items.worn) do
     local item = run.gear and run.gear[slot]
     if item then
-      gear[#gear + 1] = L.summaryItem:format(G.ItemName(item), G.QualityName(item.q))
+      gear[#gear + 1] = L.summaryItem:format(G.ItemName(item), G.Grade(item))
       gearIds[#gearIds + 1] = item.base .. ":" .. item.q
     end
   end

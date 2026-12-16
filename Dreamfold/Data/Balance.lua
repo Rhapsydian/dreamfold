@@ -58,10 +58,12 @@ ns.Balance = {
     sellShare = 1 / 3,      -- selling at a vendor returns this share of the price (rounded down)
     rationPrice = 15,
     reveriePrice = 40,
+    trinketPrice = { 45, 80 }, -- plain, + (D204)
     bag = 6,                -- bag slots (D23)
     -- A chest's one roll (D140): weights for gold / gear / a Reverie, and its gold.
+    -- trinketShare: how much of the gear is a trinket
     -- piles: a gold find is split into this many piles on separate tiles (cosmetic; same total)
-    chest = { gold = 50, gear = 35, reverie = 15, goldAmount = { 20, 30 }, piles = { 3, 4 } },
+    chest = { gold = 50, gear = 35, reverie = 15, trinketShare = 0.25, goldAmount = { 20, 30 }, piles = { 3, 4 } },
     -- Gear quality found in chests and sold by vendors, by floor: weights for steps 1, 2, 3.
     findQuality = { { 50, 50, 0 }, { 25, 65, 10 }, { 0, 70, 30 } },
     shopQuality = { { 0, 100, 0 }, { 0, 100, 0 }, { 0, 70, 30 } }, -- no white in shops (D156)
@@ -113,12 +115,18 @@ ns.Balance = {
     -- Learned at T2 (session 12; D114 gave them cooldowns, kept when Mana came back, D198).
     coneofcold = { cost = 4, damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
     icebarrier = { cost = 3, shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)
+    -- Trinkets (D204), as abilities on the Instant. plus: what the + version changes.
+    wardingcharm = { shield = 8, lifetime = "round", cooldown = 6, plus = { shield = 12 } },
+    hourglass    = { turns = 2, cooldown = 6, plus = { turns = 3 } },
+    mirror       = { range = 4, cooldown = 5, plus = { range = 6 } },
+    tidalcharm   = { range = 3, once = true, plus = { range = 5 } }, -- once per fight
+    manaruby     = { mana = 5, cooldown = 5, plus = { mana = 7 } },
   },
 
   -- Talents that modify an ability (session 12; frost-mage.md). Learned ones are abilities above.
   talents = {
     iceshards   = { share = 0.5, chill = 1 },     -- Frostbolt's splash on one adjacent enemy
-    arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon: with a staff or wand (Items ranged)
+    arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon: with a staff (Items longReach)
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

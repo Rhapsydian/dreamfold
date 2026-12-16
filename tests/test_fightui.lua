@@ -1254,3 +1254,77 @@ test("debuff icons in YOU and TARGET, each with its tooltip; Move shows what Ham
   f.round = f.round + 1
   eq(FP.Statuses(f, e)[1].text, L.unitFrozenThaws, "it says when it thaws first")
 end)
+
+-- Trinkets on the bar (session 22) -------------------------------------------------
+
+-- A fight with trinket id on the bar, the enemies next to the hero.
+local function withTrinket(id, q)
+  local ns = boot()
+  local game, fight = intoFight(ns)
+  local h = ns.Combat.Hero(fight)
+  h.mods = h.mods or {}
+  h.mods.trinket = { id = id, q = q or 1 }
+  h.abilities[#h.abilities + 1] = id
+  h.hp, h.maxHp = 500, 500
+  crowd(ns, fight)
+  ns.FightPanels.Update()
+  return ns, fight, h, ns.Combat.Living(fight, "enemy")[1]
+end
+
+test("key T picks the trinket after the Instants; again casts one with no target", function()
+  local ns, fight, h = withTrinket("wardingcharm", 2)
+  local b = ns.FightPanels.trinket
+  ok(b:IsShown()); ok(b.plus:IsShown()); eq(b.abilityId, "wardingcharm")
+  press("T"); eq(ns.Fight.targeting, "wardingcharm")
+  press("T"); eq(h.shield, 12); eq(h.instant, true)
+  ns.FightPanels.Update()
+  eq(b.cd:GetText(), "6"); ok(b.icon:IsDesaturated())
+  ns.FightPanels.AbilityTooltip(UIParent, "wardingcharm")
+  local tip = table.concat(GameTooltip._lines, "\n")
+  ok(tip:find(ns.L.trinketSlot, 1, true)); ok(tip:find("12 damage", 1, true), tip)
+  -- The last button still ends before Undo on the default bar.
+  ns.Combat.Hero(fight).abilities = { "frostbolt", "icelance", "frostnova", "coneofcold", "blink", "wardingcharm" }
+  ns.FightPanels.Update()
+  local last = select(2, b:GetPoint(1))
+  ok(last <= 10 + 5 * (ns.FightPanels.BUTTON + 5) + 20, "six fit close together: " .. tostring(last))
+end)
+
+test("no trinket: no button, and T does nothing", function()
+  local ns = boot()
+  intoFight(ns)
+  eq(ns.FightPanels.trinket:IsShown(), false)
+  press("T"); eq(ns.Fight.targeting, nil)
+end)
+
+test("a swap plays with both units ending in each other's place", function()
+  local ns, fight, h, e = withTrinket("mirror")
+  local hx, hy, ex, ey = h.x, h.y, e.x, e.y
+  press("T"); ns.GridRenderer.onClick(ex, ey, "LeftButton")
+  settle(ns)
+  eq(h.x, ex); eq(h.y, ey); eq(e.x, hx); eq(e.y, hy)
+  ok(logHas(ns, "trade places"))
+end)
+
+test("a stunned enemy says so on the board, in TARGET and in the log", function()
+  local ns, fight, h, e = withTrinket("tidalcharm")
+  press("T"); ns.FightHover.Set(e.x, e.y, false)
+  local text = ns.FightPanels.PreviewText(fight, e)
+  ok(text:find("stuns it", 1, true) and text:find(ns.L.intentStunned, 1, true), text)
+  ns.GridRenderer.onClick(e.x, e.y, "LeftButton")
+  settle(ns)
+  ok(logHas(ns, "is stunned"))
+  local found
+  for _, s in ipairs(ns.FightPanels.Statuses(fight, e)) do if s.id == "stunned" then found = true end end
+  ok(found, "in its statuses")
+end)
+
+test("a hit a shield takes part of shows both numbers", function()
+  local ns = boot()
+  eq(ns.L.floatShielded:format(-5, 7), "-5 (7 shielded)")
+  eq(ns.L.floatShielded:format(-0, 12), "0 (12 shielded)")
+  local _, fight = intoFight(ns)
+  local beats = ns.Fight.Beats(fight, { { type = "damage", unit = 1, amount = 5, absorbed = 7 } }, ns.Fight.Snapshot(fight), false)
+  local seen
+  for _, b in ipairs(beats) do for _, fx in ipairs(b.fx) do if fx.kind == "hp" then seen = fx.absorbed end end end
+  eq(seen, 7)
+end)

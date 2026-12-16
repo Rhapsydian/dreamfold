@@ -375,3 +375,22 @@ test("the gear pane shows an empty trinket slot under the worn gear (session 16)
   eq(tr.name:GetText(), ns.L.gearTrinket); eq(tr.effect:GetText(), ns.L.gearTrinketEmpty)
   eq(select(3, tr:GetPoint(1)), -36 - #ns.Items.slots * 56, "the row after the last worn slot")
 end)
+
+test("a worn trinket shows in the pane, the shop and at the rest site", function()
+  local ns = boot()
+  ns.Explore.StartRun("trinket")
+  local run = ns.Explore.GetGame().run
+  ns.State.SkipTalents(run)
+  run.gear.trinket = { base = "hourglass", q = 1 }
+  ns.Gear.Toggle()
+  local tr = DreamfoldGearTrinket
+  ok(tr.name:GetText():find("Hourglass Shard", 1, true)); ok(tr.epic:GetText():find("3 instead of 2", 1, true))
+  ns.Gear.TipItem(tr, run.gear.trinket)
+  ok(table.concat(GameTooltip._lines, "\n"):find("2 turns sooner", 1, true))
+  run.stage = "rest"
+  ns.Act.Update()
+  ok(DreamfoldRestTemper3:IsShown())
+  ok(ns.Act.restPanel:GetHeight() <= 352, "fits the smallest window: " .. ns.Act.restPanel:GetHeight())
+  DreamfoldRestTemper3:Click()
+  eq(run.gear.trinket.q, 2)
+end)

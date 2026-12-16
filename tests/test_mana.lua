@@ -34,7 +34,7 @@ test("a pool of 0 is no Mana at all: no pool, no bar, no costs shown, nothing re
   local f, h = enter()
   eq(h.mana, nil); eq(h.maxMana, nil)
   eq(ns.UI.blocks.you.mana:IsShown(), false)
-  for id in pairs(ns.Balance.abilities) do ok(not has(tip(ns, id), "Mana"), id) end
+  for id in pairs(ns.Balance.abilities) do ok(id == "manaruby" or not has(tip(ns, id), "Mana"), id) end
   ok(ns.Combat.Ready(f, nil, "frostbolt"))
 end)
 

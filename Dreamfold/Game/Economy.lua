@@ -4,7 +4,7 @@
 --
 -- Run fields (State.FillRunDefaults):
 --   gold      the run's gold (lost when the run ends, D22)
---   gear      { weapon = item, armor = item }; item = { base, q } (Data/Items.lua)
+--   gear      { weapon = item, armor = item, trinket = item or nil }; item = { base, q } (Data/Items.lua)
 --   bag       list of items, at most Balance.economy.bag
 --   reveries  list of Reverie ids held (each at most once)
 --   pending   { item, source } a found or bought item waiting on Equip / To bag / Leave
@@ -48,11 +48,23 @@ function Economy.Fits(run, entry)
 end
 
 -- The bases this run's spec finds in a slot, in a fixed order (D209).
-function Economy.Bases(run, slot) return ns.Specs[run.spec or "frost"].gear[slot] end
+function Economy.Bases(run, slot)
+  if slot ~= "trinket" then return ns.Specs[run.spec or "frost"].gear[slot] end
+  local list = {}
+  for _, id in ipairs(ns.Items.trinkets) do
+    if Economy.Fits(run, ns.Items.bases[id]) then list[#list + 1] = id end
+  end
+  return list
+end
 
 function Economy.NewItem(base, q) return { base = base, q = q or 1 } end
 
 function Economy.Slot(item) return ns.Items.bases[item.base].slot end
+
+function Economy.IsTrinket(item) return Economy.Slot(item) == "trinket" end
+
+-- Where Temper and merging stop: Epic, or a trinket's + (D204).
+function Economy.MaxQ(item) return Economy.IsTrinket(item) and 2 or E().maxQuality end
 
 -- Is the item's effect awake (Epic and up, D203)?
 function Economy.Awake(item) return item.q >= E().maxQuality end
@@ -60,7 +72,10 @@ function Economy.Awake(item) return item.q >= E().maxQuality end
 -- What an item adds: { damage, hp, price }.
 function Economy.Quality(item) return E().quality[item.q] end
 
-function Economy.Price(item) return E().quality[item.q].price end
+function Economy.Price(item)
+  if Economy.IsTrinket(item) then return E().trinketPrice[item.q] end
+  return E().quality[item.q].price
+end
 function Economy.SellPrice(item) return math.floor(Economy.Price(item) * E().sellShare) end
 
 function State.HasReverie(run, id)
@@ -89,9 +104,11 @@ function Economy.HeroMods(run)
   for _, slot in ipairs(ns.Items.slots) do
     local item = run.gear and run.gear[slot]
     local base = item and ns.Items.bases[item.base]
-    if base and base.ranged then mods.ranged = true end
+    if base and base.longReach then mods.longReach = true end
     if base and base.effect and Economy.Awake(item) then mods[base.effect] = ns.Balance.items[item.base] end
   end
+  local trinket = run.gear and run.gear.trinket
+  if trinket then mods.trinket = { id = trinket.base, q = trinket.q } end
   if State.HasReverie(run, "opening") then mods.firstHit = RV().opening.damage end
   if State.HasReverie(run, "quickened") then mods.freeCast = true end
   if State.HasReverie(run, "bloom") then mods.bloom = RV().bloom.heal end
@@ -207,14 +224,15 @@ local function wear(run, item)
   return old, false
 end
 
--- Merging (D208): two of the same item at the same quality become one of the next, up to Epic,
+-- Merging (D208): two of the same item at the same quality become one of the next, up to Epic
+-- (two plain trinkets: a +),
 -- anywhere between fights, for free.
 local function same(a, b) return a.base == b.base and a.q == b.q end
 
 -- What item would merge with: "worn", or a bag index, or nil. The worn piece comes first, so a
 -- merge upgrades what you wear. skip: the item's own bag index.
 function Economy.Match(run, item, skip)
-  if item.q >= E().maxQuality then return nil end
+  if item.q >= Economy.MaxQ(item) then return nil end
   local worn = run.gear[Economy.Slot(item)]
   if worn and same(worn, item) then return "worn" end
   for i, b in ipairs(run.bag) do
@@ -344,7 +362,11 @@ function State:VendorRoom()
   return self:CounterRoom(p.x, p.y)
 end
 
+-- A trinket is always found plain (D204).
+local function rollTrinket(run, rng) return Economy.NewItem(rng:pick(Economy.Bases(run, "trinket")), 1) end
+
 local function rollItem(run, rng, weights)
+  if rng:chance(E().chest.trinketShare) then return rollTrinket(run, rng) end
   local slot = rng:pick(ns.Items.slots)
   local base = rng:pick(Economy.Bases(run, slot))
   return Economy.NewItem(base, weighted(rng, weights))
@@ -451,7 +473,7 @@ function State:TakeLoot(roomId, events, x, y)
   return true
 end
 
--- A vendor's stock, rolled once per room from the floor's seed: 1 weapon, 1 armor, 1 Reverie
+-- A vendor's stock, rolled once per room from the floor's seed: 1 weapon, 1 armor, 1 trinket, 1 Reverie
 -- the run didn't hold then, and rations. Entries: { kind = "item"|"reverie"|"ration", item, id,
 -- price, sold }.
 function State:Shop(roomId)
@@ -468,6 +490,8 @@ function State:Shop(roomId)
   local rev = Economy.RollReveries(run, rng, 1)[1]
   if rev then stock[#stock + 1] = { kind = "reverie", id = rev, price = E().reveriePrice } end
   stock[#stock + 1] = { kind = "ration", price = E().rationPrice }
+  local trinket = rollTrinket(run, rng)
+  table.insert(stock, #ns.Items.slots + 1, { kind = "item", item = trinket, price = Economy.Price(trinket) })
   run.shops[roomId] = stock
   return stock
 end
@@ -521,12 +545,13 @@ end
 
 ---------------------------------------------------------------------------
 -- Temper (D143): the rest site's third choice, +1 quality step on a worn piece, up to Epic
+-- (a trinket: plain to +)
 ---------------------------------------------------------------------------
 
 function State:CanTemper(slot)
   local item = self.run.gear and self.run.gear[slot]
   if not item then return false, "none" end
-  if item.q >= E().maxQuality then return false, "maxed" end
+  if item.q >= Economy.MaxQ(item) then return false, "maxed" end
   return true
 end
 

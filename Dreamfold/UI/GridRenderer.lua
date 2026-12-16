@@ -152,6 +152,7 @@ local function getUnit(n)
     u.pip = CreateFrame("Frame", nil, u)
     u.pip:SetFrameLevel(u:GetFrameLevel() + 2)
     u.pip.icon = u.pip:CreateTexture(nil, "ARTWORK")
+    u.pip.stun = u.pip:CreateTexture(nil, "ARTWORK")
     u.pip.text = u.pip:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     -- Hover previews (CP4): the HP a hit would take, and a skull for a kill.
     -- A shield (any unit, session 18): a pale blue strip on top of the HP bar, its width the
@@ -1231,10 +1232,16 @@ function GR.DrawUnitExtras(u, size, info, width)
 
   local p = u.pip
   if pv and pv.frozen and not pv.kill then info.frozen = true end
-  if info.frozen or (info.chill or 0) > 0 then
+  if info.frozen or info.stunned or (info.chill or 0) > 0 then
     local ps = math.floor(size * 0.3)
     p:ClearAllPoints(); p:SetPoint("BOTTOMLEFT", u, "BOTTOMLEFT", 0, barH + 1); p:SetSize(size, ps)
     p.icon:ClearAllPoints(); p.icon:SetPoint("LEFT"); p.icon:SetSize(ps, ps)
+    -- a stun, at the other end of the row
+    p.stun:ClearAllPoints(); p.stun:SetPoint("RIGHT"); p.stun:SetSize(ps, ps)
+    p.stun:SetShown(info.stunned ~= nil)
+    if info.stunned then p.stun:SetTexture(ns.Assets.Get("status.stunned")) end
+    local frost = info.frozen or (info.chill or 0) > 0
+    p.icon:SetShown(frost); p.text:SetShown(frost)
     p.icon:SetTexture(ns.Assets.Get(info.frozen and (info.rooted and "status.rooted" or "status.frozen") or "status.chill"))
     p.text:ClearAllPoints(); p.text:SetPoint("LEFT", p.icon, "RIGHT", 1, 0)
     p.text:SetText(info.frozen and "" or (info.freezeAt and (info.chill .. "/" .. info.freezeAt) or tostring(info.chill)))
@@ -1269,6 +1276,7 @@ function GR.DrawFightUnits(fight, drawUnit, playerPortrait)
         drawUnit(n, x, y, RING.friendly, playerPortrait, info)
       else
         info.intent, info.chill, info.frozen = u.intent, u.chill, u.frozen
+        info.stunned = u.stunned
         info.rooted = u.rootedBy
         info.heart = ns.Monsters[u.kind].heart
         if GR.playing then info.intent = nil end -- the new intents show once it's over

@@ -71,7 +71,11 @@ end
 -- "stalled" (still going after 30 rounds).
 function Run.PlayFight(game, botName)
   local function send(cmd)
-    if game:Fight() and game:Fight().phase == "player" then game:FightCommand(cmd) end
+    if game:Fight() and game:Fight().phase == "player" and game:FightCommand(cmd)
+      and game.tally and cmd.op == "use" and ns.Abilities[cmd.ability].trinket then
+      game.tally.trinkets = game.tally.trinkets or {}
+      game.tally.trinkets[cmd.ability] = (game.tally.trinkets[cmd.ability] or 0) + 1
+    end
   end
   local dry, rounds, kind = 0, 0, game:Fight() and game:Fight().kind
   while game:Fight() and game:Fight().round <= 30 do
@@ -202,7 +206,9 @@ function Run.Settle(game)
     if game:Merge(i) then i = 1 else i = i + 1 end
   end
   for j = 1, #run.bag do
-    if run.bag[j].q > run.gear[ns.Economy.Slot(run.bag[j])].q then assert(game:Equip(j)) end
+    local item = run.bag[j] -- wearing a first trinket takes it out of the bag
+    local worn = item and run.gear[ns.Economy.Slot(item)]
+    if item and (not worn or item.q > worn.q) then assert(game:Equip(j)) end
   end
 end
 
@@ -220,7 +226,9 @@ function Run.Shop(game, res)
     end
   end
   for i, e in ipairs(stock) do
-    if e.kind == "item" and e.item.q > run.gear[ns.Economy.Slot(e.item)].q then buy(i) end
+    local worn = e.kind == "item" and run.gear[ns.Economy.Slot(e.item)]
+    if e.kind == "item" and (not worn or e.item.q > worn.q
+      or ns.Economy.IsTrinket(e.item) and ns.Economy.Match(run, e.item)) then buy(i) end
   end
   for i, e in ipairs(stock) do if e.kind == "reverie" then buy(i) end end
   for i, e in ipairs(stock) do if e.kind == "ration" then while buy(i) do end end end
@@ -263,7 +271,7 @@ function Run.RestPick(game)
   local restWorth = math.min(State.RestHeal(run), missing)
   local forageWorth = #run.rations < B.run.ration.cap and State.RationHeal(run, "normal") or 0
   if Run.economy and restWorth < State.RestHeal(run) / 2 then
-    for _, slot in ipairs({ "weapon", "armor" }) do
+    for _, slot in ipairs(ns.Items.worn) do
       if game:CanTemper(slot) then return "temper", slot end
     end
   end
@@ -390,6 +398,16 @@ end
 
 -- Fight length by kind, and with Mana (D198) how often a turn starts too low for a Frostbolt.
 function Run.FightLines(act, list)
+  local used, ids = {}, {}
+  for _, rec in ipairs(list) do
+    for id, n in pairs(rec.tally and rec.tally.trinkets or {}) do
+      if not used[id] then ids[#ids + 1] = id end
+      used[id] = (used[id] or 0) + n
+    end
+  end
+  table.sort(ids)
+  for i, id in ipairs(ids) do ids[i] = id .. " " .. used[id] end
+  if #ids > 0 then write(("  trinkets used: act %d  %s\n"):format(act, table.concat(ids, ", "))) end
   for _, kind in ipairs({ "normal", "elite", "boss" }) do
     local s = { fights = 0, rounds = 0, dryFights = 0, dryTurns = 0 }
     for _, rec in ipairs(list) do

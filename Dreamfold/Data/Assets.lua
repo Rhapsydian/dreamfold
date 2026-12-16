@@ -90,6 +90,13 @@ ns.AssetData = {
   ["mark.chime"]          = { "Interface\\ICONS\\INV_Misc_Bell_01", "@Fallback" },      -- a lane the midnight chimes will strike
 
   -- The economy (session 13): gear, Reveries, gold, the bag and Emerald Bloom's flowers
+  ["ability.wardingcharm"] = { "Interface\\ICONS\\INV_Jewelry_Talisman_07", "@Fallback" }, -- the trinkets (D204)
+  ["ability.hourglass"]   = { "Interface\\ICONS\\INV_Misc_PocketWatch_01", "@Fallback" },
+  ["ability.mirror"]      = { "Interface\\ICONS\\Spell_Magic_LesserInvisibilty", "@Fallback" },
+  ["ability.tidalcharm"]  = { "Interface\\ICONS\\INV_Misc_Rune_02", "@Fallback" },
+  ["ability.manaruby"]    = { "Interface\\ICONS\\INV_Misc_Gem_Ruby_01", "@Fallback" },
+  ["status.stunned"]      = { "Interface\\ICONS\\Spell_Frost_Stun", "@Fallback" },
+  ["status.staggered"]    = { "Interface\\ICONS\\Spell_Frost_Stun", "@Fallback" },
   ["status.freespell"]    = { "Interface\\ICONS\\INV_Staff_02", "@Fallback" }, -- the Epic Staff's next spell is free
   ["item.staff"]          = { "Interface\\ICONS\\INV_Staff_02", "@Fallback" },
   ["item.wand"]           = { "Interface\\ICONS\\INV_Wand_02", "@Fallback" },
