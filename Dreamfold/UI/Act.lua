@@ -157,8 +157,14 @@ function Act.Build()
   Act.camp:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Camp") end)
   Act.conjure:SetScript("OnClick", function() ns.Input.Safe(Act.Do, "Conjure") end)
 
+  for b, name in pairs({ [Act.eat] = "Eat", [Act.conjure] = "Conjure" }) do
+    local function clear() if ns.FightPanels.hoverHeal == name then ns.FightPanels.HoverHeal(nil) end end
+    b:SetScript("OnLeave", function() GameTooltip:Hide(); clear() end)
+    b:SetScript("OnHide", clear)
+  end
   Act.eat:SetScript("OnEnter", function(self)
     local g = game(); if not g then return end
+    ns.FightPanels.HoverHeal("Eat")
     local lines = { L.eatTip:format(ns.State.RationHeal(g.run, "normal")) }
     local okE, why = g:CanEat()
     if not okE then lines[2] = L.refusal[why] end
@@ -173,6 +179,7 @@ function Act.Build()
   end)
   Act.conjure:SetScript("OnEnter", function(self)
     local g = game(); if not g then return end
+    ns.FightPanels.HoverHeal("Conjure")
     local lines = { L.conjureTip:format(ns.State.RationHeal(g.run, "conjured")) }
     local okC, why = g:CanConjure()
     if not okC then lines[2] = L.refusal[why] end

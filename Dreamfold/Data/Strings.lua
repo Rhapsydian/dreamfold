@@ -230,7 +230,9 @@ ns.L = {
   intentTriple   = "Bolts all three marked tiles, for %d each, if you're within %d of one.",
   heartMoves     = { attack = "bolts", summon = "summon", burst = "burst" }, -- its order, in unitBoss
   intentSummon   = "Summons on the marked tiles: %s.",
-  intentBurst    = "Burst x%d: hits everything on the marked tiles for %d, its own adds too. The marks don't move. There's always a way out within 3 Move.",
+  intentBurst    = "Burst x%d: hits everything on the marked tiles for %d, its own adds too. The marks don't move. %s",
+  burstOut       = { "3 Move always gets you clear.", "You may not be able to walk clear, but a Blink always can.",
+                     "There may be no way out." }, -- by areas marked; the last for 3 and up,
   logCalled      = "%s summons: %s.",
   logBurst       = "%s bursts.",
   unitCalled     = "Summoned by the Unformed Heart: crumbles when it does.",

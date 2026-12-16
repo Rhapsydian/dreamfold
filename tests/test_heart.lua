@@ -218,16 +218,48 @@ local function everywhere(fn)
   end
 end
 
-test("however many bursts, 3 Move always leaves them, from every tile of the hall", function()
+test("you can walk out of the first burst with 3 Move, and Blink out of the second, from every tile", function()
+  eq(Heart.LEAP, ns.Balance.abilities.blink.range)
   everywhere(function(f, e, h, where)
-    for n = 0, 5 do
+    for n = 0, 1 do
       e.bursts = n
       local inside, out = {}, false
       for _, t in ipairs(Heart.BurstTiles(f, e, Heart.BurstCentres(f, e, h))) do inside[C.Key(t.x, t.y)] = true end
-      for _, t in ipairs(AI.Reachable(f, h, 3)) do out = out or not inside[C.Key(t.x, t.y)] end
+      if n == 0 then
+        for _, t in ipairs(AI.Reachable(f, h, 3)) do out = out or not inside[C.Key(t.x, t.y)] end
+      else
+        for y = 1, 9 do
+          for x = 1, 13 do
+            out = out or not inside[C.Key(x, y)] and C.Dist(x, y, h.x, h.y) <= 4 and C.Free(f, x, y) and C.LOS(f, h.x, h.y, x, y)
+          end
+        end
+      end
       ok(out, "stuck " .. where .. " after " .. n)
     end
   end)
+end)
+
+test("extra bursts take fresh floor: the second and third never overlap what's marked", function()
+  local sealed = 0
+  everywhere(function(f, e, h, where)
+    local before = 0
+    for n = 0, 4 do
+      e.bursts = n
+      local centres = Heart.BurstCentres(f, e, h)
+      local all, sum = #Heart.BurstTiles(f, e, centres), 0
+      for _, at in ipairs(centres) do sum = sum + #Heart.BurstTiles(f, e, { at }) end
+      ok(all > before or all == 117, "each covers more, " .. where)
+      before = all
+      if n <= 2 then eq(sum, all, "overlap after " .. n .. " " .. where) end
+      if n == 3 then
+        local inside, out = {}, false
+        for _, t in ipairs(Heart.BurstTiles(f, e, centres)) do inside[C.Key(t.x, t.y)] = true end
+        for _, t in ipairs(AI.Reachable(f, h, 4)) do out = out or not inside[C.Key(t.x, t.y)] end
+        if not out then sealed = sealed + 1 end
+      end
+    end
+  end)
+  ok(sealed > 0, "a fourth can shut you in")
 end)
 
 test("3 Move always leaves all three bolts too", function()

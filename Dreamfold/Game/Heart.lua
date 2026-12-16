@@ -10,8 +10,8 @@
 --                        `adds.cap` alive it attacks instead
 --              "burst"   everything within `burst.radius` of a marked tile is hit, its own adds
 --                        too. The first burst of a fight marks you; each one after marks one tile
---                        more (D190), cutting off your ways out, but always leaving one within
---                        EXIT Move. The marks never move
+--                        more (D190, D192). You can walk out of the first, and Blink out of the
+--                        second; after that, perhaps neither. The marks never move
 --   phaseAt  the share of HP where phases 2 and 3 begin. A new phase is announced a turn ahead,
 --            clears Chill, Frozen and Resolve, takes its turn, and starts its order from the top
 --   adds     { kinds = { one, the other }, hp, cap }, a kind per side: they fight at the act's rank, and crumble when it dies
@@ -32,7 +32,8 @@ ns.Heart = Heart
 local Combat, AI = ns.Combat, ns.AI
 local key = Combat.Key
 
-Heart.EXIT = 3 -- every set of marks can be left with this much Move: yours when Hamstrung
+Heart.EXIT = 3 -- its bolts and first burst can be left with this much Move: yours when Hamstrung
+Heart.LEAP = 4 -- its second burst can be left with a jump this long: Blink
 
 local function stats(e) return Combat.Stats(e) end
 
@@ -72,9 +73,11 @@ function Heart.BurstTiles(fight, e, centres)
   return list
 end
 
--- The tiles its next burst marks: the target's, then one more for each burst already cast. Each
--- extra one covers the most floor the target could still walk to, then the most new floor, then
--- the lower tile key, and always leaves a way out within EXIT Move. Fewer when none fits.
+-- The tiles its next burst marks: the target's, then one more for each burst already cast (D192).
+-- Extra ones take fresh floor: the least overlap with the marks so far, then the most floor the
+-- target could still walk to, then the most new floor, then the lower tile key. A centre may lie
+-- in the wall, to reach a strip along it. The second leaves a tile a LEAP reaches; from the third
+-- on nothing is promised.
 function Heart.BurstCentres(fight, e, target)
   local a, r = fight.arena, stats(e).burst.radius
   local centres, covered = { { x = target.x, y = target.y } }, {}
@@ -82,31 +85,39 @@ function Heart.BurstCentres(fight, e, target)
     for _, t in ipairs(Heart.BurstTiles(fight, e, { c })) do covered[key(t.x, t.y)] = true end
   end
   cover(centres[1])
-  local walk, exits = {}, {}
+  local walk, leaps = {}, {}
   for _, t in ipairs(AI.Reachable(fight, target, math.max(Combat.WalkLeft(target), Heart.EXIT))) do
     walk[key(t.x, t.y)] = true
-    if t.steps <= Heart.EXIT then exits[#exits + 1] = t end
   end
-  for _ = 1, e.bursts or 0 do
+  for y = target.y - Heart.LEAP, target.y + Heart.LEAP do
+    for x = target.x - Heart.LEAP, target.x + Heart.LEAP do
+      if Combat.Free(fight, x, y) and Combat.LOS(fight, target.x, target.y, x, y) then leaps[#leaps + 1] = { x = x, y = y } end
+    end
+  end
+  for n = 1, e.bursts or 0 do
     local best, bestScore
-    for y = a.y, a.y + a.h - 1 do
-      for x = a.x, a.x + a.w - 1 do
-        if Combat.Open(fight, x, y) then
-          local cut, new, out = 0, 0, false
-          for ty = y - r, y + r do
-            for tx = x - r, x + r do
+    for y = a.y - r, a.y + a.h - 1 + r do
+      for x = a.x - r, a.x + a.w - 1 + r do
+        local over, cut, new = 0, 0, 0
+        for ty = y - r, y + r do
+          for tx = x - r, x + r do
+            if Combat.Open(fight, tx, ty) then
               local k = key(tx, ty)
-              if not covered[k] and Combat.Open(fight, tx, ty) then
+              if covered[k] then over = over + 1
+              else
                 new = new + 1
                 if walk[k] then cut = cut + 1 end
               end
             end
           end
-          for _, t in ipairs(exits) do
+        end
+        local score = over * 1e12 - cut * 1e10 - new * 1e8 + key(x, y)
+        if new > 0 and (not bestScore or score < bestScore) then
+          local out = n > 1
+          for _, t in ipairs(out and {} or leaps) do
             if not covered[key(t.x, t.y)] and Combat.Dist(t.x, t.y, x, y) > r then out = true break end
           end
-          local score = -cut * 1e10 - new * 1e8 + key(x, y)
-          if out and new > 0 and (not bestScore or score < bestScore) then best, bestScore = { x = x, y = y }, score end
+          if out then best, bestScore = { x = x, y = y }, score end
         end
       end
     end

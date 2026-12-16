@@ -493,6 +493,14 @@ function State:CanConjure()
   return true
 end
 
+-- The HP "Eat" or "Conjure" would give right now, up to full; 0 when it can't be used.
+function State:HealPreview(name)
+  if not self["Can" .. name](self) then return 0 end
+  local run, kind = self.run, "conjured"
+  if name == "Eat" then kind = select(2, self:NextRation()) end
+  return math.min(State.MaxHp(run) - run.hp, State.RationHeal(run, kind))
+end
+
 function State:Conjure()
   local okC, why = self:CanConjure()
   if not okC then return false, why end

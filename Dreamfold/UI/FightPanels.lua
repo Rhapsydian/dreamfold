@@ -170,7 +170,7 @@ function FP.IntentBody(f, e)
     for k, g in ipairs(i.guests) do kinds[k] = g.kind end
     return L.intentSummon:format(kindNames(kinds))
   end
-  if i.kind == "burst" then return L.intentBurst:format(#(i.centres or { 1 }), i.damage) end
+  if i.kind == "burst" then return L.intentBurst:format(#i.centres, i.damage, L.burstOut[math.min(#i.centres, #L.burstOut)]) end
   if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
     local copy = i.blink and (L.intentBlink:format(L.abilityNames[i.blink] or i.blink) .. " ") or ""
@@ -638,6 +638,9 @@ function FP.BuildPanels()
     return lines
   end)
   you.hp:SetPoint("TOPLEFT", 10, -42)
+  you.hp.gain = you.hp:CreateTexture(nil, "ARTWORK") -- what the hovered Eat or Conjure would add
+  you.hp.gain:SetColorTexture(0.6, 1, 0.6, 0.55)
+  you.hp.gain:Hide()
   you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
     local h = heroNow()
     return { L.manaTip:format(h and ns.Balance.heroes[h.kind].regen or 0) }
@@ -803,6 +806,12 @@ local function setPip(fs, text, available)
   if available then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(0.4, 0.4, 0.4) end
 end
 
+-- Eat or Conjure is under the mouse (its name), or no longer (nil): YOU's bar shows what it adds.
+function FP.HoverHeal(name)
+  FP.hoverHeal = name
+  FP.UpdatePanels()
+end
+
 function FP.UpdatePanels()
   if not FP.panelsBuilt then return end
   local b = UI.blocks
@@ -836,6 +845,14 @@ function FP.UpdatePanels()
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
     you.hp.marker:Hide()
   end
+  local gain = g and not h and FP.hoverHeal and g:HealPreview(FP.hoverHeal) or 0
+  if gain > 0 then
+    local x, perHp = you.hp.gain, BAR_W / ns.State.MaxHp(g.run)
+    x:ClearAllPoints()
+    x:SetPoint("TOPLEFT", g.run.hp * perHp, 0); x:SetPoint("BOTTOMLEFT", g.run.hp * perHp, 0)
+    x:SetWidth(gain * perHp)
+  end
+  you.hp.gain:SetShown(gain > 0)
   -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.
   local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end

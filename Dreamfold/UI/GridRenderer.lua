@@ -1024,7 +1024,10 @@ function GR.FightMarks(fight)
       for _, g in ipairs(i.guests or {}) do m.called[key(g.x, g.y)] = true end
     end
     if i and i.kind == "burst" then
-      for _, c in ipairs(i.centres or { i.tile }) do m.burst[key(c.x, c.y)] = true end
+      local a = fight.arena
+      for _, c in ipairs(i.centres) do -- one centred in the wall shows its icon at the wall's foot
+        m.burst[key(math.max(a.x, math.min(a.x + a.w - 1, c.x)), math.max(a.y, math.min(a.y + a.h - 1, c.y)))] = true
+      end
       for _, t in ipairs(i.tiles or {}) do m.burstZone[key(t.x, t.y)] = true end
     end
     if i and i.kind == "raise" and i.tile then
