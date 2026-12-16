@@ -654,7 +654,7 @@ function FP.BuildPanels()
   you.hp.gain:SetColorTexture(0.8, 1, 0.8, 0.55)
   you.hp.gain:Hide()
   you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
-    local h = heroNow()
+    local h = heroNow() or FP.RunHero()
     return { L.manaTip:format(h and ns.Balance.heroes[h.kind].regen or 0) }
   end)
   you.mana:SetPoint("TOPLEFT", you.hp, "BOTTOMLEFT", 0, -6)
@@ -911,6 +911,12 @@ function FP.UpdatePanels()
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
     you.hp.marker:Hide()
   end
+  -- Between fights the Mana bar stays, full: that's how the next fight starts (D197).
+  local rested = not h and g and FP.RunHero()
+  if rested and rested.mana then
+    setBar(you.mana, rested.mana, rested.maxMana)
+    you.mana.spend:Hide()
+  end
   local gain = g and not h and FP.hoverHeal and g:HealPreview(FP.hoverHeal) or 0
   if gain > 0 then
     local hp, max = g.run.hp, ns.State.MaxHp(g.run)
@@ -922,7 +928,8 @@ function FP.UpdatePanels()
   local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
   setStatusRow(you.debuffs, h and FP.Statuses(f, h) or {})
-  you.mana:SetShown(h ~= nil and h.mana ~= nil); you.pips:SetShown(h ~= nil)
+  local who = h or rested
+  you.mana:SetShown(who and who.mana and true or false); you.pips:SetShown(h ~= nil)
 
   -- TARGET
   local tf, e = FP.ShownTarget()

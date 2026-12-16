@@ -82,6 +82,20 @@ test("the bar shows what the hovered cast would leave, and the tooltip its cost"
   FP.hoverAbility = nil
 end)
 
+test("between fights the bar stays up, full", function()
+  local ns, _, enter = boot(10)
+  local bar, game = ns.UI.blocks.you.mana, ns.Explore.GetGame()
+  ns.FightPanels.Update()
+  ok(bar:IsShown(), "before the first fight"); eq(bar.text:GetText(), "10 / 10")
+  local _, h = enter()
+  h.mana = 3; ns.FightPanels.UpdatePanels(); eq(bar.text:GetText(), "3 / 10")
+  game.run.fight = nil; ns.FightPanels.Update()
+  ok(bar:IsShown()); eq(bar.text:GetText(), "10 / 10", "refilled for the next")
+  eq(ns.UI.blocks.you.pips:IsShown(), false)
+  ns = boot(); ns.FightPanels.Update()
+  eq(ns.UI.blocks.you.mana:IsShown(), false, "Mana off")
+end)
+
 test("the dev switch turns it on from the next fight, survives a reload, and Off restores the game's own", function()
   local ns, dev, enter = boot()
   local f, h = enter()

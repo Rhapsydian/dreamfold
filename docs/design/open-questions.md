@@ -121,6 +121,18 @@ The user's requests.
 - **Frost's 7 unlockable talents** (Winter's Chill, Frostfire Bolt, Shatter Splash, Cold Snap, Frostbite, Second Snap, Snap Freeze): the beta needs all 22 (D146), but B1 builds the 15 others. Frostfire Bolt waits for damage over time (Affliction).
 - **Belt consumables:** D162 left them for "a later chunk".
 
+## 17. Merging two copies of an item: open (raised 2026-12-16, session 20)
+
+The user's idea, to toss around in the Arms and item design session (D196): **two copies of the same item at the same rarity merge into one of the next rarity.**
+
+- **What it could bring:** a reason to keep duplicates instead of selling them, and a choice between gold now and a better item later.
+- **To settle:**
+  - how it sits beside **Temper**, which already raises an item one step (at the rest site, up to Epic, D162): both, or one replaces the other;
+  - where you merge (anywhere between fights, the rest site, a vendor) and whether it costs gold;
+  - whether it stops at Epic like Temper, or can make a Legendary;
+  - whether trinkets or Reveries merge too;
+  - how often pairs turn up: a bigger item pool, split over two specs, makes exact copies rarer, and bag space limits holding them.
+
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 
 Fight rooms have no pillars or rubble, and most are too small to stand out of a Caster's range. So line of sight never matters in a fight, and walk-then-cast (D166) for Casters and an Echo's copied bolt mostly shows only at a fight's start, when a Caster spawns at the far edge of a big room. The user couldn't check the cut-short walk or the Echo's bolt walk in the client for this reason; tests cover both.
