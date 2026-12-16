@@ -65,7 +65,7 @@ end
 local function tipItem(owner, item, extra, anchor)
   GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   GameTooltip:AddLine(Gear.ItemName(item))
-  GameTooltip:AddLine(("%s  ·  %s"):format(L.slotNames[ns.Economy.Slot(item)], Gear.QualityName(item.q)), 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(("%s  ·  %s"):format(L.gearSlotNames[ns.Economy.Slot(item)], Gear.QualityName(item.q)), 0.7, 0.7, 0.7)
   GameTooltip:AddLine(Gear.ItemEffect(item), 1, 1, 1, true)
   if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   GameTooltip:Show()

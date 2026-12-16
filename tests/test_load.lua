@@ -36,3 +36,22 @@ test("unknown subcommands fall back to help", function()
   wow.slash("nonsense")
   ok(wow.printed[#wow.printed]:find("/dreamfold", 1, true))
 end)
+
+test("no string key is written twice: the later one would silently win", function()
+  local seen = {}
+  for line in io.lines("Dreamfold/Data/Strings.lua") do
+    local key = line:match("^  ([%w_]+)%s*=")
+    if key then ok(not seen[key], "duplicate " .. key); seen[key] = true end
+  end
+  ok(seen.slotNames and seen.gearSlotNames)
+end)
+
+test("an ability's tooltip names its slot", function()
+  wow.install()
+  local ns = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  wow.slash("")
+  ns.Explore.StartRun("tip")
+  ns.FightPanels.AbilityTooltip(UIParent, "blink", 4)
+  eq(GameTooltip._lines[2], ns.L.slotNames.instant)
+end)

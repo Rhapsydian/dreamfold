@@ -497,7 +497,7 @@ ns.L = {
   -- WoW's rarity names and colors; Epic and Legendary arrive in M5.
   quality        = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
   qualityColor   = { "ffffffff", "ff1eff00", "ff0070dd", "ffa335ee", "ffff8000" },
-  slotNames      = { weapon = "Weapon", armor = "Armor" },
+  gearSlotNames  = { weapon = "Weapon", armor = "Armor" },
   itemNames      = { staff = "Dreamwood Staff", wand = "Rimecut Wand", dagger = "Moonsilver Dagger",
                      robe = "Initiate's Robe", vestments = "Silk Vestments", garb = "Wanderer's Garb" },
   itemWeapon     = "+%d damage to every damaging hit",
