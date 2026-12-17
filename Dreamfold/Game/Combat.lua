@@ -25,8 +25,8 @@
 --           with DistTo / DistAt and find it with UnitAt or Covers, never by comparing x and y
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
 --            mana, maxMana (nil for a spec with no resource), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
---            rage, maxRage (Arms, D200), lit { [enemyId] = true } (Overpower's targets this turn),
---            litNext (filled by the enemy phase's misses), shout (Battle Shout's bonus), shoutReady,
+--            rage, maxRage (Arms, D200), litUntil (Overpower ready through that round: a kill readies
+--            it, D224), shout (Battle Shout's bonus), shoutReady,
 --            spent { [abilityId] = true } (a once-per-fight trinket, used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
@@ -470,6 +470,12 @@ function Combat.Damage(fight, u, amount, events, opts)
       local healed = Combat.Heal(fight, src, rush, events)
       events[#events].victoryRush = true
       if healed == 0 then events[#events] = nil end
+    end
+    -- Overpower (D224): your kill readies it, through your next turn; one at a time.
+    if src and src.side == "friend" and u.side == "enemy" and not src.dead and Combat.HasAbility(src, "overpower") then
+      local fresh = not src.litUntil
+      src.litUntil = fight.round + 1
+      if fresh then events[#events + 1] = { type = "lit", unit = src.id, ability = "overpower" } end
     end
     -- A fallen enemy leaves a corpse where a Necromancer fights (session 10).
     if fight.corpses and u.side == "enemy" and not u.summoned then
@@ -1061,22 +1067,14 @@ function Combat.Ready(fight, uid, id)
   if u.mana and u.mana < (bal.cost or 0) then return false, "mana" end
   if u.rage and u.rage < (bal.cost or 0) then return false, "rage" end
   if (u.moveLeft or 0) < (bal.moveCost or 0) then return false, "move" end -- D86
-  -- Overpower (D200): only while an enemy's attack has just missed you.
-  if ab.lit and not Combat.AnyLit(fight, u) then return false, "notLit" end
+  -- Overpower (D224): only once a kill of yours has readied it.
+  if ab.lit and not u.litUntil then return false, "notLit" end
   -- Battle Shout (D221): turn 1, before your first Action, once per act.
   if ab.opening and not (u.shoutReady and fight.round == 1 and not u.action) then return false, "opening" end
   if ab.delivery == "charge" and u.frozen then return false, "rooted" end
   return true
 end
 
--- Does u have a living enemy to Overpower this turn?
-function Combat.AnyLit(fight, u)
-  for id in pairs(u.lit or {}) do
-    local t = fight.units[id]
-    if t and not t.dead then return true end
-  end
-  return false
-end
 
 -- Charge's straight route from u to (x, y): one step at a time along the line between them, every
 -- tile free and no corner clipped (D109). Returns the steps, or nil if anything is in the way.
@@ -1143,7 +1141,6 @@ function Combat.CanUse(fight, uid, id, target)
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end
     if ab.notBoss and t.tier == "boss" then return false, "boss" end
-    if ab.lit and not (u.lit and u.lit[t.id]) then return false, "notLit" end
     if ab.delivery == "melee" then
       if Combat.UnitGap(u, t) > (bal.range or 1) then return false, "range" end
     elseif ab.delivery == "charge" then
@@ -1224,7 +1221,7 @@ end
 -- One adjacent enemy, struck where it stands (Arms, D201). An Overpower spends that enemy's light.
 deliveries.melee = function(fight, u, id, bal, target, events)
   local t = fight.units[target]
-  if ns.Abilities[id].lit and u.lit then u.lit[t.id] = nil end
+  if ns.Abilities[id].lit then u.litUntil = nil end
   Combat.ApplyEffects(fight, u, t, id, bal, events)
 end
 

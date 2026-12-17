@@ -179,6 +179,24 @@ local function tipReverie(owner, id, anchor)
 end
 Gear.TipReverie = tipReverie
 
+-- A spec's built-in passive (D225): Victory Rush. Its numbers come from the spec's hero stats.
+local PASSIVE_ARGS = { victoryrush = function(spec) return ns.Balance.heroes[spec].killHeal end }
+function Gear.PassiveText(id, spec)
+  local arg = PASSIVE_ARGS[id]
+  return arg and L.passiveDesc[id]:format(arg(spec)) or (L.passiveDesc[id] or "")
+end
+function Gear.TipPassive(owner, id, spec, anchor)
+  GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+  GameTooltip:AddLine(L.passiveNames[id] or id)
+  GameTooltip:AddLine(L.passiveKind, 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(Gear.PassiveText(id, spec), 1, 1, 1, true)
+  GameTooltip:Show()
+end
+-- The passives of spec (a list of ids, maybe empty).
+function Gear.Passives(spec)
+  return spec and ns.Specs[spec] and ns.Specs[spec].passives or {}
+end
+
 -- A boss relic's two halves (D205), with their numbers: what it gives, what it takes (nil: the Ember).
 function Gear.RelicText(id)
   local n, gain, cost = ns.Balance.relics[id] or {}, L.relicGain[id], L.relicCost[id]
@@ -500,12 +518,13 @@ local function buildPane()
   p.none:SetPoint("TOPLEFT", 12, -274)
   p.none:SetText(L.gearNoReveries)
   p.revs = {}
-  for i = 1, #ns.Reveries.order + 3 do -- and two relics and the Heart Ember, first
+  for i = 1, #ns.Reveries.order + 5 do -- and up to two passives, two relics and the Heart Ember, first
     local r = slot(p, "DreamfoldGearReverie" .. i, 28)
     r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -274 - math.floor((i - 1) / 6) * 33)
     r:SetScript("OnEnter", function(self)
       if type(self.id) ~= "string" then return end
-      if self.relic then tipRelic(self, self.id) else tipReverie(self, self.id) end
+      if self.passive then Gear.TipPassive(self, self.id, self.passive)
+      elseif self.relic then tipRelic(self, self.id) else tipReverie(self, self.id) end
     end)
     p.revs[i] = r
   end
@@ -672,15 +691,21 @@ local function updatePane(run)
   for _, id in ipairs(run.relics or {}) do relics[#relics + 1] = id end
   if run.ember then relics[#relics + 1] = "ember" end
   p.revLabel:SetText(#relics > 0 and L.gearRelics or L.gearReveries)
+  local passives = Gear.Passives(run.spec) -- the spec's own, first, with a steel edge (D225)
+  local np = #passives
   for i, r in ipairs(p.revs) do
-    r.relic = i <= #relics
-    local id = relics[i] or run.reveries[i - #relics]
+    r.passive = i <= np and run.spec or false
+    r.relic = not r.passive and i <= np + #relics
+    local id = passives[i] or relics[i - np] or run.reveries[i - np - #relics]
     r.id = id
     r:SetShown(id ~= nil)
-    if r.relic then r.border:SetColorTexture(1, 0.82, 0, 1) else r.border:SetColorTexture(0.25, 0.25, 0.3, 1) end
-    if id then r.icon:SetTexture(ns.Assets.Get((r.relic and ns.Relics or ns.Reveries)[id].icon)) end
+    if r.passive then r.border:SetColorTexture(0.6, 0.75, 0.85, 1)
+    elseif r.relic then r.border:SetColorTexture(1, 0.82, 0, 1) else r.border:SetColorTexture(0.25, 0.25, 0.3, 1) end
+    if id then
+      r.icon:SetTexture(ns.Assets.Get(r.passive and "passive." .. id or (r.relic and ns.Relics or ns.Reveries)[id].icon))
+    end
   end
-  p.none:SetShown(#relics + #run.reveries == 0)
+  p.none:SetShown(np + #relics + #run.reveries == 0)
   p.gold:SetText(L.vendorGold:format(run.gold or 0))
 end
 

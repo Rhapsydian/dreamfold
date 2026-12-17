@@ -111,7 +111,7 @@ function Fight.Report(fight, events)
       UI.Log(L.logBoltMiss:format(name(e.unit)))
     elseif t == "charge" then UI.Log(L.logCharge:format(name(e.unit)))
     elseif t == "heroCharge" then UI.Log(L.logHeroCharge:format(name(e.target)))
-    elseif t == "lit" then UI.Log(L.logLit:format(name(e.target)))
+    elseif t == "lit" then UI.Log(L.logLit)
     elseif t == "shout" then UI.Log(L.logShout:format(e.amount))
     elseif t == "heal" and e.victoryRush then UI.Log(L.logVictoryRush:format(e.amount))
     elseif t == "hamstring" then UI.Log(L.logHamstring:format(name(e.source), e.amount))
@@ -471,8 +471,8 @@ function Fight.Beats(fight, events, before, own)
         add({ kind = "pos", unit = e.unit, x = st.x, y = st.y })
       end
       sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
-    elseif t == "lit" and sim[e.target] then -- Overpower lights against the enemy that missed
-      add({ kind = "float", unit = e.target, text = L.floatLit, color = "gold" })
+    elseif t == "lit" and sim[e.unit] then -- a kill readies Overpower (D224)
+      add({ kind = "float", unit = e.unit, text = L.floatLit, color = "gold" })
     elseif t == "blink" and sim[e.unit] then
       beat(Fight.BEAT_CAST)
       add({ kind = "alpha", unit = e.unit, a = 0.15 })

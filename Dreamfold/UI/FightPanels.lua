@@ -105,7 +105,7 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   if hero and hero.rage and f.phase == "player" and hero.rage < (bal.cost or 0) then
     GameTooltip:AddLine(L.abilityNeedsRage:format(bal.cost, hero.rage), 1, 0.3, 0.3)
   end
-  if hero and ab.lit and f.phase == "player" and not C.AnyLit(f, hero) then
+  if hero and ab.lit and f.phase == "player" and not hero.litUntil then
     GameTooltip:AddLine(L.fightRefused.notLit, 1, 0.3, 0.3, true)
   end
   if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
@@ -468,6 +468,26 @@ local function abilityButton(parent, index)
   return b
 end
 
+-- A spec passive's icon at the bar's end (D225): smaller, no key, nothing to click; a tooltip.
+local function passiveButton(parent, i)
+  local b = CreateFrame("Frame", "DreamfoldPassive" .. i, parent)
+  b:SetSize(FP.PASSIVE, FP.PASSIVE)
+  b.border = b:CreateTexture(nil, "BACKGROUND")
+  b.border:SetPoint("TOPLEFT", -1, 1); b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+  b.border:SetColorTexture(0.6, 0.75, 0.85, 1)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b:EnableMouse(true)
+  b:SetScript("OnEnter", function(self)
+    local on = FP.passiveOn[i]
+    if on then ns.Gear.TipPassive(self, on.id, on.spec, "ANCHOR_TOP") end
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:Hide()
+  return b
+end
+FP.PASSIVE, FP.passiveOn = 26, {}
+
 -- Puts ability id (nil: none) on button b.
 local function setAbility(b, id)
   id = id or false
@@ -490,6 +510,7 @@ function FP.Build()
   -- The opening perk (Battle Shout, D221): after them, only while it can be used (turn 1, key S).
   FP.opening = abilityButton(bar, "S")
   FP.opening:SetScript("OnClick", function() ns.Input.Safe(FP.UseOpening) end)
+  FP.passives = { passiveButton(bar, 1), passiveButton(bar, 2) }
   -- A thin line between your Actions and your Instants (session 18).
   FP.divider = bar:CreateTexture(nil, "ARTWORK")
   FP.divider:SetColorTexture(0.75, 0.75, 0.8, 0.5)
@@ -571,6 +592,22 @@ function FP.Update()
   setAbility(FP.opening, opening)
   FP.opening:SetShown(opening ~= nil)
   if opening then x = x + 6; show(FP.opening) end
+  -- The spec's passives, last (D225).
+  local spec = hero and hero.kind or (runHero and runHero.kind) or nil
+  local passives = (f or runHero) and ns.Gear and ns.Gear.Passives(spec) or {}
+  x = x + 6
+  FP.passiveOn = {} -- what each passive icon shows: { id, spec } (a plain table: frames are proxies in tests)
+  for i, b in ipairs(FP.passives) do
+    local id = passives[i]
+    FP.passiveOn[i] = id and { id = id, spec = spec } or nil
+    b:SetShown(id ~= nil)
+    if id then
+      b.icon:SetTexture(ns.Assets.Get("passive." .. id))
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", x, -8 - (FP.BUTTON - FP.PASSIVE) / 2)
+      x = x + FP.PASSIVE + gap
+    end
+  end
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
   if f then
@@ -672,8 +709,6 @@ function FP.Statuses(f, u)
   elseif chill > 0 then
     add("chill", L.foeChill:format(chill, C.FreezeAt(u), chill))
   end
-  local hero = C.Hero(f)
-  if hero and hero.lit and hero.lit[u.id] then add("lit", L.foeLit) end -- Overpower it (D200)
   if u.stunned == "stun" then add("stunned", L.intentStunned)
   elseif u.stunned then add("staggered", L.intentStaggered) end
   if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end

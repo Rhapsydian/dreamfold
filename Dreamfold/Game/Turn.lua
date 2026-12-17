@@ -20,8 +20,8 @@ function Turn.StartPlayerPhase(fight, events)
       events[#events + 1] = { type = "lightSleeper", unit = u.id, amount = u.mods.missMove }
     end
     u.missed = nil
-    -- Overpower (D200): lit against the enemies that just missed you, for this turn only.
-    u.lit, u.litNext = u.litNext, nil
+    -- Overpower (D224): a kill readies it through your next turn.
+    if u.litUntil and fight.round > u.litUntil then u.litUntil = nil end
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
     u.action, u.instant, u.undo, u.extraActions, u.empowered = false, false, nil, nil, nil
@@ -53,11 +53,6 @@ local function checkMiss(fight, e, events, first)
   if not t or t.dead then return end
   t.missed = true
   events[#events + 1] = { type = "missed", unit = e.id, target = t.id }
-  if Combat.HasAbility(t, "overpower") and t.abilities and #t.abilities > 0 then
-    t.litNext = t.litNext or {}
-    t.litNext[e.id] = true
-    events[#events + 1] = { type = "lit", unit = t.id, target = e.id, ability = "overpower" }
-  end
 end
 
 -- Ends your phase: the enemies act in order, then a new round begins.

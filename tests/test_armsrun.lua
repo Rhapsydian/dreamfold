@@ -93,6 +93,22 @@ test("Arms' bar, Rage bar, Battle Shout button and tooltips", function()
   ok(table.concat(GameTooltip._lines, "\n"):find("Needs 5 Rage", 1, true))
 end)
 
+test("D225: Victory Rush shows as a passive, at the bar's end and first in the Gear strip", function()
+  local ns, game, f = uiBoot()
+  local icon = DreamfoldPassive1
+  eq(icon:IsShown(), true); eq(DreamfoldPassive2:IsShown(), false)
+  icon:GetScript("OnEnter")(icon)
+  local text = table.concat(GameTooltip._lines, "\n")
+  ok(text:find("Victory Rush", 1, true)); ok(text:find("heals you 5 HP", 1, true), text)
+  game.run.relics = { "urn" }
+  ns.Gear.Toggle()
+  eq(DreamfoldGearReverie1.id, "victoryrush"); eq(DreamfoldGearReverie2.id, "urn")
+  DreamfoldGearReverie1:GetScript("OnEnter")(DreamfoldGearReverie1)
+  ok(table.concat(GameTooltip._lines, "\n"):find("Passive", 1, true))
+  DreamfoldGearReverie2:GetScript("OnEnter")(DreamfoldGearReverie2)
+  ok(not table.concat(GameTooltip._lines, "\n"):find("Passive", 1, true), "the relic's own tooltip")
+end)
+
 test("S shouts: +2 to your hits, and the button goes", function()
   local ns, game, f = uiBoot()
   ns.Input.onAction("opening")

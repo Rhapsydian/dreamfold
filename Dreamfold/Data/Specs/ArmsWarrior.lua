@@ -3,7 +3,7 @@
 --   delivery "melee"   one adjacent enemy (range 1), struck where it stands. An Echo copies it as a
 --                      walk-up melee hit (D220)
 --            "charge"  the caster rushes to the free tile beside an enemy 2-5 tiles away (Combat)
---   lit      usable only on an enemy whose attack just missed you (Overpower, D200; Turn's miss rule)
+--   lit      usable only once a kill has readied it, through your next turn (Overpower, D224)
 --   opening  usable only on turn 1 before your first Action, once per act (Battle Shout, D221)
 --   effects  "shout": your hits deal more for the rest of the fight
 
@@ -18,6 +18,7 @@ ns.Specs.arms = {
   control = {}, -- no slow, root or stun in the kit; Hamstring (T2) brings a slow
   resource = "rage",
   click = { ability = "strike", walk = true }, -- walk up and Strike (D222)
+  passives = { "victoryrush" }, -- built in, always on: shown first in the Gear strip and at the bar's end (D225)
   gear = { weapon = { "axe", "mace", "sword" }, armor = { "breastplate", "hauberk", "brigandine" } },
   startGear = { weapon = "axe", armor = "breastplate" },
   -- The Gate dresses your character in this (D91): Battlegear of Heroism, Dungeon Set 2 (T0.5).

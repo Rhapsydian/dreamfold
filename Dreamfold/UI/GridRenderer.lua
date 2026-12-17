@@ -853,11 +853,10 @@ GR.MARK_ICON.pullTo = "intent.roar"
 GR.WASH.disengageTo = { 0.6, 0.8, 0.4, 0.35 }
 GR.MARK_ICON.disengageTo = "intent.disengage"
 -- Arms (D200, D222): an enemy you can Overpower this turn, and a hovered walk-up Strike's route.
-GR.WASH.lit        = { 1, 0.8, 0.2, 0.4 }
 GR.WASH.walkTo     = { 1, 0.82, 0.3, 0.4 }
 GR.WASH.walkPath   = { 1, 0.82, 0.3, 0.2 }
-GR.MARK_ICON.lit, GR.MARK_ICON.walkTo = "status.lit", "intent.move"
-local PRIORITY = { "flash", "target", "walkTo", "splash", "lit", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst",
+GR.MARK_ICON.walkTo = "intent.move"
+local PRIORITY = { "flash", "target", "walkTo", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst",
                    "echoArea", "boltZone", "vanishZone", "burstZone", "chime", "chimeZone", "echo", "ends", "pullPath", "walkPath", "shotZone", "threat", "flower", "mote", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
@@ -968,7 +967,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, mote = fight.motes or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, lit = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -1008,13 +1007,6 @@ function GR.FightMarks(fight)
     local tid = ns.Combat.SplashTalent(hero, hcmd.ability)
     local s = tid and ns.Combat.SplashTarget(fight, fight.units[hcmd.target])
     if s then markSquare(m.splash, s.x, s.y, s.size); m.splashIcon = "talent." .. tid end
-  end
-  -- Overpower's targets this turn (D200), while it can still be used.
-  if hero and fight.phase == "player" and hero.lit and ns.Combat.Ready(fight, nil, "overpower") then
-    for id in pairs(hero.lit) do
-      local e = fight.units[id]
-      if e and not e.dead then markSquare(m.lit, e.x, e.y, e.size) end
-    end
   end
   -- A hovered default click that walks up first (D222): its route and the tile it ends on.
   -- A hovered Charge (D201) shows the same: its rush and the tile it lands on.

@@ -54,12 +54,12 @@ ns.AssetData = {
   ["ability.blink"]       = { "Interface\\ICONS\\Spell_Arcane_Blink", "@Fallback" },
   -- Arms (D201): Heroic Strike's icon for Strike, as in WoW; Battle Shout's for its status too.
   ["ability.strike"]      = { "Interface\\ICONS\\Ability_Rogue_Ambush", "@Fallback" },
+  ["passive.victoryrush"] = { "Interface\\ICONS\\Ability_Warrior_Devastate", "@Fallback" },
   ["ability.mortalstrike"] = { "Interface\\ICONS\\Ability_Warrior_SavageBlow", "@Fallback" },
   ["ability.overpower"]   = { "Interface\\ICONS\\Ability_MeleeDamage", "@Fallback" },
   ["ability.charge"]      = { "Interface\\ICONS\\Ability_Warrior_Charge", "@Fallback" },
   ["ability.battleshout"] = { "Interface\\ICONS\\Ability_Warrior_BattleShout", "@Fallback" },
   ["status.shout"]        = { "Interface\\ICONS\\Ability_Warrior_BattleShout", "@Fallback" },
-  ["status.lit"]          = { "Interface\\ICONS\\Ability_MeleeDamage", "@Fallback" },
   ["ability.coneofcold"]  = { "Interface\\ICONS\\Spell_Frost_Glacier", "@Fallback" },
   ["ability.icebarrier"]  = { "Interface\\ICONS\\Spell_Ice_Lament", "@Fallback" },
   -- Talent cards (UI/Talents.lua); a talent that teaches a spell shows the spell's icon
