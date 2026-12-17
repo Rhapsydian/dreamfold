@@ -75,7 +75,7 @@ test("a bolt you step out of, or stun away, has missed", function()
   eq(has(endTurn(f), "missed").unit, e.id)
 end)
 
-test("Light Sleeper: +1 Move next turn only, however many missed", function()
+test("Near Miss: +1 Move next turn only, however many missed", function()
   local f, h, a, b = fight({ { "brute", 5, 6 }, { "brute", 4, 7 } }, "sleeper")
   local move = h.moveLeft
   C.Stun(f, a, {}); C.Stun(f, b, {})
@@ -88,7 +88,7 @@ test("Light Sleeper: +1 Move next turn only, however many missed", function()
   eq(h.moveLeft, move)
 end)
 
-test("without Light Sleeper a miss changes nothing", function()
+test("without Near Miss a miss changes nothing", function()
   local f, h, e = fight({ { "brute", 5, 6 } })
   local move = h.moveLeft
   C.Stun(f, e, {})

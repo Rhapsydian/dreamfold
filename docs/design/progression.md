@@ -59,7 +59,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 ### The beta's item pool (session 21)
 
-D203–D209, with D212–D218 from session 22. **Built:** everything here that Frost can use (25 items), the filter and merging. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
+D203–D209, with D212–D219 from session 22. **Built:** everything here that Frost can use (25 items), the filter and merging. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
 
 **Weapons**, one set per spec, with the effect that wakes at Epic:
 
@@ -107,7 +107,7 @@ D203–D209, with D212–D218 from session 22. **Built:** everything here that F
 | Ruby Slippers | Both | +2 Move every turn | −12 max HP |
 | The Violet Signet | Both | Your hits deal +3 | Enemy hits deal +2 |
 | Moroes' Lucky Pocket Watch | Both | Two Actions on the first turn of each fight | No Instants on the first 2 turns |
-| The Blackened Urn | Both | Rest sites give you both Temper and Forage | You can't Rest any more |
+| The Blackened Urn | Both | Rest sites give you both Temper and Forage | You can no longer Rest to regain HP |
 | Bottomless Vial | Frost | 2 more Mana back each turn | Start each fight at half Mana |
 | Unmelting Crystal | Frost | Elites and bosses freeze with 1 less Chill | Blink's cooldown is 2 turns longer |
 | Boiling Blood | Arms | Start each fight with 5 Rage | Being hit costs you 1 Rage instead of giving 1 |
@@ -117,15 +117,15 @@ D203–D209, with D212–D218 from session 22. **Built:** everything here that F
 - The pick comes up as the Heart falls, before the next act begins. You keep every relic you take, and none is offered twice.
 - **The Violet Signet** raises an enemy's marked damage too, so what you see is what hits you.
 - **The Pocket Watch** also holds back your trinket, which is an Instant.
-- **The Blackened Urn:** a Temper forages too. With nothing left to Temper, you can Forage alone, even with full rations, so you're never stuck.
+- **The Blackened Urn:** Temper and Forage are separate clicks, in either order, and the site closes once you've had both (D219). When there's nothing left to do, Forage moves you on, so you're never stuck.
 - **Bottomless Vial** starts you at half, rounded down, of your max Mana with Clearwater counted.
-- **Unmelting Crystal** works in every phase of a boss.
+- **Unmelting Crystal** works in every phase of a boss. Each freeze still makes the next take 1 more Chill (D53), so an elite takes 2, 3, 4 instead of 3, 4, 5.
 
 **New Reveries** (D206), beside the seven from M4:
 
 | Reverie | For | Rarity | Effect |
 |---|---|---|---|
-| Light Sleeper | Both | Uncommon | After an attack misses you, +1 Move on your next turn |
+| Near Miss | Both | Uncommon | After an attack misses you, +1 Move on your next turn |
 | Falling Dominoes | Both | Uncommon | Damage beyond what a kill needed hits the nearest enemy within 2 tiles |
 | Lucid Instant | Both | Rare | Your first kill each fight gives you another Action that turn |
 | Clearwater | Frost | Common | +3 max Mana |
@@ -136,7 +136,7 @@ D203–D209, with D212–D218 from session 22. **Built:** everything here that F
 | Momentum | Arms | Rare | When Overpower lights up, Charge is ready again |
 
 **The fine print** (D217):
-- **An attack misses you** when an enemy's intent would have hit you as your turn began, and its turn then hits nobody. Walking away counts, and so does freezing or stunning it out of the attack. Killing it doesn't, and neither does a hit your shield soaks. Light Sleeper gives +1 in all, however many missed. Overpower will use the same rule.
+- **An attack misses you** when an enemy's intent would have hit you as your turn began, and its turn then hits nobody. Walking away counts, and so does freezing or stunning it out of the attack. Killing it doesn't, and neither does a hit your shield soaks. Near Miss gives +1 in all, however many missed. Overpower will use the same rule.
 - **Falling Dominoes** gets no gear bonus and passes nothing on from a second kill. Between two equally near enemies it takes the one with less HP.
 - **Lucid Instant**'s extra Action is gone at the end of the turn.
 - **A mote** stays on its tile while your Mana is full.

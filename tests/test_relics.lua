@@ -144,6 +144,9 @@ test("Unmelting Crystal: elites and bosses freeze a Chill sooner, a boss in ever
   eq(C.FreezeAt(n), B.resolve.elite - RL.crystal.resolve); eq(C.FreezeAt(b), B.freezeAt, "normal enemies as ever")
   use(f, "blink", { x = 4, y = 4 })
   eq(h.cd.blink, B.abilities.blink.cooldown + RL.crystal.cooldown)
+  n.chill = C.FreezeAt(n) - 1 -- each freeze still adds one, but it's always one less than without
+  C.AddChill(f, n, 1, {})
+  ok(n.frozen); eq(C.FreezeAt(n), B.resolve.elite + 1 - RL.crystal.resolve)
   local boss
   f, h, boss = fight(newRun({ relics = { "crystal" } }), { { "moroes", 9, 5 } }, "boss")
   eq(C.FreezeAt(boss), B.resolve.boss - 1)
@@ -151,21 +154,46 @@ test("Unmelting Crystal: elites and bosses freeze a Chill sooner, a boss in ever
   eq(C.FreezeAt(boss), B.resolve.boss - 1, "still, after the phase resets his resolve")
 end)
 
-test("The Blackened Urn: no Rest; a Temper forages too; with nothing to temper, Forage alone", function()
-  local run = newRun({ relics = { "urn" }, stage = "rest" })
-  State.SkipTalents(run)
-  run.rations = {}
-  local g = State.Load(run)
-  eq(select(2, g:RestChoice("rest")), "noRest"); eq(select(2, g:RestChoice("forage")), "urnTemper")
+test("The Blackened Urn: no Rest; Temper and Forage both, in either order, then the site closes", function()
+  local function site(rations)
+    local run = newRun({ relics = { "urn" }, stage = "rest" })
+    State.SkipTalents(run)
+    run.rations = rations
+    return State.Load(run), run
+  end
+  local g, run = site({})
+  eq(select(2, g:RestChoice("rest")), "noRest")
   local cards = ns.Act.RestCards(run)
-  eq(cards[1].enabled, false); eq(cards[2].enabled, false); eq(cards[3].enabled, true)
-  ok(cards[3].text:find(ns.L.restUrnTemper, 1, true))
-  local okT, ev = g:RestChoice("temper", "weapon")
-  ok(okT); ok(has(ev, "tempered") and has(ev, "foraged")); eq(#run.rations, 1); eq(run.stage, "bossDoor")
-  run.stage, run.rations = "rest", { "normal", "normal", "normal" }
+  eq(cards[1].enabled, false); eq(cards[2].enabled, true); eq(cards[3].enabled, true)
+  ok(cards[2].text:find(ns.L.restUrnBoth, 1, true))
+  ok(g:RestChoice("forage")); eq(#run.rations, 1); eq(run.stage, "rest", "Temper is still to come")
+  eq(select(2, g:RestChoice("forage")), "urnDone"); eq(#run.rations, 1)
+  cards = ns.Act.RestCards(run)
+  eq(cards[2].enabled, false); eq(cards[2].text, ns.L.restUrnDone); eq(cards[3].enabled, true)
+  ok(g:RestChoice("temper", "weapon")); eq(run.gear.weapon.q, 2); eq(run.stage, "bossDoor"); eq(run.urnDone, nil)
+  g, run = site({})
+  ok(g:RestChoice("temper", "armor")); eq(run.stage, "rest")
+  eq(select(2, g:RestChoice("temper", "weapon")), "urnDone"); eq(run.gear.weapon.q, 1)
+  eq(ns.Act.RestCards(run)[3].enabled, false)
+  ok(g:RestChoice("forage")); eq(#run.rations, 1); eq(run.stage, "bossDoor")
+end)
+
+test("The Blackened Urn never leaves you stuck: full rations, nothing to temper, or an upgrade in between", function()
+  local full = { "normal", "normal", "normal" }
+  local run = newRun({ relics = { "urn" }, stage = "rest", rations = C.Clone(full) })
+  State.SkipTalents(run)
+  local g = State.Load(run)
+  eq(ns.Act.RestCards(run)[2].enabled, false, "full")
+  ok(g:RestChoice("temper", "weapon")); eq(run.stage, "bossDoor", "no room to forage, so that's all")
+  run.stage = "rest"
   run.gear.weapon.q, run.gear.armor.q = 4, 4
-  eq(ns.Act.RestCards(run)[2].enabled, true, "never stuck")
-  ok(g:RestChoice("forage")); eq(run.stage, "bossDoor")
+  eq(ns.Act.RestCards(run)[2].text, ns.L.restUrnMoveOn)
+  ok(g:RestChoice("forage")); eq(run.stage, "bossDoor"); eq(#run.rations, 3)
+  run.stage, run.rations, run.gear.weapon.q = "rest", {}, 3
+  ok(g:RestChoice("forage")); eq(run.stage, "rest")
+  run.gear.weapon.q = 4 -- merged meanwhile
+  eq(ns.Act.RestCards(run)[2].enabled, true)
+  ok(g:RestChoice("forage")); eq(#run.rations, 1, "no second ration"); eq(run.stage, "bossDoor")
 end)
 
 -- The Ember and the Legendaries -------------------------------------------------------

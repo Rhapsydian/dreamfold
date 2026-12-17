@@ -15,7 +15,7 @@ function Turn.StartPlayerPhase(fight, events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
     u.moveLeft = math.max(0, Combat.MoveOf(u) - (u.hamstrung or 0)) -- Swarmer Hamstring (B1)
     if fight.round == 1 and u.mods and u.mods.firstMove then u.moveLeft = u.moveLeft + u.mods.firstMove.move end -- Vestments (D203)
-    if u.missed and u.mods and u.mods.missMove then -- Light Sleeper (D206): once, however many missed
+    if u.missed and u.mods and u.mods.missMove then -- Near Miss (D206): once, however many missed
       u.moveLeft = u.moveLeft + u.mods.missMove
       events[#events + 1] = { type = "lightSleeper", unit = u.id, amount = u.mods.missMove }
     end

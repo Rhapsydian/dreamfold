@@ -275,9 +275,11 @@ end
 -- else the bigger of Rest's heal and a ration's.
 function Run.RestPick(game)
   local run = game.run
-  for _, slot in ipairs(ns.Items.slots) do if ns.Economy.Kindles(run, slot) then return "temper", slot end end -- a Legendary
+  for _, slot in ipairs(ns.Items.slots) do if run.urnDone ~= "temper" and ns.Economy.Kindles(run, slot) then return "temper", slot end end -- a Legendary
   if ns.Economy.HasRelic(run, "urn") then -- both, and no Rest
-    for _, slot in ipairs(ns.Items.worn) do if game:CanTemper(slot) then return "temper", slot end end
+    if run.urnDone ~= "temper" then
+      for _, slot in ipairs(ns.Items.worn) do if game:CanTemper(slot) then return "temper", slot end end
+    end
     return "forage"
   end
   local missing = State.MaxHp(run) - run.hp
@@ -360,6 +362,7 @@ function Run.PlayAct(game, botName, res)
   local slot
   res.rest, slot = Run.RestPick(game)
   assert(game:RestChoice(res.rest, slot))
+  while run.stage == "rest" do assert(game:RestChoice(Run.RestPick(game))) end -- the Blackened Urn gives both
   res.eaten = res.eaten + Run.EatPolicy(game, botName)
   res.door, res.outcome = true, "door"
   res.build = Run.BuildName(run)

@@ -94,7 +94,7 @@ end
 -- then Temper for what you wear, the trinket too. Each is { choice, slot, icon, name, text, enabled },
 -- or nil where there's no piece to temper.
 function Act.RestCards(run)
-  local urn, any = ns.Economy.HasRelic(run, "urn"), ns.Economy.AnyTemper(run)
+  local urn = ns.Economy.HasRelic(run, "urn")
   local cap = ns.Balance.run.ration.cap
   local full = #run.rations >= cap
   local cards = {
@@ -103,10 +103,11 @@ function Act.RestCards(run)
     { choice = "forage", icon = "rest.forage", name = L.restForageName, enabled = not full,
       text = full and L.restForageFullText:format(#run.rations, cap) or L.restForageText:format(cap) },
   }
-  if urn then -- the Blackened Urn (D205): no Rest, and Forage comes with a Temper
+  if urn then -- the Blackened Urn (D205, D219): no Rest, but Temper and Forage both, in either order
     cards[1].enabled, cards[1].text = false, L.restUrnRest
-    if any then cards[2].enabled, cards[2].text = false, L.restUrnForage
-    elseif full then cards[2].enabled, cards[2].text = true, L.restUrnFull end -- never stuck here
+    if not ns.State.UrnLeft(run) then cards[2].enabled, cards[2].text = true, L.restUrnMoveOn -- never stuck here
+    elseif run.urnDone == "forage" then cards[2].enabled, cards[2].text = false, L.restUrnDone
+    elseif not full and not run.urnDone then cards[2].text = cards[2].text .. "\n" .. L.restUrnBoth end
   end
   local G, E = ns.Gear, ns.Balance.economy
   for i, slot in ipairs(ns.Items.worn) do
@@ -138,7 +139,7 @@ function Act.RestCards(run)
         if item.q + 1 == E.maxQuality then lines[#lines + 1] = L.restTemperWakes:format(G.ItemEpic(item)) end
         c.enabled, c.text = true, table.concat(lines, "\n")
       end
-      if urn and c.enabled then c.text = c.text .. "\n" .. L.restUrnTemper end
+      if urn and run.urnDone == "temper" then c.enabled, c.text = false, L.restUrnDone end
       cards[2 + i] = c
     end
   end

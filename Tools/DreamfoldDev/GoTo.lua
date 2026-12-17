@@ -45,7 +45,7 @@ function ns.GoTo(o)
   run.fight, run.dead, run.endedAt, run.bossRounds = nil, nil, nil, nil
   run.explored, run.cleared, run.camped, run.conjured, run.player = {}, {}, false, false, nil
   run.shops, run.loot, run.offer, run.pending, run.shield = {}, {}, nil, nil, 0
-  run.graceUsed = nil
+  run.graceUsed, run.urnDone = nil, nil
   run.hp = D.State.MaxHp(run)
   D.Fight.targeting = nil
   if D.Summary.IsShown() then D.Summary.Dismiss(false) end

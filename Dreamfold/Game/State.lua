@@ -546,8 +546,8 @@ end
 
 -- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap), "temper"
 -- raises a worn piece one quality step (slot: "weapon", "armor" or "trinket"; session 13, D143). Then the
--- boss door (State:EnterBoss). The Blackened Urn (D205): no Rest, and a Temper forages too; with
--- nothing to temper, Forage alone.
+-- boss door (State:EnterBoss). The Blackened Urn (D205, D219): no Rest, but Temper and Forage both,
+-- in either order. run.urnDone is the one you've had; the site closes once nothing is left.
 function State:RestChoice(choice, slot)
   local run = self.run
   if not self:idle() or run.stage ~= "rest" then return false, "stage" end
@@ -555,29 +555,39 @@ function State:RestChoice(choice, slot)
   if run.pending or run.offer then return false, "pending" end
   local events = {}
   local urn = ns.Economy and ns.Economy.HasRelic(run, "urn")
-  local function forage()
-    local full = #run.rations >= R().ration.cap
-    if not full then run.rations[#run.rations + 1] = "normal" end
-    events[#events + 1] = { type = "foraged", full = full }
-  end
   if choice == "rest" and urn then return false, "noRest"
-  elseif choice == "forage" and urn and ns.Economy.AnyTemper(run) then return false, "urnTemper"
+  elseif urn and run.urnDone == choice and State.UrnLeft(run) then return false, "urnDone"
   elseif choice == "rest" then
     local before = run.hp
     run.hp = math.min(State.MaxHp(run), run.hp + State.RestHeal(run))
     events[#events + 1] = { type = "rested", amount = run.hp - before }
   elseif choice == "forage" then
-    forage()
+    local full = #run.rations >= R().ration.cap
+    if run.urnDone ~= "forage" then -- again only to move on
+      if not full then run.rations[#run.rations + 1] = "normal" end
+      events[#events + 1] = { type = "foraged", full = full }
+    end
   elseif choice == "temper" and self.temper then
     local okT, why = self:temper(slot, events)
     if not okT then return false, why end
-    if urn then forage() end
   else
     return false, "choice"
   end
+  if urn and not run.urnDone then
+    run.urnDone = choice
+    if State.UrnLeft(run) then return true, events end
+  end
+  run.urnDone = nil
   run.stage = "bossDoor"
   events[#events + 1] = { type = "bossDoor" }
   return true, events
+end
+
+-- With the Blackened Urn, what there's still to do here: "temper", "forage" (with room for a ration),
+-- or nil, when Forage only moves you on.
+function State.UrnLeft(run)
+  if run.urnDone ~= "temper" and ns.Economy.AnyTemper(run) then return "temper" end
+  if run.urnDone ~= "forage" and #run.rations < R().ration.cap then return "forage" end
 end
 
 -- After an act's Heart falls (stage "actDone"; B1, D158, D160): the next act's floor 1, at full
@@ -592,7 +602,7 @@ function State:NextAct()
   run.explored, run.cleared = {}, {}
   run.camped, run.conjured, run.shield = false, false, 0
   run.shops, run.loot = {}, {}
-  run.bossRounds, run.graceUsed = nil, nil
+  run.bossRounds, run.graceUsed, run.urnDone = nil, nil, nil
   run.hp = State.MaxHp(run)
   self:enterFloor(true)
   local events = { { type = "actStart", act = run.act } }

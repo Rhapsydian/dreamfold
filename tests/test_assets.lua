@@ -93,3 +93,12 @@ test("an item: candidate is that item's icon, and is skipped when the client has
   ns.Assets.ClearCache()
   eq(ns.Assets.Get("c.d"), "Interface\\Y")
 end)
+
+test("an item this client doesn't know, answered with a question mark, falls through to the next icon", function()
+  wow.install()
+  local ns = wow.loadAddon()
+  C_Item.GetItemIconByID = function() return 134400 end
+  eq(ns.Assets.Exists("item:28528"), false)
+  ns.AssetData["test.item"] = { "item:28528", "Interface\\ICONS\\INV_Misc_Urn_01", "@Fallback" }
+  eq(ns.Assets.Get("test.item"), "Interface\\ICONS\\INV_Misc_Urn_01")
+end)

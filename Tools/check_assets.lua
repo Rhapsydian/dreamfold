@@ -7,8 +7,8 @@
 --   * a path candidate must be in the inventory (case-insensitive, as WoW is)
 --   * a file-ID candidate must be in the inventory, or in SEEN below
 --   * an "@Name" candidate must exist as Dreamfold/Media/Textures/Name.tga
---   * an "item:<id>" or "spell:<id>" candidate (its icon, asked of the client at run time) is taken on
---     trust: the inventory lists files, not items, so it must be followed by a checked candidate
+--   * an "item:<id>" or "spell:<id>" candidate (its icon, asked of the client at run time) must be
+--     followed by a checked candidate; an item must be in the client's table, when Tools/listfile has it
 --   * every chain ends with an "@" bundled file, so it can never come up empty
 --   * every creature display in ns.CreatureData is one M0 verified as a usable portrait
 -- Exits 1 if anything fails.
@@ -28,11 +28,25 @@ local SEEN = {
   [458224] = true, -- an hourglass (session 22)
 }
 
+-- Which item IDs this client has, from its item table (Tools/listfile, not in git), or nil without it.
+local function clientItems()
+  local f = io.open("Tools/listfile/ItemSparse.csv", "rb")
+  if not f then return nil end
+  local items = {}
+  for line in f:lines() do
+    local id = line:match("^(%d+),")
+    if id then items[tonumber(id)] = true end
+  end
+  f:close()
+  return items
+end
+
 -- data: the AssetData table; inventory: DreamfoldAssetInventory; exists(path) -> bool.
 -- Returns a sorted list of problem strings (empty when everything passes).
 local function check(data, inventory, exists)
   exists = exists or fileExists
   local paths, ids = {}, {}
+  local items
   for _, section in ipairs({ "icons", "frames", "tiles", "indoorTiles" }) do
     for _, e in ipairs(inventory[section] or {}) do
       ids[e.id] = true
@@ -55,6 +69,9 @@ local function check(data, inventory, exists)
           if not ids[c] and not SEEN[c] then bad(key, ("candidate %d: file ID %d not in the inventory"):format(i, c)) end
         elseif type(c) == "string" and (c:match("^item:%d+$") or c:match("^spell:%d+$")) then
           if i == #chain then bad(key, ("candidate %d: an item icon can't end a chain"):format(i)) end
+          local item = tonumber(c:match("^item:(%d+)$"))
+          if item and items == nil then items = clientItems() or false end
+          if item and items and not items[item] then bad(key, ("candidate %d: this client has no item %d"):format(i, item)) end
         elseif type(c) == "string" and c:sub(1, 1) == "@" then
           local file = "Dreamfold/Media/Textures/" .. c:sub(2) .. ".tga"
           if not exists(file) then bad(key, ("candidate %d: bundled file %s is missing"):format(i, file)) end

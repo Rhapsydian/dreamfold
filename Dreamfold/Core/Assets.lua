@@ -17,6 +17,8 @@ Assets.misses = {}   -- { key = ..., candidate = ... } in the order they happene
 
 -- An item's or a spell's icon file ID ("item:279981", "spell:1270648"), asked of the client
 -- (session 16), or nil.
+-- An item the client doesn't have can come back as the red question mark instead of nothing.
+local QUESTION_MARK = 134400
 local function itemIcon(candidate)
   local kind, n = candidate:match("^(%a+):(%d+)$")
   local id = tonumber(n or "")
@@ -25,7 +27,7 @@ local function itemIcon(candidate)
   if kind == "item" then get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
   elseif kind == "spell" then get = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture end
   local icon = get and get(id)
-  if icon == 0 then return nil end
+  if icon == 0 or icon == QUESTION_MARK then return nil end
   return icon
 end
 local function isLookup(candidate)
