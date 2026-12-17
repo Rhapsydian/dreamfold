@@ -1078,16 +1078,51 @@ function Combat.AnyLit(fight, u)
   return false
 end
 
--- Charge's landing tile (D201): the free tile beside enemy t that u reaches by the shortest
--- clear path, no longer than the ability's range. Returns tile, path or nil.
+-- Charge's straight route from u to (x, y): one step at a time along the line between them, every
+-- tile free and no corner clipped (D109). Returns the steps, or nil if anything is in the way.
+local function chargeLine(fight, u, x, y)
+  local dx, dy = x - u.x, y - u.y
+  local n = math.max(math.abs(dx), math.abs(dy))
+  local function round(v) return v < 0 and -math.floor(-v + 0.5) or math.floor(v + 0.5) end
+  local path, px, py = {}, u.x, u.y
+  local function free(fx, fy) return Combat.Free(fight, fx, fy) end
+  local function open(ox, oy) return Combat.Open(fight, ox, oy) end
+  for i = 1, n do
+    local nx, ny = u.x + round(dx * i / n), u.y + round(dy * i / n)
+    if not ns.Pathfinding.CanStep(free, px, py, nx - px, ny - py, open) then return nil end
+    path[#path + 1] = { x = nx, y = ny }
+    px, py = nx, ny
+  end
+  return path
+end
+
+-- Charge's landing tile (D201): of the free tiles beside enemy t that u can reach within the
+-- ability's range, the one on u's side nearest the straight line from u to t's middle (then the
+-- nearest to u). The route is that straight line when it's clear, else the shortest path.
+-- Returns tile, path or nil.
 function Combat.ChargeTile(fight, u, t, range)
-  local best, bestPath
   local n = t.size or 1
+  local cx, cy = t.x + (n - 1) / 2, t.y + (n - 1) / 2
+  local lx, ly = cx - u.x, cy - u.y
+  local len2 = lx * lx + ly * ly
+  local best, bestPath, bestKey
   for y = t.y - 1, t.y + n do
     for x = t.x - 1, t.x + n do
       if not Combat.Covers(t, x, y) and Combat.Free(fight, x, y) then
-        local path = Combat.PathFor(fight, u, x, y)
-        if path and #path <= range and (not bestPath or #path < #bestPath) then best, bestPath = { x = x, y = y }, path end
+        local path = chargeLine(fight, u, x, y) or Combat.PathFor(fight, u, x, y)
+        if path and #path <= range then
+          local ox, oy = x - u.x, y - u.y
+          local key = { (ox * lx + oy * ly) > len2 and 1 or 0, -- past the enemy's middle
+                        math.abs(ox * ly - oy * lx) / math.sqrt(len2), -- off the line
+                        ox * ox + oy * oy, #path }
+          local better = not bestKey
+          if not better then
+            for k = 1, 4 do
+              if math.abs(key[k] - bestKey[k]) > 1e-9 then better = key[k] < bestKey[k]; break end
+            end
+          end
+          if better then best, bestPath, bestKey = { x = x, y = y }, path, key end
+        end
       end
     end
   end

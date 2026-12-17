@@ -124,6 +124,23 @@ test("Charge needs a target within 5 and a clear path", function()
   ok(not okBlocked); eq(whyB, "blocked")
 end)
 
+test("Charge lands on your side, on the straight line, and rushes straight there", function()
+  -- Straight across: lands on the tile facing you, a plain row.
+  local f = fight({ { "swarmer", 8, 5 } }, { hx = 3 })
+  local tile, path = C.ChargeTile(f, C.Hero(f), f.units[2], 5)
+  eq(tile.x, 7); eq(tile.y, 5)
+  for _, st in ipairs(path) do eq(st.y, 5, "no wandering off the row") end
+  -- A slant (4 across, 1 down): the tile nearest the line, not one off to the side.
+  local g = fight({ { "swarmer", 7, 6 } }, { hx = 3, hy = 5 })
+  local t2, p2 = C.ChargeTile(g, C.Hero(g), g.units[2], 5)
+  eq(t2.x, 6); eq(t2.y, 6)
+  eq(#p2, 3)
+  -- The line blocked: still lands beside it, by a path round.
+  local h = fight({ { "swarmer", 8, 5 } }, { hx = 3, blocked = { { 6, 5 } } })
+  local t3 = C.ChargeTile(h, C.Hero(h), h.units[2], 5)
+  ok(t3 and C.UnitGap({ x = t3.x, y = t3.y }, h.units[2]) == 1)
+end)
+
 test("Victory Rush: a kill heals 5, only HP lost in this fight (D54)", function()
   local f = fight({ { "swarmer", 4, 5 } }, { hp = 60 })
   local h = C.Hero(f)

@@ -1017,8 +1017,17 @@ function GR.FightMarks(fight)
     end
   end
   -- A hovered default click that walks up first (D222): its route and the tile it ends on.
+  -- A hovered Charge (D201) shows the same: its rush and the tile it lands on.
+  local path
   if hero and hcmd and hcmd.op == "walkUse" then
-    local path = ns.Combat.PathFor(fight, hero, hcmd.x, hcmd.y) or {}
+    path = ns.Combat.PathFor(fight, hero, hcmd.x, hcmd.y)
+  elseif hero and hcmd and hcmd.op == "use" and type(hcmd.target) == "number"
+      and ns.Abilities[hcmd.ability] and ns.Abilities[hcmd.ability].delivery == "charge"
+      and ns.Combat.CanUse(fight, nil, hcmd.ability, hcmd.target) then
+    local bal = ns.Combat.Stat(hero, hcmd.ability)
+    path = select(2, ns.Combat.ChargeTile(fight, hero, fight.units[hcmd.target], bal.range))
+  end
+  if path then
     for i, st in ipairs(path) do
       if i == #path then m.walkTo[key(st.x, st.y)] = true else m.walkPath[key(st.x, st.y)] = true end
     end
