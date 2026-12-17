@@ -13,6 +13,9 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s23-evade", from = "S23", title = "Evade (was \"misses you\")",
+    look = "Near Miss is now Narrow Escape, with \"evade\" wording. Walk out of the Brute's reach and end the turn: the log says you evaded it, +1 Move. Does the text read right?",
+    lab = { act = 1, enemies = { "brute" }, loadout = { reveries = { "sleeper" } } } },
   { id = "s23-arms-bar", from = "S23 CP1-2", title = "Arms: bar, Rage and Battle Shout",
     look = "Keys 1-4 are Strike, Mortal Strike, Overpower, Charge; Rage instead of Mana. Battle Shout shows on turn 1 only, before your Action, and doesn't use the Instant.",
     lab = { spec = "arms", act = 1, enemies = { "brute", "swarmer" }, quick = true } },

@@ -79,7 +79,7 @@ ns.Reveries = {
   opening   = { rarity = "uncommon", hook = "fight",  icon = "reverie.opening" },
   bloom     = { rarity = "rare",     hook = "fight",  icon = "reverie.bloom" },
   -- Session 22 (D206). `resource` or `spec`: who finds it (D209). readies: what a Shatter makes ready.
-  -- "sleeper" is Near Miss: Light Sleeper until session 22 (D219); saved runs hold the id.
+  -- "sleeper" is Narrow Escape (Light Sleeper until session 22, D219; Near Miss until session 23); saved runs hold the id.
   sleeper    = { rarity = "uncommon", hook = "fight", icon = "reverie.sleeper" },
   dominoes   = { rarity = "uncommon", hook = "fight", icon = "reverie.dominoes" },
   lucid      = { rarity = "rare",     hook = "fight", icon = "reverie.lucid" },

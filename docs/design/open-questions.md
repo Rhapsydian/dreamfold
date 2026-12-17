@@ -155,6 +155,13 @@ The user's idea: make **Shadow Priest** the beta's third spec (D146) instead of 
 - **Cost:** little. Only Affliction's locked icon and text at the Gate exist. Damage over time is needed either way.
 - **To check:** whether a Priest outfit set loads in the client. D91 only tested the five v1 classes.
 
+## 20. Keywords and a glossary: open (raised 2026-12-17, session 23)
+
+Mechanics with rules of their own keep turning up in tooltips, and each text explains them again at length. Examples: **evade** (session 23; was "misses you"), Frozen and Shatter, bleed, slowed, lit, Victory Rush's wait, Resolve and Stagger, the ceiling marker. The user's idea:
+- **A keyword system:** a term marked in tooltip text, with its meaning shown, for example a second tooltip line or panel beside the first, as in WoW's linked keywords.
+- **A glossary:** every keyword in one place, for example a tab of the help or the Gate.
+- **Open:** how a keyword is marked and shown in a tooltip; where the glossary lives; which terms count. When to build it: likely before more specs add their own terms.
+
 ## 14. Obstacles in fight rooms: open (raised 2026-12-14, B1 CP2 check)
 
 Fight rooms have no pillars or rubble, and most are too small to stand out of a Caster's range. So line of sight never matters in a fight, and walk-then-cast (D166) for Casters and an Echo's copied bolt mostly shows only at a fight's start, when a Caster spawns at the far edge of a big room. The user couldn't check the cut-short walk or the Echo's bolt walk in the client for this reason; tests cover both.

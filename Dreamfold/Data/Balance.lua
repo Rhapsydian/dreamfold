@@ -89,7 +89,7 @@ ns.Balance = {
     garb      = { below = 0.3, shield = 12 }, -- the first hit a fight that leaves you below this share of max HP
     axe       = { below = 0.5, damage = 3 },  -- hits on enemies below this share of their HP deal this much more
     mace      = { move = 2 },                 -- your first hit on each enemy takes this Move on its next turn
-    sword     = { damage = 4 },               -- after an attack misses you, your next hit deals this much more
+    sword     = { damage = 4 },               -- after you evade an attack (Turn's evade rule), your next hit deals this much more
     breastplate = { shield = 6 },             -- as the robe
     hauberk     = { move = 2 },               -- as the vestments
     brigandine  = { below = 0.3, shield = 12 }, -- as the garb
@@ -116,7 +116,7 @@ ns.Balance = {
     quickened = {},              -- the first cast each fight with a Move cost costs no Move
     opening   = { damage = 5 },  -- your first damaging hit each fight deals this much more
     bloom     = { heal = 4 },    -- a flower where an enemy dies; stepping on it heals (D54's ceiling)
-    sleeper    = { move = 1 },     -- extra Move on the turn after an attack missed you, however many did
+    sleeper    = { move = 1 },     -- extra Move on the turn after you evade an attack, however many
     dominoes   = { range = 2 },    -- a kill's leftover damage hits the nearest enemy this close to the fallen
     lucid      = { actions = 1 },  -- extra Actions from your first kill each fight, that turn only
     clearwater = { mana = 3 },     -- max Mana

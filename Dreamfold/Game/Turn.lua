@@ -15,7 +15,7 @@ function Turn.StartPlayerPhase(fight, events)
   for _, u in ipairs(Combat.Living(fight, "friend")) do
     u.moveLeft = math.max(0, Combat.MoveOf(u) - (u.hamstrung or 0)) -- Swarmer Hamstring (B1)
     if fight.round == 1 and u.mods and u.mods.firstMove then u.moveLeft = u.moveLeft + u.mods.firstMove.move end -- Vestments (D203)
-    if u.missed and u.mods and u.mods.missMove then -- Near Miss (D206): once, however many missed
+    if u.missed and u.mods and u.mods.missMove then -- Narrow Escape (D206): once, however many you evaded
       u.moveLeft = u.moveLeft + u.mods.missMove
       events[#events + 1] = { type = "lightSleeper", unit = u.id, amount = u.mods.missMove }
     end
@@ -42,7 +42,8 @@ function Turn.StartPlayerPhase(fight, events)
 end
 
 -- The missed-attack rule (D200): an enemy whose intent would have hit you as your phase began
--- (e.threatens, set by AI.Announce), and whose turn just hit nobody on your side, has missed.
+-- (e.threatens, set by AI.Announce), and whose turn just hit nobody on your side, has missed: the
+-- player-facing name is "evade" (you evaded its attack; session 23). Events and fields keep "missed".
 -- That covers an attack you walked away from and one you froze or stunned it out of. A dead enemy
 -- doesn't count. events from `first` on are its turn's.
 local function checkMiss(fight, e, events, first)
