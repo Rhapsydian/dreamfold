@@ -95,6 +95,7 @@ ns.Balance = {
     brigandine  = { below = 0.3, shield = 12 }, -- as the garb
     atiesh    = { casts = 2 },               -- after Blink, your next spell that turn is free and cast this often
     shroud    = { hp = 1 },                  -- a killing blow leaves you at this, once an act
+    gorehowl  = { rage = 1 },                -- Mortal Strike hits every enemy beside you; Rage back for each one hit
   },
 
   -- Boss relics (D205): what each gives, then what it takes.
@@ -105,6 +106,8 @@ ns.Balance = {
     urn      = {},                            -- rest sites: Temper and Forage both; no Rest
     vial     = { regen = 2, start = 0.5 },    -- Mana back each turn; the share of max Mana a fight starts at
     crystal  = { resolve = 1, cooldown = 2 }, -- less Chill to freeze an elite or boss; Blink's cooldown longer
+    boilingblood = { start = 5, hit = 1 },    -- Rage you start each fight with; Rage each enemy hit on you costs (instead of giving)
+    creed    = { damage = 8, cost = 7 },      -- Mortal Strike's extra damage; its Rage cost instead of 5
   },
 
   -- Reveries' numbers (Data/Reveries.lua; D141: they read generic fields, never a spec's).
@@ -122,6 +125,9 @@ ns.Balance = {
     clearwater = { mana = 3 },     -- max Mana
     motes      = { mana = 4 },     -- a mote where an enemy falls; stepping on it gives this much
     moment     = {},               -- a Shatter takes the cooldown off ns.Reveries.moment.readies
+    lingering  = { rage = 3 },     -- unspent Rage carried into the next fight, at most this
+    harvest    = { rage = 2 },     -- Rage for each kill
+    momentum   = {},               -- a kill that readies Overpower takes the cooldown off ns.Reveries.momentum.readies
   },
 
   -- Heroes, by spec id. mana: the pool, full at each fight's start; 0 or unset is no Mana at all,
@@ -160,6 +166,7 @@ ns.Balance = {
     mirror       = { range = 4, cooldown = 5, plus = { range = 6 } },
     tidalcharm   = { range = 3, once = true, plus = { range = 5 } }, -- once per fight
     manaruby     = { mana = 5, cooldown = 5, plus = { mana = 7 } },
+    diamondflask = { rage = 4, cooldown = 5, plus = { rage = 6 } }, -- Arms (D212)
   },
 
   -- Talents that modify an ability (session 12; frost-mage.md). Learned ones are abilities above.

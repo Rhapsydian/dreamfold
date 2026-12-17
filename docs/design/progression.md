@@ -70,7 +70,7 @@ D203–D209, with D212–D219 from session 22. **Built:** everything here that F
 | Dagger | Frost | Hits on enemies within 2 tiles deal +3 |
 | Axe | Arms | Hits on enemies below half HP deal +3 |
 | Mace | Arms | Your first hit on each enemy takes 2 Move from it on its next turn |
-| Sword | Arms | After an attack misses you, your next hit deals +4 |
+| Sword | Arms | After you evade an enemy's attack, your next hit deals +4 |
 
 **Armor**, the same effects in two looks:
 

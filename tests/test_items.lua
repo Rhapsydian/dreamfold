@@ -139,6 +139,51 @@ test("a Reverie for someone else is never offered, however many are drawn", func
   ns.Reveries.order[#ns.Reveries.order], ns.Reveries.ragey = nil, nil
 end)
 
+test("Arms' items go to Arms (and Rage), never to Frost; the Heart Ember makes Gorehowl for Arms", function()
+  local frost, arms = State.NewRun("items"), State.NewRun("items", { spec = "arms" })
+  for _, id in ipairs({ "lingering", "harvest", "momentum" }) do
+    eq(E.Fits(frost, ns.Reveries[id]), false, id); ok(E.Fits(arms, ns.Reveries[id]), id)
+  end
+  for _, id in ipairs({ "boilingblood", "creed" }) do
+    eq(E.Fits(frost, ns.Relics[id]), false, id); ok(E.Fits(arms, ns.Relics[id]), id)
+  end
+  eq(table.concat(E.Bases(arms, "trinket"), ","):find("manaruby", 1, true), nil)
+  ok(table.concat(E.Bases(arms, "trinket"), ","):find("diamondflask", 1, true))
+  eq(table.concat(E.Bases(frost, "trinket"), ","):find("diamondflask", 1, true), nil)
+  eq(E.Legendary(arms, "weapon"), "gorehowl"); eq(E.Legendary(frost, "weapon"), "atiesh")
+  eq(E.Legendary(arms, "armor"), "shroud")
+end)
+
+test("Arms' items reach the fight: an Epic weapon's effect, relics and Reveries as mods", function()
+  local run = State.NewRun("items", { spec = "arms" })
+  run.gear.weapon = E.NewItem("mace", B.economy.maxQuality)
+  run.relics = { "boilingblood", "creed" }
+  run.reveries = { "lingering", "harvest", "momentum" }
+  local m = E.HeroMods(run)
+  eq(m.firstSlow.move, 2); eq(m.startRage, 5); eq(m.hitRage, 1); eq(m.creed.cost, 7)
+  eq(m.carryRage, 3); eq(m.killRage, 2); eq(m.killReady, "charge")
+  run.gear.weapon = E.NewLegendary("gorehowl")
+  eq(E.HeroMods(run).cleave.rage, 1)
+end)
+
+test("Lingering Rage: up to 3 unspent Rage carries into the next fight", function()
+  local run = State.NewRun("items", { spec = "arms" })
+  State.SkipTalents(run)
+  run.reveries = { "lingering" }
+  local game = State.Load(run)
+  local r = game.floor.rooms[2]
+  run.player.x, run.player.y = r.x, r.y
+  game:StartFight(2)
+  local f = game:Fight()
+  local h = C.Hero(f)
+  eq(h.rage, 0)
+  h.rage = 7
+  for _, e in ipairs(C.Living(f, "enemy")) do e.dead = true end
+  f.phase = "won"
+  game:EndFight({})
+  eq(run.carryRage, 3)
+end)
+
 -- Drops (D213) ---------------------------------------------------------------------
 
 test("Epics are found in act 3 only, rarely, in chests and shops", function()

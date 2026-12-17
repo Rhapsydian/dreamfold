@@ -19,6 +19,10 @@ function Turn.StartPlayerPhase(fight, events)
       u.moveLeft = u.moveLeft + u.mods.missMove
       events[#events + 1] = { type = "lightSleeper", unit = u.id, amount = u.mods.missMove }
     end
+    if u.missed and u.mods and u.mods.missHit then -- the Sword (D212): your next hit deals more
+      u.evadeHit = u.mods.missHit.damage
+      events[#events + 1] = { type = "evadeHit", unit = u.id, amount = u.evadeHit }
+    end
     u.missed = nil
     -- Overpower (D224): a kill readies it through your next turn.
     if u.litUntil and fight.round > u.litUntil then u.litUntil = nil end

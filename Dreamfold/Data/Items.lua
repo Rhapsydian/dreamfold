@@ -20,8 +20,8 @@ local ADDON, ns = ...
 ns.Items = {
   slots = { "weapon", "armor" },            -- the two with quality steps, filled from the start
   worn = { "weapon", "armor", "trinket" },  -- every slot; the trinket's may be empty
-  trinkets = { "wardingcharm", "hourglass", "mirror", "tidalcharm", "manaruby" }, -- a fixed order, for seeded picks
-  legendaries = { "atiesh", "shroud" },
+  trinkets = { "wardingcharm", "hourglass", "mirror", "tidalcharm", "manaruby", "diamondflask" }, -- a fixed order, for seeded picks
+  legendaries = { "atiesh", "shroud", "gorehowl" },
   bases = {
     staff  = { slot = "weapon", icon = "item.staff",  effect = "freeSpell", longReach = true },
     wand   = { slot = "weapon", icon = "item.wand",   effect = "killMana" },
@@ -38,12 +38,15 @@ ns.Items = {
     brigandine  = { slot = "armor", icon = "item.brigandine",  effect = "lowShield" },
     atiesh = { slot = "weapon", icon = "item.atiesh", effect = "empower", legendary = true, longReach = true, spec = "frost" },
     shroud = { slot = "armor",  icon = "item.shroud", effect = "lastStand", legendary = true, oncePerAct = true },
+    -- kind: what Weaponmaster counts it as (D202).
+    gorehowl = { slot = "weapon", icon = "item.gorehowl", effect = "cleave", legendary = true, spec = "arms", kind = "axe" },
     -- `resource` or `spec`: who finds it (D209); neither, everyone.
     wardingcharm = { slot = "trinket", icon = "ability.wardingcharm" },
     hourglass    = { slot = "trinket", icon = "ability.hourglass" },
     mirror       = { slot = "trinket", icon = "ability.mirror" },
     tidalcharm   = { slot = "trinket", icon = "ability.tidalcharm" },
     manaruby     = { slot = "trinket", icon = "ability.manaruby", resource = "mana" },
+    diamondflask = { slot = "trinket", icon = "ability.diamondflask", resource = "rage" },
   },
 }
 
@@ -61,6 +64,8 @@ A.tidalcharm   = { id = "tidalcharm", slot = "instant", target = "enemy", trinke
                    delivery = "bolt", effects = { "stun" } }
 A.manaruby     = { id = "manaruby", slot = "instant", target = "self", trinket = true,
                    delivery = "self", effects = { "mana" }, needs = "mana" }
+A.diamondflask = { id = "diamondflask", slot = "instant", target = "self", trinket = true,
+                   delivery = "self", effects = {}, needs = "rage" } -- its Rage: bal.rage, gained as any ability's (Combat.Use)
 
 -- Reveries: run passives (progression.md). One may name who it's for, and is then offered to no
 -- one else (D199, D209): `resource` (any spec with it: "mana") or `spec`. The rest are
@@ -70,7 +75,8 @@ A.manaruby     = { id = "manaruby", slot = "instant", target = "self", trinket =
 -- The list is in a fixed order for seeded picks.
 ns.Reveries = {
   order = { "mantle", "purse", "appetite", "frayed", "quickened", "opening", "bloom",
-            "sleeper", "dominoes", "lucid", "clearwater", "motes", "moment" },
+            "sleeper", "dominoes", "lucid", "clearwater", "motes", "moment",
+            "lingering", "harvest", "momentum" },
   mantle    = { rarity = "common",   hook = "hp",     icon = "reverie.mantle" },
   purse     = { rarity = "common",   hook = "gold",   icon = "reverie.purse" },
   appetite  = { rarity = "common",   hook = "ration", icon = "reverie.appetite" },
@@ -86,19 +92,25 @@ ns.Reveries = {
   clearwater = { rarity = "common",   hook = "fight", icon = "reverie.clearwater", resource = "mana" },
   motes      = { rarity = "uncommon", hook = "fight", icon = "reverie.motes", resource = "mana" },
   moment     = { rarity = "rare",     hook = "fight", icon = "reverie.moment", spec = "frost", readies = "blink" },
+  -- Arms' (D212): Rage ones go to any spec with Rage (D209).
+  lingering  = { rarity = "common",   hook = "fight", icon = "reverie.lingering", resource = "rage" },
+  harvest    = { rarity = "uncommon", hook = "fight", icon = "reverie.harvest", resource = "rage" },
+  momentum   = { rarity = "rare",     hook = "fight", icon = "reverie.momentum", spec = "arms", readies = "charge" },
 }
 
 -- Boss relics (D205): offered 1 of 3 when the act 1 and act 2 Hearts fall, each with a drawback.
 -- Their numbers are Balance.relics; what they do is in Economy.HeroMods, BonusHp and the rest site.
 -- Fixed order, for seeded picks. `resource` or `spec`: who finds it (D209).
 ns.Relics = {
-  order = { "slippers", "signet", "watch", "urn", "vial", "crystal" },
+  order = { "slippers", "signet", "watch", "urn", "vial", "crystal", "boilingblood", "creed" },
   slippers = { icon = "relic.slippers" },
   signet   = { icon = "relic.signet" },
   watch    = { icon = "relic.watch" },
   urn      = { icon = "relic.urn" },
   vial     = { icon = "relic.vial", resource = "mana" },
   crystal  = { icon = "relic.crystal", spec = "frost" },
+  boilingblood = { icon = "relic.boilingblood", resource = "rage" }, -- Arms' (D212)
+  creed        = { icon = "relic.creed", spec = "arms" },
   -- The Heart Ember (D207) can take a relic's place in a pick. It isn't a relic you hold: run.ember.
   ember    = { icon = "relic.ember" },
 }

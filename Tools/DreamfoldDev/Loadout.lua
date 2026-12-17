@@ -32,6 +32,27 @@ function Loadout.Change(fn)
   return true
 end
 
+-- The bases shown for a slot: what the run's spec finds (D209), or with Show all every spec's.
+Loadout.showAll = false
+function Loadout.Bases(run, slot)
+  if not Loadout.showAll then return D.Economy.Bases(run, slot) end
+  if slot == "trinket" then return D.Items.trinkets end
+  local list, seen = {}, {}
+  for _, spec in ipairs({ "frost", "arms" }) do
+    for _, base in ipairs(D.Specs[spec] and D.Specs[spec].gear[slot] or {}) do
+      if not seen[base] then seen[base] = true; list[#list + 1] = base end
+    end
+  end
+  for id in pairs(D.Specs) do -- any other spec's, in a stable order
+    if id ~= "frost" and id ~= "arms" then
+      for _, base in ipairs(D.Specs[id].gear[slot] or {}) do
+        if not seen[base] then seen[base] = true; list[#list + 1] = base end
+      end
+    end
+  end
+  return list
+end
+
 -- id: a talent, State.NO_TALENT to go without, or nil to be asked in play when the tier is due.
 function Loadout.Talent(tier, id)
   return Loadout.Change(function(run) run.talents[tier] = id end)
@@ -215,7 +236,7 @@ PAGES[2] = { label = "Gear",
         tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, math.min(D.Balance.economy.maxQuality, row.quality.value or 1))) end,
         pick = function(base) Loadout.Gear(slot, base) end,
       })
-      y = y - row.base:Fill(D.Economy.Bases(D.runDB.run or {}, slot)) - 2
+      y = y - row.base:Fill(Loadout.Bases(D.runDB.run or {}, slot)) - 2
       row.quality = choices(sub, sub.content, LEFT, y, 70, 5, steps, function(q) Loadout.Gear(slot, nil, q) end)
       y = y - LINE * math.ceil(#steps / 5) - 8
     end
@@ -225,7 +246,7 @@ PAGES[2] = { label = "Gear",
       tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, math.max(1, sub.plus.value or 1))) end,
       pick = function(base) Loadout.Trinket(base) end,
     })
-    y = y - sub.trinket:Fill(D.Economy.Bases(D.runDB.run or {}, "trinket")) - 2
+    y = y - sub.trinket:Fill(Loadout.Bases(D.runDB.run or {}, "trinket")) - 2
     sub.plus = choices(sub, sub.content, LEFT, y, 70, 5, { { 0, "None" }, { 1, "Plain" }, { 2, "+" } },
       function(q) Loadout.Trinket(nil, q) end)
     y = y - LINE - 8
@@ -234,20 +255,23 @@ PAGES[2] = { label = "Gear",
   update = function(sub, run)
     for slot, row in pairs(sub.gear) do
       local item = run.gear[slot]
-      row.base:Fill(D.Economy.Bases(run, slot)) -- what this run's spec can use (D209)
+      row.base:Fill(Loadout.Bases(run, slot)) -- what this run's spec can use (D209), or all of it
       row.base:Mark(function(base) return base == item.base end)
       row.quality:Set(item.q)
     end
     local worn = run.gear.trinket
-    sub.trinket:Fill(D.Economy.Bases(run, "trinket"))
+    sub.trinket:Fill(Loadout.Bases(run, "trinket"))
     sub.trinket:Mark(function(base) return worn ~= nil and base == worn.base end)
     sub.plus:Set(worn and worn.q or 0)
   end }
 
--- What on this page the run's spec can use (D209), from a data table with an order.
+-- What on this page the run's spec can use (D209), from a data table with an order. With Show all
+-- (Loadout.showAll), everything, whoever it's for.
 local function fitting(run, data)
   local list = {}
-  for _, id in ipairs(data.order) do if D.Economy.Fits(run, data[id]) then list[#list + 1] = id end end
+  for _, id in ipairs(data.order) do
+    if Loadout.showAll or D.Economy.Fits(run, data[id]) then list[#list + 1] = id end
+  end
   return list
 end
 
@@ -259,7 +283,10 @@ PAGES[3] = { label = "Passives",
       tip = function(owner, id) D.Gear.TipRelic(owner, id) end,
       pick = function(id) Loadout.Relic(id, not Loadout.HasRelic(D.runDB.run, id)) end,
     })
-    local y = TOP + sub.relics:Fill(D.Relics.order) + 8 -- under one line of relics, the Ember last in it
+    local all = {}
+    for _, id in ipairs(D.Relics.order) do all[#all + 1] = id end
+    all[#all + 1] = "ember"
+    local y = TOP + sub.relics:Fill(all) + 8 -- under the relics, the Ember last
     ns.Label(sub.content, "Reveries", 0, -8 - y)
     sub.reveries = icons(sub, LEFT, -y, {
       icon = function(id) return D.Assets.Get(D.Reveries[id].icon) end,
@@ -315,6 +342,14 @@ function Loadout.Show(i)
   refresh()
 end
 
+function Loadout.ShowAll(on)
+  Loadout.showAll = on and true or false
+  if page and page.all then
+    if on then page.all:LockHighlight() else page.all:UnlockHighlight() end
+  end
+  refresh()
+end
+
 ns.AddTab("Loadout", function(p)
   page = p
   p.subs = {}
@@ -329,6 +364,9 @@ ns.AddTab("Loadout", function(p)
     p.subs[i] = sub
   end
   p.menu = ns.Choices(p, 0, 0, 84, 5, options, Loadout.Show)
+  -- Show all: every spec's gear, trinkets, relics and Reveries, past D209's filter (session 23).
+  p.all = ns.Button(p, "Show all", 76, function() Loadout.ShowAll(not Loadout.showAll) end)
+  p.all:SetPoint("TOPLEFT", 4 * 88, 0)
   p.status = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   p.status:SetPoint("BOTTOMLEFT", 0, 4)
   p.shown = 1

@@ -57,7 +57,8 @@ function Gear.Grade(item)
 end
 
 -- The one number each trinket's text names, and a + improves.
-local TRINKET_NUMBER = { wardingcharm = "shield", hourglass = "turns", mirror = "range", tidalcharm = "range", manaruby = "mana" }
+local TRINKET_NUMBER = { wardingcharm = "shield", hourglass = "turns", mirror = "range", tidalcharm = "range", manaruby = "mana",
+                         diamondflask = "rage" }
 
 -- What trinket id does, with the numbers in bal (Combat.Stat or TrinketStat).
 function Gear.TrinketText(id, bal) return L.trinketDesc[id]:format(bal[TRINKET_NUMBER[id]]) end
@@ -101,7 +102,8 @@ function Gear.ItemEpic(item)
   elseif item.base == "garb" then return d:format(math.floor(b.below * 100 + 0.5), b.shield)
   elseif item.base == "axe" then return d:format(math.floor(b.below * 100 + 0.5), b.damage)
   elseif item.base == "mace" then return d:format(b.move)
-  elseif item.base == "sword" then return d:format(b.damage) end
+  elseif item.base == "sword" then return d:format(b.damage)
+  elseif item.base == "gorehowl" then return d:format(b.rage) end
 end
 
 -- What a trinket's + changes, as "12 instead of 8".
@@ -144,6 +146,8 @@ function Gear.ReverieDesc(id)
   elseif id == "dominoes" then return d:format(n.range)
   elseif id == "clearwater" or id == "motes" then return d:format(n.mana)
   elseif id == "moment" then return d:format(L.abilityNames[ns.Reveries.moment.readies])
+  elseif id == "lingering" or id == "harvest" then return d:format(n.rage)
+  elseif id == "momentum" then return d:format(L.abilityNames[ns.Reveries.momentum.readies])
   end
   return d
 end
@@ -266,7 +270,9 @@ function Gear.RelicText(id)
   elseif id == "signet" then return gain:format(n.damage), cost:format(n.taken)
   elseif id == "watch" then return gain:format(1 + n.actions), cost:format(n.held)
   elseif id == "vial" then return gain:format(n.regen), cost
-  elseif id == "crystal" then return gain:format(n.resolve), cost:format(n.cooldown) end
+  elseif id == "crystal" then return gain:format(n.resolve), cost:format(n.cooldown)
+  elseif id == "boilingblood" then return gain:format(n.start), cost:format(n.hit)
+  elseif id == "creed" then return gain:format(n.damage), cost:format(n.cost) end
   return gain, cost
 end
 

@@ -297,6 +297,28 @@ test("loadout: nothing changes during a fight or without a run", function()
   eq(ns.runDB.run.gold, 77); eq(dev.Session.Active(), false)
 end)
 
+test("loadout: Show all lists every spec's gear, trinkets, relics and Reveries", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  wow.slash("dev")
+  local page = tabPage(dev, "Loadout")
+  local function shown(grid)
+    local out = {}
+    for _, b in ipairs(grid.buttons) do if b:IsShown() then out[b.value] = true end end
+    return out
+  end
+  page.menu.buttons[2]:Click()
+  eq(shown(page.subs[2].gear.weapon.base).axe, nil, "a Frost run: no axe")
+  page.all:Click()
+  eq(dev.Loadout.showAll, true)
+  ok(shown(page.subs[2].gear.weapon.base).axe); ok(shown(page.subs[2].trinket).diamondflask)
+  page.menu.buttons[3]:Click()
+  ok(shown(page.subs[3].reveries).momentum); ok(shown(page.subs[3].relics).creed)
+  page.all:Click()
+  eq(dev.Loadout.showAll, false)
+  eq(shown(page.subs[3].reveries).momentum, nil)
+end)
+
 test("loadout: every page opens, and shows a tooltip for each icon, locked or not", function()
   local ns, dev = boot()
   ownRun(ns)

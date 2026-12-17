@@ -143,6 +143,9 @@ function Economy.HeroMods(run)
   if State.HasReverie(run, "clearwater") then mods.maxMana = RV().clearwater.mana end
   if State.HasReverie(run, "motes") then mods.mote = RV().motes.mana end
   if State.HasReverie(run, "moment") then mods.shatterReady = ns.Reveries.moment.readies end
+  if State.HasReverie(run, "lingering") then mods.carryRage = RV().lingering.rage end -- Arms (D212)
+  if State.HasReverie(run, "harvest") then mods.killRage = RV().harvest.rage end
+  if State.HasReverie(run, "momentum") then mods.killReady = ns.Reveries.momentum.readies end
   local RL = ns.Balance.relics
   for _, id in ipairs(run.relics or {}) do
     local r = RL[id]
@@ -150,7 +153,9 @@ function Economy.HeroMods(run)
     elseif id == "signet" then mods.damage, mods.taken = mods.damage + r.damage, r.taken
     elseif id == "watch" then mods.startActions, mods.holdInstants = r.actions, r.held
     elseif id == "vial" then mods.regen, mods.startMana = r.regen, r.start
-    elseif id == "crystal" then mods.easyFreeze, mods.slowBlink = r.resolve, r.cooldown end
+    elseif id == "crystal" then mods.easyFreeze, mods.slowBlink = r.resolve, r.cooldown
+    elseif id == "boilingblood" then mods.startRage, mods.hitRage = r.start, r.hit
+    elseif id == "creed" then mods.creed = r end
   end
   return mods
 end

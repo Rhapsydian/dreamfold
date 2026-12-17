@@ -133,10 +133,16 @@ function Combat.AddHero(fight, h)
   --   enemy's easyFreeze, below), slowBlink (a movement ability's cooldown is this much longer)
   -- Legendaries (D207): empower { casts }: after a movement ability your next spell this turn is free and
   --   cast that often (u.empowered); lastStand { hp }: survives a killing blow (u.lastStandUsed)
+  -- Arms (D212): lowHit { below, damage } (the Axe), firstSlow { move } (the Mace: u.maced on the enemy),
+  --   missHit { damage } (the Sword: u.evadeHit, Turn), cleave { rage } (Gorehowl), startRage and
+  --   hitRage (Boiling Blood), creed { damage, cost } (Executioner's Creed), carryRage (Lingering
+  --   Rage: State), killRage (Red Harvest), killReady (Momentum: the ability a kill readies)
   -- manaSpells counts the spells with a Mana cost; lowShieldUsed marks that one spent.
   if h.mods then u.mods = Combat.Clone(h.mods) end
   if u.mana and u.mods and u.mods.maxMana then u.maxMana = u.maxMana + u.mods.maxMana; u.mana = u.maxMana end
   if u.mana and u.mods and u.mods.startMana then u.mana = math.floor(u.maxMana * u.mods.startMana) end
+  -- Arms' items (D212): Boiling Blood's start, and Lingering Rage's carried Rage.
+  if u.rage then u.rage = math.min(u.maxRage, ((u.mods and u.mods.startRage) or 0) + (h.rage or 0)) end
   -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
   u.talents, u.abilities = {}, {}
   for _, id in ipairs(h.talents or {}) do u.talents[#u.talents + 1] = id end
@@ -418,6 +424,12 @@ function Combat.Damage(fight, u, amount, events, opts)
     end
     local near = src.mods.near
     if near and Combat.DistTo(u, src.x, src.y) <= near.range then amount = amount + near.damage end
+    local low = src.mods.lowHit -- the Axe (D212): enemies below half HP, before this hit
+    if low and u.hp < u.maxHp * low.below then amount = amount + low.damage end
+    if src.evadeHit then -- the Sword (D212): your next hit after you evade an attack
+      amount = amount + src.evadeHit
+      src.evadeHit = nil
+    end
   end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
   if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
@@ -449,7 +461,21 @@ function Combat.Damage(fight, u, amount, events, opts)
   if stand then events[#events + 1] = { type = "lastStand", unit = u.id } end
   -- Rage from being hit (D200): a consolation, 1 for each enemy hit that lands, shield or not.
   if u.rage and src and src.side == "enemy" and dealt + absorbed > 0 then
-    Combat.GainRage(u, B().heroes[u.kind].rageHit or 0, events)
+    local cost = u.mods and u.mods.hitRage -- Boiling Blood (D212): it costs you Rage instead
+    if cost then
+      local lost = math.min(u.rage, cost)
+      u.rage = u.rage - lost
+      if lost > 0 then events[#events + 1] = { type = "rageLost", unit = u.id, amount = lost } end
+    else
+      Combat.GainRage(u, B().heroes[u.kind].rageHit or 0, events)
+    end
+  end
+  -- The Mace (D212): your first hit on each enemy slows it on its next turn.
+  local slow = src and src.side == "friend" and u.side == "enemy" and src.mods and src.mods.firstSlow
+  if slow and u.hp > 0 and not u.maced and not (opts and (opts.domino or opts.tick)) then
+    u.maced = true
+    u.slowed = math.max(u.slowed or 0, slow.move)
+    events[#events + 1] = { type = "slowed", unit = u.id, amount = slow.move, mace = true }
   end
   -- The Garb's shield (D203): once a fight, on the first hit that leaves you low.
   local low = u.mods and u.mods.lowShield
@@ -476,6 +502,15 @@ function Combat.Damage(fight, u, amount, events, opts)
       local fresh = not src.litUntil
       src.litUntil = fight.round + 1
       if fresh then events[#events + 1] = { type = "lit", unit = src.id, ability = "overpower" } end
+      local ready = src.mods and src.mods.killReady -- Momentum (D212): Charge is ready again
+      if ready and (src.cd[ready] or 0) > 0 then
+        src.cd[ready] = nil
+        events[#events + 1] = { type = "ready", unit = src.id, ability = ready, from = "momentum" }
+      end
+    end
+    -- Red Harvest (D212): Rage for your kill.
+    if src and src.side == "friend" and u.side == "enemy" and not src.dead and src.mods and src.mods.killRage then
+      Combat.GainRage(src, src.mods.killRage, events)
     end
     -- A fallen enemy leaves a corpse where a Necromancer fights (session 10).
     if fight.corpses and u.side == "enemy" and not u.summoned then
@@ -880,6 +915,10 @@ function Combat.Stat(u, id)
     bal = Combat.Clone(bal)
     bal.moveCost, bal.freeCast = 0, true
   end
+  if id == "mortalstrike" and u.mods and u.mods.creed then -- Executioner's Creed (D212)
+    bal = Combat.Clone(bal)
+    bal.damage, bal.cost = (bal.damage or 0) + u.mods.creed.damage, u.mods.creed.cost
+  end
   if (bal.cost or 0) > 0 and Combat.NextSpellFree(u) then
     bal = Combat.Clone(bal)
     bal.cost = 0
@@ -1011,7 +1050,7 @@ Combat.EFFECTS = {
       local ready = src.mods and src.mods.shatterReady -- Frozen Moment (D206)
       if ready and (src.cd[ready] or 0) > 0 then
         src.cd[ready] = nil
-        events[#events + 1] = { type = "ready", unit = src.id, ability = ready }
+        events[#events + 1] = { type = "ready", unit = src.id, ability = ready, from = "moment" }
       end
     else
       Combat.Damage(fight, t, amount, events, { source = src.id })
@@ -1086,6 +1125,7 @@ function Combat.Ready(fight, uid, id)
   if u.spent and u.spent[id] then return false, "spent" end
   if ab.needs == "cooldown" and not Combat.CoolingDown(u) then return false, "noCooldown" end
   if ab.needs == "mana" and (u.mana or 0) >= (u.maxMana or 0) then return false, "fullMana" end
+  if ab.needs == "rage" and (u.rage or 0) >= (u.maxRage or 0) then return false, "fullRage" end
   if u.mana and u.mana < (bal.cost or 0) then return false, "mana" end
   if u.rage and u.rage < (bal.cost or 0) then return false, "rage" end
   if (u.moveLeft or 0) < (bal.moveCost or 0) then return false, "move" end -- D86
@@ -1268,6 +1308,19 @@ deliveries.melee = function(fight, u, id, bal, target, events)
     local r = B().talents.rend
     t.bleed = { damage = r.damage, turns = r.turns, source = u.id }
     events[#events + 1] = { type = "bleed", unit = t.id, amount = r.damage, turns = r.turns }
+  end
+  -- Gorehowl (D212): Mortal Strike hits every other enemy beside you too, with Rage back for each one hit.
+  local cleave = id == "mortalstrike" and u.mods and u.mods.cleave
+  if cleave then
+    local hit = 1
+    for _, o in ipairs(Combat.Living(fight, "enemy")) do
+      if o ~= t and Combat.UnitGap(u, o) <= 1 then
+        events[#events + 1] = { type = "cleaved", unit = u.id, target = o.id }
+        Combat.EFFECTS.damage(fight, u, o, bal, events, {})
+        hit = hit + 1
+      end
+    end
+    Combat.GainRage(u, hit * cleave.rage, events)
   end
   -- Sweeping Strikes (D202): a second enemy beside you takes the hit's damage too.
   if u.sweepUntil and fight.round <= u.sweepUntil then

@@ -414,6 +414,7 @@ function State:BuildFight(roomId, preview)
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
                  maxHp = State.MaxHp(run), shield = run.shield, talents = State.TalentList(run),
                  shout = not run.shouted, -- Battle Shout, once per act (D221)
+                 rage = run.carryRage, -- Lingering Rage (D212)
                  mods = E and E.HeroMods(run) or nil } },
     enemies = enemies,
   })
@@ -714,6 +715,8 @@ function State:EndFight(events)
   run.fight = nil
   if hero.lastStandUsed then run.graceUsed = true end -- the Shroud, once an act (D207)
   if hero.shouted then run.shouted = true end -- Battle Shout, once an act (D221)
+  local carry = hero.mods and hero.mods.carryRage -- Lingering Rage (D212): what's left, up to its cap
+  run.carryRage = carry and hero.rage and hero.rage > 0 and math.min(carry, hero.rage) or nil
   if fight.phase == "won" then
     run.cleared[fight.room] = true
     run.player = { x = hero.x, y = hero.y }

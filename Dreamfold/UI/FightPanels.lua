@@ -677,6 +677,7 @@ function FP.Statuses(f, u)
     if u.empowered then add("empowered", L.youEmpowered) end
     if (u.shout or 0) > 0 then add("shout", L.youShout:format(u.shout)) end
     if u.sweepUntil and f.round <= u.sweepUntil then add("sweep", L.youSweep) end
+    if u.evadeHit then add("evadehit", L.youEvadeHit:format(u.evadeHit)) end -- the Sword (D212)
     local held = C.InstantsHeld(f, u)
     if held then add("held", L.youHeld:format(held + 1)) end
     if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
