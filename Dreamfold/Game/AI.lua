@@ -775,11 +775,23 @@ local function planWarden(fight, e)
   elseif s.shot then shotPlan(fight, e, s, best, target, plan)
   elseif best.steps > 0 then plan.kind = "move"
   else plan.kind = "idle" end
-  -- Ends beside its ward: tops the ward's shield up to `shield` (never stacks above it).
-  if ward and s.shield and Combat.Dist(best.x, best.y, ward.x, ward.y) <= 1 then
-    plan.shield = s.shield
-  end
+  if ward and s.shield then plan.shield = s.shield end -- shown; given at your phase's start (AI.WardenShields)
   return plan
+end
+
+-- At the start of each of your phases, from round 1 (session 23, the user's rule), every Warden
+-- with a ward tops that ward's shield up to `shield`, wherever it stands. It never stacks, and
+-- it's gone when the Warden dies (lifetime "source"). A Warden guarding an objective has no ward.
+function AI.WardenShields(fight, events)
+  if fight.objective then return end
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do
+    local s = isWarden(e) and stats(e)
+    local ward = s and s.shield and pickWard(fight, e)
+    if ward then
+      local gain = Combat.AddShield(fight, ward, s.shield, "source", e.id)
+      if gain > 0 then events[#events + 1] = { type = "shield", unit = ward.id, source = e.id, amount = gain } end
+    end
+  end
 end
 
 -- Echo (session 09; data-driven in session 12): repeats the last Action you used this fight
@@ -1156,13 +1168,6 @@ act = function(fight, e, events)
       t.x, t.y = last.x, last.y
       events[#events + 1] = { type = "roar", unit = e.id, target = t.id, amount = #plan.tiles }
       events[#events + 1] = { type = "move", unit = t.id, path = plan.tiles, pulled = true }
-    end
-  end
-  if plan.shield and plan.ward and plan.kind ~= "ward" then
-    local w = fight.units[plan.ward]
-    if w and not w.dead and Combat.Dist(e.x, e.y, w.x, w.y) <= 1 then
-      local gain = Combat.AddShield(fight, w, plan.shield, "source", e.id)
-      if gain > 0 then events[#events + 1] = { type = "shield", unit = w.id, source = e.id, amount = gain } end
     end
   end
   if plan.retreat and not e.dead then

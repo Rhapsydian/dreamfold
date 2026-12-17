@@ -37,6 +37,7 @@ function Turn.StartPlayerPhase(fight, events)
   end
   if ns.Unraveling then ns.Unraveling.OnPlayerPhase(fight, events) end
   if ns.Boss then ns.Boss.OnPlayerPhase(fight, events) end
+  if ns.AI then ns.AI.WardenShields(fight, events) end -- before the intents, so they plan on it
   if ns.AI then ns.AI.Announce(fight, events) end
   events[#events + 1] = { type = "round", round = fight.round }
 end

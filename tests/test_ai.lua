@@ -335,10 +335,10 @@ test("with an objective, a Warden never leaves 2 tiles of it", function()
   end
 end)
 
-test("a Warden beside its ward tops its shield up to 6; it fades when the Warden dies", function()
-  local f = fight({ { "warden", 9, 6 }, { "caster", 10, 6 } }, { hx = 3, hy = 3 })
+test("a Warden shields its ward from round 1, wherever it stands, topped up each of your turns", function()
+  local f = fight({ { "warden", 3, 9 }, { "caster", 10, 6 } }, { hx = 3, hy = 3 })
   local w, c = f.units[2], f.units[3]
-  eq(w.intent.shield, 6)
+  eq(w.intent.shield, 6); eq(c.shield, 6, "shielded as the fight begins, far from its Warden")
   Turn.EndTurn(f)
   eq(c.shield, 6)
   C.Damage(f, c, 4, {})

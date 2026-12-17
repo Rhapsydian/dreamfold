@@ -316,14 +316,7 @@ function FP.ShowUnit(owner, f, u, full, preview)
       local w = f.units[i.ward]
       local wname = L.monsterKinds[w.kind] or w.kind
       GameTooltip:AddLine(L.intentWard:format(wname), 0.6, 0.8, 1, true)
-      if i.shield then
-        local have = 0
-        for _, l in ipairs(w.shields or {}) do
-          if l.lifetime == "source" and l.source == u.id then have = l.amount end
-        end
-        local gain = math.max(0, i.shield - have)
-        GameTooltip:AddLine(L.intentShield:format(wname, gain, i.shield), 0.6, 0.8, 1, true)
-      end
+      if i.shield then GameTooltip:AddLine(L.intentShield:format(wname, i.shield), 0.6, 0.8, 1, true) end
     elseif i and i.guard then
       GameTooltip:AddLine(L.intentGuard, 0.6, 0.8, 1, true)
     end

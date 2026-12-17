@@ -13,6 +13,9 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s23-warden-shield", from = "S23", title = "Warden shields from the start",
+    look = "The Caster has the Warden's 6 shield on turn 1, wherever the two stand, and it's topped back up at the start of each of your turns. The Warden's tooltip says so.",
+    lab = { act = 1, enemies = { "warden", "caster" } } },
   { id = "s23-passives", from = "S23", title = "Passives in YOU and the Gear strip",
     look = "Your passives sit at the start of YOU's status row, dim, then a gap before statuses: Victory Rush, then Weaponmaster. With the sword it lights before the 4th Strike, and its tooltip counts. The Gear strip is \"Passives, Relics & Reveries\". Is the bar roomier?",
     lab = { spec = "arms", act = 1, enemies = { "brute", "swarmer" }, them = true,
