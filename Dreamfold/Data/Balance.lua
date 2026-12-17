@@ -87,6 +87,12 @@ ns.Balance = {
     robe      = { shield = 6 },              -- each fight starts with this shield
     vestments = { move = 2 },                -- extra Move on a fight's first turn
     garb      = { below = 0.3, shield = 12 }, -- the first hit a fight that leaves you below this share of max HP
+    axe       = { below = 0.5, damage = 3 },  -- hits on enemies below this share of their HP deal this much more
+    mace      = { move = 2 },                 -- your first hit on each enemy takes this Move on its next turn
+    sword     = { damage = 4 },               -- after an attack misses you, your next hit deals this much more
+    breastplate = { shield = 6 },             -- as the robe
+    hauberk     = { move = 2 },               -- as the vestments
+    brigandine  = { below = 0.3, shield = 12 }, -- as the garb
     atiesh    = { casts = 2 },               -- after Blink, your next spell that turn is free and cast this often
     shroud    = { hp = 1 },                  -- a killing blow leaves you at this, once an act
   },
@@ -124,6 +130,9 @@ ns.Balance = {
   -- lasts; Frostbolt every turn runs dry.
   heroes = {
     frost = { hp = 60, mana = 10, regen = 3 },
+    -- Arms (D200, D201): no Mana. rage: the most it holds (every fight starts at 0); rageHit: Rage
+    -- for each enemy hit that lands on you; killHeal: Victory Rush, HP back on a kill (D54).
+    arms = { hp = 70, rage = 10, rageHit = 1, killHeal = 5 },
   },
 
   -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a
@@ -134,6 +143,12 @@ ns.Balance = {
     icelance  = { cost = 1, range = 6, damage = 4, shatter = 4 },
     frostnova = { cost = 3, damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
+    -- Arms (D201). rage: Rage it gives when used; cost: Rage it spends. minRange: Charge's nearest target.
+    strike       = { range = 1, damage = 8, rage = 3 },
+    mortalstrike = { range = 1, damage = 16, cost = 5 },
+    overpower    = { range = 1, damage = 8 },
+    charge       = { range = 5, minRange = 2, cooldown = 3, rage = 3 },
+    battleshout  = { damage = 2 }, -- added to each of your hits for the fight (D210)
     -- Learned at T2 (session 12; D114 gave them cooldowns, kept when Mana came back, D198).
     coneofcold = { cost = 4, damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
     icebarrier = { cost = 3, shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)

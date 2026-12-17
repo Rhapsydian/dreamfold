@@ -164,8 +164,7 @@ function Explore.StartRun(seed)
   if teaching then meta.tutorialDone = true end
   seed = seed or tostring(GetServerTime())
   if UI.blocks then UI.blocks.grid.empty:SetText(L.gridEmpty) end
-  local run = ns.State.NewRun(seed, { teaching = teaching })
-  if ns.Gate then run.spec = ns.Gate.SelectedSpec() end -- the Gate's pick (G4)
+  local run = ns.State.NewRun(seed, { teaching = teaching, spec = ns.Gate and ns.Gate.SelectedSpec() or nil }) -- the Gate's pick (G4)
   Explore.SwitchRun(run)
   UI.Log(L.logEnterFold)
 end

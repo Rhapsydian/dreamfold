@@ -38,14 +38,14 @@ function ns.GoTo(o)
   local seed = o.seed ~= "" and o.seed or nil
   if not seed and o.keep and run then seed = run.seed end
   seed = seed or ns.FreshSeed()
-  run = run or D.State.NewRun(seed)
+  run = run or D.State.NewRun(seed, { spec = D.Gate and D.Gate.SelectedSpec() or nil }) -- the Gate's pick
   if run.seed ~= seed then run.seed, run.rngState = seed, D.RNG.new(seed):state() end
   run.act, run.teaching, run.lab = act, nil, nil
   run.floorIndex, run.stage = place.floor or D.Balance.run.floorsPerAct, place.stage
   run.fight, run.dead, run.endedAt, run.bossRounds = nil, nil, nil, nil
   run.explored, run.cleared, run.camped, run.conjured, run.player = {}, {}, false, false, nil
   run.shops, run.loot, run.offer, run.pending, run.shield = {}, {}, nil, nil, 0
-  run.graceUsed, run.urnDone = nil, nil
+  run.graceUsed, run.urnDone, run.shouted = nil, nil, nil
   run.hp = D.State.MaxHp(run)
   D.Fight.targeting = nil
   if D.Summary.IsShown() then D.Summary.Dismiss(false) end

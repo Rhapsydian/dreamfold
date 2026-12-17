@@ -11,6 +11,7 @@ Data\Assets.lua
 Data\Balance.lua
 Data\Items.lua
 Data\Specs\FrostMage.lua
+Data\Specs\ArmsWarrior.lua
 Data\Monsters.lua
 Core\Init.lua
 Core\Save.lua

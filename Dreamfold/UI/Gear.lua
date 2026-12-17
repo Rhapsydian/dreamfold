@@ -84,8 +84,13 @@ function Gear.ItemEffectShort(item)
 end
 
 -- What the item does at Epic (D203), with its numbers.
+-- Armor's looks share an effect (D203), so its text is the Frost look's.
+local LOOK = { breastplate = "robe", hauberk = "vestments", brigandine = "garb" }
+
 function Gear.ItemEpic(item)
-  local b, d = ns.Balance.items[item.base], L.itemEffects[item.base]
+  local base = LOOK[item.base] or item.base
+  local b, d = ns.Balance.items[item.base], L.itemEffects[base]
+  item = { base = base }
   if item.base == "staff" then return d:format(b.every)
   elseif item.base == "wand" then return d:format(b.mana)
   elseif item.base == "dagger" then return d:format(b.range, b.damage)
@@ -93,7 +98,10 @@ function Gear.ItemEpic(item)
   elseif item.base == "vestments" then return d:format(b.move)
   elseif item.base == "shroud" then return d:format(b.hp)
   elseif item.base == "atiesh" then return d
-  elseif item.base == "garb" then return d:format(math.floor(b.below * 100 + 0.5), b.shield) end
+  elseif item.base == "garb" then return d:format(math.floor(b.below * 100 + 0.5), b.shield)
+  elseif item.base == "axe" then return d:format(math.floor(b.below * 100 + 0.5), b.damage)
+  elseif item.base == "mace" then return d:format(b.move)
+  elseif item.base == "sword" then return d:format(b.damage) end
 end
 
 -- What a trinket's + changes, as "12 instead of 8".

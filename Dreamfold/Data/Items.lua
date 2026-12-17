@@ -29,6 +29,13 @@ ns.Items = {
     robe   = { slot = "armor",  icon = "item.robe",   effect = "startShield" },
     vestments = { slot = "armor", icon = "item.vestments", effect = "firstMove" },
     garb   = { slot = "armor",  icon = "item.garb",   effect = "lowShield" },
+    -- Arms (D203): its own weapons; its armor has the same effects in another look.
+    axe    = { slot = "weapon", icon = "item.axe",    effect = "lowHit" },
+    mace   = { slot = "weapon", icon = "item.mace",   effect = "firstSlow" },
+    sword  = { slot = "weapon", icon = "item.sword",  effect = "missHit" },
+    breastplate = { slot = "armor", icon = "item.breastplate", effect = "startShield" },
+    hauberk     = { slot = "armor", icon = "item.hauberk",     effect = "firstMove" },
+    brigandine  = { slot = "armor", icon = "item.brigandine",  effect = "lowShield" },
     atiesh = { slot = "weapon", icon = "item.atiesh", effect = "empower", legendary = true, longReach = true, spec = "frost" },
     shroud = { slot = "armor",  icon = "item.shroud", effect = "lastStand", legendary = true, oncePerAct = true },
     -- `resource` or `spec`: who finds it (D209); neither, everyone.

@@ -806,7 +806,8 @@ function AI.EchoDelivery(id)
   local ab = ns.Abilities[id]
   if not ab then return nil end
   if ab.delivery == "area" and Combat.SHAPES[ab.shape] then return "area" end
-  if ab.delivery == "self" or ab.delivery == "move" then return nil end
+  if ab.delivery == "self" or ab.delivery == "move" or ab.delivery == "charge" then return nil end
+  if ab.delivery == "melee" then return "melee" end -- D220: walks up and hits, like a Brute
   return "bolt"
 end
 
@@ -901,9 +902,40 @@ local function planEcho(fight, e)
   return plan
 end
 
+-- A copied melee hit (D220): planned as a melee enemy's turn, walking up to you and striking at
+-- its share; reach 1. Like a Brute's, its route and stop tile are telegraphed and you dodge it by
+-- stepping away.
+local function planEchoMelee(fight, e, lock)
+  local target = nearestFriend(fight, e)
+  if not target then return { kind = "idle", mimic = lock.ability, dest = { x = e.x, y = e.y }, path = {} } end
+  local s = { reach = 1, damage = AI.MimicDamage(e, lock.ability) }
+  local plan
+  if Combat.DistTo(e, target.x, target.y) <= s.reach then
+    plan = meleeHit(fight, e, target, s, { dest = { x = e.x, y = e.y }, path = {} })
+  else
+    local field = distanceField(fight, target.x, target.y, e)
+    local best, bestScore
+    for _, t in ipairs(AI.Reachable(fight, e, Combat.MoveOf(e))) do
+      local walk = field[key(t.x, t.y)] or 999
+      local score = walk * 10000 + Combat.DistAt(e, t.x, t.y, target.x, target.y) * 100 + t.steps
+      if not bestScore or score < bestScore then best, bestScore = t, score end
+    end
+    if Combat.DistAt(e, best.x, best.y, target.x, target.y) <= s.reach then
+      plan = meleeHit(fight, e, target, s, { dest = { x = best.x, y = best.y }, path = best.path })
+    elseif best.steps == 0 then
+      plan = { kind = "idle", target = target.id, dest = { x = e.x, y = e.y }, path = {} }
+    else
+      plan = { kind = "move", target = target.id, dest = { x = best.x, y = best.y }, path = best.path }
+    end
+  end
+  plan.mimic, plan.ability = lock.ability, plan.kind == "attack" and lock.ability or nil
+  return plan
+end
+
 planEchoCopy = function(fight, e)
   local lock = e.lock
   if lock and lock.delivery == "area" then return planEchoArea(fight, e, lock) end
+  if lock and lock.delivery == "melee" then return planEchoMelee(fight, e, lock) end
   if lock and Combat.Stopped(e, "bolt") then
     return { kind = "idle", mimic = lock.ability, dest = { x = e.x, y = e.y }, path = {} }
   end
@@ -1157,6 +1189,8 @@ local function lockEcho(fight, e, taken)
   local how = ability and AI.EchoDelivery(ability)
   if how == "area" and target then -- planned live on its turn (planEchoArea)
     e.lock = { ability = ability, delivery = "area" }
+  elseif how == "melee" and target then -- also live, like any melee enemy (planEchoMelee)
+    e.lock = { ability = ability, delivery = "melee" }
   elseif how == "bolt" and target then
     local spot = AI.BoltSpot(fight, e, target, copyCost(ability))
     if spot then

@@ -552,6 +552,8 @@ ns.L = {
   gearSlotNames  = { weapon = "Weapon", armor = "Armor", trinket = "Trinket" },
   itemNames      = { staff = "Dreamwood Staff", wand = "Rimecut Wand", dagger = "Moonsilver Dagger",
                      robe = "Initiate's Robe", vestments = "Silk Vestments", garb = "Wanderer's Garb",
+                     axe = "Dreambreaker Axe", mace = "Ironbound Mace", sword = "Moonsteel Sword",
+                     breastplate = "Recruit's Breastplate", hauberk = "Ringmail Hauberk", brigandine = "Wanderer's Brigandine",
                      atiesh = "Atiesh, Greatstaff of the Guardian", shroud = "Shroud of the Last Guardian" },
   itemShort      = { atiesh = "Atiesh", shroud = "the Shroud" }, -- where the full name doesn't fit
   itemWeapon     = "+%d damage to every damaging hit",
@@ -569,6 +571,9 @@ ns.L = {
     robe      = "start each fight with a %d-point shield",
     vestments = "+%d Move on the first turn of each fight",
     garb      = "the first hit to leave you below %d%% HP gives a %d-point shield",
+    axe       = "hits on enemies below %d%% HP deal +%d",
+    mace      = "your first hit on each enemy takes %d Move from it on its next turn",
+    sword     = "after an attack misses you, your next hit deals +%d",
   },
   itemLine       = "%s (%s): %s",
   reverieNames   = { mantle = "Dreamer's Mantle", purse = "Glinting Purse", appetite = "Dreamer's Appetite",

@@ -37,7 +37,9 @@ local function R() return ns.Balance and ns.Balance.run or FALLBACK_RUN end
 -- A fresh run on floor 1.
 -- opts.teaching: the account's first run starts on the teaching floor (D71, session 14).
 function State.NewRun(seed, opts)
-  local run = { seed = seed, act = 1, floorIndex = 1, explored = {}, cleared = {}, spec = "frost" }
+  -- opts.spec: the Gate's pick (G4), set before the defaults so gear and HP are that spec's.
+  local spec = opts and opts.spec and ns.Specs and ns.Specs[opts.spec] and opts.spec or "frost"
+  local run = { seed = seed, act = 1, floorIndex = 1, explored = {}, cleared = {}, spec = spec }
   if opts and opts.teaching then run.teaching = true end
   run.rngState = ns.RNG.new(seed):state()
   State.FillRunDefaults(run)
@@ -48,6 +50,7 @@ end
 -- The M4 act fields (session 08), for new runs and for saves from before them:
 --   rations   list of "normal", at most R().ration.cap ("conjured" ones were dropped, D168)
 --   conjured  Conjure used this act;  camped  Camped on this floor
+--   shouted   Battle Shout used this act (Arms, D221)
 --   shield    a pending Warm Glow for the next fight (D59), in HP
 --   act       1-3 (B1, D158); floorIndex counts floors within the act
 --   stage     "floor" (exploring), "rest" (the rest site), "bossDoor", "boss" (his antechamber
@@ -410,6 +413,7 @@ function State:BuildFight(roomId, preview)
     arena = { x = room.x, y = room.y, w = room.w, h = room.h },
     heroes = { { spec = run.spec or "frost", x = run.player.x, y = run.player.y, hp = run.hp,
                  maxHp = State.MaxHp(run), shield = run.shield, talents = State.TalentList(run),
+                 shout = not run.shouted, -- Battle Shout, once per act (D221)
                  mods = E and E.HeroMods(run) or nil } },
     enemies = enemies,
   })
@@ -601,6 +605,7 @@ function State:NextAct()
   run.floorIndex, run.stage = 1, "floor"
   run.explored, run.cleared = {}, {}
   run.camped, run.conjured, run.shield = false, false, 0
+  run.shouted = nil
   run.shops, run.loot = {}, {}
   run.bossRounds, run.graceUsed, run.urnDone = nil, nil, nil
   run.hp = State.MaxHp(run)
@@ -708,6 +713,7 @@ function State:EndFight(events)
   run.hp = hero.hp
   run.fight = nil
   if hero.lastStandUsed then run.graceUsed = true end -- the Shroud, once an act (D207)
+  if hero.shouted then run.shouted = true end -- Battle Shout, once an act (D221)
   if fight.phase == "won" then
     run.cleared[fight.room] = true
     run.player = { x = hero.x, y = hero.y }

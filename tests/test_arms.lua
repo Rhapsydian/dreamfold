@@ -1,0 +1,179 @@
+-- Arms Warrior (D200-D202, D210, D220, D221): Rage, the kit, Overpower's light, Charge, Victory
+-- Rush, Battle Shout and the Echo's melee copy. Real Balance numbers, so these read like the spec.
+
+local wow = require("wow_stub")
+local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/FrostMage.lua", "Data/Specs/ArmsWarrior.lua",
+  "Data/Monsters.lua", "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/Combat.lua", "Game/AI.lua", "Game/Turn.lua")
+local C, Turn, B = ns.Combat, ns.Turn, ns.Balance
+
+-- A 10x8 arena at (2, 2); enemies as { kind, x, y }.
+local function fight(enemies, opts)
+  opts = opts or {}
+  local list = {}
+  for _, e in ipairs(enemies or {}) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3] } end
+  return C.New({
+    arena = { x = 2, y = 2, w = 10, h = 8 }, blocked = opts.blocked, seed = 7,
+    heroes = { { spec = "arms", x = opts.hx or 3, y = opts.hy or 5, hp = opts.hp, shout = opts.shout } },
+    enemies = list,
+  })
+end
+local function has(events, typ)
+  for _, e in ipairs(events) do if e.type == typ then return e end end
+end
+
+test("an Arms hero: 70 HP, Rage 0 of 10, no Mana, the four-ability bar", function()
+  local f = fight({ { "brute", 9, 5 } })
+  local h = C.Hero(f)
+  eq(h.maxHp, 70); eq(h.rage, 0); eq(h.maxRage, 10); eq(h.mana, nil)
+  eq(table.concat(h.abilities, ","), "strike,mortalstrike,overpower,charge")
+  eq(h.shoutReady, true)
+end)
+
+test("Strike: 8 to an adjacent enemy and +3 Rage; out of reach it's refused", function()
+  local f = fight({ { "brute", 4, 5 }, { "swarmer", 6, 5 } })
+  local h = C.Hero(f)
+  local okFar, why = C.CanUse(f, nil, "strike", 3)
+  ok(not okFar); eq(why, "range")
+  local okUse, ev = C.Use(f, nil, "strike", 2)
+  ok(okUse)
+  eq(f.units[2].hp, 27 - 8); eq(h.rage, 3)
+  ok(has(ev, "rage"))
+end)
+
+test("Strike reaches a diagonal neighbour, and Mortal Strike costs 5 Rage for 16", function()
+  local f = fight({ { "brute", 4, 6 } })
+  local h = C.Hero(f)
+  local okMs, why = C.CanUse(f, nil, "mortalstrike", 2)
+  ok(not okMs); eq(why, "rage")
+  h.rage = 6
+  ok(C.Use(f, nil, "mortalstrike", 2))
+  eq(f.units[2].hp, 27 - 16); eq(h.rage, 1)
+end)
+
+test("Rage holds at most 10", function()
+  local f = fight({ { "brute", 4, 5 } })
+  local h = C.Hero(f)
+  h.rage = 9
+  ok(C.Use(f, nil, "strike", 2))
+  eq(h.rage, 10)
+end)
+
+test("being hit gives 1 Rage, even when a shield takes it", function()
+  local f = fight({ { "brute", 4, 5 } })
+  local h = C.Hero(f)
+  Turn.EndTurn(f)
+  ok(h.hp < 70, "the Brute hit"); eq(h.rage, 1)
+  C.AddShield(f, h, 50, "fight")
+  Turn.EndTurn(f)
+  eq(h.rage, 2, "a soaked hit still counts")
+end)
+
+test("Overpower lights against an enemy whose attack you walked out of, for one turn, beside it", function()
+  local f = fight({ { "brute", 9, 5 } }, { hx = 6 })
+  local h = C.Hero(f)
+  eq(f.units[2].intent.kind, "attack", "it would hit you")
+  local okEarly, whyEarly = C.Ready(f, nil, "overpower")
+  ok(not okEarly); eq(whyEarly, "notLit")
+  ok(C.MoveTo(f, nil, 2, 5))
+  local _, ev = Turn.EndTurn(f)
+  ok(has(ev, "missed")); ok(has(ev, "lit"))
+  ok(h.lit and h.lit[2], "lit against the Brute")
+  ok(C.Ready(f, nil, "overpower"))
+  local okFar, whyFar = C.CanUse(f, nil, "overpower", 2)
+  ok(not okFar); eq(whyFar, "range")
+  local b = f.units[2]
+  ok(C.MoveTo(f, nil, b.x - 1, b.y))
+  ok(C.Use(f, nil, "overpower", 2))
+  eq(b.hp, 27 - 8); eq(h.instant, true)
+  ok(not C.CanUse(f, nil, "overpower", 2), "spent")
+end)
+
+test("Overpower's light goes out after that turn, and a hit that lands lights nothing", function()
+  local f = fight({ { "brute", 9, 5 } }, { hx = 6 })
+  local h = C.Hero(f)
+  ok(C.MoveTo(f, nil, 2, 5))
+  Turn.EndTurn(f)
+  ok(h.lit and h.lit[2])
+  Turn.EndTurn(f) -- you stay; it reaches you and hits
+  ok(not (h.lit and h.lit[2]), "gone")
+end)
+
+test("Charge: to the tile beside an enemy 2-5 away, +3 Rage, cooldown 3; no Move spent", function()
+  local f = fight({ { "swarmer", 7, 5 }, { "brute", 4, 4 } })
+  local h = C.Hero(f)
+  local okNear, why = C.CanUse(f, nil, "charge", 3)
+  ok(not okNear); eq(why, "range", "beside you already")
+  local _, ev = C.Use(f, nil, "charge", 2)
+  ok(has(ev, "charge"))
+  eq(C.UnitGap(h, f.units[2]), 1); eq(h.moveLeft, 4)
+  eq(h.rage, 3); eq(h.cd.charge, 3)
+  eq(h.instant, true)
+end)
+
+test("Charge needs a target within 5 and a clear path", function()
+  local f = fight({ { "swarmer", 10, 5 } }, { hx = 3 })
+  local okFar, why = C.CanUse(f, nil, "charge", 2)
+  ok(not okFar); eq(why, "range")
+  -- Walled in: props all around the hero.
+  local walls = {}
+  for _, d in ipairs({ { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }) do
+    walls[#walls + 1] = { 5 + d[1], 5 + d[2] }
+  end
+  local g = fight({ { "swarmer", 8, 5 } }, { hx = 5, blocked = walls })
+  local okBlocked, whyB = C.CanUse(g, nil, "charge", 2)
+  ok(not okBlocked); eq(whyB, "blocked")
+end)
+
+test("Victory Rush: a kill heals 5, only HP lost in this fight (D54)", function()
+  local f = fight({ { "swarmer", 4, 5 } }, { hp = 60 })
+  local h = C.Hero(f)
+  h.hp = 52
+  f.units[2].hp = 5
+  local _, ev = C.Use(f, nil, "strike", 2)
+  eq(h.hp, 57)
+  local heal = has(ev, "heal")
+  ok(heal and heal.victoryRush)
+  local g = fight({ { "swarmer", 4, 5 } }, { hp = 60 })
+  g.units[2].hp = 5
+  C.Use(g, nil, "strike", 2)
+  eq(C.Hero(g).hp, 60, "at the ceiling: nothing")
+end)
+
+test("Battle Shout: turn 1 before your Action, +2 on every hit this fight, free of the Instant", function()
+  local f = fight({ { "brute", 4, 5 } })
+  local h = C.Hero(f)
+  ok(not h.abilities[5], "not on the bar")
+  ok(C.Use(f, nil, "battleshout"))
+  eq(h.shouted, true); eq(h.instant, false)
+  ok(not C.CanUse(f, nil, "battleshout"), "once")
+  ok(C.Use(f, nil, "strike", 2))
+  eq(f.units[2].hp, 27 - 10)
+end)
+
+test("Battle Shout is refused after your first Action, on turn 2, and once the act's is spent", function()
+  local f = fight({ { "brute", 4, 5 } })
+  C.Use(f, nil, "strike", 2)
+  local okLate, why = C.CanUse(f, nil, "battleshout")
+  ok(not okLate); eq(why, "opening")
+  local g = fight({ { "brute", 9, 5 } })
+  Turn.EndTurn(g)
+  ok(not C.CanUse(g, nil, "battleshout"), "turn 2")
+  local s = fight({ { "brute", 9, 5 } }, { shout = false })
+  ok(not C.CanUse(s, nil, "battleshout"), "spent this act")
+end)
+
+test("D220: an Echo opens by copying Strike as a walk-up melee hit at half", function()
+  local f = fight({ { "echo", 7, 5 } })
+  local e = f.units[2]
+  eq(e.lock.delivery, "melee")
+  eq(e.intent.kind, "attack"); eq(e.intent.damage, math.floor(B.abilities.strike.damage * 0.5 + 0.5))
+  local _, ev = Turn.EndTurn(f)
+  local a = has(ev, "attack")
+  ok(a and a.ability == "strike")
+  eq(C.Hero(f).hp, 70 - 4)
+end)
+
+test("D220: Charge and Overpower are never copied", function()
+  eq(ns.AI.EchoDelivery("charge"), nil)
+  eq(ns.AI.EchoDelivery("mortalstrike"), "melee")
+end)

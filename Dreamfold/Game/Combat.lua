@@ -25,6 +25,8 @@
 --           with DistTo / DistAt and find it with UnitAt or Covers, never by comparing x and y
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
 --            mana, maxMana (nil for a spec with no resource), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
+--            rage, maxRage (Arms, D200), lit { [enemyId] = true } (Overpower's targets this turn),
+--            litNext (filled by the enemy phase's misses), shout (Battle Shout's bonus), shoutReady,
 --            spent { [abilityId] = true } (a once-per-fight trinket, used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
@@ -110,6 +112,10 @@ function Combat.AddHero(fight, h)
     mana = mana, maxMana = mana, cd = {},
     moveLeft = B().move, action = false, instant = false,
   }
+  -- Rage (D200): a spec with a Rage pool starts every fight at 0. shoutReady: the act's Battle
+  -- Shout is unspent (D221; State passes shout = false once it's used).
+  if (stats.rage or 0) > 0 then u.rage, u.maxRage = 0, stats.rage end
+  if ns.Specs and ns.Specs[h.spec] and ns.Specs[h.spec].opening and h.shout ~= false then u.shoutReady = true end
   -- Gear and Reveries (session 13, Game/Economy.lua): generic rules, never ability ids (D141).
   --   damage    added to every damaging hit you deal      firstHit  added to your first one
   --   freeCast  your first cast with a Move cost costs none  bloom  a flower's heal (see below)
@@ -138,7 +144,7 @@ function Combat.AddHero(fight, h)
   for _, id in ipairs(kit and kit.abilities or {}) do u.abilities[#u.abilities + 1] = id end
   for _, id in ipairs(u.talents) do
     local t = ns.Talents and ns.Talents[id]
-    if t and t.learns then u.abilities[#u.abilities + 1] = t.learns end
+    if t and t.learns and ns.Abilities[t.learns] then u.abilities[#u.abilities + 1] = t.learns end
   end
   if u.mods and u.mods.trinket then u.abilities[#u.abilities + 1] = u.mods.trinket.id end
   u.hp = h.hp or u.maxHp
@@ -400,6 +406,11 @@ function Combat.Damage(fight, u, amount, events, opts)
   local src = opts and opts.source and fight.units[opts.source]
   if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not opts.domino then
     amount = amount + (src.mods.damage or 0)
+  end
+  if src and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts and (opts.domino or opts.tick)) then
+    amount = amount + (src.shout or 0) -- Battle Shout (D210): every hit, not a bleed's tick
+  end
+  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not opts.domino then
     if src.mods.firstHit and not src.firstHitUsed then
       amount = amount + src.mods.firstHit
       src.firstHitUsed = true
@@ -432,6 +443,10 @@ function Combat.Damage(fight, u, amount, events, opts)
                           source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
                           opening = opts and opts.opening or nil, domino = opts and opts.domino or nil }
   if stand then events[#events + 1] = { type = "lastStand", unit = u.id } end
+  -- Rage from being hit (D200): a consolation, 1 for each enemy hit that lands, shield or not.
+  if u.rage and src and src.side == "enemy" and dealt + absorbed > 0 then
+    Combat.GainRage(u, B().heroes[u.kind].rageHit or 0, events)
+  end
   -- The Garb's shield (D203): once a fight, on the first hit that leaves you low.
   local low = u.mods and u.mods.lowShield
   if low and dealt > 0 and u.hp > 0 and not u.lowShieldUsed and u.hp < u.maxHp * low.below then
@@ -448,6 +463,13 @@ function Combat.Damage(fight, u, amount, events, opts)
       local gain = math.min(src.maxMana - src.mana, src.mods.killMana.mana)
       src.mana = src.mana + gain
       if gain > 0 then events[#events + 1] = { type = "manaBack", unit = src.id, amount = gain } end
+    end
+    -- Victory Rush (D201): your kill heals, up to the fight's ceiling (D54).
+    local rush = src and src.side == "friend" and u.side == "enemy" and B().heroes[src.kind] and B().heroes[src.kind].killHeal
+    if rush and rush > 0 and not src.dead then
+      local healed = Combat.Heal(fight, src, rush, events)
+      events[#events].victoryRush = true
+      if healed == 0 then events[#events] = nil end
     end
     -- A fallen enemy leaves a corpse where a Necromancer fights (session 10).
     if fight.corpses and u.side == "enemy" and not u.summoned then
@@ -694,6 +716,21 @@ end
 -- Mana back each turn from round 2.
 function Combat.Regen(u)
   return (B().heroes[u.kind].regen or 0) + (u.mods and u.mods.regen or 0)
+end
+
+-- Adds n Rage to u, up to its pool (D200). Returns what it gained; logs a "rage" event when any.
+function Combat.GainRage(u, n, events)
+  if not u.rage or (n or 0) <= 0 then return 0 end
+  local gain = math.min(u.maxRage - u.rage, n)
+  u.rage = u.rage + gain
+  if gain > 0 and events then events[#events + 1] = { type = "rage", unit = u.id, amount = gain } end
+  return gain
+end
+
+-- Spends u's resource for a cost: Mana or Rage, whichever its spec has.
+local function spend(u, cost)
+  if u.mana then u.mana = u.mana - cost
+  elseif u.rage then u.rage = u.rage - cost end
 end
 
 -- Moroes' Lucky Pocket Watch: can't u use Instants yet? Returns the last turn it can't, or nil.
@@ -986,6 +1023,11 @@ Combat.EFFECTS = {
     end
     events[#events + 1] = { type = "hastened", unit = t.id, turns = bal.turns }
   end,
+  -- Battle Shout (D210): your hits deal bal.damage more for the rest of the fight.
+  shout = function(fight, src, t, bal, events)
+    t.shout = (t.shout or 0) + (bal.damage or 0)
+    events[#events + 1] = { type = "shout", unit = t.id, amount = bal.damage }
+  end,
   mana = function(fight, src, t, bal, events)
     local gain = math.min(t.maxMana - t.mana, bal.mana)
     t.mana = t.mana + gain
@@ -1007,7 +1049,9 @@ function Combat.Ready(fight, uid, id)
   if not u then return false, why end
   local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
   if not ab or not bal then return false, "ability" end
-  if u.side == "friend" and not Combat.HasAbility(u, id) then return false, "ability" end
+  local spec = ns.Specs and ns.Specs[u.kind]
+  local opener = spec and spec.opening == id -- Battle Shout: its own button, not on the bar (D221)
+  if u.side == "friend" and not opener and not Combat.HasAbility(u, id) then return false, "ability" end
   if ab.slot == "action" and Combat.ActionsLeft(u) <= 0 or ab.slot ~= "action" and u[ab.slot] then return false, "slot" end
   if ab.slot == "instant" and Combat.InstantsHeld(fight, u) then return false, "noInstants" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
@@ -1015,8 +1059,39 @@ function Combat.Ready(fight, uid, id)
   if ab.needs == "cooldown" and not Combat.CoolingDown(u) then return false, "noCooldown" end
   if ab.needs == "mana" and (u.mana or 0) >= (u.maxMana or 0) then return false, "fullMana" end
   if u.mana and u.mana < (bal.cost or 0) then return false, "mana" end
+  if u.rage and u.rage < (bal.cost or 0) then return false, "rage" end
   if (u.moveLeft or 0) < (bal.moveCost or 0) then return false, "move" end -- D86
+  -- Overpower (D200): only while an enemy's attack has just missed you.
+  if ab.lit and not Combat.AnyLit(fight, u) then return false, "notLit" end
+  -- Battle Shout (D221): turn 1, before your first Action, once per act.
+  if ab.opening and not (u.shoutReady and fight.round == 1 and not u.action) then return false, "opening" end
+  if ab.delivery == "charge" and u.frozen then return false, "rooted" end
   return true
+end
+
+-- Does u have a living enemy to Overpower this turn?
+function Combat.AnyLit(fight, u)
+  for id in pairs(u.lit or {}) do
+    local t = fight.units[id]
+    if t and not t.dead then return true end
+  end
+  return false
+end
+
+-- Charge's landing tile (D201): the free tile beside enemy t that u reaches by the shortest
+-- clear path, no longer than the ability's range. Returns tile, path or nil.
+function Combat.ChargeTile(fight, u, t, range)
+  local best, bestPath
+  local n = t.size or 1
+  for y = t.y - 1, t.y + n do
+    for x = t.x - 1, t.x + n do
+      if not Combat.Covers(t, x, y) and Combat.Free(fight, x, y) then
+        local path = Combat.PathFor(fight, u, x, y)
+        if path and #path <= range and (not bestPath or #path < #bestPath) then best, bestPath = { x = x, y = y }, path end
+      end
+    end
+  end
+  return best, bestPath
 end
 
 -- Can unit uid use ability id on target now? target: a unit id ("enemy"), {x, y} ("tile").
@@ -1033,8 +1108,17 @@ function Combat.CanUse(fight, uid, id, target)
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end
     if ab.notBoss and t.tier == "boss" then return false, "boss" end
-    local reach, whyNot = Combat.CanReach(fight, u.x, u.y, t, bal.range)
-    if not reach then return false, whyNot end
+    if ab.lit and not (u.lit and u.lit[t.id]) then return false, "notLit" end
+    if ab.delivery == "melee" then
+      if Combat.UnitGap(u, t) > (bal.range or 1) then return false, "range" end
+    elseif ab.delivery == "charge" then
+      local gap = Combat.UnitGap(u, t)
+      if gap < (bal.minRange or 2) or gap > bal.range then return false, "range" end
+      if not Combat.ChargeTile(fight, u, t, bal.range) then return false, "blocked" end
+    else
+      local reach, whyNot = Combat.CanReach(fight, u.x, u.y, t, bal.range)
+      if not reach then return false, whyNot end
+    end
   elseif ab.target == "tile" then
     if type(target) ~= "table" then return false, "target" end
     if not Combat.Free(fight, target.x, target.y) then return false, "target" end
@@ -1102,6 +1186,22 @@ deliveries.move = function(fight, u, id, bal, target, events)
   Combat.PickUp(fight, u, u.x, u.y, events)
 end
 
+-- One adjacent enemy, struck where it stands (Arms, D201). An Overpower spends that enemy's light.
+deliveries.melee = function(fight, u, id, bal, target, events)
+  local t = fight.units[target]
+  if ns.Abilities[id].lit and u.lit then u.lit[t.id] = nil end
+  Combat.ApplyEffects(fight, u, t, id, bal, events)
+end
+
+-- Rushes to the tile beside the enemy (D201); the path rides on the event for playback.
+deliveries.charge = function(fight, u, id, bal, target, events)
+  local t = fight.units[target]
+  local tile, path = Combat.ChargeTile(fight, u, t, bal.range)
+  events[#events + 1] = { type = "charge", unit = u.id, target = t.id, from = { x = u.x, y = u.y }, to = tile, path = path }
+  u.x, u.y = tile.x, tile.y
+  for _, p in ipairs(path) do Combat.PickUp(fight, u, p.x, p.y, events) end
+end
+
 -- Trades places with one enemy (Trickster's Mirror). What it had locked in, it does from its new
 -- tile, without the walk it had planned; a shot being aimed is lost (D178).
 deliveries.swap = function(fight, u, id, bal, target, events)
@@ -1137,7 +1237,7 @@ function Combat.Use(fight, uid, id, target)
   if not okUse then return false, why end
   local u = uid and fight.units[uid] or Combat.Hero(fight)
   local ab, bal = ns.Abilities[id], Combat.Stat(u, id)
-  if u.mana then u.mana = u.mana - (bal.cost or 0) end
+  spend(u, bal.cost or 0)
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   if bal.freeCast then u.freeCastUsed = true end
   if u.mana and (B().abilities[id].cost or 0) > 0 then u.manaSpells = (u.manaSpells or 0) + 1 end -- the Staff
@@ -1146,8 +1246,10 @@ function Combat.Use(fight, uid, id, target)
   if ab.slot == "instant" and u.side == "friend" and not ab.trinket then fight.lastInstant = id end -- a rank II Echo copies it too (D165), never a trinket
   if bal.cooldown then u.cd[id] = bal.cooldown end
   if bal.once then u.spent = u.spent or {}; u.spent[id] = true end
+  if ab.opening then u.shoutReady, u.shouted = nil, true end -- State spends the act's use (D221)
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }
+  Combat.GainRage(u, bal.rage, events) -- Strike and Charge (D200): Rage for landing it
   local run = handlers[id] or deliveries[ab.delivery]
   if bal.casts then u.empowered = nil end
   run(fight, u, id, bal, target, events)
