@@ -13,7 +13,8 @@ local function fight(enemies, opts)
   for _, e in ipairs(enemies or {}) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3] } end
   return C.New({
     arena = { x = 2, y = 2, w = 10, h = 8 }, blocked = opts.blocked, seed = 7,
-    heroes = { { spec = "arms", x = opts.hx or 3, y = opts.hy or 5, hp = opts.hp, shout = opts.shout } },
+    heroes = { { spec = "arms", x = opts.hx or 3, y = opts.hy or 5, hp = opts.hp, shout = opts.shout,
+                talents = opts.talents, mods = opts.mods } },
     enemies = list,
   })
 end
@@ -229,4 +230,85 @@ end)
 test("D220: Charge and Overpower are never copied", function()
   eq(ns.AI.EchoDelivery("charge"), nil)
   eq(ns.AI.EchoDelivery("mortalstrike"), "melee")
+end)
+
+-- T1-T2 talents (D202)
+
+test("Rend: Strike leaves a bleed, 2 a turn for 3 enemy phases, no gear bonus; striking again starts it over", function()
+  local f = fight({ { "brute", 4, 5 } }, { talents = { "rend" }, mods = { damage = 3 } })
+  local b = f.units[2]
+  b.hp = 200
+  local hp0 = b.hp
+  local _, ev = C.Use(f, nil, "strike", 2)
+  ok(has(ev, "bleed")); eq(b.bleed.turns, 3)
+  local afterHit = b.hp
+  eq(afterHit, hp0 - 8 - 3, "the hit takes the gear bonus")
+  local _, ev2 = Turn.EndTurn(f)
+  local tick = has(ev2, "damage"); ok(tick and tick.bleed); eq(tick.amount, 2, "no gear bonus on a tick")
+  eq(b.bleed.turns, 2)
+  ok(C.Use(f, nil, "strike", 2))
+  eq(b.bleed.turns, 3, "refreshed")
+  Turn.EndTurn(f); Turn.EndTurn(f); Turn.EndTurn(f)
+  eq(b.bleed, nil, "run out")
+end)
+
+test("Rend: a tick that kills is your kill (Overpower readies) and can end the fight", function()
+  local f = fight({ { "swarmer", 4, 5 } }, { talents = { "rend" } })
+  local s = f.units[2]
+  s.hp = 50
+  ok(C.Use(f, nil, "strike", 2))
+  s.hp = 1
+  local _, ev = Turn.EndTurn(f)
+  ok(s.dead); ok(has(ev, "won"))
+  ok(C.Hero(f).litUntil, "Overpower readied")
+end)
+
+test("Weaponmaster: axe Mortal Strike +4; mace ignores shields; sword every 4th Strike twice", function()
+  local f = fight({ { "brute", 4, 5 } }, { talents = { "weaponmaster" }, mods = { weapon = "axe" } })
+  eq(C.Stat(C.Hero(f), "mortalstrike").damage, 20)
+  local g = fight({ { "brute", 4, 5 } }, { talents = { "weaponmaster" }, mods = { weapon = "mace" } })
+  local b = g.units[2]
+  C.AddShield(g, b, 10, "fight")
+  local hp = b.hp
+  ok(C.Use(g, nil, "strike", 2))
+  eq(b.hp, hp - 8, "through the shield")
+  local s = fight({ { "brute", 4, 5 } }, { talents = { "weaponmaster" }, mods = { weapon = "sword" } })
+  local sh, sb = C.Hero(s), s.units[2]
+  sb.hp = 200
+  for i = 1, 3 do sh.action = false; ok(C.Use(s, nil, "strike", 2)) end
+  eq(sb.hp, 200 - 24)
+  sh.action = false
+  local _, ev = C.Use(s, nil, "strike", 2)
+  ok(has(ev, "twice")); eq(sb.hp, 200 - 40)
+  eq(C.Stat(sh, "mortalstrike").damage, 16, "no axe, no bonus")
+end)
+
+test("Hamstring: learned at T2; 1 Rage, 5 damage, 2 less Move on the enemy's next turn only", function()
+  local f = fight({ { "brute", 4, 5 } }, { talents = { "hamstring" } })
+  local h, b = C.Hero(f), f.units[2]
+  ok(table.concat(h.abilities, ","):find("hamstring", 1, true))
+  local okNo, why = C.CanUse(f, nil, "hamstring", 2)
+  ok(not okNo); eq(why, "rage")
+  h.rage = 1
+  local move = C.MoveOf(b)
+  local _, ev = C.Use(f, nil, "hamstring", 2)
+  ok(has(ev, "slowed")); eq(h.rage, 0)
+  eq(C.MoveOf(b), math.max(0, move - 2))
+  Turn.EndTurn(f)
+  eq(b.slowed, nil); eq(C.MoveOf(b), move)
+end)
+
+test("Sweeping Strikes: Instant, 3 Rage, cooldown 5; this turn and next, a second enemy beside you is hit too", function()
+  local f = fight({ { "brute", 4, 5 }, { "brute", 4, 4 }, { "brute", 9, 8 } }, { talents = { "sweepingstrikes" } })
+  local h, a, b = C.Hero(f), f.units[2], f.units[3]
+  h.rage = 3
+  ok(C.Use(f, nil, "sweepingstrikes"))
+  eq(h.rage, 0); eq(h.cd.sweepingstrikes, 5); eq(h.instant, true)
+  local ha, hb = a.hp, b.hp
+  local _, ev = C.Use(f, nil, "strike", 2)
+  ok(has(ev, "swept")); eq(a.hp, ha - 8); eq(b.hp, hb - 8)
+  Turn.EndTurn(f)
+  ok(h.sweepUntil, "still on next turn")
+  Turn.EndTurn(f)
+  eq(h.sweepUntil, nil)
 end)

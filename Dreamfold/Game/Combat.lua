@@ -334,7 +334,7 @@ end
 function Combat.MoveOf(u)
   if (u.frozen or u.stunned) and u.side ~= "friend" then return 0 end
   local base = u.side == "friend" and B().move + (u.mods and u.mods.move or 0) or Combat.Stats(u).move
-  return math.max(0, base - (u.chill or 0))
+  return math.max(0, base - (u.chill or 0) - (u.slowed or 0)) -- slowed: Hamstring, for one turn (D202)
 end
 
 -- How far u can walk right now: its Move left, or none while rooted (Frozen or Hobbled, D173).
@@ -404,13 +404,13 @@ function Combat.Damage(fight, u, amount, events, opts)
   if u.dead or fight.graced == u.id then return 0 end -- graced: the Shroud ended this enemy phase
   -- The hero's gear and Reveries add to each damaging hit they deal (session 13).
   local src = opts and opts.source and fight.units[opts.source]
-  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not opts.domino then
-    amount = amount + (src.mods.damage or 0)
+  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts.domino or opts.tick) then
+    amount = amount + (src.mods.damage or 0) -- a bleed's tick takes no gear bonus (D203)
   end
   if src and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts and (opts.domino or opts.tick)) then
     amount = amount + (src.shout or 0) -- Battle Shout (D210): every hit, not a bleed's tick
   end
-  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not opts.domino then
+  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts.domino or opts.tick) then
     if src.mods.firstHit and not src.firstHitUsed then
       amount = amount + src.mods.firstHit
       src.firstHitUsed = true
@@ -424,7 +424,10 @@ function Combat.Damage(fight, u, amount, events, opts)
     amount = amount + Combat.HitBonus(fight, u)
   end
   local dealt = math.max(0, amount - (u.armor or 0))
-  local absorbed = Combat.DrainShields(u, dealt)
+  -- Weaponmaster with a mace (D202): your hits go through an enemy's shields.
+  local pierce = src and src.side == "friend" and u.side == "enemy" and Combat.HasTalent(src, "weaponmaster")
+    and Combat.WeaponKind(src) == "mace"
+  local absorbed = pierce and 0 or Combat.DrainShields(u, dealt)
   dealt = dealt - absorbed
   local leftover = math.max(0, dealt - u.hp)
   dealt = dealt - leftover
@@ -441,7 +444,8 @@ function Combat.Damage(fight, u, amount, events, opts)
   if u.hp > 0 then Combat.TrySplit(fight, u, events) end -- a rank III Echo (B1)
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
                           source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
-                          opening = opts and opts.opening or nil, domino = opts and opts.domino or nil }
+                          opening = opts and opts.opening or nil, domino = opts and opts.domino or nil,
+                          bleed = opts and opts.tick or nil }
   if stand then events[#events + 1] = { type = "lastStand", unit = u.id } end
   -- Rage from being hit (D200): a consolation, 1 for each enemy hit that lands, shield or not.
   if u.rage and src and src.side == "enemy" and dealt + absorbed > 0 then
@@ -811,6 +815,13 @@ end
 -- Talents (session 12, frost-mage.md)
 ---------------------------------------------------------------------------
 
+-- The kind of weapon u carries (axe, mace, sword...): its base, or what a Legendary counts as.
+function Combat.WeaponKind(u)
+  local w = u.mods and u.mods.weapon
+  local base = w and ns.Items and ns.Items.bases[w]
+  return base and base.kind or w
+end
+
 function Combat.HasTalent(u, id)
   for _, t in ipairs(u.talents or {}) do if t == id then return true end end
   return false
@@ -877,6 +888,10 @@ function Combat.Stat(u, id)
   local out
   for _, tid in ipairs(u.talents) do
     local t = ns.Talents and ns.Talents[tid]
+    if tid == "weaponmaster" and id == "mortalstrike" and Combat.WeaponKind(u) == "axe" then
+      out = out or Combat.Clone(bal)
+      out.damage = (out.damage or 0) + B().talents.weaponmaster.axe
+    end
     if t and t.modifies and t.modifies[id] and tid == "arcticreach" then
       local reach = B().talents.arcticreach
       out = out or Combat.Clone(bal)
@@ -1029,6 +1044,17 @@ Combat.EFFECTS = {
   shout = function(fight, src, t, bal, events)
     t.shout = (t.shout or 0) + (bal.damage or 0)
     events[#events + 1] = { type = "shout", unit = t.id, amount = bal.damage }
+  end,
+  -- Hamstring (D202): the enemy has bal.slow less Move on its next turn.
+  hamstring = function(fight, src, t, bal, events)
+    if t.dead then return end
+    t.slowed = bal.slow
+    events[#events + 1] = { type = "slowed", unit = t.id, amount = bal.slow }
+  end,
+  -- Sweeping Strikes (D202): this turn and the next, your melee hits also strike a second enemy.
+  sweep = function(fight, src, t, bal, events)
+    t.sweepUntil = fight.round + (bal.turns or 2) - 1
+    events[#events + 1] = { type = "sweep", unit = t.id }
   end,
   mana = function(fight, src, t, bal, events)
     local gain = math.min(t.maxMana - t.mana, bal.mana)
@@ -1229,11 +1255,57 @@ deliveries.melee = function(fight, u, id, bal, target, events)
   local rush = u.rushUntil -- spent by this hit; a kill made by it readies the next (D226)
   u.rushUntil = nil
   Combat.ApplyEffects(fight, u, t, id, bal, events)
+  -- Weaponmaster with a sword (D202): every 4th Strike hits twice.
+  if id == "strike" and Combat.HasTalent(u, "weaponmaster") and Combat.WeaponKind(u) == "sword" then
+    u.strikes = (u.strikes or 0) + 1
+    if u.strikes % B().talents.weaponmaster.every == 0 and not t.dead then
+      events[#events + 1] = { type = "twice", unit = u.id, target = t.id }
+      Combat.EFFECTS.damage(fight, u, t, bal, events, {})
+    end
+  end
+  -- Rend (D202): Strike leaves a bleed; striking again starts it over.
+  if id == "strike" and Combat.HasTalent(u, "rend") and not t.dead then
+    local r = B().talents.rend
+    t.bleed = { damage = r.damage, turns = r.turns, source = u.id }
+    events[#events + 1] = { type = "bleed", unit = t.id, amount = r.damage, turns = r.turns }
+  end
+  -- Sweeping Strikes (D202): a second enemy beside you takes the hit's damage too.
+  if u.sweepUntil and fight.round <= u.sweepUntil then
+    local o = Combat.SweepTarget(fight, u, t)
+    if o then
+      events[#events + 1] = { type = "swept", unit = u.id, target = o.id }
+      Combat.EFFECTS.damage(fight, u, o, bal, events, {})
+    end
+  end
   if rush and not u.dead then
     local healed = Combat.Heal(fight, u, B().heroes[u.kind].killHeal, events)
     events[#events].victoryRush = true
     if healed == 0 then events[#events] = nil end
   end
+end
+
+-- Sweeping Strikes' second enemy: a living one beside u other than t, the weakest (ties: lower id).
+function Combat.SweepTarget(fight, u, t)
+  local best
+  for _, o in ipairs(Combat.Living(fight, "enemy")) do
+    if o ~= t and Combat.UnitGap(u, o) <= 1 and (not best or o.hp < best.hp) then best = o end
+  end
+  return best
+end
+
+-- Bleeds tick as the enemy phase begins (Rend, D202): no gear or shout bonus; a kill is yours.
+function Combat.TickBleeds(fight, events)
+  local ticked = false
+  for _, e in ipairs(Combat.Living(fight, "enemy")) do
+    local b = e.bleed
+    if b then
+      ticked = true
+      b.turns = b.turns - 1
+      if b.turns <= 0 then e.bleed = nil end
+      Combat.Damage(fight, e, b.damage, events, { source = b.source, tick = true })
+    end
+  end
+  if ticked then checkEnd(fight, events) end
 end
 
 -- Rushes to the tile beside the enemy (D201); the path rides on the event for playback.

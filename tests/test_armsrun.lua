@@ -183,3 +183,37 @@ test("D222: key 1 picks Strike, and clicking an enemy out of reach walks up and 
   ok(target.hp < hp or target.dead, "struck")
   eq(h.rage, 3); eq(h.action, true)
 end)
+
+test("CP3: Arms' talent cards and the learned abilities read whole, with their numbers", function()
+  local ns, game, f = uiBoot()
+  for _, id in ipairs({ "rend", "weaponmaster", "improvedoverpower", "hamstring", "sweepingstrikes", "spearingstrike" }) do
+    local d = ns.TalentsUI.Desc(id)
+    ok(d ~= "" and not d:find("%%%a"), id .. ": " .. d)
+    ok(ns.Assets.Get("talent." .. id))
+  end
+  ok(ns.TalentsUI.Desc("weaponmaster"):find("every 4th Strike", 1, true))
+  ok(ns.TalentsUI.Desc("rend"):find("2 damage", 1, true))
+  for _, id in ipairs({ "hamstring", "sweepingstrikes" }) do
+    ns.FightPanels.AbilityTooltip(UIParent, id, 5)
+    local text = table.concat(GameTooltip._lines, "\n")
+    ok(not text:find("%%%a"), id .. ": " .. text)
+  end
+end)
+
+test("CP3: a picked T2 talent puts its ability on the bar; bleed and slow show on the enemy", function()
+  local ns, game = uiBoot()
+  game.run.talents = { "rend", "hamstring" }
+  local f, h
+  game.run.fight = nil
+  local r = game.floor.rooms[2]
+  game.run.player.x, game.run.player.y = r.x, r.y
+  game:StartFight(2)
+  f = game:Fight(); h = ns.Combat.Hero(f)
+  ok(table.concat(ns.FightPanels.BarIds(f), ","):find("hamstring", 1, true))
+  local e = ns.Combat.Living(f, "enemy")[1]
+  e.bleed, e.slowed = { damage = 2, turns = 3, source = h.id }, 2
+  local ids = {}
+  for _, st in ipairs(ns.FightPanels.Statuses(f, e)) do ids[st.id] = st.text end
+  ok(ids.bleed and ids.bleed:find("2", 1, true)); ok(ids.slowed)
+  ok(ns.L.statusNames.bleed and ns.L.statusNames.slowed)
+end)

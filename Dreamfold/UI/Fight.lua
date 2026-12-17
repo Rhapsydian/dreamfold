@@ -87,6 +87,7 @@ function Fight.Report(fight, events)
         elseif e.chime then UI.Log(L.logChimeYou:format(e.amount))
         end
       elseif e.domino then UI.Log(L.logDomino:format(name(e.unit), e.amount))
+      elseif e.bleed then UI.Log(L.logBleed:format(name(e.unit), e.amount)) -- Rend's tick (D202)
       elseif e.splash then
         local tb = ns.Balance.talents[e.splash] or {}
         UI.Log(L.logSplash:format(L.talentNames[e.splash] or e.splash, name(e.unit), e.amount, tb.chill or 0))
@@ -113,6 +114,11 @@ function Fight.Report(fight, events)
     elseif t == "heroCharge" then UI.Log(L.logHeroCharge:format(name(e.target)))
     elseif t == "lit" then UI.Log(L.logLit)
     elseif t == "shout" then UI.Log(L.logShout:format(e.amount))
+    elseif t == "bleed" then UI.Log(L.logRend:format(name(e.unit), e.turns))
+    elseif t == "slowed" then UI.Log(L.logSlowed:format(name(e.unit), e.amount))
+    elseif t == "sweep" then UI.Log(L.logSweep)
+    elseif t == "swept" then UI.Log(L.logSwept:format(name(e.target)))
+    elseif t == "twice" then UI.Log(L.logTwice)
     elseif t == "heal" and e.victoryRush then UI.Log(L.logVictoryRush:format(e.amount))
     elseif t == "hamstring" then UI.Log(L.logHamstring:format(name(e.source), e.amount))
     elseif t == "sunder" then
@@ -465,6 +471,10 @@ function Fight.Beats(fight, events, before, own)
             to = middle(fight.units[e.unit], sim[e.unit]) })
       beat(Fight.BEAT_HIT, true) -- its damage lands on this beat
       add({ kind = "flash", tiles = footprint(fight.units[e.unit], sim[e.unit]), color = "frost" })
+    elseif (t == "swept" or t == "twice") and sim[e.target] then -- another swing lands (D202)
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = footprint(fight.units[e.target], sim[e.target]) })
+      if t == "twice" then add({ kind = "float", unit = e.unit, text = L.floatTwice, color = "gold" }) end
     elseif t == "heroCharge" and sim[e.unit] then -- a rush along its path, twice walking pace
       for _, st in ipairs(e.path or {}) do
         beat(Fight.BEAT_STEP / 2)

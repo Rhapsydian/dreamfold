@@ -23,6 +23,7 @@ function Turn.StartPlayerPhase(fight, events)
     -- Overpower (D224): a kill readies it through your next turn.
     if u.litUntil and fight.round > u.litUntil then u.litUntil = nil end
     if u.rushUntil and fight.round > u.rushUntil then u.rushUntil = nil end -- Victory Rush (D226)
+    if u.sweepUntil and fight.round > u.sweepUntil then u.sweepUntil = nil end -- Sweeping Strikes (D202)
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
     u.action, u.instant, u.undo, u.extraActions, u.empowered = false, false, nil, nil, nil
@@ -69,12 +70,14 @@ function Turn.EndTurn(fight)
   else
     Combat.ExpireShields(fight, "enemy", events)
     Turn.Thaw(fight, events)
+    Combat.TickBleeds(fight, events) -- Rend (D202)
     for _, e in ipairs(Turn.EnemyOrder(fight)) do
       -- The Shroud (D207) ends the phase at the blow it took: whoever is left loses this turn.
       if fight.phase ~= "enemy" or fight.graced then break end
       if not e.dead then
         local first = #events + 1
         if ns.AI then ns.AI.Act(fight, e, events) end
+        e.slowed = nil -- Hamstring's slow lasts the one turn (D202)
         checkMiss(fight, e, events, first)
       end
     end

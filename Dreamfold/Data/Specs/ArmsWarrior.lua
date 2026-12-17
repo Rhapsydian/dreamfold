@@ -45,4 +45,6 @@ A.strike       = { id = "strike",       slot = "action",  target = "enemy", deli
 A.mortalstrike = { id = "mortalstrike", slot = "action",  target = "enemy", delivery = "melee",  effects = { "damage" } }
 A.overpower    = { id = "overpower",    slot = "instant", target = "enemy", delivery = "melee",  lit = true, effects = { "damage" } }
 A.charge       = { id = "charge",       slot = "instant", target = "enemy", delivery = "charge", effects = {} }
+A.hamstring    = { id = "hamstring",    slot = "action",  target = "enemy", delivery = "melee",  effects = { "damage", "hamstring" } }
+A.sweepingstrikes = { id = "sweepingstrikes", slot = "instant", target = "self", delivery = "self", effects = { "sweep" } }
 A.battleshout  = { id = "battleshout",  slot = "free",    target = "self",  delivery = "self",   opening = true, effects = { "shout" } }

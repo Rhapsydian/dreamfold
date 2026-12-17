@@ -149,6 +149,8 @@ ns.Balance = {
     overpower    = { range = 1, damage = 8 },
     charge       = { range = 5, minRange = 2, cooldown = 3, rage = 3 },
     battleshout  = { damage = 2 }, -- added to each of your hits for the fight (D210)
+    hamstring    = { range = 1, damage = 5, cost = 1, slow = 2 }, -- slow: Move the enemy loses on its next turn
+    sweepingstrikes = { cost = 3, cooldown = 5, turns = 2 },      -- turns: this one and the next
     -- Learned at T2 (session 12; D114 gave them cooldowns, kept when Mana came back, D198).
     coneofcold = { cost = 4, damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
     icebarrier = { cost = 3, shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)
@@ -164,6 +166,8 @@ ns.Balance = {
   talents = {
     iceshards   = { share = 0.5, chill = 1 },     -- Frostbolt's splash on one adjacent enemy
     arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon: with a staff (Items longReach)
+    rend        = { damage = 2, turns = 3 },      -- Strike's bleed: a tick as each enemy phase begins, no gear or shout bonus
+    weaponmaster = { axe = 4, every = 4 },        -- axe: Mortal Strike +4; mace: hits ignore shields; sword: every 4th Strike twice
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

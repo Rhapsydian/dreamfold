@@ -125,6 +125,7 @@ end
 -- An awake item's effect goes in under its own name, with its numbers (Balance.items).
 function Economy.HeroMods(run)
   local mods = { damage = Economy.GearDamage(run) }
+  mods.weapon = run.gear and run.gear.weapon and run.gear.weapon.base -- Weaponmaster reads its kind (D202)
   for _, slot in ipairs(ns.Items.slots) do
     local item = run.gear and run.gear[slot]
     local base = item and ns.Items.bases[item.base]

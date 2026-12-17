@@ -21,22 +21,34 @@ local CARD_W, CARD_H, GAP = 150, 170, 10
 
 local function game() return ns.Explore.GetGame() end
 
--- A talent card's text: its numbers from Data/Balance.lua.
-function Talents.Desc(id)
-  local B, d = ns.Balance, L.talentDesc[id] or ""
-  if id == "iceshards" then
+-- A talent card's text: its numbers from Data/Balance.lua, one formatter per talent (any spec).
+local function ordinal(n)
+  local t = n % 100
+  if t >= 11 and t <= 13 then return "th" end
+  return ({ "st", "nd", "rd" })[n % 10] or "th"
+end
+local DESC_ARGS = {
+  iceshards = function(B)
     local t = B.talents.iceshards
-    return d:format(math.floor(B.abilities.frostbolt.damage * t.share + 0.5), t.chill)
-  elseif id == "arcticreach" then
+    return math.floor(B.abilities.frostbolt.damage * t.share + 0.5), t.chill
+  end,
+  arcticreach = function(B)
     local r, base = B.talents.arcticreach.range, B.abilities.frostbolt.range
-    return d:format(r, base, base + r, B.talents.arcticreach.rangeWeapon)
-  elseif id == "coneofcold" then
-    local a = B.abilities.coneofcold
-    return d:format(a.damage, a.chill, a.cooldown)
-  elseif id == "icebarrier" then
-    local a = B.abilities.icebarrier
-    return d:format(a.shield, a.cooldown)
-  end
+    return r, base, base + r, B.talents.arcticreach.rangeWeapon
+  end,
+  coneofcold = function(B) local a = B.abilities.coneofcold; return a.damage, a.chill, a.cooldown end,
+  icebarrier = function(B) local a = B.abilities.icebarrier; return a.shield, a.cooldown end,
+  rend = function(B) return B.talents.rend.damage, B.talents.rend.turns end,
+  weaponmaster = function(B)
+    local w = B.talents.weaponmaster
+    return w.axe, w.every, ordinal(w.every)
+  end,
+  hamstring = function(B) local a = B.abilities.hamstring; return a.damage, a.slow, a.cost end,
+  sweepingstrikes = function(B) local a = B.abilities.sweepingstrikes; return a.cost, a.cooldown end,
+}
+function Talents.Desc(id)
+  local d, args = L.talentDesc[id] or "", DESC_ARGS[id]
+  if args then return d:format(args(ns.Balance)) end
   return d
 end
 

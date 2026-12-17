@@ -57,6 +57,8 @@ local DESC_ARGS = {
   overpower    = function(b) return b.damage end,
   charge       = function(b) return b.minRange, b.range, b.rage end,
   battleshout  = function(b) return b.damage end,
+  hamstring    = function(b) return b.damage, b.slow, b.cost end,
+  sweepingstrikes = function(b) return b.cost end,
 }
 function FP.AbilityText(id, bal)
   local d, args = L.abilityDesc[id] or "", DESC_ARGS[id]
@@ -698,6 +700,9 @@ function FP.Statuses(f, u)
     end
     if u.empowered then add("empowered", L.youEmpowered) end
     if (u.shout or 0) > 0 then add("shout", L.youShout:format(u.shout)) end
+    if u.sweepUntil and f.round <= u.sweepUntil then add("sweep", L.youSweep) end
+    if C.HasTalent(u, "weaponmaster") and C.WeaponKind(u) == "sword"
+        and ((u.strikes or 0) + 1) % ns.Balance.talents.weaponmaster.every == 0 then add("twice", L.youTwice) end
     local held = C.InstantsHeld(f, u)
     if held then add("held", L.youHeld:format(held + 1)) end
     if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
@@ -713,6 +718,8 @@ function FP.Statuses(f, u)
   if u.stunned == "stun" then add("stunned", L.intentStunned)
   elseif u.stunned then add("staggered", L.intentStaggered) end
   if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end
+  if u.bleed then add("bleed", L.foeBleed:format(u.bleed.damage, u.bleed.turns)) end -- Rend (D202)
+  if (u.slowed or 0) > 0 then add("slowed", L.foeSlowed:format(u.slowed)) end -- Hamstring (D202)
   return out
 end
 
