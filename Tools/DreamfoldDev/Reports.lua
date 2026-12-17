@@ -13,18 +13,9 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s22-relic-icons-2", from = "CP4b", title = "Slippers, Urn and Watch icons",
-    look = "B: all three now show an icon, and so do the pick cards and Loadout, Passives. The Watch's is the old Hourglass Shard one.",
-    lab = { act = 1, enemies = { "brute" }, loadout = { relics = { "slippers", "urn", "watch" } } } },
-  { id = "s22-near-miss", from = "CP4b", title = "Near Miss (was Light Sleeper)",
-    look = "The new name, and a rogue's Evasion icon. Walk out of the Brute's reach and end the turn: +1 Move. Do they fit now?",
-    lab = { act = 1, enemies = { "brute" }, loadout = { reveries = { "sleeper" } } } },
-  { id = "s22-urn-2", from = "CP4b", title = "The Blackened Urn: both, one at a time",
-    look = "Forage, and the rest site stays open for your Temper (or the other way round). It closes after both. Rest is greyed out.",
-    go = { act = 1, place = "rest", loadout = { relics = { "urn" } } } },
-  { id = "s22-crystal-2", from = "CP4b", title = "Unmelting Crystal: its text",
-    look = "Loadout, Passives: does the text make the second freeze clear? 2, 3, 4 Chill with it; 3, 4, 5 without.",
-    lab = { act = 1, enemies = { "necromancer" }, them = true, loadout = { relics = { "crystal" } } } },
+  { id = "s22-slippers-icon", from = "S22", title = "Ruby Slippers: the Elegant Boots icon",
+    look = "B: the Slippers now have the Elegant Boots' icon.",
+    lab = { act = 1, enemies = { "brute" }, loadout = { relics = { "slippers" } } } },
 }
 
 local Reports = {}
