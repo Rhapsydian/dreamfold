@@ -96,6 +96,14 @@ function FP.AbilityTooltip(owner, id, slotIndex)
     local tb = ns.Balance.talents.iceshards
     GameTooltip:AddLine(L.talentRider.iceshards:format(math.floor(bal.damage * tb.share + 0.5), tb.chill), 0.6, 0.8, 1, true)
   end
+  if id == "strike" and h0 and C.HasTalent(h0, "rend") then -- Rend (D202)
+    local tb = ns.Balance.talents.rend
+    GameTooltip:AddLine(L.talentRider.rend:format(tb.damage, tb.turns), 0.6, 0.8, 1, true)
+  end
+  if id == "strike" and h0 and C.HasTalent(h0, "weaponmaster") and C.WeaponKind(h0) == "sword" then
+    local every = ns.Balance.talents.weaponmaster.every
+    GameTooltip:AddLine(L.talentRider.weaponmaster:format(every, ns.TalentsUI.Ordinal(every)), 0.6, 0.8, 1, true)
+  end
   local f = fight()
   local hero = f and C.Hero(f)
   if hero and (hero.cd[id] or 0) > 0 then

@@ -27,6 +27,7 @@ local function ordinal(n)
   if t >= 11 and t <= 13 then return "th" end
   return ({ "st", "nd", "rd" })[n % 10] or "th"
 end
+Talents.Ordinal = ordinal
 local DESC_ARGS = {
   iceshards = function(B)
     local t = B.talents.iceshards

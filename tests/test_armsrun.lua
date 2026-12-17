@@ -247,3 +247,17 @@ test("CP3: a picked T2 talent puts its ability on the bar; bleed and slow show o
   ok(ids.bleed and ids.bleed:find("2", 1, true)); ok(ids.slowed)
   ok(ns.L.statusNames.bleed and ns.L.statusNames.slowed)
 end)
+
+test("Rend and the sword's Weaponmaster add a line to Strike's tooltip", function()
+  local ns, game = uiBoot()
+  game.run.talents = { "rend" }
+  game.run.fight = nil
+  local r = game.floor.rooms[2]
+  game.run.player.x, game.run.player.y = r.x, r.y
+  game:StartFight(2)
+  ns.FightPanels.AbilityTooltip(UIParent, "strike", 1)
+  local text = table.concat(GameTooltip._lines, "\n")
+  ok(text:find("Rend: also leaves a bleed, 2 damage", 1, true), text)
+  ok(not text:find("Weaponmaster", 1, true))
+  ok(ns.TalentsUI.Desc("rend"):find("Strike ability", 1, true))
+end)
