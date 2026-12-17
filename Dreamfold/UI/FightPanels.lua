@@ -468,13 +468,10 @@ local function abilityButton(parent, index)
   return b
 end
 
--- A spec passive's icon at the bar's end (D225): smaller, no key, nothing to click; a tooltip.
+-- A spec passive's icon at the bar's end (D225): smaller, no edge, no key, nothing to click; a tooltip.
 local function passiveButton(parent, i)
   local b = CreateFrame("Frame", "DreamfoldPassive" .. i, parent)
   b:SetSize(FP.PASSIVE, FP.PASSIVE)
-  b.border = b:CreateTexture(nil, "BACKGROUND")
-  b.border:SetPoint("TOPLEFT", -1, 1); b.border:SetPoint("BOTTOMRIGHT", 1, -1)
-  b.border:SetColorTexture(0.6, 0.75, 0.85, 1)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetAllPoints()
   b:EnableMouse(true)
