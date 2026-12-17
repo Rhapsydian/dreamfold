@@ -518,6 +518,10 @@ test("reports: every Start button's fight starts and plays three rounds", functi
       page.start:Click()
       local f = walkIn(ns)
       eq(kinds(f), sorted(item.lab.enemies), item.id)
+      eq(ns.runDB.run.spec or "frost", item.lab.spec or ns.runDB.run.spec or "frost", item.id .. ": its spec")
+      for _, t in ipairs((item.lab.loadout or {}).talents or {}) do
+        eq(ns.runDB.run.talents[ns.Talents[t].tier], t, item.id .. ": " .. t)
+      end
       for _ = 1, 3 do ns.Fight.Send({ op = "end" }) end
       ok(not item.lab.me or f.round == 4, item.id)
     end

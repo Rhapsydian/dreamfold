@@ -27,6 +27,7 @@ end
 -- is the one given, the run's own with keep, or a fresh one. The run keeps its talents, gear,
 -- Reveries, gold and rations, and starts at full HP; talent picks it has reached stay due, so
 -- the pick screens show up as they would in play. Works from inside a fight too, dropping it.
+-- spec: a run of another spec is replaced by a fresh one of this spec.
 function ns.GoTo(o)
   local place = placeOf(o.place or "floor1")
   local run = D.runDB.run
@@ -35,10 +36,11 @@ function ns.GoTo(o)
   if not Session.Ready() then return false end
   Session.Begin()
   run = D.runDB.run
+  if run and o.spec and (run.spec or "frost") ~= o.spec then run = nil end
   local seed = o.seed ~= "" and o.seed or nil
   if not seed and o.keep and run then seed = run.seed end
   seed = seed or ns.FreshSeed()
-  run = run or D.State.NewRun(seed, { spec = D.Gate and D.Gate.SelectedSpec() or nil }) -- the Gate's pick
+  run = run or D.State.NewRun(seed, { spec = o.spec or (D.Gate and D.Gate.SelectedSpec()) or nil }) -- the Gate's pick
   if run.seed ~= seed then run.seed, run.rngState = seed, D.RNG.new(seed):state() end
   run.act, run.teaching, run.lab = act, nil, nil
   run.floorIndex, run.stage = place.floor or D.Balance.run.floorsPerAct, place.stage

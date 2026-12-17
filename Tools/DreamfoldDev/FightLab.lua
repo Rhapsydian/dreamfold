@@ -153,6 +153,7 @@ end
 --   me, them whether you and they can't die; nil leaves it as it is
 --   loadout  what to wear and know for it (Loadout.Apply)
 --   foeHp    the enemies start with at most this much HP
+--   spec     a run of this spec (a fresh one if the run is another's)
 function Lab.Start(o)
   local enemies
   if o.enemies and #o.enemies > 0 then
@@ -165,7 +166,7 @@ function Lab.Start(o)
   end
   local boss, elite = enemies and tierIn(enemies, "boss"), enemies and tierIn(enemies, "elite")
   local place = boss and "boss" or elite and "floor" .. D.Balance.run.floorsPerAct or "floor1"
-  if not ns.GoTo({ act = o.act or 1, place = place, seed = o.seed }) then return false end
+  if not ns.GoTo({ act = o.act or 1, place = place, seed = o.seed, spec = o.spec }) then return false end
   if o.me ~= nil then cantDie().friend = o.me end
   if o.them ~= nil then cantDie().enemy = o.them end
   local game = D.Explore.GetGame()
