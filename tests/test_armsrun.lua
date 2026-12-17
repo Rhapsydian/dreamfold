@@ -261,3 +261,24 @@ test("Rend and the sword's Weaponmaster add a line to Strike's tooltip", functio
   ok(not text:find("Weaponmaster", 1, true))
   ok(ns.TalentsUI.Desc("rend"):find("Strike ability", 1, true))
 end)
+
+test("a hit's tooltip shows what you deal: gear in the number, a buff in green, a breakdown, target lines", function()
+  local ns, game, f = uiBoot()
+  local h = ns.Combat.Hero(f)
+  h.mods.damage, h.mods.lowHit = 2, ns.Balance.items.axe
+  local function tip(id)
+    ns.FightPanels.AbilityTooltip(UIParent, id, 1)
+    return table.concat(GameTooltip._lines, "\n")
+  end
+  local t = tip("strike")
+  ok(t:find("Deals 10 damage", 1, true), t); ok(not t:find("|cff40ff40", 1, true), "nothing temporary")
+  ok(t:find("8 base  ·  +2 weapon", 1, true), t)
+  ok(t:find("+3 more on enemies below 50% HP", 1, true), t)
+  h.shout = 2
+  t = tip("strike")
+  ok(t:find("Deals |cff40ff4012|r damage", 1, true), t)
+  ok(t:find("+2 Battle Shout", 1, true))
+  h.mods.creed = ns.Balance.relics.creed
+  ok(tip("mortalstrike"):find("Deals |cff40ff4028|r damage", 1, true), "16 + 8 Creed + 2 + 2")
+  ok(not tip("sweepingstrikes"):find("base", 1, true), "not a hit")
+end)

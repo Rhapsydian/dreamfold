@@ -150,7 +150,7 @@ function Economy.HeroMods(run)
   for _, id in ipairs(run.relics or {}) do
     local r = RL[id]
     if id == "slippers" then mods.move = r.move
-    elseif id == "signet" then mods.damage, mods.taken = mods.damage + r.damage, r.taken
+    elseif id == "signet" then mods.damage, mods.taken, mods.signet = mods.damage + r.damage, r.taken, r.damage
     elseif id == "watch" then mods.startActions, mods.holdInstants = r.actions, r.held
     elseif id == "vial" then mods.regen, mods.startMana = r.regen, r.start
     elseif id == "crystal" then mods.easyFreeze, mods.slowBlink = r.resolve, r.cooldown

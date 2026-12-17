@@ -60,10 +60,38 @@ local DESC_ARGS = {
   hamstring    = function(b) return b.damage, b.slow, b.cost end,
   sweepingstrikes = function(b) return b.cost end,
 }
-function FP.AbilityText(id, bal)
+-- green: show the first number (the damage, for every ability in HITS) green, as a buffed stat.
+function FP.AbilityText(id, bal, green)
   local d, args = L.abilityDesc[id] or "", DESC_ARGS[id]
+  if green then d = d:gsub("%%d", "|cff40ff40%%d|r", 1) end
   if args then return d:format(args(bal)) end
   return d
+end
+
+-- The abilities whose description starts with the damage of a hit (session 23): their number is
+-- what you deal now, bonuses included (Combat.HitBonuses).
+local HITS = { frostbolt = true, icelance = true, frostnova = true, coneofcold = true,
+               strike = true, mortalstrike = true, overpower = true, hamstring = true }
+
+-- Hero h's hit with ability id: { total, temp (a buff is in it), parts (the breakdown), ifs (lines
+-- for bonuses that depend on the target) }, or nil if it isn't a hit.
+function FP.HitInfo(h, id, bal)
+  if not (h and HITS[id] and bal and bal.damage) then return nil end
+  local base = ns.Balance.abilities[id].damage or 0
+  local total, temp, parts, ifs = bal.damage, false, { L.hitBase:format(base) }, {}
+  local m = h.mods or {}
+  if id == "mortalstrike" and C.HasTalent(h, "weaponmaster") and C.WeaponKind(h) == "axe" then
+    parts[#parts + 1] = L.hitParts.weaponmaster:format(ns.Balance.talents.weaponmaster.axe)
+  end
+  if id == "mortalstrike" and m.creed then parts[#parts + 1] = L.hitParts.creed:format(m.creed.damage) end
+  for _, b in ipairs(C.HitBonuses(h, nil)) do
+    total = total + b.amount
+    temp = temp or b.temp == true
+    parts[#parts + 1] = L.hitParts[b.id]:format(b.amount)
+  end
+  if m.lowHit then ifs[#ifs + 1] = L.hitIfAxe:format(m.lowHit.damage, math.floor(m.lowHit.below * 100 + 0.5)) end
+  if m.near then ifs[#ifs + 1] = L.hitIfNear:format(m.near.damage, m.near.range) end
+  return { total = total, temp = temp, parts = #parts > 1 and parts or nil, ifs = ifs }
 end
 
 function FP.AbilityTooltip(owner, id, slotIndex)
@@ -90,8 +118,13 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
   if bal.once then parts[#parts + 1] = L.abilityOnce end
   if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8) end
-  local desc = ab.trinket and ns.Gear.TrinketText(id, bal) or FP.AbilityText(id, bal)
+  local hit = not ab.trinket and FP.HitInfo(h0, id, bal)
+  local shown = bal
+  if hit then shown = C.Clone(bal); shown.damage = hit.total end
+  local desc = ab.trinket and ns.Gear.TrinketText(id, bal) or FP.AbilityText(id, shown, hit and hit.temp)
   GameTooltip:AddLine(desc, 1, 0.82, 0, true)
+  if hit and hit.parts then GameTooltip:AddLine(table.concat(hit.parts, "  ·  "), 0.6, 0.6, 0.6, true) end
+  for _, line in ipairs(hit and hit.ifs or {}) do GameTooltip:AddLine(line, 0.6, 0.8, 1, true) end
   if id == "frostbolt" and h0 and C.HasTalent(h0, "iceshards") then
     local tb = ns.Balance.talents.iceshards
     GameTooltip:AddLine(L.talentRider.iceshards:format(math.floor(bal.damage * tb.share + 0.5), tb.chill), 0.6, 0.8, 1, true)

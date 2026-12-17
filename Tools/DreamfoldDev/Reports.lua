@@ -13,6 +13,10 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s23-tip-damage", from = "S23", title = "Tooltips show the damage you deal",
+    look = "With an Epic axe and the Signet, Strike says more than 8, with a grey breakdown (8 base, + weapon, + Violet Signet) and a line for the axe below half HP. Use Battle Shout: the number turns green. Try Frostbolt in a Frost run too.",
+    lab = { spec = "arms", act = 1, enemies = { "brute" }, them = true,
+            loadout = { gear = { weapon = { base = "axe", q = 4 } }, relics = { "signet" } } } },
   { id = "s23-axe", from = "S23 CP4", title = "Epic axe: +3 below half HP",
     look = "Strike the Brute down past half HP: your hits on it then deal 3 more. Its tooltip in Gear says so.",
     lab = { spec = "arms", act = 1, enemies = { "brute" }, them = true, loadout = { gear = { weapon = { base = "axe", q = 4 } } } } },

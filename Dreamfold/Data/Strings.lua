@@ -344,6 +344,13 @@ ns.L = {
     hamstring    = "Deals %d damage to an adjacent enemy, and it has %d less Move on its next turn. Costs %d Rage.",
     sweepingstrikes = "This turn and next, each of your melee hits also strikes a second enemy beside you (the weakest). Costs %d Rage.",
   },
+  -- A hit's breakdown under its tooltip (session 23): base, then what adds to it (Combat.HitBonuses).
+  hitBase        = "%d base",
+  hitParts       = { weapon = "+%d weapon", signet = "+%d Violet Signet", shout = "+%d Battle Shout",
+                     opening = "+%d Opening Strike", evade = "+%d evaded", weaponmaster = "+%d Weaponmaster",
+                     creed = "+%d Executioner's Creed", near = "+%d Dagger", axe = "+%d Axe" },
+  hitIfAxe       = "+%d more on enemies below %d%% HP (your axe).",
+  hitIfNear      = "+%d more on enemies within %d tiles (your dagger).",
   targetPick     = "%s: pick a target. Right-click to cancel.",
   targetSelf     = "%s: press its key again, or click yourself, to cast.",
   targetAim      = "%s: click a tile beside you to aim it. Right-click to cancel.",

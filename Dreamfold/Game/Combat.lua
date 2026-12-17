@@ -404,31 +404,39 @@ function Combat.DominoTarget(fight, u, range)
   return best
 end
 
+-- What a hit from your side adds (session 23), in order: { { id, amount, temp } }. temp: it
+-- won't last (a buff, or spent on the hit). u: the enemy hit; nil for a tooltip, which then
+-- leaves out what depends on the target (lowHit, near). Combat.Damage and the tooltips both use
+-- it, so they can't disagree.
+--   weapon, signet  gear and the Violet Signet (mods.damage)   shout     Battle Shout (D210)
+--   opening   Opening Strike's first hit                          near      the Dagger
+--   axe       the Axe on an enemy below half HP                   evade     the Sword after you evade
+function Combat.HitBonuses(src, u)
+  local out = {}
+  local function add(id, n, temp) if (n or 0) ~= 0 then out[#out + 1] = { id = id, amount = n, temp = temp or nil } end end
+  local m = src.mods or {}
+  add("weapon", (m.damage or 0) - (m.signet or 0))
+  add("signet", m.signet)
+  add("shout", src.shout, true)
+  if m.firstHit and not src.firstHitUsed then add("opening", m.firstHit, true) end
+  if u and m.near and Combat.DistTo(u, src.x, src.y) <= m.near.range then add("near", m.near.damage) end
+  if u and m.lowHit and u.hp < u.maxHp * m.lowHit.below then add("axe", m.lowHit.damage) end
+  add("evade", src.evadeHit, true)
+  return out
+end
+
 -- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log;
 -- opts.domino a kill's leftover damage, which gets no gear bonus and passes nothing on.
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead or fight.graced == u.id then return 0 end -- graced: the Shroud ended this enemy phase
-  -- The hero's gear and Reveries add to each damaging hit they deal (session 13).
+  -- Your gear, relics, Reveries and buffs add to each damaging hit (Combat.HitBonuses); a kill's
+  -- leftover (domino) and a bleed's tick (D203) take none.
   local src = opts and opts.source and fight.units[opts.source]
-  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts.domino or opts.tick) then
-    amount = amount + (src.mods.damage or 0) -- a bleed's tick takes no gear bonus (D203)
-  end
-  if src and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts and (opts.domino or opts.tick)) then
-    amount = amount + (src.shout or 0) -- Battle Shout (D210): every hit, not a bleed's tick
-  end
-  if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts.domino or opts.tick) then
-    if src.mods.firstHit and not src.firstHitUsed then
-      amount = amount + src.mods.firstHit
-      src.firstHitUsed = true
-      opts.opening = true
-    end
-    local near = src.mods.near
-    if near and Combat.DistTo(u, src.x, src.y) <= near.range then amount = amount + near.damage end
-    local low = src.mods.lowHit -- the Axe (D212): enemies below half HP, before this hit
-    if low and u.hp < u.maxHp * low.below then amount = amount + low.damage end
-    if src.evadeHit then -- the Sword (D212): your next hit after you evade an attack
-      amount = amount + src.evadeHit
-      src.evadeHit = nil
+  if src and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts.domino or opts.tick) then
+    for _, b in ipairs(Combat.HitBonuses(src, u)) do
+      amount = amount + b.amount
+      if b.id == "opening" then src.firstHitUsed, opts.opening = true, true end
+      if b.id == "evade" then src.evadeHit = nil end
     end
   end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
