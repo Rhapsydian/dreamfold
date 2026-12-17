@@ -8,7 +8,7 @@
 --   * a file-ID candidate must be in the inventory, or in SEEN below
 --   * an "@Name" candidate must exist as Dreamfold/Media/Textures/Name.tga
 --   * an "item:<id>" or "spell:<id>" candidate (its icon, asked of the client at run time) must be
---     followed by a checked candidate; an item must be in the client's table, when Tools/listfile has it
+--     followed by a checked candidate; an item must be in the client's tables, when Tools/listfile has them
 --   * every chain ends with an "@" bundled file, so it can never come up empty
 --   * every creature display in ns.CreatureData is one M0 verified as a usable portrait
 -- Exits 1 if anything fails.
@@ -28,16 +28,19 @@ local SEEN = {
   [458224] = true, -- an hourglass (session 22)
 }
 
--- Which item IDs this client has, from its item table (Tools/listfile, not in git), or nil without it.
+-- Which item IDs this client knows, from its tables (Tools/listfile, not in git), or nil without them.
+-- Either table will do: old gear can have an appearance and no ItemSparse row (10211, Elegant Boots).
 local function clientItems()
-  local f = io.open("Tools/listfile/ItemSparse.csv", "rb")
-  if not f then return nil end
   local items = {}
-  for line in f:lines() do
-    local id = line:match("^(%d+),")
-    if id then items[tonumber(id)] = true end
+  for name, pattern in pairs({ ItemSparse = "^(%d+),", ItemModifiedAppearance = "^%d+,(%d+)," }) do
+    local f = io.open("Tools/listfile/" .. name .. ".csv", "rb")
+    if not f then return nil end
+    for line in f:lines() do
+      local id = line:match(pattern)
+      if id then items[tonumber(id)] = true end
+    end
+    f:close()
   end
-  f:close()
   return items
 end
 
