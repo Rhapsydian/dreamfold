@@ -1341,8 +1341,17 @@ function Combat.DefaultCommand(fight, tid)
   local id = click.ability
   if click.frozen and t.frozen and Combat.CanUse(fight, nil, click.frozen, tid) then id = click.frozen end
   if Combat.CanUse(fight, nil, id, tid) then return { op = "use", ability = id, target = tid } end
-  if not click.walk or not Combat.Ready(fight, nil, id) then return nil end
-  -- The free tile beside it that's the shortest walk away, within the Move you have left.
+  if not click.walk then return nil end
+  return Combat.WalkUseCommand(fight, id, tid)
+end
+
+-- A melee ability on enemy tid (D222): used as is when it can be, else a walk to the free tile beside
+-- it that's the shortest walk away, within the Move you have left, then the hit. nil: neither works.
+function Combat.WalkUseCommand(fight, id, tid)
+  local h, t = Combat.Hero(fight), fight.units[tid]
+  if not h or not t or t.dead then return nil end
+  if Combat.CanUse(fight, nil, id, tid) then return { op = "use", ability = id, target = tid } end
+  if ns.Abilities[id].delivery ~= "melee" or not Combat.Ready(fight, nil, id) then return nil end
   local best, bestLen
   local n, left = t.size or 1, Combat.WalkLeft(h)
   for y = t.y - 1, t.y + n do

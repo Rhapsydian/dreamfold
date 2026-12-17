@@ -292,8 +292,8 @@ function Fight.Click(x, y, button)
   if id then
     local kind = ns.Abilities[id].target
     if kind == "enemy" and u and u.side == "enemy" then
-      ns.FightPanels.selectedId = u.id
-      Fight.Send({ op = "use", ability = id, target = u.id })
+      ns.FightPanels.selectedId = u.id -- a melee one walks up first if it must (D222)
+      Fight.Send(C.WalkUseCommand(fight, id, u.id) or { op = "use", ability = id, target = u.id })
     elseif kind == "tile" and not u then
       Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
     elseif kind == "self" and u and u.side == "friend" then

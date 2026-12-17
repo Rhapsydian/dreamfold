@@ -146,3 +146,35 @@ test("D222: clicking an enemy out of reach walks up and Strikes it; the hover sh
   ok(target.hp < hp or target.dead, "struck")
   eq(h.rage, 3); eq(h.action, true)
 end)
+
+test("D222: key 1 picks Strike, and clicking an enemy out of reach walks up and Strikes it too", function()
+  local ns, game, f = uiBoot()
+  local C = ns.Combat
+  local h = C.Hero(f)
+  local target = C.Living(f, "enemy")[1]
+  -- Stand the hero 3 tiles from it, where a walk reaches it.
+  for y = target.y - 3, target.y + 3 do
+    for x = target.x - 3, target.x + 3 do
+      if C.Dist(x, y, target.x, target.y) == 3 and C.Free(f, x, y) and not h.placed then
+        h.x, h.y = x, y
+        if C.DefaultCommand(f, target.id) and C.DefaultCommand(f, target.id).op == "walkUse" then h.placed = true end
+      end
+    end
+  end
+  h.placed = nil
+  ns.AI.Refresh(f, {})
+  ns.FightHover.Invalidate()
+  eq(C.DefaultCommand(f, target.id).op, "walkUse", "an enemy within a walk")
+  ns.Fight.Select("strike")
+  eq(ns.Fight.targeting, "strike")
+  ns.FightHover.Set(target.x, target.y, false, true)
+  eq(ns.FightHover.state.cmd.op, "walkUse")
+  local marks = ns.GridRenderer.FightMarks(f)
+  ok(next(marks.walkTo), "the tile it ends on is marked")
+  local hp = target.hp
+  ns.Fight.Click(target.x, target.y, "LeftButton")
+  settle(ns)
+  eq(C.UnitGap(h, target), 1)
+  ok(target.hp < hp or target.dead, "struck")
+  eq(h.rage, 3); eq(h.action, true)
+end)

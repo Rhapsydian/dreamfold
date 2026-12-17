@@ -159,8 +159,8 @@ function H.Compute(x, y, alt)
   if picked then
     local kind = ns.Abilities[picked].target
     local cmd
-    if kind == "enemy" and u and u.side == "enemy" then
-      cmd = { op = "use", ability = picked, target = u.id }
+    if kind == "enemy" and u and u.side == "enemy" then -- a melee one walks up first if it must (D222)
+      cmd = C.WalkUseCommand(f, picked, u.id) or { op = "use", ability = picked, target = u.id }
     elseif kind == "tile" and not u then
       cmd = { op = "use", ability = picked, target = { x = x, y = y } }
     elseif kind == "self" and (C.Dist(x, y, hero.x, hero.y) <= 1) then
