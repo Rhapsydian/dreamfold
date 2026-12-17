@@ -13,6 +13,10 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s23-passives", from = "S23", title = "Passives in YOU and the Gear strip",
+    look = "Your passives sit at the start of YOU's status row, dim, then a gap before statuses: Victory Rush, then Weaponmaster. With the sword it lights before the 4th Strike, and its tooltip counts. The Gear strip is \"Passives, Relics & Reveries\". Is the bar roomier?",
+    lab = { spec = "arms", act = 1, enemies = { "brute", "swarmer" }, them = true,
+            loadout = { talents = { "weaponmaster" }, gear = { weapon = { base = "sword", q = 1 } }, relics = { "urn" } } } },
   { id = "s23-evade", from = "S23", title = "Evade (was \"misses you\")",
     look = "Near Miss is now Narrow Escape, with \"evade\" wording. Walk out of the Brute's reach and end the turn: the log says you evaded it, +1 Move. Does the text read right?",
     lab = { act = 1, enemies = { "brute" }, loadout = { reveries = { "sleeper" } } } },
@@ -29,7 +33,7 @@ ns.REPORTS = {
     look = "Kill a Swarmer: \"Overpower!\" rises from you and the button simply enables, through the end of your next turn. A spell missing you no longer lights it.",
     lab = { spec = "arms", act = 1, enemies = { "swarmer", "brute", "caster" }, foeHp = 8 } },
   { id = "s23-victoryrush", from = "S23 D225-226", title = "Victory Rush, a passive",
-    look = "First in the Gear strip (steel edge) and an unedged icon at the end of the bar. After a kill it lights up; your next melee hit heals 5. The fight's last kill heals nothing.",
+    look = "First in YOU's status row (dim) and in the Gear strip (steel edge); no longer on the bar. After a kill it lights up; your next melee hit heals 5. The fight's last kill heals nothing.",
     lab = { spec = "arms", act = 1, enemies = { "swarmer", "brute" }, foeHp = 8 } },
   { id = "s23-echo", from = "S23 D220", title = "The Echo copies melee",
     look = "Strike near the Echo: it walks up and hits like a Brute for half. Charge and Overpower aren't copied.",

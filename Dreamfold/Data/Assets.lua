@@ -69,7 +69,6 @@ ns.AssetData = {
   ["status.bleed"]        = { "Interface\\ICONS\\Ability_Gouge", "@Fallback" },
   ["status.slowed"]       = { "Interface\\ICONS\\Ability_ShockWave", "@Fallback" },
   ["status.sweep"]        = { "Interface\\ICONS\\Ability_Rogue_SliceDice", "@Fallback" },
-  ["status.twice"]        = { "Interface\\ICONS\\Ability_Warrior_WeaponMastery", "@Fallback" },
   ["ability.battleshout"] = { "Interface\\ICONS\\Ability_Warrior_BattleShout", "@Fallback" },
   ["status.shout"]        = { "Interface\\ICONS\\Ability_Warrior_BattleShout", "@Fallback" },
   ["ability.coneofcold"]  = { "Interface\\ICONS\\Spell_Frost_Glacier", "@Fallback" },

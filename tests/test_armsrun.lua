@@ -93,16 +93,19 @@ test("Arms' bar, Rage bar, Battle Shout button and tooltips", function()
   ok(table.concat(GameTooltip._lines, "\n"):find("Needs 5 Rage", 1, true))
 end)
 
-test("D225: Victory Rush shows as a passive, at the bar's end and first in the Gear strip", function()
+test("D225: Victory Rush shows as a passive, ahead of your statuses and first in the Gear strip", function()
   local ns, game, f = uiBoot()
-  local icon = DreamfoldPassive1
-  eq(icon:IsShown(), true); eq(DreamfoldPassive2:IsShown(), false)
+  local row = ns.UI.blocks.you.debuffs
+  local icon = row.icons[1]
+  eq(icon:IsShown(), true); eq(icon.status.id, "victoryrush"); eq(icon.status.dim, true, "dim until a kill")
+  eq(rawget(_G, "DreamfoldPassive1"), nil, "no passive on the bar")
   icon:GetScript("OnEnter")(icon)
   local text = table.concat(GameTooltip._lines, "\n")
   ok(text:find("Victory Rush", 1, true)); ok(text:find("heals you 5 HP", 1, true), text)
   ok(not text:find("Ready:", 1, true), "nothing waiting yet")
   ns.Combat.Hero(f).rushUntil = f.round + 1
   ns.FightPanels.Update()
+  eq(row.icons[1].status.dim, false, "lit after a kill")
   icon:GetScript("OnEnter")(icon)
   ok(table.concat(GameTooltip._lines, "\n"):find("Ready:", 1, true), "waiting after a kill")
   game.run.relics = { "urn" }
@@ -112,6 +115,33 @@ test("D225: Victory Rush shows as a passive, at the bar's end and first in the G
   ok(table.concat(GameTooltip._lines, "\n"):find("Passive", 1, true))
   DreamfoldGearReverie2:GetScript("OnEnter")(DreamfoldGearReverie2)
   ok(not table.concat(GameTooltip._lines, "\n"):find("Passive", 1, true), "the relic's own tooltip")
+end)
+
+test("A sharpening talent is a passive too: Weaponmaster lights for the sword's double", function()
+  local ns, game = uiBoot()
+  game.run.talents = { "weaponmaster", "hamstring" }
+  game.run.gear.weapon = { base = "sword", q = 1 }
+  game.run.fight = nil
+  local r = game.floor.rooms[2]
+  game.run.player.x, game.run.player.y = r.x, r.y
+  game:StartFight(2)
+  local f = game:Fight(); local h = ns.Combat.Hero(f)
+  ns.FightPanels.Update()
+  local ids = {}
+  for _, st in ipairs(ns.FightPanels.Statuses(f, h)) do ids[#ids + 1] = st.id end
+  eq(table.concat(ids, ","), "victoryrush,weaponmaster", "hamstring is on the bar, not here")
+  local wm = ns.UI.blocks.you.debuffs.icons[2]
+  eq(wm.status.dim, true)
+  wm:GetScript("OnEnter")(wm)
+  local text = table.concat(GameTooltip._lines, "\n")
+  ok(text:find("Talent", 1, true)); ok(text:find("With your sword: your next Strike is 1 of 4.", 1, true), text)
+  h.strikes = 3
+  ns.FightPanels.Update()
+  eq(ns.UI.blocks.you.debuffs.icons[2].status.dim, false, "the 4th Strike is next")
+  wm:GetScript("OnEnter")(wm)
+  ok(table.concat(GameTooltip._lines, "\n"):find("hits twice", 1, true))
+  ns.Gear.Toggle()
+  eq(DreamfoldGearReverie2.id, "weaponmaster")
 end)
 
 test("S shouts: +2 to your hits, and the button goes", function()

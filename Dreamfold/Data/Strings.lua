@@ -412,7 +412,7 @@ ns.L = {
   -- The debuff icons in YOU and TARGET (D184): each one's tooltip, what it does and when it ends.
   statusNames    = { hamstrung = "Hamstrung", sundered = "Sundered", rooted = "Rooted", frozen = "Frozen", chill = "Chill", rally = "Rally",
                      empowered = "Atiesh", held = "Pocket Watch", freespell = "Free spell", stunned = "Stunned", staggered = "Staggered",
-                     shout = "Battle Shout", bleed = "Rend", slowed = "Hamstrung", sweep = "Sweeping Strikes", twice = "Weaponmaster" },
+                     shout = "Battle Shout", bleed = "Rend", slowed = "Hamstrung", sweep = "Sweeping Strikes" },
   intentStunned  = "Stunned: it loses its next turn.",
   intentStaggered = "Staggered: it can't move, and a cast fails.",
   logStunned     = "%s is stunned: it loses its next turn.",
@@ -535,7 +535,6 @@ ns.L = {
   floatShout     = "Battle Shout!",
   youShout       = "Battle Shout: your hits deal +%d this fight.",
   youSweep       = "Sweeping Strikes: your melee hits strike a second enemy beside you.",
-  youTwice       = "Weaponmaster: your next Strike hits twice.",
   foeBleed       = "Bleeding: %d as its next turn begins (%d left).",
   foeSlowed      = "Hamstrung: %d less Move on its next turn.",
   floatTwice     = "Twice!",
@@ -704,12 +703,18 @@ ns.L = {
   gearBag        = "Bag %d/%d",
   gearReveries   = "Reveries",
   gearRelics     = "Relics and Reveries",
+  gearPassives   = "Passives, Relics & Reveries",
   gearNoReveries = "None yet.",
-  -- A spec's built-in passives (D225): first in the Gear strip, and at the end of the ability bar.
+  -- Passives (D225; session 23): a spec's own and the talents that sharpen an ability. First in
+  -- the Gear strip, and ahead of your statuses in YOU.
   passiveNames   = { victoryrush = "Victory Rush" },
   passiveKind    = "Passive: always on",
   passiveDesc    = { victoryrush = "After a kill, your next melee hit heals you %d HP, up to what you've lost this fight. It waits through your next turn." },
   passiveReady   = "Ready: your next melee hit heals.",
+  passiveReadyFor = { weaponmaster = "Ready: your next Strike hits twice." },
+  passiveTalent  = "Talent: always on",
+  weaponmasterNow = { axe = "With your axe: Mortal Strike deals +%d.", mace = "With your mace: your hits go through shields.",
+                      sword = "With your sword: your next Strike is %d of %d." },
   gearClose      = "Close",
   gearButton     = "Gear",
   chromeSet      = "Window style: %s.",

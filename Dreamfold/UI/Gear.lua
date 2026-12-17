@@ -185,23 +185,78 @@ function Gear.PassiveText(id, spec)
   local arg = PASSIVE_ARGS[id]
   return arg and L.passiveDesc[id]:format(arg(spec)) or (L.passiveDesc[id] or "")
 end
--- Is passive id waiting to go off for hero h in a fight (Victory Rush after a kill, D226)?
-local PASSIVE_WAITING = { victoryrush = function(h) return h.rushUntil ~= nil end }
+-- A passive is a spec's own (Victory Rush) or a talent you picked that sharpens an ability
+-- (Rend, Weaponmaster, Ice Shards: session 23). Talent ids and passive ids don't overlap.
+local function isTalent(id) return ns.Talents ~= nil and ns.Talents[id] ~= nil end
+Gear.IsTalentPassive = isTalent
+function Gear.PassiveIcon(id) return (isTalent(id) and "talent." or "passive.") .. id end
+
+-- The weapon kind of hero h, or of the run's worn weapon outside a fight.
+local function weaponKind(h, run)
+  if h then return ns.Combat.WeaponKind(h) end
+  local w = run and run.gear and run.gear.weapon
+  return w and ns.Combat.WeaponKind({ mods = { weapon = w.base } })
+end
+local function swordTwiceNext(h)
+  return ns.Combat.HasTalent(h, "weaponmaster") and ns.Combat.WeaponKind(h) == "sword"
+    and ((h.strikes or 0) + 1) % ns.Balance.talents.weaponmaster.every == 0
+end
+
+-- Is passive id waiting to go off for hero h in a fight? Victory Rush after a kill (D226);
+-- Weaponmaster when your next Strike is the sword's double.
+local PASSIVE_WAITING = {
+  victoryrush = function(h) return h.rushUntil ~= nil end,
+  weaponmaster = swordTwiceNext,
+}
 function Gear.PassiveWaiting(id, h)
   return h ~= nil and PASSIVE_WAITING[id] ~= nil and PASSIVE_WAITING[id](h)
 end
--- hero: the fight's hero, when in one, to say whether it's waiting.
-function Gear.TipPassive(owner, id, spec, anchor, hero)
+-- A passive's line about now: what Weaponmaster does with the weapon you carry.
+local PASSIVE_NOW = {
+  weaponmaster = function(h, run)
+    local kind = weaponKind(h, run)
+    local line = kind and L.weaponmasterNow[kind]
+    if not line then return nil end
+    if kind == "axe" then return line:format(ns.Balance.talents.weaponmaster.axe) end
+    if kind == "sword" then
+      local every = ns.Balance.talents.weaponmaster.every
+      return line:format(h and ((h.strikes or 0) % every) + 1 or 1, every)
+    end
+    return line
+  end,
+}
+-- hero: the fight's hero, when in one, to say whether it's waiting. run: for the worn weapon.
+function Gear.TipPassive(owner, id, spec, anchor, hero, run)
   GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
-  GameTooltip:AddLine(L.passiveNames[id] or id)
-  GameTooltip:AddLine(L.passiveKind, 0.7, 0.7, 0.7)
-  GameTooltip:AddLine(Gear.PassiveText(id, spec), 1, 1, 1, true)
-  if Gear.PassiveWaiting(id, hero) then GameTooltip:AddLine(L.passiveReady, 0.3, 1, 0.3, true) end
+  if isTalent(id) then
+    GameTooltip:AddLine(L.talentNames[id] or id)
+    GameTooltip:AddLine(L.passiveTalent, 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(ns.TalentsUI.Desc(id), 1, 1, 1, true)
+  else
+    GameTooltip:AddLine(L.passiveNames[id] or id)
+    GameTooltip:AddLine(L.passiveKind, 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(Gear.PassiveText(id, spec), 1, 1, 1, true)
+  end
+  local now = PASSIVE_NOW[id] and PASSIVE_NOW[id](hero, run or (ns.runDB and ns.runDB.run))
+  if now then GameTooltip:AddLine(now, 0.6, 0.85, 1, true) end
+  if Gear.PassiveWaiting(id, hero) then GameTooltip:AddLine(L.passiveReadyFor[id] or L.passiveReady, 0.3, 1, 0.3, true) end
   GameTooltip:Show()
 end
--- The passives of spec (a list of ids, maybe empty).
-function Gear.Passives(spec)
-  return spec and ns.Specs[spec] and ns.Specs[spec].passives or {}
+-- The passives of spec: its own, then the picked talents of its "modify" tiers. talents is
+-- run.talents ({ [tier] = id }) or a hero's list.
+function Gear.Passives(spec, talents)
+  local s = spec and ns.Specs[spec]
+  if not s then return {} end
+  local out = {}
+  for _, id in ipairs(s.passives or {}) do out[#out + 1] = id end
+  local picked = {}
+  for _, id in pairs(talents or {}) do picked[id] = true end
+  for _, tier in ipairs(s.talents or {}) do
+    if tier.kind == "modify" then
+      for _, id in ipairs(tier.options) do if picked[id] and isTalent(id) then out[#out + 1] = id end end
+    end
+  end
+  return out
 end
 
 -- A boss relic's two halves (D205), with their numbers: what it gives, what it takes (nil: the Ember).
@@ -525,12 +580,12 @@ local function buildPane()
   p.none:SetPoint("TOPLEFT", 12, -274)
   p.none:SetText(L.gearNoReveries)
   p.revs = {}
-  for i = 1, #ns.Reveries.order + 5 do -- and up to two passives, two relics and the Heart Ember, first
+  for i = 1, #ns.Reveries.order + 6 do -- and up to three passives, two relics and the Heart Ember, first
     local r = slot(p, "DreamfoldGearReverie" .. i, 28)
     r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -274 - math.floor((i - 1) / 6) * 33)
     r:SetScript("OnEnter", function(self)
       if type(self.id) ~= "string" then return end
-      if self.passive then Gear.TipPassive(self, self.id, self.passive)
+      if self.passive then Gear.TipPassive(self, self.id, self.passive, nil, nil, ns.runDB and ns.runDB.run)
       elseif self.relic then tipRelic(self, self.id) else tipReverie(self, self.id) end
     end)
     p.revs[i] = r
@@ -697,8 +752,8 @@ local function updatePane(run)
   local relics = {} -- gold edges, ahead of the Reveries
   for _, id in ipairs(run.relics or {}) do relics[#relics + 1] = id end
   if run.ember then relics[#relics + 1] = "ember" end
-  p.revLabel:SetText(#relics > 0 and L.gearRelics or L.gearReveries)
-  local passives = Gear.Passives(run.spec) -- the spec's own, first, with a steel edge (D225)
+  local passives = Gear.Passives(run.spec, run.talents) -- first, with a steel edge (D225)
+  p.revLabel:SetText(#passives > 0 and L.gearPassives or #relics > 0 and L.gearRelics or L.gearReveries)
   local np = #passives
   for i, r in ipairs(p.revs) do
     r.passive = i <= np and run.spec or false
@@ -709,7 +764,7 @@ local function updatePane(run)
     if r.passive then r.border:SetColorTexture(0.6, 0.75, 0.85, 1)
     elseif r.relic then r.border:SetColorTexture(1, 0.82, 0, 1) else r.border:SetColorTexture(0.25, 0.25, 0.3, 1) end
     if id then
-      r.icon:SetTexture(ns.Assets.Get(r.passive and "passive." .. id or (r.relic and ns.Relics or ns.Reveries)[id].icon))
+      r.icon:SetTexture(ns.Assets.Get(r.passive and Gear.PassiveIcon(id) or (r.relic and ns.Relics or ns.Reveries)[id].icon))
     end
   end
   p.none:SetShown(np + #relics + #run.reveries == 0)

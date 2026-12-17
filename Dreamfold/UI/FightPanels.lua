@@ -470,22 +470,6 @@ local function abilityButton(parent, index)
   return b
 end
 
--- A spec passive's icon at the bar's end (D225): smaller, no edge, no key, nothing to click; a tooltip.
-local function passiveButton(parent, i)
-  local b = CreateFrame("Frame", "DreamfoldPassive" .. i, parent)
-  b:SetSize(FP.PASSIVE, FP.PASSIVE)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetAllPoints()
-  b:EnableMouse(true)
-  b:SetScript("OnEnter", function(self)
-    local on = FP.passiveOn[i]
-    if on then ns.Gear.TipPassive(self, on.id, on.spec, "ANCHOR_TOP", on.hero) end
-  end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  b:Hide()
-  return b
-end
-FP.PASSIVE, FP.passiveOn = 26, {}
 
 -- Puts ability id (nil: none) on button b.
 local function setAbility(b, id)
@@ -509,7 +493,6 @@ function FP.Build()
   -- The opening perk (Battle Shout, D221): after them, only while it can be used (turn 1, key S).
   FP.opening = abilityButton(bar, "S")
   FP.opening:SetScript("OnClick", function() ns.Input.Safe(FP.UseOpening) end)
-  FP.passives = { passiveButton(bar, 1), passiveButton(bar, 2) }
   -- A thin line between your Actions and your Instants (session 18).
   FP.divider = bar:CreateTexture(nil, "ARTWORK")
   FP.divider:SetColorTexture(0.75, 0.75, 0.8, 0.5)
@@ -591,26 +574,6 @@ function FP.Update()
   setAbility(FP.opening, opening)
   FP.opening:SetShown(opening ~= nil)
   if opening then x = x + 6; show(FP.opening) end
-  -- The spec's passives, last (D225).
-  local spec = hero and hero.kind or (runHero and runHero.kind) or nil
-  local passives = (f or runHero) and ns.Gear and ns.Gear.Passives(spec) or {}
-  x = x + 6
-  FP.passiveOn = {} -- what each passive icon shows: { id, spec } (a plain table: frames are proxies in tests)
-  for i, b in ipairs(FP.passives) do
-    local id = passives[i]
-    FP.passiveOn[i] = id and { id = id, spec = spec, hero = hero } or nil
-    b:SetShown(id ~= nil)
-    if id then
-      b.icon:SetTexture(ns.Assets.Get("passive." .. id))
-      -- In a fight it's dim until it's waiting to go off (Victory Rush after a kill, D226).
-      local lit = not f or ns.Gear.PassiveWaiting(id, hero)
-      b.icon:SetDesaturated(not lit)
-      b.icon:SetVertexColor(lit and 1 or 0.6, lit and 1 or 0.6, lit and 1 or 0.6)
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", x, -8 - (FP.BUTTON - FP.PASSIVE) / 2)
-      x = x + FP.PASSIVE + gap
-    end
-  end
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
   if f then
@@ -685,11 +648,23 @@ end
 
 -- What's on unit u, in display order: { id (Assets "status.<id>", L.statusNames), text (the
 -- tooltip's, with the numbers) }. Yours: what holds this turn.
+-- Your passives (D225, session 23), ahead of your statuses in YOU: dim, lit while waiting to
+-- go off. Outside a fight (f nil) they're all shown lit.
+function FP.PassiveStatuses(f, u, out)
+  out = out or {}
+  for _, id in ipairs(ns.Gear and ns.Gear.Passives(u.kind, u.talents) or {}) do
+    out[#out + 1] = { id = id, passive = true, icon = ns.Gear.PassiveIcon(id), spec = u.kind,
+                      hero = f and u or nil, dim = f ~= nil and not ns.Gear.PassiveWaiting(id, u) }
+  end
+  return out
+end
+
 function FP.Statuses(f, u)
   local out = {}
   local function add(id, text) out[#out + 1] = { id = id, text = text } end
   local chill = u.chill or 0
   if u.side == "friend" then
+    FP.PassiveStatuses(f, u, out)
     local ham, sunder = u.hamstrungNow or 0, C.SunderBonus(f, u)
     if ham > 0 then add("hamstrung", L.youHamstrung:format(ham)) end
     if sunder > 0 then add("sundered", L.youSundered:format(sunder)) end
@@ -701,8 +676,6 @@ function FP.Statuses(f, u)
     if u.empowered then add("empowered", L.youEmpowered) end
     if (u.shout or 0) > 0 then add("shout", L.youShout:format(u.shout)) end
     if u.sweepUntil and f.round <= u.sweepUntil then add("sweep", L.youSweep) end
-    if C.HasTalent(u, "weaponmaster") and C.WeaponKind(u) == "sword"
-        and ((u.strikes or 0) + 1) % ns.Balance.talents.weaponmaster.every == 0 then add("twice", L.youTwice) end
     local held = C.InstantsHeld(f, u)
     if held then add("held", L.youHeld:format(held + 1)) end
     if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
@@ -743,17 +716,26 @@ local function setStatusRow(row, list)
       b:SetSize(STATUS_SIZE, STATUS_SIZE)
       b:EnableMouse(true)
       b:SetScript("OnEnter", function(self)
+        local st = self.status
+        if st.passive then return ns.Gear.TipPassive(self, st.id, st.spec, "ANCHOR_LEFT", st.hero) end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine(L.statusNames[self.status.id], 1, 1, 1)
         GameTooltip:AddLine(self.status.text, 1, 0.82, 0, true)
         GameTooltip:Show()
       end)
       b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-      if i == 1 then b:SetPoint("LEFT") else b:SetPoint("LEFT", row.icons[i - 1], "RIGHT", 4, 0) end
       row.icons[i] = b
     end
     b.status = st
-    b.icon:SetTexture(ns.Assets.Get("status." .. st.id))
+    b.icon:SetTexture(ns.Assets.Get(st.icon or ("status." .. st.id)))
+    local dim = st.dim == true
+    b.icon:SetDesaturated(dim)
+    b.icon:SetVertexColor(dim and 0.6 or 1, dim and 0.6 or 1, dim and 0.6 or 1)
+    -- Passives first, then a wider gap before your statuses.
+    local prev = list[i - 1]
+    b:ClearAllPoints()
+    if i == 1 then b:SetPoint("LEFT")
+    else b:SetPoint("LEFT", row.icons[i - 1], "RIGHT", (prev.passive and not st.passive) and 10 or 4, 0) end
     b:Show()
   end
   for i = #list + 1, #row.icons do row.icons[i]:Hide() end
@@ -1102,7 +1084,8 @@ function FP.UpdatePanels()
   -- Warm Glow (D59): the shield in a fight, or the one waiting for the next fight.
   local shield = (h and h.shield) or (g and not f and g.run.shield) or 0
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
-  setStatusRow(you.debuffs, h and FP.Statuses(f, h) or {})
+  local rh = not h and not f and FP.RunHero() or nil
+  setStatusRow(you.debuffs, h and FP.Statuses(f, h) or rh and FP.PassiveStatuses(nil, rh) or {})
   local who = h or rested
   you.mana:SetShown(FP.Resource(who) ~= nil); you.pips:SetShown(h ~= nil)
 
