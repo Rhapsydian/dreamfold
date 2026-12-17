@@ -37,11 +37,16 @@ function Loadout.Talent(tier, id)
   return Loadout.Change(function(run) run.talents[tier] = id end)
 end
 
--- Wears a base at a quality; either may be nil to keep what's worn. The old piece is gone.
+-- Wears a base at a quality; either may be nil to keep what's worn. The old piece is gone. The last
+-- quality is the slot's Legendary, whatever the base; going back from it wears the slot's first base.
 function Loadout.Gear(slot, base, q)
   return Loadout.Change(function(run)
     local worn = run.gear[slot]
-    run.gear[slot] = D.Economy.NewItem(base or worn.base, q or worn.q)
+    local top = D.Balance.economy.maxQuality
+    local legend = (q or 0) > top and D.Economy.Legendary(run, slot)
+    if legend then run.gear[slot] = D.Economy.NewLegendary(legend) return end
+    base = base or (D.Economy.IsLegendary(worn) and D.Economy.Bases(run, slot)[1]) or worn.base
+    run.gear[slot] = D.Economy.NewItem(base, math.min(top, q or worn.q))
   end)
 end
 
@@ -59,6 +64,20 @@ function Loadout.Reverie(id, on)
     for i = #run.reveries, 1, -1 do if run.reveries[i] == id then table.remove(run.reveries, i) end end
     if on then run.reveries[#run.reveries + 1] = id end
   end)
+end
+
+-- A boss relic, or "ember": the Heart Ember.
+function Loadout.Relic(id, on)
+  return Loadout.Change(function(run)
+    if id == "ember" then run.ember = on or nil return end
+    for i = #run.relics, 1, -1 do if run.relics[i] == id then table.remove(run.relics, i) end end
+    if on then run.relics[#run.relics + 1] = id end
+  end)
+end
+
+function Loadout.HasRelic(run, id)
+  if id == "ember" then return run.ember == true end
+  return D.Economy.HasRelic(run, id)
 end
 
 function Loadout.Gold(by)
@@ -81,13 +100,16 @@ function Loadout.Hp(by)
 end
 
 -- Puts a whole loadout on a run that isn't in a fight; what o doesn't name stays as it is. For a
--- report's suggested test (Reports.lua), through Lab.Start. At full HP afterwards.
---   o = { talents = { id... }, gear = { [slot] = { base, q } }, reveries = { id... } }
+-- report's suggested test (Reports.lua), through Lab.Start. At full HP afterwards, or o.hp.
+--   o = { talents = { id... }, gear = { [slot] = { base, q } }, reveries = { id... }, relics = { id... }, ember, hp }
 function Loadout.Apply(run, o)
   for _, id in ipairs(o.talents or {}) do run.talents[D.Talents[id].tier] = id end
   for slot, item in pairs(o.gear or {}) do run.gear[slot] = D.Combat.Clone(item) end
   if o.reveries then run.reveries = D.Combat.Clone(o.reveries) end
-  run.hp = D.State.MaxHp(run)
+  if o.relics then run.relics = D.Combat.Clone(o.relics) end
+  if o.ember ~= nil then run.ember = o.ember or nil end
+  run.graceUsed = nil
+  run.hp = math.min(o.hp or math.huge, D.State.MaxHp(run))
 end
 
 ---------------------------------------------------------------------------
@@ -190,7 +212,7 @@ PAGES[2] = { label = "Gear",
       sub.gear[slot] = row
       row.base = icons(sub, LEFT, y, {
         icon = function(base) return D.Assets.Get(D.Items.bases[base].icon) end,
-        tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, row.quality.value)) end,
+        tip = function(owner, base) D.Gear.TipItem(owner, D.Economy.NewItem(base, math.min(D.Balance.economy.maxQuality, row.quality.value or 1))) end,
         pick = function(base) Loadout.Gear(slot, base) end,
       })
       y = y - row.base:Fill(D.Economy.Bases(D.runDB.run or {}, slot)) - 2
@@ -222,22 +244,37 @@ PAGES[2] = { label = "Gear",
     sub.plus:Set(worn and worn.q or 0)
   end }
 
+-- What on this page the run's spec can use (D209), from a data table with an order.
+local function fitting(run, data)
+  local list = {}
+  for _, id in ipairs(data.order) do if D.Economy.Fits(run, data[id]) then list[#list + 1] = id end end
+  return list
+end
+
 PAGES[3] = { label = "Passives",
   build = function(sub)
-    ns.Label(sub.content, "Reveries", 0, -8 - TOP)
-    sub.reveries = icons(sub, LEFT, -TOP, {
+    ns.Label(sub.content, "Relics", 0, -8 - TOP)
+    sub.relics = icons(sub, LEFT, -TOP, {
+      icon = function(id) return D.Assets.Get(D.Relics[id].icon) end,
+      tip = function(owner, id) D.Gear.TipRelic(owner, id) end,
+      pick = function(id) Loadout.Relic(id, not Loadout.HasRelic(D.runDB.run, id)) end,
+    })
+    local y = TOP + sub.relics:Fill(D.Relics.order) + 8 -- under one line of relics, the Ember last in it
+    ns.Label(sub.content, "Reveries", 0, -8 - y)
+    sub.reveries = icons(sub, LEFT, -y, {
       icon = function(id) return D.Assets.Get(D.Reveries[id].icon) end,
       tip = function(owner, id) D.Gear.TipReverie(owner, id) end,
       pick = function(id) Loadout.Reverie(id, not D.State.HasReverie(D.runDB.run, id)) end,
     })
-    return sub.reveries:Fill(D.Reveries.order) + TOP
+    sub.top = y
+    return sub.reveries:Fill(D.Reveries.order) + y
   end,
   update = function(sub, run)
-    local list = {}
-    for _, id in ipairs(D.Reveries.order) do
-      if D.Economy.Fits(run, D.Reveries[id]) then list[#list + 1] = id end
-    end
-    sub:Fit(sub.reveries:Fill(list) + TOP)
+    local relics = fitting(run, D.Relics)
+    relics[#relics + 1] = "ember"
+    sub.relics:Fill(relics)
+    sub.relics:Mark(function(id) return Loadout.HasRelic(run, id) end)
+    sub:Fit(sub.reveries:Fill(fitting(run, D.Reveries)) + sub.top)
     sub.reveries:Mark(function(id) return D.State.HasReverie(run, id) end)
   end }
 

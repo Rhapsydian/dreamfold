@@ -8,7 +8,11 @@
 --   bag       list of items, at most Balance.economy.bag
 --   reveries  list of Reverie ids held (each at most once)
 --   pending   { item, source } a found or bought item waiting on Equip / To bag / Leave
---   offer     { ids = {...}, source } a Reverie pick waiting (an elite's 1 of 3)
+--   offer     { ids = {...}, source } a Reverie pick waiting (an elite's 1 of 3), or with
+--             relics = true a Heart's boss relics
+--   relics    list of boss relic ids held (D205)
+--   ember     a Heart Ember held (D207); emberTaken: one was, so no more are offered
+--   graceUsed the Shroud's effect is spent for this act
 --   shops     { [roomId] = stock } this floor's vendors, rolled on first entry (seeded)
 -- A pending item or offer blocks walking on, as a due talent does.
 
@@ -78,6 +82,25 @@ function Economy.Price(item)
 end
 function Economy.SellPrice(item) return math.floor(Economy.Price(item) * E().sellShare) end
 
+-- The Legendary this run could make for a slot (D207), or nil.
+function Economy.Legendary(run, slot)
+  for _, id in ipairs(ns.Items.legendaries) do
+    local b = ns.Items.bases[id]
+    if b.slot == slot and Economy.Fits(run, b) then return id end
+  end
+end
+
+function Economy.IsLegendary(item) return ns.Items.bases[item.base].legendary == true end
+
+local LEGENDARY = 5 -- its step in economy.quality
+
+function Economy.NewLegendary(base) return Economy.NewItem(base, LEGENDARY) end
+
+function Economy.HasRelic(run, id)
+  for _, r in ipairs(run.relics or {}) do if r == id then return true end end
+  return false
+end
+
 function State.HasReverie(run, id)
   for _, r in ipairs(run.reveries or {}) do if r == id then return true end end
   return false
@@ -88,6 +111,7 @@ function Economy.BonusHp(run)
   local hp = 0
   if run.gear and run.gear.armor then hp = hp + Economy.Quality(run.gear.armor).hp end
   if State.HasReverie(run, "mantle") then hp = hp + RV().mantle.hp end
+  if Economy.HasRelic(run, "slippers") then hp = hp + ns.Balance.relics.slippers.hp end
   return hp
 end
 
@@ -105,7 +129,7 @@ function Economy.HeroMods(run)
     local item = run.gear and run.gear[slot]
     local base = item and ns.Items.bases[item.base]
     if base and base.longReach then mods.longReach = true end
-    if base and base.effect and Economy.Awake(item) then mods[base.effect] = ns.Balance.items[item.base] end
+    if base and base.effect and Economy.Awake(item) and not (base.oncePerAct and run.graceUsed) then mods[base.effect] = ns.Balance.items[item.base] end
   end
   local trinket = run.gear and run.gear.trinket
   if trinket then mods.trinket = { id = trinket.base, q = trinket.q } end
@@ -118,6 +142,15 @@ function Economy.HeroMods(run)
   if State.HasReverie(run, "clearwater") then mods.maxMana = RV().clearwater.mana end
   if State.HasReverie(run, "motes") then mods.mote = RV().motes.mana end
   if State.HasReverie(run, "moment") then mods.shatterReady = ns.Reveries.moment.readies end
+  local RL = ns.Balance.relics
+  for _, id in ipairs(run.relics or {}) do
+    local r = RL[id]
+    if id == "slippers" then mods.move = r.move
+    elseif id == "signet" then mods.damage, mods.taken = mods.damage + r.damage, r.taken
+    elseif id == "watch" then mods.startActions, mods.holdInstants = r.actions, r.held
+    elseif id == "vial" then mods.regen, mods.startMana = r.regen, r.start
+    elseif id == "crystal" then mods.easyFreeze, mods.slowBlink = r.resolve, r.cooldown end
+  end
   return mods
 end
 
@@ -195,11 +228,47 @@ end
 
 function State:Offer() return self.run.offer end
 
+-- Boss relics (D205): up to n this run can use and doesn't hold. One of them may be a Heart Ember
+-- instead (D207), until the run has taken one.
+function Economy.RollRelics(run, rng, n)
+  local left, out = {}, {}
+  for _, id in ipairs(ns.Relics.order) do
+    if Economy.Fits(run, ns.Relics[id]) and not Economy.HasRelic(run, id) then left[#left + 1] = id end
+  end
+  while #out < n and #left > 0 do out[#out + 1] = table.remove(left, rng:int(1, #left)) end
+  if rng:chance(E().emberChance) and not run.emberTaken then out[rng:int(1, math.max(1, #out))] = "ember" end
+  return out
+end
+
+-- Takes one of a Heart's relics, or the Ember.
+function State:PickRelic(id)
+  if not self:idle() then return false, "busy" end
+  local run, found = self.run, false
+  if not (run.offer and run.offer.relics) then return false, "noOffer" end
+  for _, o in ipairs(run.offer.ids) do found = found or o == id end
+  if not found then return false, "option" end
+  run.offer = nil
+  if id == "ember" then run.ember, run.emberTaken = true, true
+  else keepingHp(run, function() run.relics[#run.relics + 1] = id end) end
+  return true, { { type = "relic", id = id } }
+end
+
+-- Leaves them all, for gold.
+function State:LeaveRelics()
+  if not self:idle() then return false, "busy" end
+  local run = self.run
+  if not (run.offer and run.offer.relics) then return false, "noOffer" end
+  run.offer = nil
+  local events = { { type = "relicsLeft" } }
+  self:AddGold(E().relicLeave, events, "relics")
+  return true, events
+end
+
 -- Picks one of the waiting offer's Reveries.
 function State:PickReverie(id)
   if not self:idle() then return false, "busy" end
   local offer = self.run.offer
-  if not offer then return false, "none" end
+  if not offer or offer.relics then return false, "noOffer" end
   local found
   for _, o in ipairs(offer.ids) do if o == id then found = true end end
   if not found then return false, "option" end
@@ -554,11 +623,27 @@ end
 -- (a trinket: plain to +)
 ---------------------------------------------------------------------------
 
-function State:CanTemper(slot)
-  local item = self.run.gear and self.run.gear[slot]
+function Economy.CanTemper(run, slot)
+  local item = run.gear and run.gear[slot]
   if not item then return false, "none" end
-  if item.q >= Economy.MaxQ(item) then return false, "maxed" end
+  if item.q >= Economy.MaxQ(item) and not Economy.Kindles(run, slot) then return false, "maxed" end
   return true
+end
+
+function State:CanTemper(slot) return Economy.CanTemper(self.run, slot) end
+
+-- Could anything worn be tempered?
+function Economy.AnyTemper(run)
+  for _, slot in ipairs(ns.Items.worn) do if Economy.CanTemper(run, slot) then return true end end
+  return false
+end
+
+-- Would a Temper here spend the Heart Ember to make a Legendary (D207)? Only a worn Epic. Returns
+-- the Legendary's base, or nil.
+function Economy.Kindles(run, slot)
+  local item = run.gear and run.gear[slot]
+  if not (run.ember and item) or Economy.IsTrinket(item) or Economy.IsLegendary(item) or item.q < E().maxQuality then return nil end
+  return Economy.Legendary(run, slot)
 end
 
 -- Called from State:RestChoice once the stage checks pass.
@@ -567,6 +652,14 @@ function State:temper(slot, events)
   if not okT then return false, why end
   local run = self.run
   local item = run.gear[slot]
+  local legend = Economy.Kindles(run, slot)
+  if legend then
+    local made = Economy.NewLegendary(legend)
+    run.ember = nil
+    keepingHp(run, function() run.gear[slot] = made end)
+    events[#events + 1] = { type = "kindled", slot = slot, item = made, from = item }
+    return true
+  end
   keepingHp(run, function() item.q = item.q + 1 end)
   events[#events + 1] = { type = "tempered", slot = slot, item = item }
   return true

@@ -304,7 +304,7 @@ test("loadout: every page opens, and shows a tooltip for each icon, locked or no
   local page = tabPage(dev, "Loadout")
   local function hoverAll()
     local n = 0
-    for _, grid in ipairs({ page.subs[2].gear.weapon.base, page.subs[2].gear.armor.base, page.subs[3].reveries }) do
+    for _, grid in ipairs({ page.subs[2].gear.weapon.base, page.subs[2].gear.armor.base, page.subs[3].reveries, page.subs[3].relics }) do
       for _, b in ipairs(grid.buttons) do
         b:GetScript("OnEnter")(b)
         ok(#GameTooltip._lines >= 3, tostring(b.value)); ok(b.icon:GetTextureFileID(), tostring(b.value)); n = n + 1
@@ -314,7 +314,7 @@ test("loadout: every page opens, and shows a tooltip for each icon, locked or no
     return n
   end
   for i in ipairs(page.subs) do page.menu.buttons[i]:Click(); eq(page.subs[i]:IsShown(), true) end
-  eq(hoverAll(), #ns.Specs.frost.gear.weapon + #ns.Specs.frost.gear.armor + #ns.Reveries.order)
+  eq(hoverAll(), #ns.Specs.frost.gear.weapon + #ns.Specs.frost.gear.armor + #ns.Reveries.order + #ns.Relics.order + 1)
   ns.Explore.GetGame():StartFight(2)
   dev.Panel.Update()
   hoverAll()
@@ -509,8 +509,11 @@ test("reports: every Start button's fight starts and plays three rounds", functi
   local page, n = tabPage(dev, "Reports"), 0
   for _, item in ipairs(dev.REPORTS) do
     dev.Reports.Choose(item.id)
-    eq(page.start:IsEnabled(), item.lab ~= nil, item.id)
-    if item.lab then
+    eq(page.start:IsEnabled(), (item.lab or item.go) ~= nil, item.id)
+    if item.go then
+      page.start:Click()
+      eq(ns.runDB.run.stage, item.go.place, item.id); eq(ns.Act.restPanel:IsShown(), item.go.place == "rest", item.id)
+    elseif item.lab then
       n = n + 1
       page.start:Click()
       local f = walkIn(ns)
@@ -571,4 +574,18 @@ test("Hobble on you shows the net, an Echo's root the freeze", function()
   end
   ns.Combat.Freeze(f, hero, {}, "hobble"); eq(rooted(), "hobble")
   ns.Combat.Freeze(f, hero, {}); eq(rooted(), nil)
+end)
+
+test("loadout: relics, the Ember and a Legendary go on and come off (session 22)", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  local L, run = dev.Loadout, nil
+  L.Relic("slippers", true); run = ns.runDB.run
+  eq(run.relics[1], "slippers"); eq(ns.State.MaxHp(run) < 60 + 18, true)
+  L.Relic("slippers", false); eq(#run.relics, 0)
+  L.Relic("ember", true); eq(run.ember, true); L.Relic("ember", false); eq(run.ember, nil)
+  L.Gear("weapon", nil, 5); eq(run.gear.weapon.base, "atiesh"); eq(run.gear.weapon.q, 5)
+  L.Gear("weapon", nil, 2); eq(run.gear.weapon.base, "staff"); eq(run.gear.weapon.q, 2)
+  L.Gear("armor", nil, 5); eq(run.gear.armor.base, "shroud")
+  L.Gear("armor", "garb"); eq(run.gear.armor.base, "garb"); eq(run.gear.armor.q, 4)
 end)

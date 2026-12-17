@@ -87,7 +87,7 @@ Each choice has its own identity: Rest is the biggest heal right now, Forage is 
   - **A Heart Ember plus Temper at a rest site turns one Epic into its Legendary form.**
   - **Event chains** (see Events) can also end in a Legendary or a Heart Ember.
   - You can wear at most one Legendary.
-  - **In the beta (D207)** the Heart Ember is the only source, with a 1 in 5 chance at each Heart's relic pick.
+  - **In the beta (D207)** the Heart Ember is the only source, with a 1 in 5 chance at each Heart's relic pick until you've taken one. It's spent on a worn Epic (D218).
 - **Legendaries are tied to a slot** (a legendary weapon changes your attacks), while relics are broad passives, so the two don't overlap.
 
 ## Route doors (D38)

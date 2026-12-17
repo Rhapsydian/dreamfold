@@ -10,28 +10,40 @@ local ADDON, ns = ...
 -- lab, optional: the fight that shows it (FightLab.lua Lab.Start), for the item's Suggested test button.
 -- Its loadout puts on what the item is about: lab = { act = 1, enemies = { "brute" },
 --   loadout = { gear = { weapon = { base = "wand", q = 3 } }, reveries = { "bloom" } } }
+-- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s22-icons", from = "CP3", title = "New trinket icons",
-    look = "The Hourglass Shard shows the hourglass from your macro, and the Mirror shows Mirage Mirror's. See them in Loadout, Gear." },
-  { id = "s22-sleeper", from = "CP3", title = "Light Sleeper",
-    look = "Stand where a Brute or a bolt would hit you, then step away and end your turn. Next turn you have 1 more Move, and the log says so.",
-    lab = { act = 1, enemies = { "brute", "caster" }, me = true, loadout = { reveries = { "sleeper" } } } },
-  { id = "s22-dominoes", from = "CP3", title = "Falling Dominoes",
-    look = "Overkill a Swarmer with another within 2 tiles: the leftover damage flies on to it.",
-    lab = { act = 1, enemies = { "swarmer", "swarmer", "swarmer" }, loadout = { reveries = { "dominoes" } } } },
-  { id = "s22-lucid", from = "CP3", title = "Lucid Instant",
-    look = "Your first kill shows +1 Action, and you can cast again at once. Only the first kill each fight.",
-    lab = { act = 1, enemies = { "swarmer", "swarmer", "brute" }, loadout = { reveries = { "lucid" } } } },
-  { id = "s22-clearwater", from = "CP3", title = "Clearwater",
-    look = "13 max Mana, in a fight and between fights.",
-    lab = { act = 1, enemies = { "brute" }, loadout = { reveries = { "clearwater" } } } },
-  { id = "s22-motes", from = "CP3", title = "Mana Motes",
-    look = "A blue mote where an enemy falls. Stepping on it gives 4 Mana; at full Mana it stays.",
-    lab = { act = 1, enemies = { "swarmer", "swarmer", "brute" }, loadout = { reveries = { "motes" } } } },
-  { id = "s22-moment", from = "CP3", title = "Frozen Moment",
-    look = "Blink, Frost Nova, then Ice Lance the Frozen enemy next turn: Blink is ready again.",
-    lab = { act = 1, enemies = { "brute", "brute" }, them = true, loadout = { reveries = { "moment" } } } },
+  { id = "s22-relic-pick", from = "CP4", title = "A Heart's relic pick",
+    look = "Moroes has 8 HP. Kill him: three cards (this one has a Heart Ember) and a Leave button, before act 2. Is the red drawback easy to tell apart?",
+    lab = { act = 1, enemies = { "moroes" }, foeHp = 8, me = true, seed = "relics2", loadout = { relics = {}, ember = false } } },
+  { id = "s22-relic-icons", from = "CP4", title = "Relic icons and the Gear pane",
+    look = "B: relics come first, with gold edges, then Reveries. Do the icons fit? See all of them in Loadout, Passives.",
+    lab = { act = 1, enemies = { "brute" }, loadout = { relics = { "slippers", "urn" }, ember = true, reveries = { "bloom", "motes" } } } },
+  { id = "s22-slippers", from = "CP4", title = "Ruby Slippers and The Violet Signet",
+    look = "6 Move every turn and 48 max HP. Your hits do 3 more, and the enemy's marked damage and its hits 2 more.",
+    lab = { act = 1, enemies = { "brute", "caster" }, loadout = { relics = { "slippers", "signet" } } } },
+  { id = "s22-watch", from = "CP4", title = "Moroes' Lucky Pocket Watch",
+    look = "Turn 1: Action x2. Blink is greyed out until turn 3, and a status icon on you says so.",
+    lab = { act = 1, enemies = { "brute", "brute" }, them = true, loadout = { relics = { "watch" } } } },
+  { id = "s22-vial", from = "CP4", title = "Bottomless Vial",
+    look = "You start at 5 of 10 Mana, and get 5 back a turn instead of 3.",
+    lab = { act = 1, enemies = { "brute", "brute" }, them = true, loadout = { relics = { "vial" } } } },
+  { id = "s22-crystal", from = "CP4", title = "Unmelting Crystal",
+    look = "The Necromancer freezes at 2 Chill instead of 3. Blink's cooldown is 5.",
+    lab = { act = 1, enemies = { "necromancer" }, them = true, loadout = { relics = { "crystal" } } } },
+  { id = "s22-urn", from = "CP4", title = "The Blackened Urn",
+    look = "At the rest site Rest is greyed out, Forage says it comes with your Temper, and a Temper also gives a ration.",
+    go = { act = 1, place = "rest", loadout = { relics = { "urn" } } } },
+  { id = "s22-ember", from = "CP4", title = "Heart Ember",
+    look = "With an Epic worn and the Ember held, the rest site offers Atiesh or the Shroud. Does the text fit its card?",
+    go = { act = 2, place = "rest", loadout = { ember = true, gear = { weapon = { base = "wand", q = 4 }, armor = { base = "garb", q = 4 },
+      trinket = { base = "mirror", q = 1 } } } } },
+  { id = "s22-atiesh", from = "CP4", title = "Atiesh",
+    look = "Blink, then Frostbolt: free, no Move, and two bolts. If the first kills, the second flies to the nearest enemy in reach.",
+    lab = { act = 2, enemies = { "brute", "swarmer", "swarmer" }, loadout = { gear = { weapon = { base = "atiesh", q = 5 } } } } },
+  { id = "s22-shroud", from = "CP4", title = "Shroud of the Last Guardian",
+    look = "You start at 10 HP. Take the first Brute's hit: you stand at 1 HP, the second Brute doesn't act, and it's your turn.",
+    lab = { act = 1, enemies = { "brute", "brute" }, me = false, them = true, loadout = { gear = { armor = { base = "shroud", q = 5 } }, hp = 10 } } },
 }
 
 local Reports = {}
@@ -75,10 +87,17 @@ function Reports.Sorted()
   return list
 end
 
--- Starts an item's fight. Talents not picked yet are skipped, so no pick screen is in the way.
+-- Starts an item's fight, or jumps to its place. Talents not picked yet are skipped, so no pick screen is in the way.
 function Reports.Start(id)
   for _, item in ipairs(ns.REPORTS) do
-    if item.id == id and item.lab then
+    if item.id == id and item.go then
+      if not ns.GoTo(item.go) then return false end
+      local run = ns.game.runDB.run
+      ns.game.State.SkipTalents(run)
+      ns.Loadout.Apply(run, item.go.loadout or {})
+      ns.game.FightPanels.Update()
+      return true
+    elseif item.id == id and item.lab then
       local o = { quick = true }
       for k, v in pairs(item.lab) do o[k] = v end
       return ns.FightLab.Start(o)
@@ -115,8 +134,8 @@ local function refresh()
   if item then
     page.look:SetText(item.look)
     page.state:Set(Reports.Get(item.id).state)
-    page.start:SetEnabled(item.lab ~= nil)
-    page.start:SetText(item.lab and "Suggested test" or "No test set up")
+    page.start:SetEnabled((item.lab or item.go) ~= nil)
+    page.start:SetText((item.lab or item.go) and "Suggested test" or "No test set up")
   end
 end
 

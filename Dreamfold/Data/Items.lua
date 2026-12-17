@@ -7,6 +7,9 @@
 --
 --   effect  the fight rule the hero carries once it's awake (Economy.HeroMods, Combat)
 --   longReach  Arctic Reach's extra range (a staff)
+--   legendary  never found: a Heart Ember makes it from an Epic at a rest site (D207). Its quality is
+--              5, with Epic's numbers and its own effect in place of the old one
+--   oncePerAct its effect is spent for the act once used (run.graceUsed)
 --
 -- A trinket (D204) is an item too, in the slot "trinket": q = 1 is plain, q = 2 its + version. In a
 -- fight it's an ability with the base's own id, below, so targeting, previews and playback treat it
@@ -18,6 +21,7 @@ ns.Items = {
   slots = { "weapon", "armor" },            -- the two with quality steps, filled from the start
   worn = { "weapon", "armor", "trinket" },  -- every slot; the trinket's may be empty
   trinkets = { "wardingcharm", "hourglass", "mirror", "tidalcharm", "manaruby" }, -- a fixed order, for seeded picks
+  legendaries = { "atiesh", "shroud" },
   bases = {
     staff  = { slot = "weapon", icon = "item.staff",  effect = "freeSpell", longReach = true },
     wand   = { slot = "weapon", icon = "item.wand",   effect = "killMana" },
@@ -25,6 +29,8 @@ ns.Items = {
     robe   = { slot = "armor",  icon = "item.robe",   effect = "startShield" },
     vestments = { slot = "armor", icon = "item.vestments", effect = "firstMove" },
     garb   = { slot = "armor",  icon = "item.garb",   effect = "lowShield" },
+    atiesh = { slot = "weapon", icon = "item.atiesh", effect = "empower", legendary = true, longReach = true, spec = "frost" },
+    shroud = { slot = "armor",  icon = "item.shroud", effect = "lastStand", legendary = true, oncePerAct = true },
     -- `resource` or `spec`: who finds it (D209); neither, everyone.
     wardingcharm = { slot = "trinket", icon = "ability.wardingcharm" },
     hourglass    = { slot = "trinket", icon = "ability.hourglass" },
@@ -72,4 +78,19 @@ ns.Reveries = {
   clearwater = { rarity = "common",   hook = "fight", icon = "reverie.clearwater", resource = "mana" },
   motes      = { rarity = "uncommon", hook = "fight", icon = "reverie.motes", resource = "mana" },
   moment     = { rarity = "rare",     hook = "fight", icon = "reverie.moment", spec = "frost", readies = "blink" },
+}
+
+-- Boss relics (D205): offered 1 of 3 when the act 1 and act 2 Hearts fall, each with a drawback.
+-- Their numbers are Balance.relics; what they do is in Economy.HeroMods, BonusHp and the rest site.
+-- Fixed order, for seeded picks. `resource` or `spec`: who finds it (D209).
+ns.Relics = {
+  order = { "slippers", "signet", "watch", "urn", "vial", "crystal" },
+  slippers = { icon = "relic.slippers" },
+  signet   = { icon = "relic.signet" },
+  watch    = { icon = "relic.watch" },
+  urn      = { icon = "relic.urn" },
+  vial     = { icon = "relic.vial", resource = "mana" },
+  crystal  = { icon = "relic.crystal", spec = "frost" },
+  -- The Heart Ember (D207) can take a relic's place in a pick. It isn't a relic you hold: run.ember.
+  ember    = { icon = "relic.ember" },
 }

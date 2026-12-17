@@ -257,7 +257,18 @@ function Sim.Good(f)
       end
     end
   end
-  -- An extra Action (Lucid Instant, D206), from where the plan ends or a tile it can still reach.
+  -- Atiesh (D207): Blink first, then the spell it makes free and casts twice.
+  if h.mods and h.mods.empower then
+    local b = ns.Balance.abilities.blink.range
+    for y = h.y - b, h.y + b do
+      for x = h.x - b, h.x + b do
+        local cmd = { op = "use", ability = "blink", target = { x = x, y = y } }
+        local blinked = C.CanUse(f, nil, "blink", cmd.target) and run(f, { cmd })
+        for _, a in ipairs(blinked and actions(blinked) or {}) do if a then consider({ cmd, a }) end end
+      end
+    end
+  end
+  -- An extra Action (Lucid Instant, D206; the Pocket Watch), from where the plan ends or a tile it can still reach.
   local first = run(f, best or {})
   if first and first.phase == "player" and (C.Hero(first).extraActions or 0) > 0 then
     local plan = best or {}

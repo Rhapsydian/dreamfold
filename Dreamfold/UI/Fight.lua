@@ -70,7 +70,8 @@ function Fight.Report(fight, events)
   end
   for _, e in ipairs(events) do
     local t, u = e.type, e.unit and fight.units[e.unit]
-    if t == "use" then
+    if t == "use" and e.again then UI.Log(L.logAgain:format(L.abilityNames[e.ability] or e.ability))
+    elseif t == "use" then
       UI.Log(L.logUse:format(L.abilityNames[e.ability] or e.ability))
     elseif t == "damage" then
       local u = fight.units[e.unit]
@@ -140,6 +141,8 @@ function Fight.Report(fight, events)
     elseif t == "stunned" then UI.Log((e.stagger and L.logStaggered or L.logStunned):format(name(e.unit)))
     elseif t == "hastened" then UI.Log(L.logHastened:format(e.turns))
     elseif t == "manaGain" then UI.Log(L.logManaGain:format(e.amount))
+    elseif t == "empowered" then UI.Log(L.logEmpowered)
+    elseif t == "lastStand" then UI.Log(L.logLastStand:format(ns.Balance.items.shroud.hp))
     elseif t == "extraAction" then UI.Log(L.logExtraAction)
     elseif t == "lightSleeper" then UI.Log(L.logSleeper:format(e.amount))
     elseif t == "ready" then UI.Log(L.logReady:format(L.abilityNames[e.ability]))
@@ -468,6 +471,9 @@ function Fight.Beats(fight, events, before, own)
       beat(Fight.BEAT_CAST)
       add({ kind = "missile", icon = "reverie.dominoes", from = middle(fight.units[e.from], sim[e.from]),
             to = middle(fight.units[e.unit], sim[e.unit]) })
+    elseif t == "lastStand" and sim[e.unit] then
+      beat(Fight.BEAT_HIT)
+      add({ kind = "float", unit = e.unit, text = L.floatLastStand, color = "frost" })
     elseif t == "extraAction" and sim[e.unit] then
       add({ kind = "float", unit = e.unit, text = L.floatExtraAction, color = "frost" })
     elseif t == "stunned" and sim[e.unit] then

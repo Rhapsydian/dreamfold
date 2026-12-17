@@ -121,9 +121,16 @@ function Combat.AddHero(fight, h)
   -- And Reveries of session 22 (D206): missMove (Turn: extra Move after a miss), overkill (a kill's
   --   leftover damage, this far), killAction (extra Actions, first kill), maxMana, mote (Mana
   --   from one), shatterReady (the ability a Shatter makes ready)
+  -- Boss relics (D205): move (extra each turn), taken (added to enemy hits on you), startActions
+  --   (extra on turn 1), holdInstants (no Instants for this many turns), regen (extra Mana back),
+  --   startMana (the share you start with), easyFreeze (less Chill for elites and bosses: an
+  --   enemy's easyFreeze, below), slowBlink (a movement ability's cooldown is this much longer)
+  -- Legendaries (D207): empower { casts }: after a movement ability your next spell this turn is free and
+  --   cast that often (u.empowered); lastStand { hp }: survives a killing blow (u.lastStandUsed)
   -- manaSpells counts the spells with a Mana cost; lowShieldUsed marks that one spent.
   if h.mods then u.mods = Combat.Clone(h.mods) end
   if u.mana and u.mods and u.mods.maxMana then u.maxMana = u.maxMana + u.mods.maxMana; u.mana = u.maxMana end
+  if u.mana and u.mods and u.mods.startMana then u.mana = math.floor(u.maxMana * u.mods.startMana) end
   -- Talents (session 12): plain id lists, so the fight still saves and clones as data.
   u.talents, u.abilities = {}, {}
   for _, id in ipairs(h.talents or {}) do u.talents[#u.talents + 1] = id end
@@ -178,6 +185,8 @@ function Combat.AddEnemy(fight, e)
     raisedBy = e.raisedBy, size = e.size or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].size),
   }
   u.hp, u.ceiling = u.maxHp, u.maxHp
+  local h = Combat.Hero(fight)
+  if B().resolve[tier] and h and h.mods then u.easyFreeze = h.mods.easyFreeze end -- Unmelting Crystal
   fight.units[u.id] = u
   return u
 end
@@ -289,7 +298,7 @@ end
 -- Chill needed to freeze this unit (D27, D53).
 function Combat.FreezeAt(u)
   local r = B().resolve[u.tier]
-  if r then return r + (u.resolveAdd or 0) end
+  if r then return math.max(1, r + (u.resolveAdd or 0) - (u.easyFreeze or 0)) end
   return u.side == "friend" and B().heroFreezeAt or B().freezeAt
 end
 
@@ -318,7 +327,7 @@ end
 -- hero keeps its Move for casting (D86) and only can't walk (D173: Combat.WalkLeft).
 function Combat.MoveOf(u)
   if (u.frozen or u.stunned) and u.side ~= "friend" then return 0 end
-  local base = u.side == "friend" and B().move or Combat.Stats(u).move
+  local base = u.side == "friend" and B().move + (u.mods and u.mods.move or 0) or Combat.Stats(u).move
   return math.max(0, base - (u.chill or 0))
 end
 
@@ -386,7 +395,7 @@ end
 -- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log;
 -- opts.domino a kill's leftover damage, which gets no gear bonus and passes nothing on.
 function Combat.Damage(fight, u, amount, events, opts)
-  if u.dead then return 0 end
+  if u.dead or fight.graced == u.id then return 0 end -- graced: the Shroud ended this enemy phase
   -- The hero's gear and Reveries add to each damaging hit they deal (session 13).
   local src = opts and opts.source and fight.units[opts.source]
   if src and src.mods and src.side == "friend" and u.side == "enemy" and amount > 0 and not opts.domino then
@@ -401,18 +410,28 @@ function Combat.Damage(fight, u, amount, events, opts)
   end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
   if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
-    amount = amount + Combat.SunderBonus(fight, u)
+    amount = amount + Combat.HitBonus(fight, u)
   end
   local dealt = math.max(0, amount - (u.armor or 0))
   local absorbed = Combat.DrainShields(u, dealt)
   dealt = dealt - absorbed
   local leftover = math.max(0, dealt - u.hp)
   dealt = dealt - leftover
+  -- The Shroud of the Last Guardian (D207): the blow leaves you standing, and the enemy phase ends
+  -- there (Turn.EndTurn).
+  local stand = u.mods and u.mods.lastStand
+  if not stand or u.lastStandUsed or dealt < u.hp then stand = nil end
+  if stand then
+    dealt = math.max(0, u.hp - stand.hp)
+    u.lastStandUsed = true
+    if fight.phase == "enemy" then fight.graced = u.id end
+  end
   u.hp = u.hp - dealt
   if u.hp > 0 then Combat.TrySplit(fight, u, events) end -- a rank III Echo (B1)
   events[#events + 1] = { type = "damage", unit = u.id, amount = dealt, shatter = opts and opts.shatter or nil,
                           source = opts and opts.source or nil, chime = opts and opts.chime or nil, absorbed = absorbed > 0 and absorbed or nil,
                           opening = opts and opts.opening or nil, domino = opts and opts.domino or nil }
+  if stand then events[#events + 1] = { type = "lastStand", unit = u.id } end
   -- The Garb's shield (D203): once a fight, on the first hit that leaves you low.
   local low = u.mods and u.mods.lowShield
   if low and dealt > 0 and u.hp > 0 and not u.lowShieldUsed and u.hp < u.maxHp * low.below then
@@ -667,6 +686,22 @@ function Combat.SunderBonus(fight, u)
   return (s and fight.round <= s.untilRound) and s.amount or 0
 end
 
+-- What every enemy hit on u adds to its own damage: Sunder, and the Violet Signet's price.
+function Combat.HitBonus(fight, u)
+  return Combat.SunderBonus(fight, u) + (u.mods and u.mods.taken or 0)
+end
+
+-- Mana back each turn from round 2.
+function Combat.Regen(u)
+  return (B().heroes[u.kind].regen or 0) + (u.mods and u.mods.regen or 0)
+end
+
+-- Moroes' Lucky Pocket Watch: can't u use Instants yet? Returns the last turn it can't, or nil.
+function Combat.InstantsHeld(fight, u)
+  local held = u.mods and u.mods.holdInstants
+  return held and fight.round <= held and held or nil
+end
+
 -- Each stack is -1 Move; at the threshold the unit freezes and the stacks clear (D27).
 -- The hero can be Chilled too (an Echo's copied Frostbolt, session 09): their stacks last
 -- through their next turn and clear with the thaw (Turn.Thaw).
@@ -780,6 +815,16 @@ function Combat.Stat(u, id)
   if not bal or not u then return bal end
   local trinket = u.mods and u.mods.trinket
   if trinket and trinket.id == id then return Combat.TrinketStat(id, trinket.q) end
+  -- A movement ability (Blink) takes the Unmelting Crystal's longer cooldown, and sets up Atiesh.
+  if ns.Abilities[id].delivery == "move" then
+    if u.mods and u.mods.slowBlink and bal.cooldown then
+      bal = Combat.Clone(bal)
+      bal.cooldown = bal.cooldown + u.mods.slowBlink
+    end
+  elseif u.empowered then -- free, so nothing else that makes a spell free is used up on it
+    bal = Combat.Clone(bal)
+    bal.cost, bal.moveCost, bal.casts = 0, 0, u.mods.empower.casts
+  end
   -- Quickened Dream (session 13): the first cast each fight with a Move cost costs none.
   if u.mods and u.mods.freeCast and not u.freeCastUsed and (bal.moveCost or 0) > 0 then
     bal = Combat.Clone(bal)
@@ -964,6 +1009,7 @@ function Combat.Ready(fight, uid, id)
   if not ab or not bal then return false, "ability" end
   if u.side == "friend" and not Combat.HasAbility(u, id) then return false, "ability" end
   if ab.slot == "action" and Combat.ActionsLeft(u) <= 0 or ab.slot ~= "action" and u[ab.slot] then return false, "slot" end
+  if ab.slot == "instant" and Combat.InstantsHeld(fight, u) then return false, "noInstants" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
   if u.spent and u.spent[id] then return false, "spent" end
   if ab.needs == "cooldown" and not Combat.CoolingDown(u) then return false, "noCooldown" end
@@ -1068,6 +1114,24 @@ deliveries.swap = function(fight, u, id, bal, target, events)
   Combat.PickUp(fight, u, u.x, u.y, events)
 end
 
+-- Casts an ability again on what it was aimed at (Atiesh). A bolt whose target fell goes to the nearest
+-- enemy it can reach from where you stand; with none, or nobody left in an area, it's lost.
+local function castAgain(fight, u, id, bal, target, events)
+  local ab = ns.Abilities[id]
+  if fight.phase ~= "player" then return end
+  if ab.delivery == "bolt" and fight.units[target].dead then
+    local fallen, best, bestGap = fight.units[target], nil, nil
+    for _, o in ipairs(Combat.Living(fight, "enemy")) do
+      local gap = Combat.UnitGap(o, fallen)
+      if (not best or gap < bestGap) and Combat.CanReach(fight, u.x, u.y, o, bal.range) then best, bestGap = o, gap end
+    end
+    if not best then return end
+    target = best.id
+  elseif ab.delivery == "area" and #Combat.AreaVictims(fight, u, id, target) == 0 then return end
+  events[#events + 1] = { type = "use", unit = u.id, ability = id, target = target, again = true }
+  deliveries[ab.delivery](fight, u, id, bal, target, events)
+end
+
 function Combat.Use(fight, uid, id, target)
   local okUse, why = Combat.CanUse(fight, uid, id, target)
   if not okUse then return false, why end
@@ -1085,7 +1149,13 @@ function Combat.Use(fight, uid, id, target)
   u.undo = nil -- D72: an Action or Instant locks in the Move before it
   local events = { { type = "use", unit = u.id, ability = id, target = target } }
   local run = handlers[id] or deliveries[ab.delivery]
+  if bal.casts then u.empowered = nil end
   run(fight, u, id, bal, target, events)
+  for _ = 2, bal.casts or 1 do castAgain(fight, u, id, bal, target, events) end
+  if ab.delivery == "move" and u.mods and u.mods.empower and fight.phase == "player" then
+    u.empowered = true
+    events[#events + 1] = { type = "empowered", unit = u.id }
+  end
   if ns.AI and fight.phase == "player" and not fight.quiet then ns.AI.Refresh(fight, events) end
   return true, events
 end

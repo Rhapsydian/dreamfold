@@ -94,6 +94,7 @@ end
 -- then Temper for what you wear, the trinket too. Each is { choice, slot, icon, name, text, enabled },
 -- or nil where there's no piece to temper.
 function Act.RestCards(run)
+  local urn, any = ns.Economy.HasRelic(run, "urn"), ns.Economy.AnyTemper(run)
   local cap = ns.Balance.run.ration.cap
   local full = #run.rations >= cap
   local cards = {
@@ -102,13 +103,24 @@ function Act.RestCards(run)
     { choice = "forage", icon = "rest.forage", name = L.restForageName, enabled = not full,
       text = full and L.restForageFullText:format(#run.rations, cap) or L.restForageText:format(cap) },
   }
+  if urn then -- the Blackened Urn (D205): no Rest, and Forage comes with a Temper
+    cards[1].enabled, cards[1].text = false, L.restUrnRest
+    if any then cards[2].enabled, cards[2].text = false, L.restUrnForage
+    elseif full then cards[2].enabled, cards[2].text = true, L.restUrnFull end -- never stuck here
+  end
   local G, E = ns.Gear, ns.Balance.economy
   for i, slot in ipairs(ns.Items.worn) do
     local item = run.gear and run.gear[slot]
     if item then
       local c = { choice = "temper", slot = slot, icon = ns.Items.bases[item.base].icon,
                   name = L.restTemperName:format(G.ItemName(item)) }
-      if item.q >= ns.Economy.MaxQ(item) then
+      local legend = ns.Economy.Kindles(run, slot)
+      if legend then -- the Heart Ember (D207)
+        local made = ns.Economy.NewLegendary(legend)
+        c.enabled, c.icon = true, ns.Items.bases[legend].icon
+        c.name = L.restKindleName:format(G.ShortName(made))
+        c.text = L.restKindle .. "\n" .. G.ItemEpic(made)
+      elseif item.q >= ns.Economy.MaxQ(item) then
         c.enabled, c.text = false, L.restTemperMaxText:format(G.Grade(item))
       elseif slot == "trinket" then
         c.enabled = true
@@ -126,6 +138,7 @@ function Act.RestCards(run)
         if item.q + 1 == E.maxQuality then lines[#lines + 1] = L.restTemperWakes:format(G.ItemEpic(item)) end
         c.enabled, c.text = true, table.concat(lines, "\n")
       end
+      if urn and c.enabled then c.text = c.text .. "\n" .. L.restUrnTemper end
       cards[2 + i] = c
     end
   end

@@ -394,3 +394,29 @@ test("a worn trinket shows in the pane, the shop and at the rest site", function
   DreamfoldRestTemper3:Click()
   eq(run.gear.trinket.q, 2)
 end)
+
+test("a Heart's relics: cards with the drawback in red, a button to leave them, then the Gear pane (session 22)", function()
+  local ns = boot()
+  ns.Explore.StartRun("gearui")
+  local run = ns.Explore.GetGame().run
+  ns.State.SkipTalents(run)
+  run.offer = { ids = { "slippers", "ember" }, source = "heart", relics = true }
+  ns.Act.Update()
+  eq(DreamfoldTalentPanel:IsShown(), true); eq(DreamfoldRelicLeave:IsShown(), true); eq(DreamfoldTalentPanel.hint:IsShown(), false)
+  eq(ns.TalentsUI.cards[3]:IsShown(), false)
+  ok(DreamfoldTalentCard1.text:GetText():find("|cffff4d4d-12 max HP.|r", 1, true))
+  DreamfoldRelicLeave:Click()
+  eq(run.gold, ns.Balance.economy.relicLeave); eq(run.offer, nil); eq(DreamfoldTalentPanel:IsShown(), false)
+  run.offer = { ids = { "mantle" }, source = "elite" } -- a Reverie's cards have no such button
+  ns.Act.Update()
+  eq(DreamfoldRelicLeave:IsShown(), false); eq(DreamfoldTalentPanel.hint:IsShown(), true)
+  DreamfoldTalentCard1:Click()
+  ok(ns.State.HasReverie(run, "mantle"))
+  run.relics, run.ember = { "urn" }, true
+  run.gear.weapon = ns.Economy.NewLegendary("atiesh")
+  ns.Gear.Toggle()
+  eq(DreamfoldGearReverie1.id, "urn"); eq(DreamfoldGearReverie2.id, "ember"); eq(DreamfoldGearReverie3.id, "mantle")
+  for i = 1, 3 do _G["DreamfoldGearReverie" .. i]:GetScript("OnEnter")(_G["DreamfoldGearReverie" .. i]); ok(#GameTooltip._lines >= 2) end
+  ok(DreamfoldGearWorn1.name:GetText():find("Atiesh", 1, true)); ok(DreamfoldGearWorn1.epic:GetText():find("Legendary", 1, true))
+  ok(table.concat(ns.Summary.Build(run, "won").lines, "\n"):find("The Blackened Urn", 1, true))
+end)

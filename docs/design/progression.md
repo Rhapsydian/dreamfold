@@ -59,7 +59,7 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
 ### The beta's item pool (session 21)
 
-D203–D209, with D212–D217 from session 22. **Built so far:** Frost's weapons and armor, the filter, merging, the five trinkets and six new Reveries Frost can find. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
+D203–D209, with D212–D218 from session 22. **Built:** everything here that Frost can use (25 items), the filter and merging. The 10 Arms-only items are built with Arms (D212). All numbers are placeholders. "Frost" and "Arms" below follow D209: resource items go to any spec with that resource, ability items to that spec only.
 
 **Weapons**, one set per spec, with the effect that wakes at Epic:
 
@@ -113,6 +113,14 @@ D203–D209, with D212–D217 from session 22. **Built so far:** Frost's weapons
 | Boiling Blood | Arms | Start each fight with 5 Rage | Being hit costs you 1 Rage instead of giving 1 |
 | Executioner's Creed | Arms | Mortal Strike deals +8 | It costs 7 Rage instead of 5 |
 
+**How the relics work** (D218):
+- The pick comes up as the Heart falls, before the next act begins. You keep every relic you take, and none is offered twice.
+- **The Violet Signet** raises an enemy's marked damage too, so what you see is what hits you.
+- **The Pocket Watch** also holds back your trinket, which is an Instant.
+- **The Blackened Urn:** a Temper forages too. With nothing left to Temper, you can Forage alone, even with full rations, so you're never stuck.
+- **Bottomless Vial** starts you at half, rounded down, of your max Mana with Clearwater counted.
+- **Unmelting Crystal** works in every phase of a boss.
+
 **New Reveries** (D206), beside the seven from M4:
 
 | Reverie | For | Rarity | Effect |
@@ -142,6 +150,11 @@ D203–D209, with D212–D217 from session 22. **Built so far:** Frost's weapons
 | Gorehowl (axe) | Arms | Mortal Strike hits every enemy beside you and gives back 1 Rage for each one hit |
 | Shroud of the Last Guardian (armor) | Both | Once per act, a blow that would kill you leaves you at 1 HP, and you get an extra turn right away |
 
+**How they work** (D207, D218):
+- **The Heart Ember** takes a relic's place in 1 of 5 picks, until you've taken one, so a run has one Legendary at most. Carry it until a rest site, where Temper turns a **worn Epic** weapon or armor into the slot's Legendary. The Epic's own effect is gone. The Ember shows with your relics until then.
+- **Atiesh** repeats the spell on the same target. If the first cast kills it, the second goes to the nearest enemy you can reach; with none, it's lost. Trinkets don't use it up, and it doesn't use up another free spell you have waiting.
+- **The Shroud** ends the enemy phase at the blow: nothing else in that phase hurts you, and enemies yet to act lose their turn. It's ready again in the next act.
+
 **Merging** (D208): two of the same item at the same quality become one of the next quality, anywhere between fights, for free, up to Epic. Two plain trinkets make a +. A worn item counts and stays worn. In the bag, a green + marks a piece with a match and Shift-click merges it; a find with a match has a Merge button, which works with a full bag.
 
 ## Relics
@@ -151,7 +164,7 @@ D203–D209, with D212–D217 from session 22. **Built so far:** Frost's weapons
 - **Boss relics** are a separate pool, offered as a **pick 1 of 3**, often strong with a drawback.
 - **Name:** **Reveries**: dream-memories made solid ([hub-and-story.md](hub-and-story.md#names-d46)).
 
-**M4 (session 13):** seven spec-neutral Reveries (D141, D142); an elite offers 1 of 3, chests and the vendor carry one. Boss relic picks are M5.
+**M4 (session 13):** seven spec-neutral Reveries (D141, D142); an elite offers 1 of 3, chests and the vendor carry one. Boss relic picks came in session 22.
 
 **B1 (D162):** a boss relic pool of 6, pick 1 of 3 when the act 1 and act 2 Hearts fall; Reveries grow to about 12.
 

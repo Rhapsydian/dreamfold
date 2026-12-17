@@ -22,10 +22,10 @@ function Turn.StartPlayerPhase(fight, events)
     u.missed = nil
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
-    u.action, u.instant, u.undo, u.extraActions = false, false, nil, nil
+    u.action, u.instant, u.undo, u.extraActions, u.empowered = false, false, nil, nil, nil
+    if fight.round == 1 and u.mods then u.extraActions = u.mods.startActions end -- the Pocket Watch (D205)
     if fight.round > 1 then
-      local stats = ns.Balance.heroes[u.kind]
-      if u.mana then u.mana = math.min(u.maxMana, u.mana + (stats and stats.regen or 0)) end
+      if u.mana then u.mana = math.min(u.maxMana, u.mana + Combat.Regen(u)) end
       for id, n in pairs(u.cd) do
         u.cd[id] = n > 1 and n - 1 or nil
       end
@@ -67,7 +67,8 @@ function Turn.EndTurn(fight)
     Combat.ExpireShields(fight, "enemy", events)
     Turn.Thaw(fight, events)
     for _, e in ipairs(Turn.EnemyOrder(fight)) do
-      if fight.phase ~= "enemy" then break end
+      -- The Shroud (D207) ends the phase at the blow it took: whoever is left loses this turn.
+      if fight.phase ~= "enemy" or fight.graced then break end
       if not e.dead then
         local first = #events + 1
         if ns.AI then ns.AI.Act(fight, e, events) end
@@ -78,6 +79,7 @@ function Turn.EndTurn(fight)
 
   if ns.Unraveling and fight.phase == "enemy" then ns.Unraveling.OnRoundEnd(fight, events) end
   if ns.Boss and fight.phase == "enemy" then ns.Boss.OnRoundEnd(fight, events) end
+  fight.graced = nil -- what ends the round still happens, but didn't hurt you either
   if fight.phase == "enemy" then
     fight.round = fight.round + 1
     Turn.StartPlayerPhase(fight, events)

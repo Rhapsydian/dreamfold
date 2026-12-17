@@ -53,6 +53,7 @@ ns.Balance = {
       { damage = 1, hp = 6,  price = 30 },
       { damage = 2, hp = 12, price = 50 },
       { damage = 3, hp = 18, price = 80 },
+      { damage = 3, hp = 18, price = 150 }, -- Legendary: Epic's numbers (D207), and only ever sold
     },
     maxQuality = 4,         -- where Temper and merging stop (D41, D208), and effects wake
     sellShare = 1 / 3,      -- selling at a vendor returns this share of the price (rounded down)
@@ -71,6 +72,9 @@ ns.Balance = {
     lateAct = 3,
     findQualityLate = { 0, 60, 30, 10 },
     shopQualityLate = { 0, 60, 30, 10 },
+    relicOffer = 3,         -- a Heart's relic pick: 1 of this many (D205)
+    relicLeave = 40,        -- the gold for leaving them
+    emberChance = 0.2,      -- how often a Heart Ember takes one relic's place (D207)
     reverieOffer = 3,       -- an elite's Reverie pick: 1 of this many (replaces D107's relic placeholder)
     rarity = { common = 50, uncommon = 33, rare = 17 }, -- Reverie weights (progression.md)
   },
@@ -83,6 +87,18 @@ ns.Balance = {
     robe      = { shield = 6 },              -- each fight starts with this shield
     vestments = { move = 2 },                -- extra Move on a fight's first turn
     garb      = { below = 0.3, shield = 12 }, -- the first hit a fight that leaves you below this share of max HP
+    atiesh    = { casts = 2 },               -- after Blink, your next spell that turn is free and cast this often
+    shroud    = { hp = 1 },                  -- a killing blow leaves you at this, once an act
+  },
+
+  -- Boss relics (D205): what each gives, then what it takes.
+  relics = {
+    slippers = { move = 2, hp = -12 },        -- Move every turn; max HP
+    signet   = { damage = 3, taken = 2 },     -- on your hits; on enemy hits
+    watch    = { actions = 1, held = 2 },     -- extra Actions on a fight's first turn; turns with no Instants
+    urn      = {},                            -- rest sites: Temper and Forage both; no Rest
+    vial     = { regen = 2, start = 0.5 },    -- Mana back each turn; the share of max Mana a fight starts at
+    crystal  = { resolve = 1, cooldown = 2 }, -- less Chill to freeze an elite or boss; Blink's cooldown longer
   },
 
   -- Reveries' numbers (Data/Reveries.lua; D141: they read generic fields, never a spec's).

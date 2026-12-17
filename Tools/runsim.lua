@@ -180,13 +180,20 @@ end
 Run.economy = true -- econ=off: no side rooms (offers and finds are still settled)
 Run.REVERIE_VALUE = { opening = 5, frayed = 5, quickened = 4, mantle = 4, bloom = 3, appetite = 3, purse = 2,
   lucid = 5, dominoes = 3, clearwater = 3, motes = 3, moment = 3, sleeper = 2 }
+Run.RELIC_VALUE = { ember = 6, vial = 5, signet = 5, watch = 4, slippers = 3, crystal = 2, urn = 1 } -- one is always taken
 Run.SIDE_HP = { fight = 0.75, elite = 0.9 } -- take a side fight at this share of max HP or more
 
 -- Settles a waiting Reverie pick (the most valued) and a found item: wear it if it beats the
 -- worn piece, else bag it if there's room, else leave it.
 function Run.Settle(game)
   local run = game.run
-  if run.offer then
+  if run.offer and run.offer.relics then
+    local best
+    for _, id in ipairs(run.offer.ids) do
+      if not best or Run.RELIC_VALUE[id] > Run.RELIC_VALUE[best] then best = id end
+    end
+    assert(game:PickRelic(best))
+  elseif run.offer then
     local best
     for _, id in ipairs(run.offer.ids) do
       if not best or (Run.REVERIE_VALUE[id] or 0) > (Run.REVERIE_VALUE[best] or 0) then best = id end
@@ -268,6 +275,11 @@ end
 -- else the bigger of Rest's heal and a ration's.
 function Run.RestPick(game)
   local run = game.run
+  for _, slot in ipairs(ns.Items.slots) do if ns.Economy.Kindles(run, slot) then return "temper", slot end end -- a Legendary
+  if ns.Economy.HasRelic(run, "urn") then -- both, and no Rest
+    for _, slot in ipairs(ns.Items.worn) do if game:CanTemper(slot) then return "temper", slot end end
+    return "forage"
+  end
   local missing = State.MaxHp(run) - run.hp
   local restWorth = math.min(State.RestHeal(run), missing)
   local forageWorth = #run.rations < B.run.ration.cap and State.RationHeal(run, "normal") or 0
@@ -298,12 +310,15 @@ function Run.Play(seed, botName)
   while true do
     Run.PlayAct(game, botName, act)
     if not (act.boss and act.boss.won) or run.act >= Run.acts then break end
+    Run.Settle(game) -- the Heart's relics
     assert(game:NextAct())
     Run.Picks(game) -- T2 at act 2's start (D158)
     act = Run.NewAct()
     res.later[#res.later + 1] = act
   end
   res.runWon = run.stage == "won"
+  res.kept = { relics = run.relics, atiesh = run.gear.weapon.base == "atiesh", shroud = run.gear.armor.base == "shroud",
+               graceUsed = run.graceUsed, ember = run.emberTaken }
   return res
 end
 
@@ -531,6 +546,19 @@ function Run.Report(results, label)
         quantile(bs.hpOut, 0.5)) or ""))
     Run.FightLines(a + 1, list)
   end
+  local kept, ids = {}, {} -- boss relics and Legendaries (D205, D207): how many runs held each, and won
+  for _, r in ipairs(results) do
+    local k, held = r.kept or { relics = {} }, {}
+    for _, id in ipairs(k.relics) do held[#held + 1] = id end
+    for _, id in ipairs({ "ember", "atiesh", "shroud", "graceUsed" }) do if k[id] then held[#held + 1] = id end end
+    for _, id in ipairs(held) do
+      if not kept[id] then kept[id] = { 0, 0 }; ids[#ids + 1] = id end
+      kept[id][1], kept[id][2] = kept[id][1] + 1, kept[id][2] + (r.runWon and 1 or 0)
+    end
+  end
+  table.sort(ids)
+  for i, id in ipairs(ids) do ids[i] = ("%s %d (%d)"):format(id, kept[id][1], kept[id][2]) end
+  if #ids > 0 then write("  relics: runs holding each (and won)  " .. table.concat(ids, ", ") .. "\n") end
   if Run.acts == B.run.acts and Run.acts > 1 then
     write(("  whole run won  %d%%\n"):format(pct(runWins, n)))
   end

@@ -75,6 +75,7 @@ function State.FillRunDefaults(run)
   run.gold = run.gold or 0
   run.bag = run.bag or {}
   run.reveries = run.reveries or {}
+  run.relics = run.relics or {} -- boss relics (D205)
   if run.gear == nil and ns.Items then
     run.gear = {}
     local start = ns.Specs[run.spec or "frost"].startGear
@@ -545,24 +546,32 @@ end
 
 -- The rest site (D40): "rest" heals, "forage" adds a ration (nothing at the cap), "temper"
 -- raises a worn piece one quality step (slot: "weapon", "armor" or "trinket"; session 13, D143). Then the
--- boss door (State:EnterBoss).
+-- boss door (State:EnterBoss). The Blackened Urn (D205): no Rest, and a Temper forages too; with
+-- nothing to temper, Forage alone.
 function State:RestChoice(choice, slot)
   local run = self.run
   if not self:idle() or run.stage ~= "rest" then return false, "stage" end
   if self:DueTier() then return false, "talent" end
   if run.pending or run.offer then return false, "pending" end
   local events = {}
-  if choice == "rest" then
+  local urn = ns.Economy and ns.Economy.HasRelic(run, "urn")
+  local function forage()
+    local full = #run.rations >= R().ration.cap
+    if not full then run.rations[#run.rations + 1] = "normal" end
+    events[#events + 1] = { type = "foraged", full = full }
+  end
+  if choice == "rest" and urn then return false, "noRest"
+  elseif choice == "forage" and urn and ns.Economy.AnyTemper(run) then return false, "urnTemper"
+  elseif choice == "rest" then
     local before = run.hp
     run.hp = math.min(State.MaxHp(run), run.hp + State.RestHeal(run))
     events[#events + 1] = { type = "rested", amount = run.hp - before }
   elseif choice == "forage" then
-    local full = #run.rations >= R().ration.cap
-    if not full then run.rations[#run.rations + 1] = "normal" end
-    events[#events + 1] = { type = "foraged", full = full }
+    forage()
   elseif choice == "temper" and self.temper then
     local okT, why = self:temper(slot, events)
     if not okT then return false, why end
+    if urn then forage() end
   else
     return false, "choice"
   end
@@ -583,7 +592,7 @@ function State:NextAct()
   run.explored, run.cleared = {}, {}
   run.camped, run.conjured, run.shield = false, false, 0
   run.shops, run.loot = {}, {}
-  run.bossRounds = nil
+  run.bossRounds, run.graceUsed = nil, nil
   run.hp = State.MaxHp(run)
   self:enterFloor(true)
   local events = { { type = "actStart", act = run.act } }
@@ -688,6 +697,7 @@ function State:EndFight(events)
   local hero = ns.Combat.Hero(fight)
   run.hp = hero.hp
   run.fight = nil
+  if hero.lastStandUsed then run.graceUsed = true end -- the Shroud, once an act (D207)
   if fight.phase == "won" then
     run.cleared[fight.room] = true
     run.player = { x = hero.x, y = hero.y }
@@ -698,6 +708,13 @@ function State:EndFight(events)
       local final = (run.act or 1) >= R().acts
       run.stage = final and "won" or "actDone"
       events[#events + 1] = { type = "actWon", act = run.act, final = final, rounds = fight.round, hp = run.hp }
+      if not final and ns.Economy then -- its relics (D205), settled before the next act
+        local ids = ns.Economy.RollRelics(run, ns.RNG.new(self:FightSeed(fight.room) .. "/relic"), ns.Balance.economy.relicOffer)
+        if #ids > 0 then
+          run.offer = { ids = ids, source = "heart", relics = true }
+          events[#events + 1] = { type = "relicOffer", ids = ids }
+        end
+      end
       return
     end
     if self.FightGold then

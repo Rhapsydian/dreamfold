@@ -104,7 +104,12 @@ end
 local startFight = State.StartFight
 function State:StartFight(roomId)
   if Session.Active() and labOf(self.run, roomId) then remember(self.run) end
-  return startFight(self, roomId)
+  local fight = startFight(self, roomId)
+  local lab = Session.Active() and labOf(self.run, roomId)
+  if lab and lab.foeHp then
+    for _, u in ipairs(Combat.Living(fight, "enemy")) do u.hp = math.min(u.hp, lab.foeHp) end
+  end
+  return fight
 end
 
 -- "Can't die": { friend, enemy }, on test runs only. Hits show their true numbers, and one that
@@ -147,6 +152,7 @@ end
 --   quick    skip unpicked talents, so no pick screen is in the way (a report's Start)
 --   me, them whether you and they can't die; nil leaves it as it is
 --   loadout  what to wear and know for it (Loadout.Apply)
+--   foeHp    the enemies start with at most this much HP
 function Lab.Start(o)
   local enemies
   if o.enemies and #o.enemies > 0 then
@@ -168,7 +174,7 @@ function Lab.Start(o)
   local door = outside(game, room)
   if o.loadout then ns.Loadout.Apply(run, o.loadout) end
   if o.quick then State.SkipTalents(run) end
-  run.lab = { act = run.act, floor = run.floorIndex, stage = run.stage, room = room, enemies = enemies,
+  run.lab = { act = run.act, floor = run.floorIndex, stage = run.stage, room = room, enemies = enemies, foeHp = o.foeHp,
               door = { x = door.x, y = door.y } }
   run.player = { x = door.x, y = door.y }
   run.explored = {}

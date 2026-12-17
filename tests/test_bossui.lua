@@ -221,6 +221,14 @@ test("act 1's Heart falls: a fade through black to act 2's floor 1 at full HP (B
   eq(game.run.stage, "actDone")
   settle(ns)
   ok(logHas(ns, ns.L.logActWon))
+  -- The Heart's relics come first (D205): three cards and a button to leave them.
+  eq(DreamfoldTalentPanel:IsShown(), true); eq(DreamfoldRelicLeave:IsShown(), true); eq(game.run.act, 1)
+  ok(logHas(ns, ns.L.logRelicOffer))
+  for i = 1, 3 do ok(DreamfoldTalentPanel and ns.TalentsUI.cards[i]:IsShown()) end
+  local id = ns.TalentsUI.cards[1].relicId
+  DreamfoldTalentCard1:Click()
+  if id == "ember" then eq(game.run.ember, true) else eq(game.run.relics[1], id) end
+  ok(logHas(ns, ns.L.relicNames[id]))
   wow.tick(); ns.UI.EndFade()
   eq(ns.Explore.GetGame(), game, "the same run goes on")
   eq(game.run.act, 2); eq(game.run.floorIndex, 1); eq(game.run.stage, "floor")

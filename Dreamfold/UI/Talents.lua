@@ -74,7 +74,8 @@ local function card(parent, index)
   c.text:SetPoint("TOP", c.name, "BOTTOM", 0, -4)
   c.text:SetWidth(CARD_W - 16)
   c:SetScript("OnClick", function(self)
-    if type(self.reverieId) == "string" then ns.Input.Safe(ns.Gear.PickReverie, self.reverieId)
+    if type(self.relicId) == "string" then ns.Input.Safe(ns.Gear.PickRelic, self.relicId)
+    elseif type(self.reverieId) == "string" then ns.Input.Safe(ns.Gear.PickReverie, self.reverieId)
     elseif self.talentId and self.available then ns.Input.Safe(Talents.Pick, self.talentId) end
   end)
   c:SetScript("OnEnter", function(self)
@@ -104,6 +105,10 @@ function Talents.Build()
     c:SetPoint("TOPLEFT", 20 + (i - 1) * (CARD_W + GAP) + GAP / 2, -40)
     Talents.cards[i] = c
   end
+  p.leave = CreateFrame("Button", "DreamfoldRelicLeave", p, "UIPanelButtonTemplate") -- a Heart's relics only
+  p.leave:SetSize(170, 24)
+  p.leave:SetPoint("BOTTOM", 0, 10)
+  p.leave:SetScript("OnClick", function() ns.Input.Safe(ns.Gear.Do, "LeaveRelics") end)
   p:Hide()
   Talents.panel = p
   Talents.built = true
@@ -123,6 +128,9 @@ function Talents.Update()
   local tier = not busy and g:DueTier() or nil
   local offer = not busy and not tier and run.offer or nil
   Talents.panel:SetShown(tier ~= nil or offer ~= nil)
+  Talents.panel.leave:SetShown(offer ~= nil and offer.relics == true)
+  Talents.panel.hint:SetShown(not (offer and offer.relics))
+  if offer and offer.relics then return Talents.ShowRelics(offer) end
   if offer then return Talents.ShowOffer(offer) end
   if not tier then return false end
   Talents.panel.hint:SetText(L.talentHint)
@@ -132,7 +140,7 @@ function Talents.Update()
     local o = opts[i]
     c:SetShown(o ~= nil)
     if o then
-      c.talentId, c.available, c.reverieId = o.id, o.available, nil
+      c.talentId, c.available, c.reverieId, c.relicId = o.id, o.available, nil, nil
       c.icon:SetTexture(ns.Assets.Get("talent." .. o.id))
       c.icon:SetDesaturated(not o.available)
       c.name:SetText(L.talentNames[o.id] or o.id)
@@ -153,11 +161,34 @@ function Talents.ShowOffer(offer)
     local id = offer.ids[i]
     c:SetShown(id ~= nil)
     if id then
-      c.reverieId, c.talentId, c.available = id, nil, true
+      c.reverieId, c.relicId, c.talentId, c.available = id, nil, nil, true
       c.icon:SetTexture(ns.Assets.Get(ns.Reveries[id].icon))
       c.icon:SetDesaturated(false)
       c.name:SetText(ns.Gear.ReverieName(id))
       c.text:SetText(ns.Gear.ReverieRarity(id) .. "\n" .. ns.Gear.ReverieDesc(id))
+      c:SetAlpha(1)
+      if c.SetEnabled then c:SetEnabled(true) end
+    end
+  end
+  return true
+end
+
+-- A Heart's boss relics (session 22, D205): what each gives in white, what it takes in red. A button
+-- leaves them all for gold.
+function Talents.ShowRelics(offer)
+  local p = Talents.panel
+  p.title:SetText(L.relicTitle)
+  p.leave:SetText(L.relicLeave:format(ns.Balance.economy.relicLeave))
+  for i, c in ipairs(Talents.cards) do
+    local id = offer.ids[i]
+    c:SetShown(id ~= nil)
+    if id then
+      local gain, cost = ns.Gear.RelicText(id)
+      c.relicId, c.reverieId, c.talentId, c.available = id, nil, nil, true
+      c.icon:SetTexture(ns.Assets.Get(ns.Relics[id].icon))
+      c.icon:SetDesaturated(false)
+      c.name:SetText(L.relicNames[id])
+      c.text:SetText(cost and (gain .. "\n\n|cffff4d4d" .. cost .. "|r") or (gain .. "\n\n" .. L.relicEmberKind .. "."))
       c:SetAlpha(1)
       if c.SetEnabled then c:SetEnabled(true) end
     end

@@ -76,6 +76,8 @@ function Summary.Build(run, outcome)
     revs[#revs + 1] = G.ReverieName(id)
     revIds[#revIds + 1] = id
   end
+  local relics = {}
+  for _, id in ipairs(run.relics or {}) do relics[#relics + 1] = L.relicNames[id] end
   local cap = ns.Balance.run.ration.cap
   local rations = #(run.rations or {})
   local lines = {
@@ -86,11 +88,13 @@ function Summary.Build(run, outcome)
     L.summaryReveries:format(list(revs)),
     L.summaryPurse:format(run.gold or 0, rations, cap),
   }
+  if #relics > 0 then table.insert(lines, #lines, L.summaryRelics:format(list(relics))) end
   local copy = table.concat({
     "Dreamfold " .. version(), spec, "seed " .. tostring(run.seed), copyEnd,
     "talents " .. (#talentIds > 0 and table.concat(talentIds, ",") or "-"),
     "gear " .. (#gearIds > 0 and table.concat(gearIds, ",") or "-"),
     "reveries " .. (#revIds > 0 and table.concat(revIds, ",") or "-"),
+    "relics " .. (#relics > 0 and table.concat(run.relics, ",") or "-") .. (run.ember and "+ember" or ""),
     ("gold %d"):format(run.gold or 0), ("rations %d/%d"):format(rations, cap),
   }, " | ")
   return {

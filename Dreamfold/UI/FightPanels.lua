@@ -605,6 +605,9 @@ function FP.Statuses(f, u)
     elseif chill > 0 then
       add("chill", L.youChill:format(chill, C.FreezeAt(u), chill))
     end
+    if u.empowered then add("empowered", L.youEmpowered) end
+    local held = C.InstantsHeld(f, u)
+    if held then add("held", L.youHeld:format(held + 1)) end
     if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
     return out
   end
@@ -684,7 +687,7 @@ function FP.BuildPanels()
   you.hp.gain:Hide()
   you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
     local h = heroNow() or FP.RunHero()
-    return { L.manaTip:format(h and ns.Balance.heroes[h.kind].regen or 0) }
+    return { L.manaTip:format(h and C.Regen(h) or 0) }
   end)
   you.mana:SetPoint("TOPLEFT", you.hp, "BOTTOMLEFT", 0, -6)
   you.mana.spend = you.mana:CreateTexture(nil, "ARTWORK", nil, 1) -- what the hovered cast would cost
@@ -876,8 +879,8 @@ end
 
 -- The Move (D86) and the Mana (D198) it would spend; 0 when it costs none.
 function FP.PendingMoveCost(f)
-  local id = FP.PendingAbility(f)
-  return id and ns.Balance.abilities[id].moveCost or 0
+  local id, h = FP.PendingAbility(f), f and C.Hero(f)
+  return id and h and C.Stat(h, id).moveCost or 0
 end
 
 function FP.PendingManaCost(f)
@@ -941,7 +944,7 @@ function FP.UpdatePanels()
     setPip(you.pipMove, moveText, h.moveLeft > 0)
     local actions = C.ActionsLeft(h)
     setPip(you.pipAction, actions > 1 and L.pipActions:format(actions) or L.pipAction, actions > 0)
-    setPip(you.pipInstant, L.pipInstant, not h.instant)
+    setPip(you.pipInstant, L.pipInstant, not h.instant and not C.InstantsHeld(f, h))
   elseif g then
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
     you.hp.marker:Hide()

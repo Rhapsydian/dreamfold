@@ -108,6 +108,8 @@ The user's notes for later sessions; nothing decided yet.
 - ~~**The add-on's icon (session 16):** use Dreamless Waking's for the **minimap button** when one is built.~~ → **Done in session 17 (D156):** the minimap button uses it, and the add-on list's `## IconTexture` uses its file, `INV_Legion_Faction_DreamWeavers` (1394953).
 - **The Unraveling, set aside (session 17, D156):** it barely came up in fights and added nothing, so it's switched off (`Balance.unraveling`), with its code and tests kept. It may come back as **a boss mechanic or an ascension modifier**.
 - **White gear's purpose:** whites are only sale fodder until **dormant Epic effects (M5)** show what tempering one leads to. Once they do, revisit whether vendors stock whites again. Merging (D208) gives whites a use. → **B1 builds the Epic step and dormant effects (D162);** revisit vendor whites once they're visible in play.
+- **A Reverie that gives Move on a kill** (session 22, CP3 check): the user's idea, beside Lucid Instant's Action on a kill.
+- **Light Sleeper's name and icon** (session 22, CP3 check): they don't say what it does. Suggested: **Near Miss**, with a dodge icon. Not decided.
 - **Decorations and visual variation within a biome:** options for breaking up the Vault's look, such as floor-texture variants, props or decals. Flag the render cost of each option up front.
 
 ## 15. ~~To do: queued changes~~ → built in session 20 (raised 2026-12-14, B1 CP3 check)

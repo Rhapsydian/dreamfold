@@ -42,6 +42,12 @@ function Gear.ItemName(item)
   return ("|c%s%s|r"):format(L.qualityColor[item.q] or "ffffffff", L.itemNames[item.base] or item.base)
 end
 
+-- The same, short enough for a narrow row or card.
+function Gear.ShortName(item)
+  local short = L.itemShort[item.base]
+  return short and ("|c%s%s|r"):format(L.qualityColor[item.q], short) or Gear.ItemName(item)
+end
+
 -- Its quality in words, or for a trinket "Trinket" / "Trinket +".
 function Gear.Grade(item)
   if ns.Economy.IsTrinket(item) then
@@ -85,6 +91,8 @@ function Gear.ItemEpic(item)
   elseif item.base == "dagger" then return d:format(b.range, b.damage)
   elseif item.base == "robe" then return d:format(b.shield)
   elseif item.base == "vestments" then return d:format(b.move)
+  elseif item.base == "shroud" then return d:format(b.hp)
+  elseif item.base == "atiesh" then return d
   elseif item.base == "garb" then return d:format(math.floor(b.below * 100 + 0.5), b.shield) end
 end
 
@@ -99,6 +107,9 @@ end
 function Gear.EpicLine(item)
   if ns.Economy.IsTrinket(item) then
     return ("|c%s%s|r"):format(item.q > 1 and L.qualityColor[3] or "ff808080", Gear.PlusLine(item))
+  end
+  if ns.Economy.IsLegendary(item) then
+    return ("|c%s%s|r"):format(L.qualityColor[item.q], L.itemLegendary:format(Gear.ItemEpic(item)))
   end
   return ("|c%s%s|r"):format(ns.Economy.Awake(item) and L.qualityColor[4] or "ff808080", L.itemEpic:format(Gear.ItemEpic(item)))
 end
@@ -159,6 +170,28 @@ local function tipReverie(owner, id, anchor)
   GameTooltip:Show()
 end
 Gear.TipReverie = tipReverie
+
+-- A boss relic's two halves (D205), with their numbers: what it gives, what it takes (nil: the Ember).
+function Gear.RelicText(id)
+  local n, gain, cost = ns.Balance.relics[id] or {}, L.relicGain[id], L.relicCost[id]
+  if id == "slippers" then return gain:format(n.move), cost:format(n.hp)
+  elseif id == "signet" then return gain:format(n.damage), cost:format(n.taken)
+  elseif id == "watch" then return gain:format(1 + n.actions), cost:format(n.held)
+  elseif id == "vial" then return gain:format(n.regen), cost
+  elseif id == "crystal" then return gain:format(n.resolve), cost:format(n.cooldown) end
+  return gain, cost
+end
+
+local function tipRelic(owner, id, anchor)
+  local gain, cost = Gear.RelicText(id)
+  GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+  GameTooltip:AddLine(L.relicNames[id], 1, 0.82, 0)
+  GameTooltip:AddLine(id == "ember" and L.relicEmberKind or L.relicKind, 0.7, 0.7, 0.7)
+  GameTooltip:AddLine(gain, 1, 1, 1, true)
+  if cost then GameTooltip:AddLine(cost, 1, 0.3, 0.3, true) end
+  GameTooltip:Show()
+end
+Gear.TipRelic = tipRelic
 
 -- Hovering the goblin trader.
 ns.GridRenderer.onNpcEnter = function(owner, npc)
@@ -262,6 +295,10 @@ function Gear.LogOne(e)
     else UI.Log(L.logChestReverie) end
   elseif t == "reverie" then UI.Log(L.logReverie:format(Gear.ReverieName(e.id)))
   elseif t == "reverieOffer" then UI.Log(L.logReverieOffer)
+  elseif t == "relicOffer" then UI.Log(L.logRelicOffer)
+  elseif t == "relic" then UI.Log(L.logRelic:format(L.relicNames[e.id]))
+  elseif t == "relicsLeft" then UI.Log(L.logRelicsLeft)
+  elseif t == "kindled" then UI.Log(L.logKindled:format(Gear.ItemName(e.item)))
   elseif t == "vendor" then UI.Log(L.logVendor)
   elseif t == "bought" then UI.Log(L.logBought:format(e.price))
   elseif t == "sold" then UI.Log(L.logSold:format(Gear.ItemName(e.item), e.price))
@@ -314,6 +351,8 @@ function Gear.Do(name, ...)
 end
 
 function Gear.PickReverie(id) return Gear.Do("PickReverie", id) end
+
+function Gear.PickRelic(id) return Gear.Do("PickRelic", id) end
 
 function Gear.Toggle()
   Gear.open = not Gear.open
@@ -453,10 +492,13 @@ local function buildPane()
   p.none:SetPoint("TOPLEFT", 12, -274)
   p.none:SetText(L.gearNoReveries)
   p.revs = {}
-  for i = 1, #ns.Reveries.order do
+  for i = 1, #ns.Reveries.order + 3 do -- and two relics and the Heart Ember, first
     local r = slot(p, "DreamfoldGearReverie" .. i, 28)
     r:SetPoint("TOPLEFT", 12 + ((i - 1) % 6) * 33, -274 - math.floor((i - 1) / 6) * 33)
-    r:SetScript("OnEnter", function(self) if type(self.id) == "string" then tipReverie(self, self.id) end end)
+    r:SetScript("OnEnter", function(self)
+      if type(self.id) ~= "string" then return end
+      if self.relic then tipRelic(self, self.id) else tipReverie(self, self.id) end
+    end)
     p.revs[i] = r
   end
 
@@ -603,7 +645,7 @@ local function updatePane(run)
   for _, row in ipairs(p.worn) do
     local item = run.gear[row.slot]
     setItemSlot(row, item)
-    row.name:SetText(item and Gear.ItemName(item) or "")
+    row.name:SetText(item and Gear.ShortName(item) or "")
     row.effect:SetText(item and (Gear.Grade(item) .. ": " .. Gear.ItemEffectShort(item)) or "")
     row.epic:SetText(item and Gear.EpicLine(item) or "")
   end
@@ -618,13 +660,19 @@ local function updatePane(run)
     setItemSlot(b, item)
     b.plus:SetShown(item ~= nil and ns.Economy.Match(run, item, i) ~= nil)
   end
+  local relics = {} -- gold edges, ahead of the Reveries
+  for _, id in ipairs(run.relics or {}) do relics[#relics + 1] = id end
+  if run.ember then relics[#relics + 1] = "ember" end
+  p.revLabel:SetText(#relics > 0 and L.gearRelics or L.gearReveries)
   for i, r in ipairs(p.revs) do
-    local id = run.reveries[i]
+    r.relic = i <= #relics
+    local id = relics[i] or run.reveries[i - #relics]
     r.id = id
     r:SetShown(id ~= nil)
-    if id then r.icon:SetTexture(ns.Assets.Get(ns.Reveries[id].icon)) end
+    if r.relic then r.border:SetColorTexture(1, 0.82, 0, 1) else r.border:SetColorTexture(0.25, 0.25, 0.3, 1) end
+    if id then r.icon:SetTexture(ns.Assets.Get((r.relic and ns.Relics or ns.Reveries)[id].icon)) end
   end
-  p.none:SetShown(#run.reveries == 0)
+  p.none:SetShown(#relics + #run.reveries == 0)
   p.gold:SetText(L.vendorGold:format(run.gold or 0))
 end
 
