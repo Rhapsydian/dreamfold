@@ -185,11 +185,18 @@ function Gear.PassiveText(id, spec)
   local arg = PASSIVE_ARGS[id]
   return arg and L.passiveDesc[id]:format(arg(spec)) or (L.passiveDesc[id] or "")
 end
-function Gear.TipPassive(owner, id, spec, anchor)
+-- Is passive id waiting to go off for hero h in a fight (Victory Rush after a kill, D226)?
+local PASSIVE_WAITING = { victoryrush = function(h) return h.rushUntil ~= nil end }
+function Gear.PassiveWaiting(id, h)
+  return h ~= nil and PASSIVE_WAITING[id] ~= nil and PASSIVE_WAITING[id](h)
+end
+-- hero: the fight's hero, when in one, to say whether it's waiting.
+function Gear.TipPassive(owner, id, spec, anchor, hero)
   GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   GameTooltip:AddLine(L.passiveNames[id] or id)
   GameTooltip:AddLine(L.passiveKind, 0.7, 0.7, 0.7)
   GameTooltip:AddLine(Gear.PassiveText(id, spec), 1, 1, 1, true)
+  if Gear.PassiveWaiting(id, hero) then GameTooltip:AddLine(L.passiveReady, 0.3, 1, 0.3, true) end
   GameTooltip:Show()
 end
 -- The passives of spec (a list of ids, maybe empty).

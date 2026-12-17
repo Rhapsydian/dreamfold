@@ -100,6 +100,11 @@ test("D225: Victory Rush shows as a passive, at the bar's end and first in the G
   icon:GetScript("OnEnter")(icon)
   local text = table.concat(GameTooltip._lines, "\n")
   ok(text:find("Victory Rush", 1, true)); ok(text:find("heals you 5 HP", 1, true), text)
+  ok(not text:find("Ready:", 1, true), "nothing waiting yet")
+  ns.Combat.Hero(f).rushUntil = f.round + 1
+  ns.FightPanels.Update()
+  icon:GetScript("OnEnter")(icon)
+  ok(table.concat(GameTooltip._lines, "\n"):find("Ready:", 1, true), "waiting after a kill")
   game.run.relics = { "urn" }
   ns.Gear.Toggle()
   eq(DreamfoldGearReverie1.id, "victoryrush"); eq(DreamfoldGearReverie2.id, "urn")

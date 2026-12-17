@@ -685,7 +685,8 @@ ns.L = {
   -- A spec's built-in passives (D225): first in the Gear strip, and at the end of the ability bar.
   passiveNames   = { victoryrush = "Victory Rush" },
   passiveKind    = "Passive: always on",
-  passiveDesc    = { victoryrush = "Each kill heals you %d HP, up to what you've lost this fight." },
+  passiveDesc    = { victoryrush = "After a kill, your next melee hit heals you %d HP, up to what you've lost this fight. It waits through your next turn." },
+  passiveReady   = "Ready: your next melee hit heals.",
   gearClose      = "Close",
   gearButton     = "Gear",
   chromeSet      = "Window style: %s.",

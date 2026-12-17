@@ -54,7 +54,7 @@ ns.AssetData = {
   ["ability.blink"]       = { "Interface\\ICONS\\Spell_Arcane_Blink", "@Fallback" },
   -- Arms (D201): Heroic Strike's icon for Strike, as in WoW; Battle Shout's for its status too.
   ["ability.strike"]      = { "Interface\\ICONS\\Ability_Rogue_Ambush", "@Fallback" },
-  ["passive.victoryrush"] = { "Interface\\ICONS\\Ability_Warrior_Devastate", "@Fallback" },
+  ["passive.victoryrush"] = { "Interface\\ICONS\\Ability_Warrior_VictoryRush", "@Fallback" },
   ["ability.mortalstrike"] = { "Interface\\ICONS\\Ability_Warrior_SavageBlow", "@Fallback" },
   ["ability.overpower"]   = { "Interface\\ICONS\\Ability_MeleeDamage", "@Fallback" },
   ["ability.charge"]      = { "Interface\\ICONS\\Ability_Warrior_Charge", "@Fallback" },

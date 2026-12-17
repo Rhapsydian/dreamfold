@@ -145,19 +145,42 @@ test("Charge lands on your side, on the straight line, and rushes straight there
   ok(t3 and C.UnitGap({ x = t3.x, y = t3.y }, h.units[2]) == 1)
 end)
 
-test("Victory Rush: a kill heals 5, only HP lost in this fight (D54)", function()
-  local f = fight({ { "swarmer", 4, 5 } }, { hp = 60 })
+test("D226: Victory Rush: a kill readies a heal of 5 on your next melee hit, only HP lost this fight (D54)", function()
+  local f = fight({ { "swarmer", 4, 5 }, { "brute", 4, 4 } }, { hp = 60 })
   local h = C.Hero(f)
-  h.hp = 52
-  f.units[2].hp = 5
+  h.hp = 50
+  f.units[2].hp = 1
   local _, ev = C.Use(f, nil, "strike", 2)
-  eq(h.hp, 57)
-  local heal = has(ev, "heal")
-  ok(heal and heal.victoryRush)
-  local g = fight({ { "swarmer", 4, 5 } }, { hp = 60 })
-  g.units[2].hp = 5
+  eq(h.hp, 50, "the kill itself heals nothing"); ok(not has(ev, "heal"))
+  ok(h.rushUntil)
+  local _, ev2 = C.Use(f, nil, "overpower", 3) -- the kill readied it too (D224)
+  eq(h.hp, 55); ok(has(ev2, "heal").victoryRush)
+  eq(h.rushUntil, nil, "spent")
+  -- At the ceiling the hit still spends it, healing nothing.
+  local g = fight({ { "swarmer", 4, 5 }, { "brute", 4, 4 } }, { hp = 60 })
+  g.units[2].hp = 1
   C.Use(g, nil, "strike", 2)
-  eq(C.Hero(g).hp, 60, "at the ceiling: nothing")
+  local _, ev3 = C.Use(g, nil, "overpower", 3)
+  eq(C.Hero(g).hp, 60); ok(not has(ev3, "heal")); eq(C.Hero(g).rushUntil, nil)
+end)
+
+test("D226: the heal waits through your next turn, then goes; a hit that kills readies the next", function()
+  local f = fight({ { "swarmer", 4, 5 }, { "brute", 9, 5 } }, { hp = 60 })
+  local h = C.Hero(f)
+  f.units[2].hp = 1
+  C.Use(f, nil, "strike", 2)
+  Turn.EndTurn(f)
+  ok(h.rushUntil, "still waiting next turn")
+  Turn.EndTurn(f)
+  eq(h.rushUntil, nil, "gone after that")
+  -- A rushing hit that kills: heals, and readies the next.
+  local g = fight({ { "swarmer", 4, 5 }, { "swarmer", 4, 4 }, { "brute", 9, 5 } }, { hp = 60 })
+  local gh = C.Hero(g)
+  gh.hp = 40
+  g.units[2].hp, g.units[3].hp = 1, 1
+  C.Use(g, nil, "strike", 2)
+  C.Use(g, nil, "overpower", 3)
+  eq(gh.hp, 45); ok(gh.rushUntil, "the second kill readies another")
 end)
 
 test("Battle Shout: turn 1 before your Action, +2 on every hit this fight, free of the Instant", function()

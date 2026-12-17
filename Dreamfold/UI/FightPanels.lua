@@ -477,7 +477,7 @@ local function passiveButton(parent, i)
   b:EnableMouse(true)
   b:SetScript("OnEnter", function(self)
     local on = FP.passiveOn[i]
-    if on then ns.Gear.TipPassive(self, on.id, on.spec, "ANCHOR_TOP") end
+    if on then ns.Gear.TipPassive(self, on.id, on.spec, "ANCHOR_TOP", on.hero) end
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:Hide()
@@ -596,10 +596,14 @@ function FP.Update()
   FP.passiveOn = {} -- what each passive icon shows: { id, spec } (a plain table: frames are proxies in tests)
   for i, b in ipairs(FP.passives) do
     local id = passives[i]
-    FP.passiveOn[i] = id and { id = id, spec = spec } or nil
+    FP.passiveOn[i] = id and { id = id, spec = spec, hero = hero } or nil
     b:SetShown(id ~= nil)
     if id then
       b.icon:SetTexture(ns.Assets.Get("passive." .. id))
+      -- In a fight it's dim until it's waiting to go off (Victory Rush after a kill, D226).
+      local lit = not f or ns.Gear.PassiveWaiting(id, hero)
+      b.icon:SetDesaturated(not lit)
+      b.icon:SetVertexColor(lit and 1 or 0.6, lit and 1 or 0.6, lit and 1 or 0.6)
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", x, -8 - (FP.BUTTON - FP.PASSIVE) / 2)
       x = x + FP.PASSIVE + gap

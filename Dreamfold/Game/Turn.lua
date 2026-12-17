@@ -22,6 +22,7 @@ function Turn.StartPlayerPhase(fight, events)
     u.missed = nil
     -- Overpower (D224): a kill readies it through your next turn.
     if u.litUntil and fight.round > u.litUntil then u.litUntil = nil end
+    if u.rushUntil and fight.round > u.rushUntil then u.rushUntil = nil end -- Victory Rush (D226)
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
     u.action, u.instant, u.undo, u.extraActions, u.empowered = false, false, nil, nil, nil

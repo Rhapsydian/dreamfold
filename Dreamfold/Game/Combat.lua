@@ -26,7 +26,7 @@
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
 --            mana, maxMana (nil for a spec with no resource), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            rage, maxRage (Arms, D200), litUntil (Overpower ready through that round: a kill readies
---            it, D224), shout (Battle Shout's bonus), shoutReady,
+--            it, D224), rushUntil (Victory Rush's heal waits on your next melee hit, D226), shout (Battle Shout's bonus), shoutReady,
 --            spent { [abilityId] = true } (a once-per-fight trinket, used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
@@ -464,13 +464,9 @@ function Combat.Damage(fight, u, amount, events, opts)
       src.mana = src.mana + gain
       if gain > 0 then events[#events + 1] = { type = "manaBack", unit = src.id, amount = gain } end
     end
-    -- Victory Rush (D201): your kill heals, up to the fight's ceiling (D54).
+    -- Victory Rush (D226): your kill readies a heal on your next melee hit, through your next turn.
     local rush = src and src.side == "friend" and u.side == "enemy" and B().heroes[src.kind] and B().heroes[src.kind].killHeal
-    if rush and rush > 0 and not src.dead then
-      local healed = Combat.Heal(fight, src, rush, events)
-      events[#events].victoryRush = true
-      if healed == 0 then events[#events] = nil end
-    end
+    if rush and rush > 0 and not src.dead then src.rushUntil = fight.round + 1 end
     -- Overpower (D224): your kill readies it, through your next turn; one at a time.
     if src and src.side == "friend" and u.side == "enemy" and not src.dead and Combat.HasAbility(src, "overpower") then
       local fresh = not src.litUntil
@@ -1222,7 +1218,14 @@ end
 deliveries.melee = function(fight, u, id, bal, target, events)
   local t = fight.units[target]
   if ns.Abilities[id].lit then u.litUntil = nil end
+  local rush = u.rushUntil -- spent by this hit; a kill made by it readies the next (D226)
+  u.rushUntil = nil
   Combat.ApplyEffects(fight, u, t, id, bal, events)
+  if rush and not u.dead then
+    local healed = Combat.Heal(fight, u, B().heroes[u.kind].killHeal, events)
+    events[#events].victoryRush = true
+    if healed == 0 then events[#events] = nil end
+  end
 end
 
 -- Rushes to the tile beside the enemy (D201); the path rides on the event for playback.
