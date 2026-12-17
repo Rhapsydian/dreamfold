@@ -17,6 +17,7 @@ ns.Specs.arms = {
   opening = "battleshout", -- the perk between fights (D210), used as the fight opens (D221)
   control = {}, -- no slow, root or stun in the kit; Hamstring (T2) brings a slow
   resource = "rage",
+  click = { ability = "strike", walk = true }, -- walk up and Strike (D222)
   gear = { weapon = { "axe", "mace", "sword" }, armor = { "breastplate", "hauberk", "brigandine" } },
   startGear = { weapon = "axe", armor = "breastplate" },
   -- The Gate dresses your character in this (D91): Battlegear of Heroism, Dungeon Set 2 (T0.5).

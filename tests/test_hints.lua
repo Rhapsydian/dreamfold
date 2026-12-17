@@ -19,7 +19,7 @@ end
 
 test("every hint has a line", function()
   local ns = boot()
-  eq(#ns.Hints.IDS, 14)
+  eq(#ns.Hints.IDS, 15)
   for _, id in ipairs(ns.Hints.IDS) do ok(type(ns.L.hints[id]) == "string", id) end
 end)
 

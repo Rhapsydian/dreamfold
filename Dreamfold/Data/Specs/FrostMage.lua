@@ -26,6 +26,7 @@ ns.Specs.frost = {
   abilities = { "frostbolt", "icelance", "frostnova", "blink" }, -- bar order (keys 1-4)
   control = { slow = true, root = true }, -- the kinds it has (Data/Monsters.lua, D125)
   freezes = true, -- its root is Frozen, built up with Chill: the UI shows Chill thresholds
+  click = { ability = "frostbolt", frozen = "icelance" }, -- a plain click on an enemy (Combat.DefaultCommand)
   -- The bases it finds, per slot, in a fixed order (seeded rolls pick from these lists; D209),
   -- and what it starts a run in: white, so +0 (D136).
   gear = { weapon = { "staff", "wand", "dagger" }, armor = { "robe", "vestments", "garb" } },

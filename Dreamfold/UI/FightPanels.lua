@@ -44,6 +44,26 @@ local function changedBy(h, id)
   return #names > 0 and table.concat(names, ", ") or nil
 end
 
+-- An ability's description with its numbers (bal: Combat.Stat's), by id. Text lives in L.abilityDesc.
+local DESC_ARGS = {
+  frostbolt  = function(b) return b.damage, b.chill, ns.Balance.freezeAt end,
+  icelance   = function(b) return b.damage, b.shatter end,
+  frostnova  = function(b) return b.damage, ns.Balance.novaResolveChill end,
+  blink      = function(b) return b.range end,
+  coneofcold = function(b) return b.damage, b.chill end,
+  icebarrier = function(b) return b.shield end,
+  strike       = function(b) return b.damage, b.rage end,
+  mortalstrike = function(b) return b.damage, b.cost end,
+  overpower    = function(b) return b.damage end,
+  charge       = function(b) return b.minRange, b.range, b.rage end,
+  battleshout  = function(b) return b.damage end,
+}
+function FP.AbilityText(id, bal)
+  local d, args = L.abilityDesc[id] or "", DESC_ARGS[id]
+  if args then return d:format(args(bal)) end
+  return d
+end
+
 function FP.AbilityTooltip(owner, id, slotIndex)
   local f0 = fight()
   local h0 = (f0 and C.Hero(f0)) or (not f0 and FP.RunHero()) or nil
@@ -54,23 +74,21 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   GameTooltip:AddLine(ab.trinket and L.trinketSlot or L.slotNames[ab.slot], 0.6, 0.8, 1)
   local parts = {}
   if (bal.cost or 0) > 0 and h0 and h0.mana then parts[1] = L.abilityCost:format(bal.cost) end
+  if (bal.cost or 0) > 0 and h0 and h0.rage then parts[1] = L.abilityRageCost:format(bal.cost) end
+  if (bal.rage or 0) > 0 and h0 and h0.rage then parts[#parts + 1] = L.abilityRageGain:format(bal.rage) end
   if (bal.moveCost or 0) > 0 then parts[#parts + 1] = L.abilityMoveCost:format(bal.moveCost) end -- D86
-  if bal.range then
+  if bal.range and ab.delivery == "melee" then
+    parts[#parts + 1] = L.abilityMelee
+  elseif bal.range then
     local r = L.abilityRange:format(bal.range)
+    if bal.minRange then r = L.abilityRangeFrom:format(bal.minRange, bal.range) end
     if bal.range ~= base.range and not ab.trinket then r = r .. " " .. L.abilityRangeBy:format(changedBy(h0, id) or "") end
     parts[#parts + 1] = r
   end
   if bal.cooldown then parts[#parts + 1] = L.abilityCd:format(bal.cooldown) end
   if bal.once then parts[#parts + 1] = L.abilityOnce end
   if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), 0.8, 0.8, 0.8) end
-  local desc = L.abilityDesc[id]
-  if ab.trinket then desc = ns.Gear.TrinketText(id, bal)
-  elseif id == "frostbolt" then desc = desc:format(bal.damage, bal.chill, ns.Balance.freezeAt)
-  elseif id == "icelance" then desc = desc:format(bal.damage, bal.shatter)
-  elseif id == "frostnova" then desc = desc:format(bal.damage, ns.Balance.novaResolveChill)
-  elseif id == "blink" then desc = desc:format(bal.range)
-  elseif id == "coneofcold" then desc = desc:format(bal.damage, bal.chill)
-  elseif id == "icebarrier" then desc = desc:format(bal.shield) end
+  local desc = ab.trinket and ns.Gear.TrinketText(id, bal) or FP.AbilityText(id, bal)
   GameTooltip:AddLine(desc, 1, 0.82, 0, true)
   if id == "frostbolt" and h0 and C.HasTalent(h0, "iceshards") then
     local tb = ns.Balance.talents.iceshards
@@ -84,13 +102,26 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   if hero and hero.mana and f.phase == "player" and hero.mana < (bal.cost or 0) then
     GameTooltip:AddLine(L.abilityNeedsMana:format(bal.cost, hero.mana), 1, 0.3, 0.3)
   end
+  if hero and hero.rage and f.phase == "player" and hero.rage < (bal.cost or 0) then
+    GameTooltip:AddLine(L.abilityNeedsRage:format(bal.cost, hero.rage), 1, 0.3, 0.3)
+  end
+  if hero and ab.lit and f.phase == "player" and not C.AnyLit(f, hero) then
+    GameTooltip:AddLine(L.fightRefused.notLit, 1, 0.3, 0.3, true)
+  end
   if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
     GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
   end
   if hero and hero.spent and hero.spent[id] then GameTooltip:AddLine(L.fightRefused.spent, 1, 0.3, 0.3) end
   if not f0 then GameTooltip:AddLine(L.abilityCombatOnly, 1, 0.3, 0.3) end -- read between fights (session 18)
-  GameTooltip:AddLine(ab.trinket and L.trinketKey or L.abilityKey:format(slotIndex), 0.5, 0.5, 0.5, true)
+  local keyText = ab.trinket and L.trinketKey or ab.opening and L.openingKey or L.abilityKey:format(slotIndex)
+  GameTooltip:AddLine(keyText, 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
+end
+
+-- A Frozen enemy's line: Ice Lance's Shatter is named only for a spec that has it.
+function FP.FrozenText(f, thaws)
+  if FP.CanFreeze(f) then return thaws and L.unitFrozenThaws or L.unitFrozen end
+  return thaws and L.unitFrozenThawsPlain or L.unitFrozenPlain
 end
 
 -- Can your spec freeze enemies? Advice about freezing shows only if it can.
@@ -300,7 +331,7 @@ function FP.ShowUnit(owner, f, u, full, preview)
     if u.frozen and u.rootedBy then
       GameTooltip:AddLine(L.unitRooted, 0.7, 0.6, 0.4, true)
     elseif u.frozen then
-      GameTooltip:AddLine(C.WillThaw(f, u) and L.unitFrozenThaws or L.unitFrozen, 0.5, 0.8, 1, true)
+      GameTooltip:AddLine(FP.FrozenText(f, C.WillThaw(f, u)), 0.5, 0.8, 1, true)
     elseif (u.chill or 0) > 0 then
       if u.tier ~= "normal" then
         GameTooltip:AddLine(L.unitChillResolve:format(u.chill, C.FreezeAt(u)), 0.5, 0.8, 1)
@@ -346,7 +377,9 @@ function FP.ShowUnit(owner, f, u, full, preview)
       if FP.CanFreeze(f) then GameTooltip:AddLine(L.inspectFreeze:format(C.FreezeAt(u)), 0.5, 0.8, 1) end
       if not preview then GameTooltip:AddLine(L.inspectZone, 1, 0.4, 0.3, true) end
     else
-      if not ns.Fight.targeting then GameTooltip:AddLine(L.unitClickHint, 0.5, 0.5, 0.5, true) end
+      local hero = C.Hero(f)
+      local hint = hero and L.unitClickHints[hero.kind]
+      if hint and not ns.Fight.targeting then GameTooltip:AddLine(hint, 0.5, 0.5, 0.5, true) end
       GameTooltip:AddLine(L.inspectHint, 0.5, 0.5, 0.5, true)
     end
   end
@@ -385,6 +418,19 @@ function FP.BarIds(f)
     if not ab or (ab.slot ~= "action" and ab.slot ~= "instant") then out[#out + 1] = id end
   end
   return out
+end
+
+-- The spec's opening perk (Battle Shout), while it can be used now, or nil.
+function FP.OpeningId(f)
+  local h = f and C.Hero(f)
+  local id = h and ns.Specs[h.kind] and ns.Specs[h.kind].opening
+  return id and f.phase == "player" and C.Ready(f, nil, id) and id or nil
+end
+
+-- Uses it (it needs no target): the button and key S.
+function FP.UseOpening()
+  local id = FP.OpeningId(fight())
+  if id and not ns.Fight.Locked() then ns.Fight.Send({ op = "use", ability = id }) end
 end
 
 -- The worn trinket's ability (key T), or nil.
@@ -441,6 +487,9 @@ function FP.Build()
   FP.trinket.plus = FP.trinket:CreateFontString(nil, "OVERLAY", "GameFontGreenLarge")
   FP.trinket.plus:SetPoint("BOTTOMRIGHT", 0, -1)
   FP.trinket.plus:SetText("+")
+  -- The opening perk (Battle Shout, D221): after them, only while it can be used (turn 1, key S).
+  FP.opening = abilityButton(bar, "S")
+  FP.opening:SetScript("OnClick", function() ns.Input.Safe(FP.UseOpening) end)
   -- A thin line between your Actions and your Instants (session 18).
   FP.divider = bar:CreateTexture(nil, "ARTWORK")
   FP.divider:SetColorTexture(0.75, 0.75, 0.8, 0.5)
@@ -518,6 +567,10 @@ function FP.Update()
     show(FP.trinket)
     FP.trinket.plus:SetShown((hero or runHero).mods.trinket.q > 1)
   end
+  local opening = FP.OpeningId(f)
+  setAbility(FP.opening, opening)
+  FP.opening:SetShown(opening ~= nil)
+  if opening then x = x + 6; show(FP.opening) end
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
   if f then
@@ -606,6 +659,7 @@ function FP.Statuses(f, u)
       add("chill", L.youChill:format(chill, C.FreezeAt(u), chill))
     end
     if u.empowered then add("empowered", L.youEmpowered) end
+    if (u.shout or 0) > 0 then add("shout", L.youShout:format(u.shout)) end
     local held = C.InstantsHeld(f, u)
     if held then add("held", L.youHeld:format(held + 1)) end
     if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
@@ -614,10 +668,12 @@ function FP.Statuses(f, u)
   if u.frozen then
     local thaws = C.WillThaw(f, u)
     if u.rootedBy then add("rooted", thaws and L.foeRootedThaws or L.unitRooted)
-    else add("frozen", thaws and L.unitFrozenThaws or L.unitFrozen) end
+    else add("frozen", FP.FrozenText(f, thaws)) end
   elseif chill > 0 then
     add("chill", L.foeChill:format(chill, C.FreezeAt(u), chill))
   end
+  local hero = C.Hero(f)
+  if hero and hero.lit and hero.lit[u.id] then add("lit", L.foeLit) end -- Overpower it (D200)
   if u.stunned == "stun" then add("stunned", L.intentStunned)
   elseif u.stunned then add("staggered", L.intentStaggered) end
   if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end
@@ -685,10 +741,15 @@ function FP.BuildPanels()
   you.hp.gain = you.hp:CreateTexture(nil, "ARTWORK") -- what the hovered Eat or Conjure would add
   you.hp.gain:SetColorTexture(0.8, 1, 0.8, 0.55)
   you.hp.gain:Hide()
+  -- The resource bar: Mana (Frost) or Rage (Arms, D200), coloured by FP.Resource.
   you.mana = makeBar(you, 10, 0.25, 0.5, 1, function()
     local h = heroNow() or FP.RunHero()
+    if h and h.rage then return { L.rageTip:format(ns.Balance.heroes[h.kind].rageHit or 0) } end
     return { L.manaTip:format(h and C.Regen(h) or 0) }
   end)
+  you.mana.gain = you.mana:CreateTexture(nil, "ARTWORK", nil, 1) -- the Rage the hovered ability would give
+  you.mana.gain:SetColorTexture(1, 0.8, 0.3, 0.75)
+  you.mana.gain:Hide()
   you.mana:SetPoint("TOPLEFT", you.hp, "BOTTOMLEFT", 0, -6)
   you.mana.spend = you.mana:CreateTexture(nil, "ARTWORK", nil, 1) -- what the hovered cast would cost
   you.mana.spend:SetColorTexture(0.75, 0.88, 1, 0.8)
@@ -872,21 +933,44 @@ function FP.PendingAbility(f)
   if not id then
     local s = ns.FightHover and ns.FightHover.state
     local cmd = s and s.cmd
-    id = (cmd and cmd.op == "use" and cmd.ability) or (ns.Fight and ns.Fight.targeting)
+    id = (cmd and (cmd.op == "use" or cmd.op == "walkUse") and cmd.ability) or (ns.Fight and ns.Fight.targeting)
   end
   return id and f and C.Ready(f, nil, id) and id or nil
 end
 
--- The Move (D86) and the Mana (D198) it would spend; 0 when it costs none.
+-- The Move (D86) and the Mana (D198) it would spend; 0 when it costs none. A default click that
+-- walks up first (D222) also spends the walk.
 function FP.PendingMoveCost(f)
   local id, h = FP.PendingAbility(f), f and C.Hero(f)
-  return id and h and C.Stat(h, id).moveCost or 0
+  local s = ns.FightHover and ns.FightHover.state
+  local cmd = s and s.cmd
+  local walk = 0
+  if h and cmd and cmd.op == "walkUse" and not FP.hoverAbility then
+    local path = C.PathFor(f, h, cmd.x, cmd.y)
+    walk = path and #path or 0
+  end
+  return (id and h and C.Stat(h, id).moveCost or 0) + walk
 end
 
 function FP.PendingManaCost(f)
   local id, h = FP.PendingAbility(f), f and C.Hero(f)
-  return id and h and h.mana and C.Stat(h, id).cost or 0
+  return id and h and (h.mana or h.rage) and C.Stat(h, id).cost or 0
 end
+
+-- The Rage it would give (Strike, Charge; D200), up to what the pool has room for.
+function FP.PendingRageGain(f)
+  local id, h = FP.PendingAbility(f), f and C.Hero(f)
+  if not (id and h and h.rage) then return 0 end
+  return math.min(h.maxRage - h.rage, C.Stat(h, id).rage or 0)
+end
+
+-- A hero's resource: value, max, kind ("mana" | "rage"), or nil for none.
+function FP.Resource(h)
+  if not h then return nil end
+  if h.mana then return h.mana, h.maxMana, "mana" end
+  if h.rage then return h.rage, h.maxRage, "rage" end
+end
+FP.RESOURCE_COLOR = { mana = { 0.25, 0.5, 1 }, rage = { 0.85, 0.15, 0.1 } }
 
 -- A bar's piece from value `from` to `to`, shown on texture x.
 local function setPiece(f, x, from, to, max)
@@ -924,17 +1008,24 @@ function FP.UpdatePanels()
     you.hp.marker:ClearAllPoints()
     you.hp.marker:SetPoint("CENTER", you.hp, "LEFT", BAR_W * h.ceiling / h.maxHp, 0)
     you.hp.marker:SetShown(h.ceiling < h.maxHp) -- D54: the fight's healing ceiling
-    if h.mana then
-      setBar(you.mana, h.mana, h.maxMana)
-      local cost = FP.PendingManaCost(f)
+    local now, max, kind = FP.Resource(h)
+    if now then
+      local c = FP.RESOURCE_COLOR[kind]
+      you.mana.fill:SetColorTexture(c[1], c[2], c[3], 0.9)
+      setBar(you.mana, now, max)
+      local cost, gain = FP.PendingManaCost(f), FP.PendingRageGain(f)
       if cost > 0 then
-        setPiece(you.mana, you.mana.spend, h.mana - cost, h.mana, h.maxMana)
-        you.mana.text:SetText(L.barPreview:format(h.mana, h.mana - cost, h.maxMana))
+        setPiece(you.mana, you.mana.spend, now - cost, now, max)
+        you.mana.text:SetText(L.barPreview:format(now, now - cost, max))
+      elseif gain > 0 then
+        setPiece(you.mana, you.mana.gain, now, now + gain, max)
+        you.mana.text:SetText(L.barPreview:format(now, now + gain, max))
       end
       you.mana.spend:SetShown(cost > 0)
+      you.mana.gain:SetShown(cost == 0 and gain > 0)
     end
     you.pips:ClearAllPoints()
-    you.pips:SetPoint("TOPLEFT", h.mana and you.mana or you.hp, "BOTTOMLEFT", 0, -10)
+    you.pips:SetPoint("TOPLEFT", now and you.mana or you.hp, "BOTTOMLEFT", 0, -10)
     local spend = FP.PendingMoveCost(f)
     local moveText = spend > 0 and L.pipMoveSpend:format(h.moveLeft, h.moveLeft - spend)
       or L.pipMove:format(h.moveLeft)
@@ -949,11 +1040,14 @@ function FP.UpdatePanels()
     setBar(you.hp, g.run.hp or 0, ns.State.MaxHp(g.run))
     you.hp.marker:Hide()
   end
-  -- Between fights the Mana bar stays, full: that's how the next fight starts (D198).
+  -- Between fights the resource bar stays as the next fight starts it: Mana full (D198), Rage empty.
   local rested = not h and g and FP.RunHero()
-  if rested and rested.mana then
-    setBar(you.mana, rested.mana, rested.maxMana)
-    you.mana.spend:Hide()
+  local rNow, rMax, rKind = FP.Resource(rested)
+  if rNow then
+    local c = FP.RESOURCE_COLOR[rKind]
+    you.mana.fill:SetColorTexture(c[1], c[2], c[3], 0.9)
+    setBar(you.mana, rNow, rMax)
+    you.mana.spend:Hide(); you.mana.gain:Hide()
   end
   local gain = g and not h and FP.hoverHeal and g:HealPreview(FP.hoverHeal) or 0
   if gain > 0 then
@@ -967,7 +1061,7 @@ function FP.UpdatePanels()
   if shield > 0 then you.hp.text:SetText(you.hp.text:GetText() .. L.shieldSuffix:format(shield)) end
   setStatusRow(you.debuffs, h and FP.Statuses(f, h) or {})
   local who = h or rested
-  you.mana:SetShown(who and who.mana and true or false); you.pips:SetShown(h ~= nil)
+  you.mana:SetShown(FP.Resource(who) ~= nil); you.pips:SetShown(h ~= nil)
 
   -- TARGET
   local tf, e = FP.ShownTarget()

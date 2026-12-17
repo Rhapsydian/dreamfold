@@ -45,3 +45,88 @@ test("Battle Shout is the act's: spent in one fight, gone in the next, back in t
   ok(game:NextAct())
   eq(game.run.shouted, nil)
 end)
+
+---------------------------------------------------------------------------
+-- The fight UI for Arms (open questions §8, D221, D222)
+---------------------------------------------------------------------------
+
+local function uiBoot()
+  wow.install()
+  DreamfoldDB, DreamfoldRunDB, DreamfoldDevDB = nil, nil, nil
+  local ns = wow.loadAddon()
+  wow.fire("ADDON_LOADED", "Dreamfold")
+  ns.db.settings.hints = false
+  wow.slash("")
+  ns.GridRenderer.viewport:SetSize(600, 440)
+  ns.GridRenderer.Rebuild()
+  ns.db.meta.spec = "arms"
+  ns.Explore.StartRun("armsui")
+  local game = ns.Explore.GetGame()
+  local r = game.floor.rooms[2]
+  game.run.player.x, game.run.player.y = r.x, r.y
+  game:StartFight(2); ns.Fight.Begin()
+  ns.FightPanels.Update()
+  return ns, game, game:Fight()
+end
+
+local function settle(ns)
+  for _ = 1, 500 do
+    if not ns.Fight.IsPlaying() then return end
+    wow.tick()
+  end
+  error("playback never ended")
+end
+
+test("Arms' bar, Rage bar, Battle Shout button and tooltips", function()
+  local ns, game, f = uiBoot()
+  eq(table.concat(ns.FightPanels.BarIds(f), ","), "strike,mortalstrike,overpower,charge")
+  local you = ns.UI.blocks.you
+  eq(you.mana:IsShown(), true); eq(you.mana.text:GetText(), "0 / 10")
+  eq(ns.FightPanels.opening:IsShown(), true)
+  for _, id in ipairs({ "strike", "mortalstrike", "overpower", "charge", "battleshout" }) do
+    ns.FightPanels.AbilityTooltip(UIParent, id, 1)
+    local text = table.concat(GameTooltip._lines, "\n")
+    ok(not text:find("%%%a"), id .. ": " .. text)
+    ok(not text:find("Mana"), id .. " says nothing of Mana")
+  end
+  ns.FightPanels.AbilityTooltip(UIParent, "mortalstrike", 2)
+  ok(table.concat(GameTooltip._lines, "\n"):find("Needs 5 Rage", 1, true))
+end)
+
+test("S shouts: +2 to your hits, and the button goes", function()
+  local ns, game, f = uiBoot()
+  ns.Input.onAction("opening")
+  settle(ns)
+  local h = ns.Combat.Hero(f)
+  eq(h.shout, 2); eq(ns.FightPanels.opening:IsShown(), false)
+end)
+
+test("D222: clicking an enemy out of reach walks up and Strikes it; the hover shows the route", function()
+  local ns, game, f = uiBoot()
+  local C = ns.Combat
+  local h = C.Hero(f)
+  local target = C.Living(f, "enemy")[1]
+  -- Stand the hero 3 tiles from it, where a walk reaches it.
+  for y = target.y - 3, target.y + 3 do
+    for x = target.x - 3, target.x + 3 do
+      if C.Dist(x, y, target.x, target.y) == 3 and C.Free(f, x, y) and not h.placed then
+        h.x, h.y = x, y
+        if C.DefaultCommand(f, target.id) and C.DefaultCommand(f, target.id).op == "walkUse" then h.placed = true end
+      end
+    end
+  end
+  h.placed = nil
+  ns.AI.Refresh(f, {})
+  ns.FightHover.Invalidate()
+  eq(C.DefaultCommand(f, target.id).op, "walkUse", "an enemy within a walk")
+  ns.FightHover.Set(target.x, target.y, false, true)
+  eq(ns.FightHover.state.cmd.op, "walkUse")
+  local marks = ns.GridRenderer.FightMarks(f)
+  ok(next(marks.walkTo), "the tile it ends on is marked")
+  local hp = target.hp
+  ns.Fight.Click(target.x, target.y, "LeftButton")
+  settle(ns)
+  eq(C.UnitGap(h, target), 1)
+  ok(target.hp < hp or target.dead, "struck")
+  eq(h.rage, 3); eq(h.action, true)
+end)

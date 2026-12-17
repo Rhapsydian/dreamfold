@@ -852,8 +852,13 @@ GR.MARK_ICON.pullTo = "intent.roar"
 -- A rank II Archer's Disengage (CP3b): where it jumps to before it shoots.
 GR.WASH.disengageTo = { 0.6, 0.8, 0.4, 0.35 }
 GR.MARK_ICON.disengageTo = "intent.disengage"
-local PRIORITY = { "flash", "target", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst",
-                   "echoArea", "boltZone", "vanishZone", "burstZone", "chime", "chimeZone", "echo", "ends", "pullPath", "shotZone", "threat", "flower", "mote", "corpse", "reach" }
+-- Arms (D200, D222): an enemy you can Overpower this turn, and a hovered walk-up Strike's route.
+GR.WASH.lit        = { 1, 0.8, 0.2, 0.4 }
+GR.WASH.walkTo     = { 1, 0.82, 0.3, 0.4 }
+GR.WASH.walkPath   = { 1, 0.82, 0.3, 0.2 }
+GR.MARK_ICON.lit, GR.MARK_ICON.walkTo = "status.lit", "intent.move"
+local PRIORITY = { "flash", "target", "walkTo", "splash", "lit", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst",
+                   "echoArea", "boltZone", "vanishZone", "burstZone", "chime", "chimeZone", "echo", "ends", "pullPath", "walkPath", "shotZone", "threat", "flower", "mote", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -963,7 +968,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, mote = fight.motes or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, lit = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -1003,6 +1008,20 @@ function GR.FightMarks(fight)
     local tid = ns.Combat.SplashTalent(hero, hcmd.ability)
     local s = tid and ns.Combat.SplashTarget(fight, fight.units[hcmd.target])
     if s then markSquare(m.splash, s.x, s.y, s.size); m.splashIcon = "talent." .. tid end
+  end
+  -- Overpower's targets this turn (D200), while it can still be used.
+  if hero and fight.phase == "player" and hero.lit and ns.Combat.Ready(fight, nil, "overpower") then
+    for id in pairs(hero.lit) do
+      local e = fight.units[id]
+      if e and not e.dead then markSquare(m.lit, e.x, e.y, e.size) end
+    end
+  end
+  -- A hovered default click that walks up first (D222): its route and the tile it ends on.
+  if hero and hcmd and hcmd.op == "walkUse" then
+    local path = ns.Combat.PathFor(fight, hero, hcmd.x, hcmd.y) or {}
+    for i, st in ipairs(path) do
+      if i == #path then m.walkTo[key(st.x, st.y)] = true else m.walkPath[key(st.x, st.y)] = true end
+    end
   end
   if fight.phase == "player" and hero and not hero.dead and ns.Combat.WalkLeft(hero) > 0 then
     for _, t in ipairs(ns.AI.Reachable(fight, hero, ns.Combat.WalkLeft(hero))) do
@@ -1176,7 +1195,9 @@ function GR.DrawUnitExtras(u, size, info, width)
   end
   local fl = info.float
   u.float:SetText(fl and fl.text or ""); u.float:SetShown(fl ~= nil)
-  if fl and fl.color == "frost" then u.float:SetTextColor(0.55, 0.85, 1) else u.float:SetTextColor(1, 0.25, 0.2) end
+  if fl and fl.color == "frost" then u.float:SetTextColor(0.55, 0.85, 1)
+  elseif fl and fl.color == "gold" then u.float:SetTextColor(1, 0.82, 0.2)
+  else u.float:SetTextColor(1, 0.25, 0.2) end
   local pv = info.preview
   local barH = math.max(3, math.floor(size * 0.08))
   local barW = width - 6

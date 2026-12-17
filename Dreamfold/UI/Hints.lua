@@ -22,7 +22,7 @@ Hints.queue = {}
 
 -- The hint ids, in the order D150 lists them ("unravel" left out while it's set aside, D156).
 Hints.IDS = { "intents", "chill", "frozen", "telegraph", "rations", "camp", "talent",
-              "find", "vendor", "rest", "bossDoor", "pick", "selfCast", "endTurn" }
+              "find", "vendor", "rest", "bossDoor", "pick", "selfCast", "endTurn", "overpower" } -- overpower: Arms (D200)
 
 local function meta() return ns.db and ns.db.meta end
 

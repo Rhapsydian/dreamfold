@@ -2,7 +2,7 @@
 --
 --   * Picking a target for an ability: the hovered target shows the outcome (damage, kill,
 --     freeze, changed intents) on the board and in TARGET.
---   * With nothing picked, hovering an enemy shows the default click (Frostbolt, or Ice Lance
+--   * With nothing picked, hovering an enemy shows the default click (Combat.DefaultCommand: Frostbolt, or Ice Lance
 --     on a Frozen enemy) and its threat zone: every tile it could hit next enemy phase.
 --   * Hovering a tile your Move can reach (or a Blink tile): who could hit you there, from a
 --     preview of that move followed by the enemy phase. The one judgement (D63, D70).
@@ -179,9 +179,8 @@ function H.Compute(x, y, alt)
     s.mode = "enemy"
     s.threat = H.Threat(u)
     s.inspect = alt and u.id or nil
-    local ability = (u.frozen and C.CanUse(f, nil, "icelance", u.id)) and "icelance" or "frostbolt"
-    if C.CanUse(f, nil, ability, u.id) then
-      local cmd = { op = "use", ability = ability, target = u.id }
+    local cmd = C.DefaultCommand(f, u.id) -- the spec's default click (Frostbolt; Arms walks up and Strikes)
+    if cmd then
       local okP, p = H.Preview(cmd)
       if okP then s.cmd, s.preview = cmd, p end
     end

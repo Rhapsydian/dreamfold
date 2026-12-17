@@ -1197,7 +1197,7 @@ end
 deliveries.charge = function(fight, u, id, bal, target, events)
   local t = fight.units[target]
   local tile, path = Combat.ChargeTile(fight, u, t, bal.range)
-  events[#events + 1] = { type = "charge", unit = u.id, target = t.id, from = { x = u.x, y = u.y }, to = tile, path = path }
+  events[#events + 1] = { type = "heroCharge", unit = u.id, target = t.id, from = { x = u.x, y = u.y }, to = tile, path = path }
   u.x, u.y = tile.x, tile.y
   for _, p in ipairs(path) do Combat.PickUp(fight, u, p.x, p.y, events) end
 end
@@ -1275,8 +1275,54 @@ function Combat.Do(fight, cmd)
   if op == "step" then return Combat.Step(fight, cmd.unit, cmd.dx, cmd.dy) end
   if op == "undo" then return Combat.UndoMove(fight, cmd.unit) end
   if op == "use" then return Combat.Use(fight, cmd.unit, cmd.ability, cmd.target) end
+  if op == "walkUse" then return Combat.WalkUse(fight, cmd) end
   if op == "end" then return ns.Turn.EndTurn(fight) end
   return false, "op"
+end
+
+-- A walk then an ability, as one command (D222: Arms' default click walks up and Strikes). If
+-- the ability can't follow the walk, nothing happens.
+function Combat.WalkUse(fight, cmd)
+  local u, why = actor(fight, cmd.unit)
+  if not u then return false, why end
+  local trial = Combat.Clone(fight)
+  trial.quiet = true
+  local okMove, whyMove = Combat.MoveTo(trial, cmd.unit, cmd.x, cmd.y)
+  if not okMove then return false, whyMove end
+  local okUse, whyUse = Combat.CanUse(trial, cmd.unit, cmd.ability, cmd.target)
+  if not okUse then return false, whyUse end
+  local _, events = Combat.MoveTo(fight, cmd.unit, cmd.x, cmd.y)
+  local _, more = Combat.Use(fight, cmd.unit, cmd.ability, cmd.target)
+  for _, e in ipairs(more) do events[#events + 1] = e end
+  return true, events
+end
+
+-- What a plain click on enemy tid does (open questions §8): the spec's `click` = { ability,
+-- frozen (used instead on a Frozen enemy), walk (walk up first if it's out of reach) }.
+-- Returns a command, or nil when nothing would do (the caller then shows why).
+function Combat.DefaultCommand(fight, tid)
+  local h = Combat.Hero(fight)
+  local spec = h and ns.Specs[h.kind]
+  local click = spec and spec.click
+  local t = fight.units[tid]
+  if not click or not t or t.dead then return nil end
+  local id = click.ability
+  if click.frozen and t.frozen and Combat.CanUse(fight, nil, click.frozen, tid) then id = click.frozen end
+  if Combat.CanUse(fight, nil, id, tid) then return { op = "use", ability = id, target = tid } end
+  if not click.walk or not Combat.Ready(fight, nil, id) then return nil end
+  -- The free tile beside it that's the shortest walk away, within the Move you have left.
+  local best, bestLen
+  local n, left = t.size or 1, Combat.WalkLeft(h)
+  for y = t.y - 1, t.y + n do
+    for x = t.x - 1, t.x + n do
+      if not Combat.Covers(t, x, y) and Combat.Free(fight, x, y) then
+        local path = Combat.PathFor(fight, h, x, y)
+        if path and #path <= left and (not bestLen or #path < bestLen) then best, bestLen = { x = x, y = y }, #path end
+      end
+    end
+  end
+  if not best then return nil end
+  return { op = "walkUse", x = best.x, y = best.y, ability = id, target = tid }
 end
 
 -- The outcome of a command, without changing the fight (D70): it runs on a clone.

@@ -104,7 +104,7 @@ test("Charge: to the tile beside an enemy 2-5 away, +3 Rage, cooldown 3; no Move
   local okNear, why = C.CanUse(f, nil, "charge", 3)
   ok(not okNear); eq(why, "range", "beside you already")
   local _, ev = C.Use(f, nil, "charge", 2)
-  ok(has(ev, "charge"))
+  ok(has(ev, "heroCharge"))
   eq(C.UnitGap(h, f.units[2]), 1); eq(h.moveLeft, 4)
   eq(h.rage, 3); eq(h.cd.charge, 3)
   eq(h.instant, true)

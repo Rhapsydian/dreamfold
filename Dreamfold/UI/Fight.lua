@@ -5,7 +5,7 @@
 --   * Click a lit (reachable) tile to move there; Backspace undoes your Move (D72, D80).
 --   * Abilities: press 1-4 or click a bar button, then click a target (an enemy, or a tile for
 --     Blink). Frost Nova has no target: press its key again or click yourself. Right-click
---     cancels. With nothing picked, clicking an enemy Frostbolts it (Ice Lance if Frozen).
+--     cancels. With nothing picked, clicking an enemy uses the spec's default on it (Combat.DefaultCommand).
 --   * Space, "." or the End Turn button ends the turn. With your Action unused it asks for a
 --     second press (D72).
 --   * Arrows and the numpad step one tile.
@@ -66,7 +66,8 @@ function Fight.Report(fight, events)
     local u = e.unit and fight.units[e.unit]
     if e.type == "chill" and u and u.side == "enemy" then hint("chill")
     elseif e.type == "frozen" and u and u.side == "enemy" then hint("frozen")
-    elseif e.type == "unravelMark" then hint("unravel") end
+    elseif e.type == "unravelMark" then hint("unravel")
+    elseif e.type == "lit" then hint("overpower") end
   end
   for _, e in ipairs(events) do
     local t, u = e.type, e.unit and fight.units[e.unit]
@@ -109,6 +110,10 @@ function Fight.Report(fight, events)
     elseif t == "bolt" and not e.hit then
       UI.Log(L.logBoltMiss:format(name(e.unit)))
     elseif t == "charge" then UI.Log(L.logCharge:format(name(e.unit)))
+    elseif t == "heroCharge" then UI.Log(L.logHeroCharge:format(name(e.target)))
+    elseif t == "lit" then UI.Log(L.logLit:format(name(e.target)))
+    elseif t == "shout" then UI.Log(L.logShout:format(e.amount))
+    elseif t == "heal" and e.victoryRush then UI.Log(L.logVictoryRush:format(e.amount))
     elseif t == "hamstring" then UI.Log(L.logHamstring:format(name(e.source), e.amount))
     elseif t == "sunder" then
       local src
@@ -276,7 +281,8 @@ function Fight.Undo() Fight.Send({ op = "undo" }) end
 function Fight.Step(dx, dy) Fight.Send({ op = "step", dx = dx, dy = dy }) end
 
 -- A click on a tile. Right-click cancels targeting. With an ability picked, the click is its
--- target; otherwise an enemy is Frostbolted and an empty tile is walked to.
+-- target; otherwise an enemy gets the spec's default (Combat.DefaultCommand: Frostbolt, or Ice Lance
+-- if Frozen; Arms walks up and Strikes, D222) and an empty tile is walked to.
 function Fight.Click(x, y, button)
   local fight = Fight.Get()
   if not fight or Fight.Wait() then return end
@@ -300,8 +306,10 @@ function Fight.Click(x, y, button)
     return
   end
   if u and u.side == "enemy" then
-    local ability = (u.frozen and C.CanUse(fight, nil, "icelance", u.id)) and "icelance" or "frostbolt"
-    Fight.Send({ op = "use", ability = ability, target = u.id })
+    local cmd = C.DefaultCommand(fight, u.id)
+    local spec = ns.Specs[C.Hero(fight).kind]
+    -- With nothing it can do, the plain ability is sent anyway, so the log says why not.
+    Fight.Send(cmd or { op = "use", ability = spec.click.ability, target = u.id })
   elseif not u then
     Fight.Send({ op = "move", x = x, y = y })
   end
@@ -316,6 +324,7 @@ ns.Input.onAction = function(action)
   if action == "endTurn" then Fight.EndTurn()
   elseif action == "undo" then Fight.Undo()
   elseif action == "cycle" then ns.FightPanels.Cycle()
+  elseif action == "opening" then ns.FightPanels.UseOpening()
   elseif action == "trinket" then
     local id = ns.FightPanels.TrinketId(Fight.Get())
     if id then Fight.Select(id) end
@@ -439,6 +448,11 @@ function Fight.Beats(fight, events, before, own)
         beat(Fight.BEAT_CAST)
         add({ kind = "missile", icon = "ability." .. e.ability, from = middle(fight.units[e.unit], from),
               to = middle(fight.units[e.target], target) })
+      elseif ab and ab.delivery == "melee" and target then -- a swing: its target's tiles flash as it lands
+        beat(Fight.BEAT_HIT, true)
+        add({ kind = "flash", tiles = footprint(fight.units[e.target], target) })
+      elseif ab and ab.opening then
+        add({ kind = "float", unit = e.unit, text = L.floatShout, color = "gold" })
       elseif ab and ab.delivery == "area" then
         local u = fight.units[e.unit]
         local tiles = ns.Combat.AreaTiles(fight, u, e.ability, type(e.target) == "table" and e.target or nil, from)
@@ -451,6 +465,14 @@ function Fight.Beats(fight, events, before, own)
             to = middle(fight.units[e.unit], sim[e.unit]) })
       beat(Fight.BEAT_HIT, true) -- its damage lands on this beat
       add({ kind = "flash", tiles = footprint(fight.units[e.unit], sim[e.unit]), color = "frost" })
+    elseif t == "heroCharge" and sim[e.unit] then -- a rush along its path, twice walking pace
+      for _, st in ipairs(e.path or {}) do
+        beat(Fight.BEAT_STEP / 2)
+        add({ kind = "pos", unit = e.unit, x = st.x, y = st.y })
+      end
+      sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
+    elseif t == "lit" and sim[e.target] then -- Overpower lights against the enemy that missed
+      add({ kind = "float", unit = e.target, text = L.floatLit, color = "gold" })
     elseif t == "blink" and sim[e.unit] then
       beat(Fight.BEAT_CAST)
       add({ kind = "alpha", unit = e.unit, a = 0.15 })
