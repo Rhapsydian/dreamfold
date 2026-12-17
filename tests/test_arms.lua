@@ -128,6 +128,15 @@ test("Charge needs a target within 5 and a clear path", function()
   ok(not okBlocked); eq(whyB, "blocked")
 end)
 
+test("D222: walking up to Strike takes the fewest steps, then the tile straight toward it", function()
+  local f = fight({ { "swarmer", 5, 5 } }, { hx = 5, hy = 8 })
+  local cmd = C.WalkUseCommand(f, "strike", 2)
+  eq(cmd.op, "walkUse"); eq(cmd.x, 5); eq(cmd.y, 6)
+  local g = fight({ { "swarmer", 5, 5 } }, { hx = 8, hy = 7 }) -- a slant: up-right of it is no use
+  local c2 = C.WalkUseCommand(g, "strike", 2)
+  eq(c2.x, 6); eq(c2.y, 6)
+end)
+
 test("Charge lands on your side, on the straight line, and rushes straight there", function()
   -- Straight across: lands on the tile facing you, a plain row.
   local f = fight({ { "swarmer", 8, 5 } }, { hx = 3 })

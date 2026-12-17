@@ -1090,32 +1090,40 @@ local function chargeLine(fight, u, x, y)
   return path
 end
 
+-- How a tile (x, y) beside enemy t sits from u: past t's middle (1) or on u's side (0), how far
+-- off the straight line from u to t's middle, and how far from u. Smaller is more direct.
+local function directness(u, t, x, y)
+  local n = t.size or 1
+  local lx, ly = t.x + (n - 1) / 2 - u.x, t.y + (n - 1) / 2 - u.y
+  local len2 = math.max(1e-9, lx * lx + ly * ly)
+  local ox, oy = x - u.x, y - u.y
+  return (ox * lx + oy * ly) > len2 and 1 or 0, math.abs(ox * ly - oy * lx) / math.sqrt(len2), ox * ox + oy * oy
+end
+
+-- Is key a (a list of numbers) smaller than b, the first differing entry deciding? nil b: yes.
+local function keyLess(a, b)
+  if not b then return true end
+  for k = 1, #a do
+    if math.abs(a[k] - b[k]) > 1e-9 then return a[k] < b[k] end
+  end
+  return false
+end
+
 -- Charge's landing tile (D201): of the free tiles beside enemy t that u can reach within the
 -- ability's range, the one on u's side nearest the straight line from u to t's middle (then the
 -- nearest to u). The route is that straight line when it's clear, else the shortest path.
 -- Returns tile, path or nil.
 function Combat.ChargeTile(fight, u, t, range)
   local n = t.size or 1
-  local cx, cy = t.x + (n - 1) / 2, t.y + (n - 1) / 2
-  local lx, ly = cx - u.x, cy - u.y
-  local len2 = lx * lx + ly * ly
   local best, bestPath, bestKey
   for y = t.y - 1, t.y + n do
     for x = t.x - 1, t.x + n do
       if not Combat.Covers(t, x, y) and Combat.Free(fight, x, y) then
         local path = chargeLine(fight, u, x, y) or Combat.PathFor(fight, u, x, y)
         if path and #path <= range then
-          local ox, oy = x - u.x, y - u.y
-          local key = { (ox * lx + oy * ly) > len2 and 1 or 0, -- past the enemy's middle
-                        math.abs(ox * ly - oy * lx) / math.sqrt(len2), -- off the line
-                        ox * ox + oy * oy, #path }
-          local better = not bestKey
-          if not better then
-            for k = 1, 4 do
-              if math.abs(key[k] - bestKey[k]) > 1e-9 then better = key[k] < bestKey[k]; break end
-            end
-          end
-          if better then best, bestPath, bestKey = { x = x, y = y }, path, key end
+          local past, off, far = directness(u, t, x, y)
+          local key = { past, off, far, #path }
+          if keyLess(key, bestKey) then best, bestPath, bestKey = { x = x, y = y }, path, key end
         end
       end
     end
@@ -1355,13 +1363,18 @@ function Combat.WalkUseCommand(fight, id, tid)
   if not h or not t or t.dead then return nil end
   if Combat.CanUse(fight, nil, id, tid) then return { op = "use", ability = id, target = tid } end
   if ns.Abilities[id].delivery ~= "melee" or not Combat.Ready(fight, nil, id) then return nil end
-  local best, bestLen
+  -- The fewest steps first; among those, the tile on your side nearest the straight line to it.
+  local best, bestKey
   local n, left = t.size or 1, Combat.WalkLeft(h)
   for y = t.y - 1, t.y + n do
     for x = t.x - 1, t.x + n do
       if not Combat.Covers(t, x, y) and Combat.Free(fight, x, y) then
         local path = Combat.PathFor(fight, h, x, y)
-        if path and #path <= left and (not bestLen or #path < bestLen) then best, bestLen = { x = x, y = y }, #path end
+        if path and #path <= left then
+          local past, off, far = directness(h, t, x, y)
+          local key = { #path, past, off, far }
+          if keyLess(key, bestKey) then best, bestKey = { x = x, y = y }, key end
+        end
       end
     end
   end
