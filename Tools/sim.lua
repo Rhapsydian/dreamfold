@@ -48,8 +48,13 @@ function Sim.Set(spec)
       if make and type(t) == "table" and t[key] == nil then t[key] = key == make and 1 or {} end
       assert(type(t) == "table" and t[key] ~= nil, "no Balance number: " .. path)
     end
-    assert(type(t[key]) == "number" and tonumber(value), "not a number: " .. path .. "=" .. value)
-    t[key] = tonumber(value)
+    if type(t[key]) == "string" and ns.Monsters[t[key]] then -- a kind of add: adds.kinds.1=archer
+      assert(ns.Monsters[value], "no monster: " .. path .. "=" .. value)
+      t[key] = value
+    else
+      assert(type(t[key]) == "number" and tonumber(value), "not a number: " .. path .. "=" .. value)
+      t[key] = tonumber(value)
+    end
   end
 end
 local overrides = os.getenv("DREAMFOLD_SET")

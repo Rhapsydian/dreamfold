@@ -451,7 +451,7 @@ Dreamfold/            -- the add-on: exactly what ships
     Turn.lua          -- phased rounds, slots, regen, cooldowns, Surprised (D51) (M3)
     Unraveling.lua    -- per-fight instability (D47, D81) (M3); set aside behind Balance.unraveling (D156)
     Boss.lua          -- what bosses share, and act 1's: phases, Vanish, guests, chimes (D118-D122) (M4)
-    Heart.lua         -- the Unformed Heart, the placeholder boss: order, summons, bursts, shockwaves (D186-D194, D233-D235) (B1)
+    Heart.lua         -- the Unformed Heart, the placeholder boss: order, summons, bursts, shockwaves (D186-D194, D233-D236) (B1)
   UI/
     MainFrame.lua
     Minimap.lua       -- the minimap button and Addon Compartment entry (D156)
@@ -477,6 +477,7 @@ Tools/                -- in the repository root, dev only, not shipped
   dump_floor.lua      -- prints generated floors as ASCII for a list of seeds (M2)
   sim.lua             -- headless balance sim: seeded fights and runs, no client (D63)
   runsim.lua          -- the full-run sim: act 1 with between-fight policies and talent builds
+  heartsim.lua        -- one act's Heart alone, on saved runs: for tuning it (session 24)
   par.lua             -- splits a sim batch across worker processes; identical reports
   lua/, listfile/     -- Lua 5.1 interpreter and downloaded data (not committed)
   luajit/             -- LuaJIT, built from source with MSVC: the sims 3-4x faster (not committed)
@@ -877,6 +878,7 @@ M3 fight UI decisions, settled live on 2026-12-08:
 | D233 | **The act 3 Heart hits, then Charges** (session 24; details D186) | Its attacks alternate between a walk-up hit and a Brute's Charge with a 2×2 body, in the fixed order. The Charge follows you; beside you already, rooted, or with no clear line, it's a plain attack. | Frost outranges a plain walker. In a fixed order the rush can be seen coming, so a Blink or a freeze can be saved for it. |
 | D234 | **The shockwave covers one more side each cast** (session 24; replaces D189's for act 3) | The first goes through you to the wall, the second covers two sides of the Heart, the third and later three. One side is always open. 4 tiles wide, 6 from 4 tiles out. 3 Move always clears the first; after that a safe tile always exists, but maybe not in walking range. | D189's single wave was made for Frost. Arms stands beside the Heart and could just step around it. An open side is a way out for a spec without Blink. |
 | D235 | **The act 3 Heart calls a Caster and a Swarmer** (session 24; replaces D188's Archers) | One from each side of the hall, at rank III with reduced HP. The pair may change in tuning. The Caster's Ward reaches this Heart (`warded` in Balance) and no other boss. | Act 2 already calls an Archer. The Ward starts below half HP, as the shockwaves do, so the Caster has to be dealt with. A Skirmisher's root would break D234's way out. |
+| D236 | **The act 3 Heart gets a rough tuning pass now, a full one after T3–T6** (session 24; amends D235) | Move 4, a Charge of up to 7 tiles, shockwave 16, and an **Archer** in place of the Swarmer; HP 130, hit 14 and Charge 18 stay. On 100 saved act 3 runs per spec (`Tools/heartsim.lua`): the Good bot wins 100% as Frost and 97% as Arms, losing 20% and 47% of its HP; the Decent bot wins 73% and 85%. | Talents will move every number, but they need a boss that isn't a pushover to be measured against. More HP mostly hurt Arms, and tougher adds made the Caster's Ward stall the fight. Speed and an Archer press a player who reads everything. |
 
 ---
 
