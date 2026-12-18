@@ -95,7 +95,7 @@ Together, dodging a tracked bolt (2 Move) and casting Frostbolt (2 Move) fill a 
 To settle when the second spec is designed. Until then Frost is the only one, so players see none of this.
 
 - ~~Cancelling Vanish without a freeze~~ → **D125:** a stun stops it too. Still to decide: specs with neither a root nor a stun, and the exact rules for interrupts and stuns.
-- **UI still fixed to Frost's kit:** the ability bar and keys 1–4 (`FightPanels.lua`, `Fight.lua`), the default click on an enemy and its preview (Frostbolt, or Ice Lance if Frozen; `Fight.lua`, `FightHover.lua`), the "Click to Frostbolt it" hint, and "Ice Lance Shatters it" in the Frozen text.
+- ~~**UI still fixed to Frost's kit**~~ → done in session 23 (Arms CP2, D222): the bar, keys, default click, hints and Frozen text follow the spec.
 - **Already done:** advice about freezing shows only for a spec with `freezes = true`, and "Stopped by" only for the types in its `control` (D124, D125).
 
 ## 9. Future notes: open (raised 2026-12-11, session 13)

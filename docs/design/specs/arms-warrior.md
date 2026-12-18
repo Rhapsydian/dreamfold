@@ -1,6 +1,6 @@
 # Arms Warrior
 
-The second spec, designed live in session 21 (2026-12-16, D200–D202 and D210 in [DESIGN.md §13](../../../DESIGN.md#13-decisions)). It follows [Frost Mage](frost-mage.md), the template. Nothing here is built yet. Its 10 own items ([progression.md](../progression.md#the-betas-item-pool-session-21)) are built with it (D212), along with the Dev Loadout tab's "Show all" switch. Every number is a **placeholder** for the sim and playtesting.
+The second spec, designed live in session 21 (2026-12-16, D200–D202 and D210 in [DESIGN.md §13](../../../DESIGN.md#13-decisions)). It follows [Frost Mage](frost-mage.md), the template. **Built in session 23** (2026-12-17, D220–D232): the kit, T1–T2 and the 10 items, tuned to Frost's pace. Where this page and the build differ, the build and DESIGN.md win; the changes are noted below. Its 10 own items ([progression.md](../progression.md#the-betas-item-pool-session-21)) are built with it (D212), along with the Dev Loadout tab's "Show all" switch. Every number is a **placeholder** for the sim and playtesting.
 
 ## Fantasy: the Duelist (D200)
 
@@ -19,6 +19,8 @@ Arms still takes more hits than Frost. It makes up for that with more HP and wit
 
 ## Missed attacks and Overpower
 
+> **Changed in session 23 (D224):** a kill of yours readies Overpower, on any enemy beside you, through your next turn. The missed-attack rule below is no longer used for it. The mechanic it describes is now called **evade** (D227).
+
 - **Making an attack miss lights up Overpower against the enemy that missed.** WoW triggers it on a random dodge; here you earn it by reading the intent.
 - **The rule:** an enemy whose intent would have hit you at the start of your phase, and didn't, has missed. That covers a bolt you stepped out of and a Brute you walked away from.
 - It stays lit for your next turn only, and you must be beside that enemy to use it.
@@ -27,7 +29,7 @@ Arms still takes more hits than Frost. It makes up for that with more HP and wit
 
 | HP | Move | Rage |
 |---|---|---|
-| 70 | 4 (the same for every spec) | 0 to start, 10 at most |
+| 65 (was 70; CP5, D232) | 4 (the same for every spec) | 0 to start, 10 at most |
 
 ## Starting kit (D201)
 
@@ -38,8 +40,9 @@ Arms still takes more hits than Frost. It makes up for that with more HP and wit
 | **Overpower** | Instant, only when lit | free | 8 damage to the adjacent enemy whose attack just missed you |
 | **Charge** | Instant (movement) | +3 | Rush to a tile beside an enemy 2–5 tiles away, if the path is clear. Cooldown 3 |
 
-- **Passive, Victory Rush:** each kill heals 5, only HP lost in this fight (D54).
-- **Perk between fights, Battle Shout (D210):** once per act, before a fight, your hits deal +2 for that whole fight.
+- **Passive, Victory Rush:** each kill heals 5, only HP lost in this fight (D54). *Built (D226, D232): a kill readies the heal on your next melee hit, 3 HP; summoned enemies' kills don't.*
+- **Perk between fights, Battle Shout (D210):** once per act, before a fight, your hits deal +2 for that whole fight. *Built (D221, D232): an opening Instant on turn 1, +1.*
+- **Built numbers (D232):** Strike 7, Mortal Strike 14, Overpower 6. Elites and bosses take 2 and 4 less from each melee hit (melee armor, D230).
 - **Overpower is an exception to the Instant budget (D73).** It exists only when lit, and it competes with Charge and the trinket for the slot. As an Action it would only be a better Strike.
 - **The pace matches Frost's:** Strike, Strike, Mortal Strike is 32 damage, the same as Frostbolt, Frostbolt, Shatter. Both kill a rank I Brute (27 HP) in three Actions. Strike plus Overpower is 16, a rank I Caster.
 - **The kit has no slow and no way to hit several enemies.** Talents bring those.
