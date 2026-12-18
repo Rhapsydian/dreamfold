@@ -249,9 +249,31 @@ end
 -- Rank II Brute: the line it would charge down at the target, or nil. The target must stand in
 -- a straight line (8 directions) 2 to `length` tiles away, with nothing between them. The line
 -- runs the full length unless a wall or a clipped corner (D109) cuts it short.
+-- A 2x2 body (act 3's Heart) rushes in any of the 8 directions that ends beside the target, the
+-- shortest first; its line is the top-left tiles it passes, and all of it has to fit on the way.
+local function bigChargeLine(fight, e, target, length)
+  local free = function(x, y) return Combat.FreeFor(fight, e, x, y) end
+  local open = function(x, y) return Combat.OpenFor(fight, e, x, y) end
+  local best
+  for _, dir in ipairs(DIRS) do
+    local tiles, x, y = {}, e.x, e.y
+    for _ = 1, length do
+      if not ns.Pathfinding.CanStep(free, x, y, dir[1], dir[2], open) then break end
+      x, y = x + dir[1], y + dir[2]
+      tiles[#tiles + 1] = { x = x, y = y }
+      if Combat.DistAt(e, x, y, target.x, target.y) <= 1 then
+        if not best or #tiles < #best then best = tiles end
+        break
+      end
+    end
+  end
+  return best
+end
+
 function AI.ChargeLine(fight, e, target)
   local c = stats(e).charge
-  if not c or (e.size or 1) > 1 then return nil end
+  if not c then return nil end
+  if (e.size or 1) > 1 then return bigChargeLine(fight, e, target, c.length) end
   local dx, dy = target.x - e.x, target.y - e.y
   local d = Combat.Dist(e.x, e.y, target.x, target.y)
   if d < 2 or d > c.length then return nil end
@@ -307,15 +329,29 @@ local function planCharge(fight, e)
   if not spot then return nil end
   local path, tiles = {}, {}
   for _, st in ipairs(spot.walk) do path[#path + 1] = { x = st.x, y = st.y } end
-  for _, t in ipairs(spot.tiles) do
-    tiles[#tiles + 1] = { x = t.x, y = t.y }
-    if t.x == target.x and t.y == target.y then break end -- the line shown ends on you
-    path[#path + 1] = { x = t.x, y = t.y }
+  if (e.size or 1) > 1 then -- shown as every tile its body sweeps, then yours
+    local seen = {}
+    for _, t in ipairs(spot.tiles) do
+      path[#path + 1] = { x = t.x, y = t.y }
+      for y = t.y, t.y + e.size - 1 do
+        for x = t.x, t.x + e.size - 1 do
+          if not seen[key(x, y)] then seen[key(x, y)] = true; tiles[#tiles + 1] = { x = x, y = y } end
+        end
+      end
+    end
+    tiles[#tiles + 1] = { x = target.x, y = target.y }
+  else
+    for _, t in ipairs(spot.tiles) do
+      tiles[#tiles + 1] = { x = t.x, y = t.y }
+      if t.x == target.x and t.y == target.y then break end -- the line shown ends on you
+      path[#path + 1] = { x = t.x, y = t.y }
+    end
   end
   local at = path[#path]
   return { kind = "charge", tiles = tiles, target = target.id, hit = true, damage = stats(e).charge.damage,
            dest = { x = at.x, y = at.y }, path = path, walkSteps = #spot.walk }
 end
+AI.PlanCharge = planCharge
 
 -- Rank II Skirmisher: the tile it would pounce to, or nil when the target is already in reach.
 -- A free tile in reach of the target, within `range` of it and in sight; the nearest wins,
@@ -531,13 +567,14 @@ end
 AI.PlanCaster = planCaster
 
 -- Rank III Caster: the ally it would Ward, or nil. Another living enemy below half HP, in its
--- range and sight; the most hurt (by share of max HP) first, then the lower id.
+-- range and sight; the most hurt (by share of max HP) first, then the lower id. Never a boss,
+-- unless its Balance entry says `warded` (act 3's Heart).
 function AI.WardTarget(fight, e)
   local s = stats(e)
   if not s.ward then return nil end
   local best, bestScore
   for _, u in ipairs(Combat.Living(fight, "enemy")) do
-    if u.id ~= e.id and not isBoss(u) and u.hp * 2 < u.maxHp and Combat.DistTo(e, u.x, u.y) <= s.range
+    if u.id ~= e.id and (not isBoss(u) or stats(u).warded) and u.hp * 2 < u.maxHp and Combat.DistTo(e, u.x, u.y) <= s.range
       and Combat.LOS(fight, e.x, e.y, u.x, u.y, e) then
       local score = u.hp / u.maxHp + u.id * 0.0001
       if not bestScore or score < bestScore then best, bestScore = u, score end
@@ -1303,7 +1340,7 @@ function AI.Refresh(fight, events)
                        ward = plan.ward, guard = plan.guard, shield = plan.shield,
                        ability = plan.ability, mimic = plan.mimic, tiles = plan.tiles, aim = plan.aim,
                        short = plan.short, phase = plan.phase, guests = plan.guests, cancelled = plan.cancelled,
-                       tile2 = plan.tile2, tile3 = plan.tile3, centres = plan.centres, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink, selfCopy = plan.selfCopy, selfShield = plan.selfShield,
+                       tile2 = plan.tile2, tile3 = plan.tile3, centres = plan.centres, sides = plan.sides, hit = plan.hit, hamstring = plan.hamstring, ranged = plan.ranged, blink = plan.blink, selfCopy = plan.selfCopy, selfShield = plan.selfShield,
                        shot = plan.shot, range = plan.range, blinkAt = plan.blinkAt }
       if fight.surprised then intent = { kind = "idle", order = order, surprised = true } end
       local e = fight.units[se.id]

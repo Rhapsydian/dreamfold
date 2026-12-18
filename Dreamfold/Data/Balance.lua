@@ -214,6 +214,12 @@ ns.Balance = {
                     adds = { kinds = { "swarmer", "archer" }, hp = 13, cap = 4 },
                     order = { { "attack" }, { "summon", "attack", "attack" },
                               { "burst", "summon", "attack" } } },
+    -- Act 3's version, the brute (D233 on). damage is its hit. Starting numbers, not tuned yet.
+    heartBrute  = { hp = 130, phaseAt = { [2] = 0.75, [3] = 0.5 }, damage = 14, move = 3, reach = 1,
+                    charge = { length = 5, damage = 18, cooldown = 0 }, wave = { damage = 20, sides = 3 },
+                    adds = { kinds = { "caster", "swarmer" }, hp = 13, cap = 4 }, warded = true,
+                    order = { { "attack", "charge" }, { "summon", "charge", "attack" },
+                              { "wave", "summon", "charge" } } },
     -- The Archer (CP3b): two Frostbolts kill it. It never melees: `shot` at any distance.
     archer      = { hp = 10, damage = 5, move = 3, reach = 0, shot = { range = 4, damage = 5 }, prefer = 3 },
   },

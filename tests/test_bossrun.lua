@@ -3,7 +3,7 @@
 local wow = require("wow_stub")
 local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/FrostMage.lua", "Data/Monsters.lua",
   "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/State.lua", "Game/Combat.lua", "Game/AI.lua",
-  "Game/Turn.lua", "Game/Unraveling.lua", "Game/Boss.lua")
+  "Game/Turn.lua", "Game/Unraveling.lua", "Game/Boss.lua", "Game/Heart.lua")
 local C, State, T = ns.Combat, ns.State, ns.MapGen.T
 
 local function has(events, typ)

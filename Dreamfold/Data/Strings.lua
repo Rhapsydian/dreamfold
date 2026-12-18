@@ -240,7 +240,7 @@ ns.L = {
     unitBoss     = "One move a turn, in a fixed order: %s. New phases start at %d and %d HP.",
   },
   intentTriple   = "Bolts all three marked tiles, for %d each, if you're within %d of one.",
-  heartMoves     = { attack = "bolts", summon = "summon", burst = "burst" }, -- its order, in unitBoss
+  heartMoves     = { attack = "bolts", summon = "summon", burst = "burst", hit = "hit", charge = "charge", wave = "shockwave" }, -- its order, in unitBoss
   intentSummon   = "Summons on the marked tiles: %s.",
   intentBurst    = "Burst x%d: hits everything on the marked tiles for %d, its own adds too. The marks don't move. %s",
   burstOut       = { "3 Move always gets you clear.", "You may not be able to walk clear, but a Blink always can.",
@@ -600,9 +600,9 @@ ns.L = {
     [158] = "Bone Archer", [201] = "Skeletal Bowman", -- Archer stand-ins (CP3b)
   },
   monsterKinds = { brute = "Brute", caster = "Caster", swarmer = "Swarmer", skirmisher = "Skirmisher", warden = "Warden", echo = "Echo", archer = "Archer",
-                   necromancer = "Elite Caster", moroes = "Boss", heartCaster = "Boss", guest = "Melee", guestCaster = "Caster" },
+                   necromancer = "Elite Caster", moroes = "Boss", heartCaster = "Boss", heartBrute = "Boss", guest = "Melee", guestCaster = "Caster" },
   -- Names that go with the type, whatever its portrait.
-  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes", heartCaster = "The Unformed Heart",
+  eliteNames   = { necromancer = "Bone Choir Necromancer", moroes = "Echo of Moroes", heartCaster = "The Unformed Heart", heartBrute = "The Unformed Heart",
                    guest = "Dinner Guest", guestCaster = "Dinner Guest" },
 
   -- Auto-pause (UI/Pause.lua)

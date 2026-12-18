@@ -451,7 +451,7 @@ Dreamfold/            -- the add-on: exactly what ships
     Turn.lua          -- phased rounds, slots, regen, cooldowns, Surprised (D51) (M3)
     Unraveling.lua    -- per-fight instability (D47, D81) (M3); set aside behind Balance.unraveling (D156)
     Boss.lua          -- what bosses share, and act 1's: phases, Vanish, guests, chimes (D118-D122) (M4)
-    Heart.lua         -- the Unformed Heart, the placeholder boss: order, summons, bursts (D186-D194) (B1)
+    Heart.lua         -- the Unformed Heart, the placeholder boss: order, summons, bursts, shockwaves (D186-D194, D233-D235) (B1)
   UI/
     MainFrame.lua
     Minimap.lua       -- the minimap button and Addon Compartment entry (D156)
@@ -874,6 +874,9 @@ M3 fight UI decisions, settled live on 2026-12-08:
 | D230 | **Melee armor on elites and bosses** (session 23, CP5) | Each melee hit on an elite deals 2 less, on a boss 4 less. Bleeds and spells aren't reduced. Shown as a status to melee heroes and on melee tooltips. | Melee's counterpart to Resolve (D53): Arms beat Moroes 98% of the time; now 70% (Frost 71%). |
 | D231 | **Per-boss, per-spec HP** (session 23, CP5) | `Balance.bossHp[spec][boss]` scales a boss's HP for one spec; the fallback after melee armor. Arms: act 2's Heart ×1.3. | A quiet knob when a boss is out of line for one spec. |
 | D232 | **Arms' CP5 numbers** (session 23; provisional per D196) | 65 HP; Strike 7, Mortal Strike 14, Overpower 6; Battle Shout +1; Victory Rush heals 3. 200 Decent runs (Frost in brackets): act 1 boss 70% (71), act 2 Heart 86% (89), whole run 17% (18). | Arms started at 69% of whole runs won. |
+| D233 | **The act 3 Heart hits, then Charges** (session 24; details D186) | Its attacks alternate between a walk-up hit and a Brute's Charge with a 2×2 body, in the fixed order. The Charge follows you; beside you already, rooted, or with no clear line, it's a plain attack. | Frost outranges a plain walker. In a fixed order the rush can be seen coming, so a Blink or a freeze can be saved for it. |
+| D234 | **The shockwave covers one more side each cast** (session 24; replaces D189's for act 3) | The first goes through you to the wall, the second covers two sides of the Heart, the third and later three. One side is always open. 4 tiles wide, 6 from 4 tiles out. 3 Move always clears the first; after that a safe tile always exists, but maybe not in walking range. | D189's single wave was made for Frost. Arms stands beside the Heart and could just step around it. An open side is a way out for a spec without Blink. |
+| D235 | **The act 3 Heart calls a Caster and a Swarmer** (session 24; replaces D188's Archers) | One from each side of the hall, at rank III with reduced HP. The pair may change in tuning. The Caster's Ward reaches this Heart (`warded` in Balance) and no other boss. | Act 2 already calls an Archer. The Ward starts below half HP, as the shockwaves do, so the Caster has to be dealt with. A Skirmisher's root would break D234's way out. |
 
 ---
 

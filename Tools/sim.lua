@@ -168,7 +168,7 @@ local function score(before, after)
     if i and i.kind == "attack" then s = s - (i.damage or 0) * 6 end
     -- Tracked bolts (D85) cost about 2 Move to dodge, which competes with Frostbolt (D86).
     -- So does walking clear of a Vanish (D119).
-    if i and (i.kind == "bolt" or i.kind == "vanish" or i.kind == "burst") then s = s - i.damage * (i.tile3 and 5 or i.tile2 and 4 or 3) end
+    if i and (i.kind == "bolt" or i.kind == "vanish" or i.kind == "burst" or i.kind == "wave") then s = s - i.damage * (i.tile3 and 5 or i.tile2 and 4 or 3) end
     -- A rank II charge or pounce (B1) is dodged like a bolt: by getting out of its reach.
     if i and (i.kind == "charge" or i.kind == "pounce") and i.hit then s = s - i.damage * 3 end
     s = s - C.DistTo(e, h1.x, h1.y) * 0.5 -- fights end faster up close
@@ -429,7 +429,7 @@ function Sim.Threats(f)
   for _, e in ipairs(C.Living(f, "enemy")) do
     local i = e.intent
     local trick = (i and (i.kind == "charge" or i.kind == "pounce")) and i.hit
-    if i and (i.kind == "attack" or i.kind == "bolt" or i.kind == "vanish" or i.kind == "burst" or trick) and i.target == h.id and (i.damage or 0) > 0 then
+    if i and (i.kind == "attack" or i.kind == "bolt" or i.kind == "vanish" or i.kind == "burst" or i.kind == "wave" or trick) and i.target == h.id and (i.damage or 0) > 0 then
       list[#list + 1] = e
     end
   end

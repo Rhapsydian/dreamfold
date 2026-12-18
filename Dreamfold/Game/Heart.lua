@@ -12,6 +12,12 @@
 --                        too. The first burst of a fight marks you; each one after marks one tile
 --                        more (D190, D192). You can walk out of the first, and Blink out of the
 --                        second; after that, perhaps neither. The marks never move
+--              With a "melee" archetype (act 3's brute, D233 on) "attack" is a Brute's hit, and:
+--              "charge"  a Brute's Charge (AI.PlanCharge), following you until its turn; beside you
+--                        already, rooted, or with no clear line, it's a plain attack
+--              "wave"    a shockwave from its body to the wall. The first goes through you; each one
+--                        after covers one more side, up to `wave.sides`, and always leaves a side
+--                        open. 4 tiles wide, 6 from WIDEN tiles out; hits its adds; never moves
 --   phaseAt  the share of HP where phases 2 and 3 begin. A new phase is announced a turn ahead,
 --            clears Chill, Frozen and Resolve, takes its turn, and starts its order from the top
 --   adds     { kinds = { one, the other }, hp, cap }, a kind per side: they fight at the act's rank, and crumble when it dies
@@ -20,7 +26,9 @@
 --
 -- unit.turn  which move of the phase's order comes next (1 = the first)
 -- unit.bursts how many bursts it has cast this fight
+-- unit.waves  the same for shockwaves
 -- unit.lock  { phase = n } | { summon = { {kind, x, y}... } } | { burst = { {x, y}... }, target }
+--            | { wave = { {x, y}... }, centres, sides, target } | { move = "attack"|"charge" } (melee)
 --            | { x, y, x2, y2, x3, y3, target, path } (bolts, as a Caster's)
 -- An add carries calledBy = the Heart's id.
 
@@ -33,6 +41,7 @@ local Combat, AI = ns.Combat, ns.AI
 local key = Combat.Key
 
 Heart.EXIT = 3 -- its bolts and first burst can be left with this much Move: yours when Hamstrung
+Heart.WIDEN = 4 -- a shockwave is wider from this many tiles out
 Heart.LEAP = 4 -- its second burst can be left with a jump this long: Blink
 
 local function stats(e) return Combat.Stats(e) end
@@ -128,6 +137,104 @@ function Heart.BurstCentres(fight, e, target)
   return centres
 end
 
+-- One shockwave's tiles, in the direction w.dx, w.dy from its body to the wall. Its middle line
+-- moves w.slope tiles sideways per tile out (0: straight), plus w.shift; w.narrow never widens.
+-- Also returns the tile halfway down its middle (or its list, if the wall cuts that off), for the icon.
+function Heart.WaveTiles(fight, e, w)
+  local a, list, middle = fight.arena, {}, {}
+  local cx, cy = e.x + 0.5, e.y + 0.5
+  for out = 1, math.max(a.w, a.h) do
+    local across = (w.dx ~= 0 and cy or cx) + (w.slope or 0) * (out + 0.5) + (w.shift or 0)
+    across = math.floor(across) + 0.5 -- between two tiles, so it's always 4 (or 6) wide
+    local half = (out >= Heart.WIDEN and not w.narrow) and 2.5 or 1.5
+    for at = across - half, across + half do
+      local x = w.dx ~= 0 and cx + w.dx * (out + 0.5) or at
+      local y = w.dx ~= 0 and at or cy + w.dy * (out + 0.5)
+      if Combat.Open(fight, x, y) then
+        list[#list + 1] = { x = x, y = y }
+        if at == across - 0.5 then middle[#middle + 1] = { x = x, y = y } end
+      end
+    end
+  end
+  return list, middle[math.ceil(#middle / 2)] or list[math.ceil(#list / 2)]
+end
+
+-- The first shockwave: toward the side the target is on, its middle through the target. Nudged
+-- sideways, then kept narrow, if that's what it takes for EXIT Move to get clear of it.
+local function waveAt(fight, e, target)
+  local dx, dy = target.x - e.x - 0.5, target.y - e.y - 0.5
+  local flat = math.abs(dx) >= math.abs(dy)
+  local near, first = AI.Reachable(fight, target, Heart.EXIT), nil
+  for _, narrow in ipairs({ false, true }) do
+    for _, shift in ipairs({ 0, -1, 1 }) do
+      local w = { dx = flat and (dx > 0 and 1 or -1) or 0, dy = flat and 0 or (dy > 0 and 1 or -1),
+                  slope = flat and dy / math.abs(dx) or not flat and dx / math.abs(dy), shift = shift, narrow = narrow }
+      first = first or w
+      local hit = {}
+      for _, t in ipairs(Heart.WaveTiles(fight, e, w)) do hit[key(t.x, t.y)] = true end
+      if hit[key(target.x, target.y)] then
+        for _, t in ipairs(near) do if not hit[key(t.x, t.y)] then return w end end
+      end
+    end
+  end
+  return first
+end
+
+-- Its next shockwave: { tiles, centres, sides }. The second adds the side that takes the most floor
+-- the target could walk to; later ones leave open the side with the most of it. A side left
+-- open always has a tile to stand on, and one with no floor at all is never counted.
+function Heart.Wave(fight, e, target)
+  local first = waveAt(fight, e, target)
+  local walk = {}
+  for _, t in ipairs(AI.Reachable(fight, target, math.max(Combat.WalkLeft(target), Heart.EXIT))) do walk[key(t.x, t.y)] = true end
+  local sides = {}
+  for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+    if d[1] ~= first.dx or d[2] ~= first.dy then
+      local s = { dx = d[1], dy = d[2] }
+      s.tiles = Heart.WaveTiles(fight, e, s)
+      if #s.tiles > 0 then sides[#sides + 1] = s end
+    end
+  end
+  local function marks(waves)
+    local tiles, seen, centres = {}, {}, {}
+    for _, w in ipairs(waves) do
+      local list, middle = Heart.WaveTiles(fight, e, w)
+      centres[#centres + 1] = middle
+      for _, t in ipairs(list) do
+        if not seen[key(t.x, t.y)] then seen[key(t.x, t.y)] = true; tiles[#tiles + 1] = t end
+      end
+    end
+    return tiles, seen, centres
+  end
+  local total = math.min((e.waves or 0) + 1, stats(e).wave.sides, 3)
+  local extra = math.min(total - 1, #sides - 1)
+  local best, bestScore
+  -- Every way to add `extra` sides (0, 1 or 2 of at most 3), scored by the floor left on the open ones.
+  for mask = 0, 2 ^ #sides - 1 do
+    local waves, open = { first }, {}
+    for i, s in ipairs(sides) do
+      if math.floor(mask / 2 ^ (i - 1)) % 2 == 1 then waves[#waves + 1] = s else open[#open + 1] = s end
+    end
+    if #waves - 1 == math.max(0, extra) then
+      local tiles, seen, centres = marks(waves)
+      local stand, near = 0, 0
+      for _, s in ipairs(open) do
+        for _, t in ipairs(s.tiles) do
+          if not seen[key(t.x, t.y)] and (Combat.Free(fight, t.x, t.y) or t.x == target.x and t.y == target.y) then
+            stand = stand + 1
+            if walk[key(t.x, t.y)] then near = near + 1 end
+          end
+        end
+      end
+      local score = (stand > 0 and 1e6 or 0) + (#waves == 2 and -near or near) * 1e3 + stand
+      if not bestScore or score > bestScore then
+        best, bestScore = { tiles = tiles, centres = centres, sides = #waves }, score
+      end
+    end
+  end
+  return best
+end
+
 -- Where its adds arrive: one within 2 columns of the hall's left edge, one of its right, up to
 -- the cap; 3 or more from the hero if there's room. Drawn from the fight's own RNG.
 function Heart.SideSpots(fight, e)
@@ -185,6 +292,14 @@ function Heart.Announce(fight, e, taken)
   elseif move == "burst" then
     e.lock = { burst = Heart.BurstCentres(fight, e, target), target = target.id }
     return
+  elseif move == "wave" then
+    local w = Heart.Wave(fight, e, target)
+    e.lock = { wave = w.tiles, centres = w.centres, sides = w.sides, target = target.id }
+    return
+  end
+  if ns.Monsters[e.kind].archetype == "melee" then -- planned live, so it follows you (D177)
+    e.lock = { move = move == "charge" and "charge" or "attack" }
+    return
   end
   local spot = Heart.BoltSpot(fight, e, target)
   e.lock = spot and { x = spot.tile.x, y = spot.tile.y, target = target.id, path = spot.path } or nil
@@ -217,6 +332,12 @@ function Heart.Plan(fight, e)
     if Combat.Stopped(e, "burst") then return { kind = "idle", dest = here, path = {} } end
     return { kind = "burst", tile = lock.burst[1], centres = lock.burst, tiles = Heart.BurstTiles(fight, e, lock.burst), target = lock.target,
              damage = stats(e).burst.damage, dest = here, path = {} }
+  elseif lock.wave then
+    if Combat.Stopped(e, "wave") then return { kind = "idle", dest = here, path = {} } end
+    return { kind = "wave", tiles = lock.wave, centres = lock.centres, sides = lock.sides, target = lock.target,
+             damage = stats(e).wave.damage, dest = here, path = {} }
+  elseif ns.Monsters[e.kind].archetype == "melee" then
+    return lock.move == "charge" and AI.PlanCharge(fight, e) or AI.PlanMelee(fight, e)
   end
   return AI.PlanCaster(fight, e) -- the locked bolt, or a walk toward a clear shot
 end
@@ -235,11 +356,12 @@ function Heart.Act(fight, e, plan, events)
         events[#events + 1] = { type = "summon", unit = u.id, source = e.id, called = true }
       end
     end
-  elseif plan.kind == "burst" then
-    e.bursts = (e.bursts or 0) + 1
+  elseif plan.kind == "burst" or plan.kind == "wave" then
+    local count = plan.kind .. "s" -- e.bursts, e.waves
+    e[count] = (e[count] or 0) + 1
     local t = fight.units[plan.target]
     if t then plan.bonus = Combat.HitBonus(fight, t) end
-    events[#events + 1] = { type = "burst", unit = e.id, tiles = plan.tiles, tile = plan.tile }
+    events[#events + 1] = { type = plan.kind, unit = e.id, tiles = plan.tiles, tile = plan.tile }
     for _, side in ipairs({ "friend", "enemy" }) do -- its own adds too
       for _, u in ipairs(Combat.UnitsOn(fight, plan.tiles, side)) do
         if u ~= e and not u.dead then Combat.Damage(fight, u, plan.damage, events, { source = e.id }) end

@@ -240,5 +240,6 @@ ns.CreatureData = {
   ["creature.vault.moroes"] = { 14697 },
   ["creature.vault.guest"] = { 227, 429 },
   ["creature.vault.guestCaster"] = { 108, 190 },
+  ["creature.vault.heartBrute"] = { 473 }, -- act 3's version wears the same golem
   ["creature.vault.heartCaster"] = { 473 }, -- the Unformed Heart: a stone golem, whatever the biome (D186)
 }

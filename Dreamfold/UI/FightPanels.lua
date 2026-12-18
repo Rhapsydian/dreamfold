@@ -392,7 +392,8 @@ function FP.ShowUnit(owner, f, u, full, preview)
       local at2, at3, order = ns.Boss.PhaseHp(u, 2), ns.Boss.PhaseHp(u, 3), C.Stats(u).order
       if order then -- the Unformed Heart: this phase's moves, in turn
         local moves = {}
-        for k, m in ipairs(order[u.phase or 1]) do moves[k] = L.heartMoves[m] end
+        local melee = ns.Monsters[u.kind].archetype == "melee"
+        for k, m in ipairs(order[u.phase or 1]) do moves[k] = L.heartMoves[m == "attack" and melee and "hit" or m] end
         GameTooltip:AddLine(UI.BossText(u.kind, "unitBoss"):format(table.concat(moves, ", "), at2, at3), 1, 0.8, 0.2, true)
       else
         GameTooltip:AddLine(L.unitBoss:format(at2, at3), 1, 0.8, 0.2, true)

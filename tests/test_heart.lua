@@ -48,9 +48,9 @@ local function kinds(f, n, clear)
   return table.concat(list, " ")
 end
 
-test("act 2 ends with the Unformed Heart; acts 1 and 3 keep Moroes", function()
+test("acts 2 and 3 end with their Unformed Hearts; act 1 keeps Moroes", function()
   eq(ns.State.BossGroups(1)[1][1], "moroes"); eq(ns.State.BossGroups(nil)[1][1], "moroes")
-  eq(ns.State.BossGroups(2)[1][1], "heartCaster"); eq(ns.State.BossGroups(3)[1][1], "moroes")
+  eq(ns.State.BossGroups(2)[1][1], "heartCaster"); eq(ns.State.BossGroups(3)[1][1], "heartBrute")
   local f = fight()
   local e = f.units[2]
   eq(e.size, 2); eq(e.tier, "boss"); ok(Boss.Is(e)); ok(Heart.Is(e)); eq(Boss.Find(f), e)

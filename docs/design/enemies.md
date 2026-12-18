@@ -34,7 +34,7 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - Destroying the Heart collapses the fold and ends the act.
 - **The Unformed Heart, a placeholder boss** (D159): a reusable template for any new biome or act until its real Heart exists; it ends acts 2 and 3 in B1.
   - A 2×2 body; its name and display ID come from the act's data (a neutral default).
-  - **Two versions** (D186): act 2's is the caster (**built**, B1 CP4), act 3's the brute (next, its adds to be settled again since act 2 now calls an Archer; act 3 ends with Moroes until then). Each is tuned to where that act's boss should sit, so the real Heart has a target to match.
+  - **Two versions** (D186): act 2's is the caster (**built**, B1 CP4), act 3's the brute (rules built in session 24, tuning next). Each is tuned to where that act's boss should sit, so the real Heart has a target to match.
   - Three **additive** phases, at 3/4 and 1/2 HP (act 2: 85% and 1/2, D191) (D187): phase 1 attacks; phase 2 adds summoning; phase 3 adds a telegraphed area attack.
   - **One move a turn, in a fixed repeating order** (D187), written as a list in the data: attack / summon, attack, attack / area, summon, attack (D194). A phase change takes its turn and starts the new order from the top.
   - **Summons** (D188, D190): two adds at a time, one from each side of the hall, on marked tiles; at most four alive (it brings what there's room for, and attacks instead when full). They crumble when it dies.
@@ -42,6 +42,10 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - An interrupt or stun stops a summon or an area attack; a root doesn't.
   - **Later (the user's call, session 19):** once a biome is chosen, its boss can start as a reskin of that act's Heart: its own portrait, name, adds, numbers and lines, with the difficulty already tuned, plus ideally one signature move. The plain Heart stays as the placeholder for any biome without a boss. The battle lines (`L.heart`) are shared by every Heart today and need to become per boss for this.
   - **Act 2, the caster:** three bolts, one on you and two closing in around you. Closer than 5 tiles, it first backs off with the Move its cast leaves it. It summons a Swarmer and an Archer. Its area is a **burst**, 5×5 over you: walking out costs the Move a Frostbolt needs, so you Blink, or walk and Ice Lance.
+  - **Act 3, the brute** (D233–D235): hit, Charge / summon, Charge, hit / shockwave, summon, Charge.
+    - Its **Charge** is the Brute's with a 2×2 body: it walks to line up, rushes up to 5 tiles and follows you. A root or a blocked line stops it.
+    - Its area is a **shockwave** from its body to the wall. The first goes through you; each later one covers one more side, up to three. One side is always open, but after the first it may be too far to walk.
+    - It summons a Caster and a Swarmer. Below half HP, the Caster Wards it.
   - Tunable **per biome and per act** in data: HP, damage, the add count and types, the area's shape, the cooldowns.
   - A real Heart replaces it by pointing the act at its own boss data or module; the act-end hooks (the Heart falls → the boss relic pick → the next act) are shared.
 

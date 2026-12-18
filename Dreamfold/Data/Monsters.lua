@@ -22,6 +22,7 @@ ns.Monsters = {
   guestCaster = { id = "guestCaster", archetype = "caster", guest = true },
   -- The Unformed Heart (D159, D186; Game/Heart.lua): ends any act whose own Heart isn't built yet.
   heartCaster = { id = "heartCaster", archetype = "caster", boss = true, heart = true, tier = "boss", size = 2 },
+  heartBrute  = { id = "heartBrute", archetype = "melee", boss = true, heart = true, tier = "boss", size = 2 }, -- act 3's
 }
 
 -- Which kinds of control stop each enemy ability, by intent kind (D125). Rules and tooltips both
@@ -48,6 +49,7 @@ ns.EnemyAbilities = {
   vanish = { stoppedBy = { root = true, stun = true } },
   summon = { stoppedBy = { interrupt = true, stun = true } }, -- the Unformed Heart's add
   burst  = { stoppedBy = { interrupt = true, stun = true } }, -- its area attack: it stands still, so a root does nothing
+  wave   = { stoppedBy = { interrupt = true, stun = true } }, -- the act 3 Heart's shockwave: as the burst
   phase  = { stoppedBy = {} }, -- a boss's phase change: nothing
 }
 
@@ -87,7 +89,7 @@ ns.Encounters = {
     { "necromancer", "skirmisher" }, -- the Skirmisher keeps the pressure on (D116)
   },
   boss = { { "moroes" } }, -- his guests arrive mid-fight (Game/Boss.lua)
-  bossOf = { [2] = { { "heartCaster" } } }, -- by act; an act not here ends with `boss` (State.BossGroups)
+  bossOf = { [2] = { { "heartCaster" } }, [3] = { { "heartBrute" } } }, -- by act; an act not here ends with `boss` (State.BossGroups)
   -- The teaching floor's two path fights (D71), in order: a lone Brute, then a Brute with two
   -- Swarmers.
   teaching = { { "brute" }, { "brute", "swarmer", "swarmer" } },
