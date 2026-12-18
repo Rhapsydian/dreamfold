@@ -361,7 +361,7 @@ function Act.Instruction()
   if not id then return "" end
   local name = L.abilityNames[id] or id
   local kind = ns.Abilities[id].target
-  return (kind == "self" and L.targetSelf or kind == "dir" and L.targetAim or L.targetPick):format(name)
+  return (kind == "self" and L.targetSelf or kind == "dir" and L.targetAim or kind == "ground" and L.targetGround or L.targetPick):format(name)
 end
 
 function Act.UpdateInstruction()

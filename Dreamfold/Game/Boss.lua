@@ -214,6 +214,8 @@ function Boss.Act(fight, e, plan, events)
   if plan.kind ~= "vanish" then return end
   events[#events + 1] = { type = "vanish", unit = e.id, from = { x = e.x, y = e.y }, to = plan.dest, tile = plan.tile }
   e.x, e.y = plan.dest.x, plan.dest.y
+  local h = Combat.Hero(fight)
+  if h then plan.bonus = Combat.HitBonus(fight, h, plan.damage) end -- shown in its intent's number
   for _, u in ipairs(Combat.Living(fight)) do
     if u ~= e and not u.dead and Boss.VanishHits(e, plan.tile, u.x, u.y) then
       Combat.Damage(fight, u, plan.damage, events, { source = e.id })

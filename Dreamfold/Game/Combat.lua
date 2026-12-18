@@ -16,6 +16,8 @@
 --   surprised  true while enemies skip their first phase (D51)
 --   quiet      set on the sim bots' search clones: skips the live intent refresh, which only
 --              feeds the display (enemy turns recompute their plans when they act)
+--   storms  { { x, y, left, source }... }  Blizzards on the ground (T4): the middle tile and the
+--              strikes still to come, one as each of your phases begins (Combat.TickStorms)
 --   units   { unit... }         index = unit id; the dead stay in the list
 -- }
 -- unit = {
@@ -28,7 +30,8 @@
 --            rage, maxRage (Arms, D200), litUntil (Overpower ready through that round: a kill readies
 --            it, D224), fingers and fingersReady (Fingers of Frost: Chill counted, and its charge),
 --            thrill (Bloodthrill's count), rushUntil (Victory Rush's heal waits on your next melee hit, D226), shout (Battle Shout's bonus), shoutReady,
---            spent { [abilityId] = true } (a once-per-fight trinket, used),
+--            spent { [abilityId] = true } (a once-per-fight ability, used),
+--            veinsUntil, recklessUntil (Icy Veins and Recklessness: on through that round, nil when off),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
 --            stunned ("stun" | "stagger", until its next turn is over), displaced (an aim lost, D178)
@@ -442,13 +445,17 @@ function Combat.Damage(fight, u, amount, events, opts)
       if b.id == "evade" then src.evadeHit = nil end
     end
   end
+  -- Recklessness (T4): half as much again, on top of those and before melee armor.
+  if src and src.side == "friend" and u.side == "enemy" and not (opts.domino or opts.tick) then
+    amount = amount + Combat.RecklessBonus(src, amount)
+  end
   -- Melee armor (session 23): an elite or boss takes less from each melee hit (u.meleeSwing: the
   -- hit comes from a melee ability, Combat deliveries.melee). A bleed's tick and a kill's leftover aren't hits.
   local guard = src and src.meleeSwing and u.side == "enemy" and B().meleeArmor and B().meleeArmor[u.tier]
   if guard and amount > 0 and not (opts.domino or opts.tick) then amount = math.max(0, amount - guard) end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
   if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
-    amount = amount + Combat.HitBonus(fight, u)
+    amount = amount + Combat.HitBonus(fight, u, amount)
   end
   local dealt = math.max(0, amount - (u.armor or 0))
   -- Weaponmaster with a mace (D202): your hits go through an enemy's shields.
@@ -773,9 +780,22 @@ function Combat.SunderBonus(fight, u)
   return (s and fight.round <= s.untilRound) and s.amount or 0
 end
 
--- What every enemy hit on u adds to its own damage: Sunder, and the Violet Signet's price.
-function Combat.HitBonus(fight, u)
-  return Combat.SunderBonus(fight, u) + (u.mods and u.mods.taken or 0)
+-- What an enemy's hit of `amount` on u adds to it: Sunder, the Violet Signet's price, then
+-- Recklessness' share of it all. Damage and the intents' numbers both use it.
+function Combat.HitBonus(fight, u, amount)
+  local flat = Combat.SunderBonus(fight, u) + (u.mods and u.mods.taken or 0)
+  local share = u.recklessUntil and B().abilities.recklessness.taken or 0
+  return flat + math.floor(((amount or 0) + flat) * share + 0.5)
+end
+
+-- What Recklessness adds to a hit of yours of `amount` (its flat bonuses included).
+function Combat.RecklessBonus(u, amount)
+  return u.recklessUntil and math.floor(amount * B().abilities.recklessness.deal + 0.5) or 0
+end
+
+-- The turns left on a timed buff (the field that holds its last round), this one counted; 0: off.
+function Combat.BuffLeft(fight, u, field)
+  return u[field] and math.max(0, u[field] - fight.round + 1) or 0
 end
 
 -- Mana back each turn from round 2.
@@ -944,6 +964,11 @@ function Combat.CoolingDown(u)
   return false
 end
 
+-- What the later talents change in an ability's numbers (T4-T6): [talent][ability] = fn(bal, tb, u),
+-- on a copy. tb: the talent's own numbers.
+local STAT_TALENTS = {}
+Combat.STAT_TALENTS = STAT_TALENTS
+
 -- Unit u's numbers for ability id: Data/Balance.lua with its talents and gear applied. A copy
 -- only when one changes something, so read it, never write it.
 function Combat.Stat(u, id)
@@ -968,6 +993,17 @@ function Combat.Stat(u, id)
     bal = Combat.Clone(bal)
     bal.cost, bal.moveCost, bal.casts = 0, 0, u.mods.empower.casts
   end
+  -- Icy Veins (T4): Frostbolt costs no Move and chills harder. Before Quickened Dream, which it doesn't use up.
+  if id == "frostbolt" and u.veinsUntil then
+    bal = Combat.Clone(bal)
+    bal.moveCost, bal.chill = 0, B().abilities.icyveins.chill
+  end
+  -- Execute (T4) spends all your Rage: its cost and its damage follow the Rage you have.
+  if bal.perRage then
+    bal = Combat.Clone(bal)
+    bal.cost = u.rage or 0
+    bal.damage = bal.damage + bal.cost * bal.perRage
+  end
   -- Quickened Dream (session 13): the first cast each fight with a Move cost costs none.
   if u.mods and u.mods.freeCast and not u.freeCastUsed and (bal.moveCost or 0) > 0 then
     bal = Combat.Clone(bal)
@@ -985,6 +1021,11 @@ function Combat.Stat(u, id)
   local out
   for _, tid in ipairs(u.talents) do
     local t = ns.Talents and ns.Talents[tid]
+    local change = STAT_TALENTS[tid] and STAT_TALENTS[tid][id]
+    if change then
+      out = out or Combat.Clone(bal)
+      change(out, B().talents[tid], u)
+    end
     if tid == "weaponmaster" and id == "mortalstrike" and Combat.WeaponKind(u) == "axe" then
       out = out or Combat.Clone(bal)
       out.damage = (out.damage or 0) + B().talents.weaponmaster.axe
@@ -1044,6 +1085,17 @@ Combat.SHAPES = {
     return list
   end },
 }
+
+-- A storm's tiles with its middle on (x, y) (Blizzard, T4): 3x3, less the walls and props in it.
+function Combat.StormTiles(fight, x, y)
+  local tiles = {}
+  for ty = y - 1, y + 1 do
+    for tx = x - 1, x + 1 do
+      if Combat.InArena(fight, tx, ty) and not fight.blocked[key(tx, ty)] then tiles[#tiles + 1] = { x = tx, y = ty } end
+    end
+  end
+  return tiles
+end
 
 -- An aim is a tile orthogonally beside `from`. Returns dx, dy or nil.
 local function aimOf(from, target)
@@ -1161,6 +1213,15 @@ Combat.EFFECTS = {
     t.sweepUntil = fight.round + (bal.turns or 2) - 1
     events[#events + 1] = { type = "sweep", unit = t.id }
   end,
+  -- Icy Veins and Recklessness (T4): on for bal.turns turns, this one counted.
+  veins = function(fight, src, t, bal, events)
+    t.veinsUntil = fight.round + bal.turns - 1
+    events[#events + 1] = { type = "veins", unit = t.id, turns = bal.turns }
+  end,
+  reckless = function(fight, src, t, bal, events)
+    t.recklessUntil = fight.round + bal.turns - 1
+    events[#events + 1] = { type = "reckless", unit = t.id, turns = bal.turns }
+  end,
   mana = function(fight, src, t, bal, events)
     local gain = math.min(t.maxMana - t.mana, bal.mana)
     t.mana = t.mana + gain
@@ -1200,6 +1261,12 @@ function Combat.Ready(fight, uid, id)
   -- Battle Shout (D221): turn 1, before your first Action, once per act.
   if ab.opening and not (u.shoutReady and fight.round == 1 and not u.action) then return false, "opening" end
   if ab.delivery == "charge" and u.frozen then return false, "rooted" end
+  -- Execute (T4): only while an enemy is low enough for it.
+  if bal.below then
+    local any = false
+    for _, e in ipairs(Combat.Living(fight, "enemy")) do any = any or Combat.IsBelow(e, bal.below) end
+    if not any then return false, "healthy" end
+  end
   return true
 end
 
@@ -1263,6 +1330,9 @@ function Combat.ChargeTile(fight, u, t, range)
   return best, bestPath
 end
 
+-- Is unit t below this share of its max HP?
+function Combat.IsBelow(t, share) return t.hp < t.maxHp * share end
+
 -- Can unit uid use ability id on target now? target: a unit id ("enemy"), {x, y} ("tile").
 function Combat.CanUse(fight, uid, id, target)
   local okReady, why = Combat.Ready(fight, uid, id)
@@ -1277,6 +1347,7 @@ function Combat.CanUse(fight, uid, id, target)
     local t = fight.units[target]
     if not t or t.dead or t.side ~= "enemy" then return false, "target" end
     if ab.notBoss and t.tier == "boss" then return false, "boss" end
+    if bal.below and not Combat.IsBelow(t, bal.below) then return false, "healthy" end
     if ab.delivery == "melee" then
       if Combat.UnitGap(u, t) > (bal.range or 1) then return false, "range" end
     elseif ab.delivery == "charge" then
@@ -1287,9 +1358,10 @@ function Combat.CanUse(fight, uid, id, target)
       local reach, whyNot = Combat.CanReach(fight, u.x, u.y, t, bal.range)
       if not reach then return false, whyNot end
     end
-  elseif ab.target == "tile" then
+  elseif ab.target == "tile" or ab.target == "ground" then -- ground (Blizzard): someone may stand there
     if type(target) ~= "table" then return false, "target" end
-    if not Combat.Free(fight, target.x, target.y) then return false, "target" end
+    local fits = ab.target == "ground" and Combat.Open or Combat.Free
+    if not fits(fight, target.x, target.y) then return false, "target" end
     if Combat.Dist(u.x, u.y, target.x, target.y) > bal.range then return false, "range" end
     if not Combat.LOS(fight, u.x, u.y, target.x, target.y) then return false, "los" end
   end
@@ -1342,6 +1414,37 @@ deliveries.area = function(fight, u, id, bal, target, events)
   for _, t in ipairs(Combat.AreaVictims(fight, u, id, target)) do
     Combat.ApplyEffects(fight, u, t, id, bal, events)
   end
+end
+
+-- A storm on the ground (Blizzard, T4): it strikes now, and again as each of your next phases begins.
+deliveries.storm = function(fight, u, id, bal, target, events)
+  local storm = { x = target.x, y = target.y, left = bal.strikes - 1, source = u.id }
+  fight.storms = fight.storms or {}
+  table.insert(fight.storms, storm)
+  Combat.StormStrike(fight, storm, events)
+end
+
+-- One strike of a storm: every enemy on its tiles. later: not the one as it's cast.
+function Combat.StormStrike(fight, storm, events, later)
+  local u = fight.units[storm.source]
+  local bal, tiles = Combat.Stat(u, "blizzard"), Combat.StormTiles(fight, storm.x, storm.y)
+  events[#events + 1] = { type = "storm", unit = u.id, tiles = tiles, left = storm.left, later = later }
+  for _, t in ipairs(Combat.UnitsOn(fight, tiles, "enemy")) do
+    if not t.dead then Combat.ApplyEffects(fight, u, t, "blizzard", bal, events) end
+  end
+end
+
+-- Your phase begins: each storm strikes again, and goes after its last. Stops if that wins the fight.
+function Combat.TickStorms(fight, events)
+  local kept = {}
+  for _, storm in ipairs(fight.storms or {}) do
+    if fight.phase == "player" and not fight.units[storm.source].dead then
+      storm.left = storm.left - 1
+      Combat.StormStrike(fight, storm, events, true)
+      if storm.left > 0 then kept[#kept + 1] = storm end
+    end
+  end
+  fight.storms = #kept > 0 and kept or nil
 end
 
 deliveries.self = function(fight, u, id, bal, target, events)
@@ -1479,7 +1582,7 @@ function Combat.Use(fight, uid, id, target)
   if u.mana and (B().abilities[id].cost or 0) > 0 then u.manaSpells = (u.manaSpells or 0) + 1 end -- the Staff
   if ab.slot == "action" and u.action then u.extraActions = u.extraActions - 1 else u[ab.slot] = true end
   if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
-  if ab.slot == "instant" and u.side == "friend" and not ab.trinket then fight.lastInstant = id end -- a rank II Echo copies it too (D165), never a trinket
+  if ab.slot == "instant" and u.side == "friend" and not (ab.trinket or ab.noCopy) then fight.lastInstant = id end -- a rank II Echo copies it too (D165), never a trinket
   if bal.cooldown then u.cd[id] = bal.cooldown end
   if bal.once then u.spent = u.spent or {}; u.spent[id] = true end
   if ab.opening then u.shoutReady, u.shouted = nil, true end -- State spends the act's use (D221)

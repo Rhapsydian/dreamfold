@@ -1173,7 +1173,7 @@ act = function(fight, e, events)
     local t = fight.units[plan.target]
     events[#events + 1] = { type = "attack", unit = e.id, target = t.id, ability = plan.ability,
                             ranged = plan.ranged, trick = plan.kind ~= "attack" and plan.kind or plan.aimed and "aimed" or nil }
-    plan.bonus = Combat.HitBonus(fight, t) -- shown in its intent's number
+    plan.bonus = Combat.HitBonus(fight, t, plan.damage) -- shown in its intent's number
     Combat.Damage(fight, t, plan.damage, events, { source = e.id })
     if plan.sunder and t.side == "friend" and not t.dead then Combat.Sunder(fight, t, plan.sunder, events) end
     if plan.hobble and t.side == "friend" and not t.dead then -- a root for your next turn
@@ -1189,13 +1189,13 @@ act = function(fight, e, events)
   elseif plan.kind == "area" then -- an Echo's copied area ability: the tiles it marked
     e.lock = nil
     local victims = Combat.UnitsOn(fight, plan.tiles, "friend")
-    if victims[1] then plan.bonus = Combat.HitBonus(fight, victims[1]) end
+    if victims[1] then plan.bonus = Combat.HitBonus(fight, victims[1], plan.damage) end
     events[#events + 1] = { type = "area", unit = e.id, tiles = plan.tiles, ability = plan.ability }
     for _, u in ipairs(victims) do mimicHit(fight, e, plan.ability, u, events) end
   elseif plan.kind == "bolt" then
     e.lock = nil
     local t = fight.units[plan.target]
-    if t then plan.bonus = Combat.HitBonus(fight, t) end
+    if t then plan.bonus = Combat.HitBonus(fight, t, plan.damage) end
     -- One bolt, two from a rank II Caster, three from the act 2 Heart: each tracked on its own tile.
     for _, tile in ipairs({ plan.tile, plan.tile2, plan.tile3 }) do
       local hit = t ~= nil and not t.dead and Combat.Dist(t.x, t.y, tile.x, tile.y) <= plan.track

@@ -169,6 +169,8 @@ function H.Compute(x, y, alt)
       cmd = { op = "use", ability = picked, target = { x = x, y = y } }
     elseif kind == "self" and (C.Dist(x, y, hero.x, hero.y) <= 1) then
       cmd = { op = "use", ability = picked }
+    elseif kind == "ground" and C.CanUse(f, nil, picked, { x = x, y = y }) then -- a storm's middle (Blizzard)
+      cmd = { op = "use", ability = picked, target = { x = x, y = y } }
     elseif kind == "dir" and C.CanUse(f, nil, picked, { x = x, y = y }) then -- an aim tile
       cmd = { op = "use", ability = picked, target = { x = x, y = y } }
     end

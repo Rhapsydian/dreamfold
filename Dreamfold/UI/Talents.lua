@@ -49,6 +49,13 @@ local DESC_ARGS = {
   fingersoffrost = function(B) local n = B.talents.fingersoffrost.every; return n, ordinal(n) end,
   bloodthrill = function(B) local n = B.talents.bloodthrill.every; return n, ordinal(n) end,
   coldcalculation = function(B) local t = B.talents.coldcalculation; return t.cooldown, t.chill, t.range end,
+  icyveins = function(B) local a = B.abilities.icyveins; return a.turns, a.chill, B.abilities.frostbolt.chill end,
+  blizzard = function(B) local a = B.abilities.blizzard; return a.damage, a.chill, a.cost, a.cooldown end,
+  execute = function(B) local a = B.abilities.execute; return math.floor(a.below * 100 + 0.5), a.damage, a.perRage end,
+  recklessness = function(B)
+    local a = B.abilities.recklessness
+    return a.turns, math.floor(a.deal * 100 + 0.5), math.floor(a.taken * 100 + 0.5)
+  end,
   tacticalmastery = function(B) local t = B.talents.tacticalmastery; return t.cooldown, t.rage end,
 }
 function Talents.Desc(id)

@@ -6,16 +6,19 @@
 --   target  "enemy"  a living enemy in range and line of sight
 --           "self"   no target (Frost Nova hits everything adjacent)
 --           "tile"   an empty, passable tile in range and line of sight (Blink)
+--           "ground" a tile in range and line of sight, whoever stands on it (Blizzard)
 --           "dir"    one of the 4 tiles orthogonally beside the caster: the aim (Cone of Cold)
 --   delivery  how it reaches what it hits (session 12): the engine, the Echo's copies, the grid
 --             overlay, playback and the sim bot all work from this, never from the ability id
 --           "bolt"  one enemy at range            "area"  a shape of tiles (see shape)
 --           "self"  the caster                    "move"  the caster goes to the target tile
+--           "storm" 3x3 tiles round the target tile, struck now and as your next phase begins
 --   shape   for "area": "around" (the 8 tiles around the caster; no aim) or "cone" (1, then 3,
 --           then 3 tiles along a cardinal aim). Combat.SHAPES
 --   effects what it does to each unit it hits, in order (Combat.EFFECTS); the numbers are in
 --           Balance under the same names: damage (a Frozen enemy Shatters when the ability has
 --           a `shatter` multiplier), chill, freeze (Resolve tiers take Chill instead), shield
+--   noCopy  an Echo never copies it (Icy Veins, Recklessness)
 
 local ADDON, ns = ...
 
@@ -39,6 +42,7 @@ ns.Specs.frost = {
     { kind = "modify", options = { "iceshards", "arcticreach", "winterschill" } },
     { kind = "learn",  options = { "coneofcold", "icebarrier", "frostfirebolt" } },
     { kind = "modify", options = { "fingersoffrost", "coldcalculation", "shattersplash" } },
+    { kind = "learn",  options = { "icyveins", "blizzard", "coldsnap" } },
   },
 }
 
@@ -58,6 +62,10 @@ T.fingersoffrost  = { id = "fingersoffrost",  tier = 3, star = true }
 T.coldcalculation = { id = "coldcalculation", tier = 3, star = true, trinket = true }
 T.shattersplash   = { id = "shattersplash",   tier = 3, star = false } -- unlockable (M6)
 
+T.icyveins = { id = "icyveins", tier = 4, star = true, learns = "icyveins" }
+T.blizzard = { id = "blizzard", tier = 4, star = true, learns = "blizzard" }
+T.coldsnap = { id = "coldsnap", tier = 4, star = false } -- unlockable (M6)
+
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities
 
@@ -73,3 +81,9 @@ A.coneofcold = { id = "coneofcold", slot = "action",  target = "dir",   frost = 
                  delivery = "area", shape = "cone", effects = { "damage", "chill" } }
 A.icebarrier = { id = "icebarrier", slot = "instant", target = "self",
                  delivery = "self", effects = { "shield" } }
+-- WoW's Blizzard is channeled; here it's a storm you leave on the ground and walk away from, a
+-- deliberate change (D237).
+A.blizzard   = { id = "blizzard",   slot = "action",  target = "ground", frost = true,
+                 delivery = "storm", effects = { "damage", "chill" } }
+A.icyveins   = { id = "icyveins",   slot = "instant", target = "self", noCopy = true,
+                 delivery = "self", effects = { "veins" } }

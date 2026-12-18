@@ -118,6 +118,9 @@ function Fight.Report(fight, events)
     elseif t == "bleed" then UI.Log(L.logRend:format(name(e.unit), e.turns))
     elseif t == "slowed" then UI.Log((e.mace and L.logMaced or L.logSlowed):format(name(e.unit), e.amount))
     elseif t == "sweep" then UI.Log(L.logSweep)
+    elseif t == "veins" then UI.Log(L.logVeins:format(e.turns))
+    elseif t == "reckless" then UI.Log(L.logReckless:format(e.turns))
+    elseif t == "storm" and e.later then UI.Log(e.left > 0 and L.logStormAgain or L.logStormLast)
     elseif t == "swept" then UI.Log(L.logSwept:format(name(e.target)))
     elseif t == "cleaved" then UI.Log(L.logCleaved:format(name(e.target)))
     elseif t == "rageLost" then UI.Log(L.logRageLost:format(e.amount))
@@ -234,7 +237,7 @@ function Fight.Begin()
   changed()
 end
 
--- Picks an ability (a bar button or keys 1-5). Picking it again cancels, except Frost Nova
+-- Picks an ability (a bar button or keys 1-6). Picking it again cancels, except Frost Nova
 -- and other no-target abilities, where the second press casts.
 function Fight.Select(id)
   local fight = Fight.Get()
@@ -306,6 +309,8 @@ function Fight.Click(x, y, button)
       ns.FightPanels.selectedId = u.id -- a melee one walks up first if it must (D222)
       Fight.Send(C.WalkUseCommand(fight, id, u.id) or { op = "use", ability = id, target = u.id })
     elseif kind == "tile" and not u then
+      Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
+    elseif kind == "ground" then -- a refusal says why (too far, out of sight)
       Fight.Send({ op = "use", ability = id, target = { x = x, y = y } })
     elseif kind == "self" and u and u.side == "friend" then
       Fight.Send({ op = "use", ability = id })
@@ -470,6 +475,12 @@ function Fight.Beats(fight, events, before, own)
         beat(Fight.BEAT_HIT, true) -- the shape in frost; its hits land on the same beat
         add({ kind = "flash", tiles = tiles, color = "frost" })
       end
+    elseif t == "storm" then -- Blizzard (T4): its tiles in frost; its hits land on the same beat
+      beat(Fight.BEAT_HIT, true)
+      add({ kind = "flash", tiles = e.tiles, color = "frost" })
+    elseif (t == "veins" or t == "reckless") and sim[e.unit] then
+      add({ kind = "float", unit = e.unit, text = t == "veins" and L.abilityNames.icyveins or L.abilityNames.recklessness,
+            color = t == "veins" and "frost" or "gold" })
     elseif t == "splash" and sim[e.unit] and sim[e.from] then -- a shard flies on to the neighbour
       beat(Fight.BEAT_CAST)
       add({ kind = "missile", icon = "talent." .. e.talent, from = middle(fight.units[e.from], sim[e.from]),

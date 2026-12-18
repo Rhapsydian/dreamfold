@@ -27,6 +27,7 @@ ns.Specs.arms = {
     { kind = "modify", options = { "rend", "weaponmaster", "improvedoverpower" } },
     { kind = "learn",  options = { "hamstring", "sweepingstrikes", "spearingstrike" } },
     { kind = "modify", options = { "bloodthrill", "tacticalmastery", "improvedcharge" } },
+    { kind = "learn",  options = { "execute", "recklessness", "retaliation" } },
   },
 }
 
@@ -42,6 +43,10 @@ T.bloodthrill       = { id = "bloodthrill",       tier = 3, star = true }
 T.tacticalmastery   = { id = "tacticalmastery",   tier = 3, star = true, trinket = true }
 T.improvedcharge    = { id = "improvedcharge",    tier = 3, star = false } -- unlockable (M6)
 
+T.execute           = { id = "execute",           tier = 4, star = true, learns = "execute" }
+T.recklessness      = { id = "recklessness",      tier = 4, star = true, learns = "recklessness" }
+T.retaliation       = { id = "retaliation",       tier = 4, star = false } -- unlockable (M6)
+
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities
 
@@ -51,4 +56,7 @@ A.overpower    = { id = "overpower",    slot = "instant", target = "enemy", deli
 A.charge       = { id = "charge",       slot = "instant", target = "enemy", delivery = "charge", effects = {} }
 A.hamstring    = { id = "hamstring",    slot = "action",  target = "enemy", delivery = "melee",  effects = { "damage", "hamstring" } }
 A.sweepingstrikes = { id = "sweepingstrikes", slot = "instant", target = "self", delivery = "self", effects = { "sweep" } }
+-- Its numbers have `below` (only on an enemy under that share of its HP) and `perRage` (spends all your Rage).
+A.execute      = { id = "execute",      slot = "action",  target = "enemy", delivery = "melee",  effects = { "damage" } }
+A.recklessness = { id = "recklessness", slot = "instant", target = "self",  delivery = "self",   noCopy = true, effects = { "reckless" } }
 A.battleshout  = { id = "battleshout",  slot = "free",    target = "self",  delivery = "self",   opening = true, effects = { "shout" } }

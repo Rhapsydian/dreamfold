@@ -1,4 +1,4 @@
--- The fight's controls in the bottom bar (§10.1): the ability bar (keys 1-4), Undo Move and
+-- The fight's controls in the bottom bar (§10.1): the ability bar (keys 1-6), Undo Move and
 -- End Turn, plus the tooltips for abilities and units. Shown only during a fight; it reads
 -- the fight and calls UI/Fight.lua, never the game directly.
 --
@@ -59,6 +59,10 @@ local DESC_ARGS = {
   battleshout  = function(b) return b.damage end,
   hamstring    = function(b) return b.damage, b.slow, b.cost end,
   sweepingstrikes = function(b) return b.cost end,
+  blizzard     = function(b) return b.damage, b.chill, L.stormWhen[b.strikes] or "" end,
+  icyveins     = function(b) return b.turns, b.chill end,
+  execute      = function(b) return b.damage, math.floor(b.below * 100 + 0.5), ns.Balance.abilities.execute.damage, b.perRage end,
+  recklessness = function(b) return b.turns, math.floor(b.deal * 100 + 0.5), math.floor(b.taken * 100 + 0.5) end,
 }
 -- green: show the first number (the damage, for every ability in HITS) green, as a buffed stat.
 function FP.AbilityText(id, bal, green)
@@ -71,7 +75,7 @@ end
 -- The abilities whose description starts with the damage of a hit (session 23): their number is
 -- what you deal now, bonuses included (Combat.HitBonuses).
 local HITS = { frostbolt = true, icelance = true, frostnova = true, coneofcold = true,
-               strike = true, mortalstrike = true, overpower = true, hamstring = true }
+               strike = true, mortalstrike = true, overpower = true, hamstring = true, blizzard = true, execute = true }
 
 -- Does hero h fight in melee (an ability on its bar with the melee delivery)?
 function FP.HasMelee(h)
@@ -92,10 +96,16 @@ function FP.HitInfo(h, id, bal)
     parts[#parts + 1] = L.hitParts.weaponmaster:format(ns.Balance.talents.weaponmaster.axe)
   end
   if id == "mortalstrike" and m.creed then parts[#parts + 1] = L.hitParts.creed:format(m.creed.damage) end
+  if bal.perRage and (bal.cost or 0) > 0 then parts[#parts + 1] = L.hitParts.rage:format(bal.cost * bal.perRage, bal.cost) end
   for _, b in ipairs(C.HitBonuses(h, nil)) do
     total = total + b.amount
     temp = temp or b.temp == true
     parts[#parts + 1] = L.hitParts[b.id]:format(b.amount)
+  end
+  local reckless = C.RecklessBonus(h, total)
+  if reckless > 0 then
+    total, temp = total + reckless, true
+    parts[#parts + 1] = L.hitParts.reckless:format(reckless)
   end
   if m.lowHit then ifs[#ifs + 1] = L.hitIfAxe:format(m.lowHit.damage, math.floor(m.lowHit.below * 100 + 0.5)) end
   local ma = ns.Balance.meleeArmor
@@ -174,6 +184,9 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   end
   if hero and ab.lit and f.phase == "player" and not hero.litUntil then
     GameTooltip:AddLine(L.fightRefused.notLit, 1, 0.3, 0.3, true)
+  end
+  if hero and bal.below and f.phase == "player" and select(2, C.Ready(f, nil, id)) == "healthy" then -- Execute (T4)
+    GameTooltip:AddLine(L.fightRefused.healthy, 1, 0.3, 0.3, true)
   end
   if hero and f.phase == "player" and hero.moveLeft < (bal.moveCost or 0) then
     GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
@@ -470,7 +483,7 @@ end
 
 -- The bar's abilities, in key order: the hero's own (the spec's kit plus what talents taught,
 -- Combat.AddHero), else the spec's kit; Actions first, then Instants (session 18).
-FP.BAR_MAX = 5
+FP.BAR_MAX = 6
 function FP.BarIds(f)
   local h = (f and C.Hero(f)) or (not f and FP.RunHero()) or nil
   local list = (h and h.abilities and #h.abilities > 0) and h.abilities or ns.Specs[(h and h.kind) or "frost"].abilities
@@ -604,11 +617,17 @@ function FP.Update()
   local trinket = (f or runHero) and FP.TrinketId(f) or nil
   setAbility(FP.trinket, trinket)
   FP.trinket:SetShown(trinket ~= nil)
-  local gap = trinket and 5 or 8 -- closer together with a sixth button, to fit the smallest window
+  local opening = FP.OpeningId(f)
+  -- The smallest window leaves 350 px beside End Turn: closer together with a trinket, and smaller
+  -- too while a full bar also has Battle Shout (turn 1; session 25).
+  local gap, size = trinket and 5 or 8, FP.BUTTON
+  if #ids + (trinket and 1 or 0) + (opening and 1 or 0) >= 8 then gap, size = 4, 36 end
+  FP.divider:SetSize(2, size - 6)
   local function show(b) -- at x, as it can be used now
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", x, -8)
-    x = x + FP.BUTTON + gap
+    b:SetSize(size, size)
+    x = x + size + gap
     local ready = (inFight and C.Ready(f, nil, b.abilityId)) or (not f)
     b.icon:SetDesaturated(not ready)
     b.icon:SetVertexColor(ready and 1 or 0.5, ready and 1 or 0.5, ready and 1 or 0.5)
@@ -636,10 +655,10 @@ function FP.Update()
     show(FP.trinket)
     FP.trinket.plus:SetShown((hero or runHero).mods.trinket.q > 1)
   end
-  local opening = FP.OpeningId(f)
   setAbility(FP.opening, opening)
   FP.opening:SetShown(opening ~= nil)
   if opening then x = x + 6; show(FP.opening) end
+  FP.barWidth = x - gap -- how far the buttons reach (tests)
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)
   if f then
@@ -727,7 +746,8 @@ end
 
 function FP.Statuses(f, u)
   local out = {}
-  local function add(id, text) out[#out + 1] = { id = id, text = text } end
+  -- count: a timed buff's turns left, shown on the icon.
+  local function add(id, text, count) out[#out + 1] = { id = id, text = text, count = count, timed = count ~= nil or nil } end
   local chill = u.chill or 0
   if u.side == "friend" then
     FP.PassiveStatuses(f, u, out)
@@ -741,6 +761,12 @@ function FP.Statuses(f, u)
     end
     if u.empowered then add("empowered", L.youEmpowered) end
     if (u.shout or 0) > 0 then add("shout", L.youShout:format(u.shout)) end
+    local veins, reckless = C.BuffLeft(f, u, "veinsUntil"), C.BuffLeft(f, u, "recklessUntil") -- T4
+    if veins > 0 then add("veins", L.youVeins:format(ns.Balance.abilities.icyveins.chill, veins), veins) end
+    if reckless > 0 then
+      local r = ns.Balance.abilities.recklessness
+      add("reckless", L.youReckless:format(math.floor(r.deal * 100 + 0.5), math.floor(r.taken * 100 + 0.5), reckless), reckless)
+    end
     if u.sweepUntil and f.round <= u.sweepUntil then add("sweep", L.youSweep) end
     if u.evadeHit then add("evadehit", L.youEvadeHit:format(u.evadeHit)) end -- the Sword (D212)
     local held = C.InstantsHeld(f, u)
@@ -802,7 +828,7 @@ local function setStatusRow(row, list)
     b.status = st
     b.icon:SetTexture(ns.Assets.Get(st.icon or ("status." .. st.id)))
     local dim = st.dim == true
-    b.count:SetText(dim and (st.count or 0) > 0 and tostring(st.count) or "") -- lit, it's ready: no number
+    b.count:SetText((dim or st.timed) and (st.count or 0) > 0 and tostring(st.count) or "") -- a lit passive is ready: no number
     b.icon:SetDesaturated(dim)
     b.icon:SetVertexColor(dim and 0.6 or 1, dim and 0.6 or 1, dim and 0.6 or 1)
     -- Passives first, then a wider gap before your statuses.

@@ -360,7 +360,7 @@ function Heart.Act(fight, e, plan, events)
     local count = plan.kind .. "s" -- e.bursts, e.waves
     e[count] = (e[count] or 0) + 1
     local t = fight.units[plan.target]
-    if t then plan.bonus = Combat.HitBonus(fight, t) end
+    if t then plan.bonus = Combat.HitBonus(fight, t, plan.damage) end
     events[#events + 1] = { type = plan.kind, unit = e.id, tiles = plan.tiles, tile = plan.tile }
     for _, side in ipairs({ "friend", "enemy" }) do -- its own adds too
       for _, u in ipairs(Combat.UnitsOn(fight, plan.tiles, side)) do

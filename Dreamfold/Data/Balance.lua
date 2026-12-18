@@ -41,8 +41,9 @@ ns.Balance = {
     rest = 0.40,            -- the rest site's Rest (D40)
     -- When each talent tier is picked (State:DueTier): D30's points, back in B1 (D158). T1 after
     -- act 1's floor 1, T2 at act 2's start (after act 1's Heart). The M4 slice picked T2 at the
-    -- rest site (D128). T3 after act 2's floor 1. T4-T6 join as they're built (session 25).
-    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 }, { tier = 3, act = 2, floor = 2 } },
+    -- rest site (D128). T3 after act 2's floor 1. T4 at act 3's start.
+    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 }, { tier = 3, act = 2, floor = 2 },
+                    { tier = 4, act = 3 } },
   },
 
   -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is
@@ -163,6 +164,13 @@ ns.Balance = {
     battleshout  = { damage = 1 }, -- added to each of your hits for the fight (D210)
     hamstring    = { range = 1, damage = 5, cost = 1, slow = 2 }, -- slow: Move the enemy loses on its next turn
     sweepingstrikes = { cost = 3, cooldown = 5, turns = 2 },      -- turns: this one and the next
+    -- The capstones, learned at T4 (session 25). First numbers. turns: this one and the next ones.
+    -- chill: what Frostbolt adds while Icy Veins is on. strikes: Blizzard's, one a turn, 3x3.
+    icyveins   = { once = true, turns = 3, chill = 2 },
+    blizzard   = { cost = 6, moveCost = 2, range = 6, damage = 5, chill = 1, strikes = 2, cooldown = 5 },
+    -- below: the share of its HP an enemy must be under; perRage: damage for each Rage, all of it spent.
+    execute    = { range = 1, damage = 10, perRage = 3, below = 0.35 },
+    recklessness = { once = true, turns = 3, deal = 0.5, taken = 0.25 }, -- shares added to your hits, and to hits on you
     -- Learned at T2 (session 12; D114 gave them cooldowns, kept when Mana came back, D198).
     coneofcold = { cost = 4, damage = 5, chill = 2, cooldown = 4 }, -- 7 tiles: 1, then 3, then 3 (Combat.SHAPES.cone)
     icebarrier = { cost = 3, shield = 10, cooldown = 7, lifetime = "round" }, -- lasts to your next turn (D156)

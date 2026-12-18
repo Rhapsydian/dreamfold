@@ -28,6 +28,8 @@ function Turn.StartPlayerPhase(fight, events)
     if u.litUntil and fight.round > u.litUntil then u.litUntil = nil end
     if u.rushUntil and fight.round > u.rushUntil then u.rushUntil = nil end -- Victory Rush (D226)
     if u.sweepUntil and fight.round > u.sweepUntil then u.sweepUntil = nil end -- Sweeping Strikes (D202)
+    if u.veinsUntil and fight.round > u.veinsUntil then u.veinsUntil = nil end -- Icy Veins, Recklessness (T4)
+    if u.recklessUntil and fight.round > u.recklessUntil then u.recklessUntil = nil end
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
     u.action, u.instant, u.undo, u.extraActions, u.empowered = false, false, nil, nil, nil
@@ -39,6 +41,9 @@ function Turn.StartPlayerPhase(fight, events)
       end
     end
   end
+  -- Blizzard (T4) strikes again before the enemies plan; a kill there can win the fight.
+  Combat.TickStorms(fight, events)
+  if fight.phase ~= "player" then return end
   if ns.Unraveling then ns.Unraveling.OnPlayerPhase(fight, events) end
   if ns.Boss then ns.Boss.OnPlayerPhase(fight, events) end
   if ns.AI then ns.AI.WardenShields(fight, events) end -- before the intents, so they plan on it

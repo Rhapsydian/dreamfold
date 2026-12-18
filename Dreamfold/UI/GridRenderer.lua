@@ -669,6 +669,7 @@ function GR.Refresh()
     for _, u in ipairs(units) do u:Hide() end
     for _, l in ipairs(GR.lines) do l:Hide() end
     GR.DrawReachOutline(nil)
+    GR.DrawStorms(nil)
     return
   end
   -- A blow that ends the fight still plays out on the fight's board (GR.playFight).
@@ -683,6 +684,7 @@ function GR.Refresh()
     drawCell(cells[i], GR.camX + col, GR.camY + row)
   end
   GR.DrawReachOutline(fight and GR.ReachEdges(fight, m) or nil)
+  GR.DrawStorms(fight)
 
   if fight then
     GR.DrawFightUnits(fight, drawUnit, playerPortrait)
@@ -820,6 +822,9 @@ GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be 
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack", raise = "intent.raise", raiseBlocked = "intent.raise",
                  corpse = "mark.corpse", flower = "mark.flower", mote = "mark.mote" }
+-- Blizzard (T4): a storm on the ground, and while you place one, the tiles it can go on.
+GR.WASH.storm      = { 0.5, 0.82, 1, 0.24 }
+GR.WASH.stormRange = { 0.35, 0.75, 1, 0.14 }
 GR.WASH.splash = { 0.45, 0.8, 1, 0.35 }   -- the enemy a hovered Frostbolt's Ice Shards would hit
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
 GR.WASH.frost  = { 0.55, 0.85, 1, 0.55 }  -- playback: Frost Nova's ring, Blink's arrival
@@ -859,7 +864,7 @@ GR.WASH.walkTo     = { 1, 0.82, 0.3, 0.4 }
 GR.WASH.walkPath   = { 1, 0.82, 0.3, 0.2 }
 GR.MARK_ICON.walkTo = "intent.move"
 local PRIORITY = { "flash", "target", "walkTo", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst", "wave",
-                   "echoArea", "boltZone", "vanishZone", "burstZone", "chargeZone", "chime", "chimeZone", "echo", "ends", "pullPath", "walkPath", "shotZone", "threat", "flower", "mote", "corpse", "reach" }
+                   "echoArea", "boltZone", "vanishZone", "burstZone", "chargeZone", "chime", "chimeZone", "echo", "ends", "pullPath", "walkPath", "shotZone", "threat", "storm", "stormRange", "flower", "mote", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -964,12 +969,73 @@ function GR.DrawReachOutline(edges)
   GR.edgesShown = n
 end
 
+-- The storms on the ground (Blizzard, T4; session 25): a line round each one's tiles, and on the
+-- middle of its top edge a badge with the strikes still to come. Nil or none: hides them all.
+GR.STORM_EDGE = { 0.45, 0.85, 1, 0.9 }
+GR.stormLines, GR.stormBadges = {}, {}
+function GR.StormEdges(tiles)
+  local inside, edges = {}, {}
+  for _, t in ipairs(tiles) do inside[key(t.x, t.y)] = true end
+  for _, t in ipairs(tiles) do
+    for _, s in ipairs(SIDES) do
+      if not inside[key(t.x + s[2], t.y + s[3])] then edges[#edges + 1] = { x = t.x, y = t.y, side = s[1] } end
+    end
+  end
+  return edges
+end
+
+local function stormBadge(n)
+  local b = GR.stormBadges[n]
+  if not b then
+    b = CreateFrame("Frame", nil, canvas)
+    b:SetFrameLevel(canvas:GetFrameLevel() + 8) -- over the units
+    b:SetSize(30, 16)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(16, 16)
+    b.icon:SetPoint("LEFT")
+    b.icon:SetTexture(ns.Assets.Get("ability.blizzard"))
+    b.text = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    b.text:SetPoint("LEFT", b.icon, "RIGHT", 2, 0)
+    GR.stormBadges[n] = b
+  end
+  return b
+end
+
+function GR.DrawStorms(fight)
+  local lines, badges = 0, 0
+  if fight and not GR.playing then
+    local size, c = tileSize(), GR.STORM_EDGE
+    for _, s in ipairs(fight.storms or {}) do
+      for _, e in ipairs(GR.StormEdges(ns.Combat.StormTiles(fight, s.x, s.y))) do
+        lines = lines + 1
+        local t = GR.stormLines[lines]
+        if not t then
+          t = canvas:CreateTexture(nil, "ARTWORK", nil, 1)
+          GR.stormLines[lines] = t
+        end
+        t:SetColorTexture(c[1], c[2], c[3], c[4])
+        GR.PlaceEdge(t, canvas, (e.x - GR.camX) * size, -(e.y - GR.camY) * size, e.side, size, GR.REACH_EDGE_PX)
+        t:Show()
+      end
+      badges = badges + 1
+      local b = stormBadge(badges)
+      b:ClearAllPoints()
+      b:SetPoint("CENTER", canvas, "TOPLEFT", (s.x - GR.camX + 0.5) * size, -(math.max(s.y - 1, fight.arena.y) - GR.camY) * size)
+      b.text:SetText(tostring(s.left))
+      b:Show()
+    end
+  end
+  for i = lines + 1, #GR.stormLines do GR.stormLines[i]:Hide() end
+  for i = badges + 1, #GR.stormBadges do GR.stormBadges[i]:Hide() end
+  GR.stormLinesShown, GR.stormBadgesShown = lines, badges
+end
+
 -- What every tile shows this frame: sets of tile keys per kind.
 function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, mote = fight.motes or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, wave = {}, chargeZone = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {}, storm = {}, stormRange = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -986,6 +1052,18 @@ function GR.FightMarks(fight)
           if ns.Combat.CanUse(fight, nil, picked, { x = x, y = y }) then m.target[key(x, y)] = true end
         end
       end
+    elseif kind == "ground" then -- a storm (Blizzard): where it can go, and the hovered spot's tiles
+      local r = ns.Combat.Stat(hero, picked).range
+      for y = hero.y - r, hero.y + r do
+        for x = hero.x - r, hero.x + r do
+          if ns.Combat.CanUse(fight, nil, picked, { x = x, y = y }) then m.stormRange[key(x, y)] = true end
+        end
+      end
+      local s = ns.FightHover and ns.FightHover.state
+      local cmd = s and s.cmd
+      if cmd and cmd.ability == picked and type(cmd.target) == "table" then
+        for _, t in ipairs(ns.Combat.StormTiles(fight, cmd.target.x, cmd.target.y)) do m.area[key(t.x, t.y)] = true end
+      end
     elseif kind == "dir" then -- an aimed shape (Cone of Cold): its 4 aim tiles; the hovered aim's shape
       for _, d in ipairs(ns.Combat.AIMS) do
         local x, y = hero.x + d[1], hero.y + d[2]
@@ -1001,6 +1079,9 @@ function GR.FightMarks(fight)
     elseif ns.Abilities[picked].delivery == "area" and not ns.Combat.SHAPES[ns.Abilities[picked].shape].aimed then
       for _, t in ipairs(ns.Combat.AreaTiles(fight, hero, picked)) do m.area[key(t.x, t.y)] = true end
     end
+  end
+  for _, s in ipairs(fight.storms or {}) do
+    for _, t in ipairs(ns.Combat.StormTiles(fight, s.x, s.y)) do m.storm[key(t.x, t.y)] = true end
   end
   -- A hovered bolt with a splash talent (Ice Shards): the enemy the splash would hit.
   local hs = ns.FightHover and ns.FightHover.state
