@@ -38,11 +38,13 @@ ns.Specs.frost = {
   talents = {
     { kind = "modify", options = { "iceshards", "arcticreach", "winterschill" } },
     { kind = "learn",  options = { "coneofcold", "icebarrier", "frostfirebolt" } },
+    { kind = "modify", options = { "fingersoffrost", "coldcalculation", "shattersplash" } },
   },
 }
 
 -- Talents, by id. modify: the abilities whose numbers it changes (Combat.Stat). learn: the
--- ability it adds to the bar.
+-- ability it adds to the bar. trinket: it works through your trinket (Combat.TrinketTalents; its card
+-- warns when none is worn). needs: a T6 upgrade, offered only with that capstone (State.TalentOptions).
 ns.Talents = ns.Talents or {}
 local T = ns.Talents
 -- splash: a bolt rider (Combat's bolt delivery); its numbers are Balance.talents[id].
@@ -52,6 +54,9 @@ T.winterschill  = { id = "winterschill",  tier = 1, star = false } -- quest tale
 T.coneofcold    = { id = "coneofcold",    tier = 2, star = true,  learns = "coneofcold" }
 T.icebarrier    = { id = "icebarrier",    tier = 2, star = true,  learns = "icebarrier" }
 T.frostfirebolt = { id = "frostfirebolt", tier = 2, star = false } -- needs damage over time (later)
+T.fingersoffrost  = { id = "fingersoffrost",  tier = 3, star = true }
+T.coldcalculation = { id = "coldcalculation", tier = 3, star = true, trinket = true }
+T.shattersplash   = { id = "shattersplash",   tier = 3, star = false } -- unlockable (M6)
 
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities

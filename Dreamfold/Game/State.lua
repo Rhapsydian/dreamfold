@@ -662,15 +662,22 @@ function State:DueTier()
 end
 
 -- A tier's cards in order: { { id, available } }. Only ★ talents are offered until the
--- mastery track exists (M6).
+-- mastery track exists (M6). A capstone's upgrade (needs, T6) shows only with its capstone.
 function State.TalentOptions(run, tier)
   local spec = ns.Specs[run.spec or "frost"]
   local list = {}
   for _, id in ipairs(spec.talents[tier] and spec.talents[tier].options or {}) do
     local t = ns.Talents[id]
-    list[#list + 1] = { id = id, available = t ~= nil and t.star == true }
+    if not (t and t.needs) or State.HasTalent(run, t.needs) then
+      list[#list + 1] = { id = id, available = t ~= nil and t.star == true }
+    end
   end
   return list
+end
+
+function State.HasTalent(run, id)
+  for _, picked in pairs(run.talents or {}) do if picked == id then return true end end
+  return false
 end
 
 -- The run's picks as the fight wants them: a list in tier order.

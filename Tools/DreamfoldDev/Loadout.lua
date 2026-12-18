@@ -53,9 +53,20 @@ function Loadout.Bases(run, slot)
   return list
 end
 
+-- Takes back a capstone's upgrade (T6) whose capstone isn't picked, so its tier is open again.
+function Loadout.DropUpgrades(run)
+  for tier, id in pairs(D.Combat.Clone(run.talents)) do
+    local t = D.Talents[id]
+    if t and t.needs and not D.State.HasTalent(run, t.needs) then run.talents[tier] = nil end
+  end
+end
+
 -- id: a talent, State.NO_TALENT to go without, or nil to be asked in play when the tier is due.
 function Loadout.Talent(tier, id)
-  return Loadout.Change(function(run) run.talents[tier] = id end)
+  return Loadout.Change(function(run)
+    run.talents[tier] = id
+    Loadout.DropUpgrades(run)
+  end)
 end
 
 -- Wears a base at a quality; either may be nil to keep what's worn. The old piece is gone. The last

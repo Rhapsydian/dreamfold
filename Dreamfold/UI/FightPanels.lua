@@ -147,6 +147,20 @@ function FP.AbilityTooltip(owner, id, slotIndex)
     local every = ns.Balance.talents.weaponmaster.every
     GameTooltip:AddLine(L.talentRider.weaponmaster:format(every, ns.TalentsUI.Ordinal(every)), 0.6, 0.8, 1, true)
   end
+  -- The T3 talents (session 25).
+  local TB, rider = ns.Balance.talents, nil
+  local ordinal = ns.TalentsUI.Ordinal
+  if id == "icelance" and h0 and C.HasTalent(h0, "fingersoffrost") then
+    local n = TB.fingersoffrost.every
+    rider = h0.fingersReady and L.talentRider.fingersReady or L.talentRider.fingersoffrost:format(n, ordinal(n))
+  elseif id == "overpower" and h0 and C.HasTalent(h0, "bloodthrill") then
+    rider = L.talentRider.bloodthrill:format(TB.bloodthrill.every, ordinal(TB.bloodthrill.every))
+  elseif ab.trinket and h0 and C.HasTalent(h0, "coldcalculation") then
+    rider = L.talentRider.coldcalculation:format(TB.coldcalculation.chill, TB.coldcalculation.range)
+  elseif ab.trinket and h0 and C.HasTalent(h0, "tacticalmastery") then
+    rider = L.talentRider.tacticalmastery:format(TB.tacticalmastery.rage)
+  end
+  if rider then GameTooltip:AddLine(rider, 0.6, 0.8, 1, true) end
   local f = fight()
   local hero = f and C.Hero(f)
   if hero and (hero.cd[id] or 0) > 0 then
@@ -705,7 +719,7 @@ end
 function FP.PassiveStatuses(f, u, out)
   out = out or {}
   for _, id in ipairs(ns.Gear and ns.Gear.Passives(u.kind, u.talents) or {}) do
-    out[#out + 1] = { id = id, passive = true, icon = ns.Gear.PassiveIcon(id), spec = u.kind,
+    out[#out + 1] = { count = f and ns.Gear.PassiveCount(id, u) or nil, id = id, passive = true, icon = ns.Gear.PassiveIcon(id), spec = u.kind,
                       hero = f and u or nil, dim = f ~= nil and not ns.Gear.PassiveWaiting(id, u) }
   end
   return out
@@ -770,6 +784,8 @@ local function setStatusRow(row, list)
       b = CreateFrame("Frame", nil, row)
       b.icon = b:CreateTexture(nil, "ARTWORK")
       b.icon:SetAllPoints()
+      b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall") -- a counting passive's number
+      b.count:SetPoint("BOTTOMRIGHT", 3, -3)
       b:SetSize(STATUS_SIZE, STATUS_SIZE)
       b:EnableMouse(true)
       b:SetScript("OnEnter", function(self)
@@ -786,6 +802,7 @@ local function setStatusRow(row, list)
     b.status = st
     b.icon:SetTexture(ns.Assets.Get(st.icon or ("status." .. st.id)))
     local dim = st.dim == true
+    b.count:SetText(dim and (st.count or 0) > 0 and tostring(st.count) or "") -- lit, it's ready: no number
     b.icon:SetDesaturated(dim)
     b.icon:SetVertexColor(dim and 0.6 or 1, dim and 0.6 or 1, dim and 0.6 or 1)
     -- Passives first, then a wider gap before your statuses.

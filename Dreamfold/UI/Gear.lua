@@ -211,7 +211,16 @@ end
 local PASSIVE_WAITING = {
   victoryrush = function(h) return h.rushUntil ~= nil end,
   weaponmaster = swordTwiceNext,
+  fingersoffrost = function(h) return h.fingersReady == true end,
+  bloodthrill = function(h) return h.litUntil ~= nil end,
 }
+-- A passive that counts up to something (T3, session 25): how far hero h is, of how many. nil: it doesn't count.
+local PASSIVE_COUNT = { fingersoffrost = "fingers", bloodthrill = "thrill" }
+function Gear.PassiveCount(id, h)
+  local field = PASSIVE_COUNT[id]
+  if not (field and h) then return nil end
+  return h[field] or 0, ns.Balance.talents[id].every
+end
 function Gear.PassiveWaiting(id, h)
   return h ~= nil and PASSIVE_WAITING[id] ~= nil and PASSIVE_WAITING[id](h)
 end
@@ -243,6 +252,8 @@ function Gear.TipPassive(owner, id, spec, anchor, hero, run)
   end
   local now = PASSIVE_NOW[id] and PASSIVE_NOW[id](hero, run or (ns.runDB and ns.runDB.run))
   if now then GameTooltip:AddLine(now, 0.6, 0.85, 1, true) end
+  local n, of = Gear.PassiveCount(id, hero)
+  if n then GameTooltip:AddLine(L.passiveCount[id]:format(n, of), 0.6, 0.85, 1, true) end
   if Gear.PassiveWaiting(id, hero) then GameTooltip:AddLine(L.passiveReadyFor[id] or L.passiveReady, 0.3, 1, 0.3, true) end
   GameTooltip:Show()
 end

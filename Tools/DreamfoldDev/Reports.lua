@@ -13,6 +13,21 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s25-fingers", from = "S25", title = "T3: Fingers of Frost",
+    look = "Its icon in YOU counts Chill (1, 2), then lights up: your next Ice Lance Shatters even an enemy that isn't Frozen. A plain click then casts Ice Lance.",
+    lab = { act = 2, spec = "frost", enemies = { "brute", "warden" }, me = true, loadout = { talents = { "fingersoffrost" } } } },
+  { id = "s25-coldcalc", from = "S25", title = "T3: Cold Calculation",
+    look = "Use the charm (T) with enemies within 2 tiles: each gets 1 Chill. Its cooldown reads 1 turn shorter than in the Gear panel's item text.",
+    lab = { act = 2, spec = "frost", enemies = { "brute", "swarmer" }, me = true, them = true,
+            loadout = { talents = { "coldcalculation" }, gear = { trinket = { base = "wardingcharm", q = 1 } } } } },
+  { id = "s25-bloodthrill", from = "S25", title = "T3: Bloodthrill, with Rend",
+    look = "Its icon in YOU counts each time you damage an enemy, bleeds too. On the 3rd, Overpower is ready without a kill. Does it come up too often?",
+    lab = { act = 2, spec = "arms", enemies = { "brute", "warden" }, me = true, them = true,
+            loadout = { talents = { "rend", "bloodthrill" } } } },
+  { id = "s25-tactical", from = "S25", title = "T3: Tactical Mastery",
+    look = "Use the charm (T): it also gives 3 Rage, and comes back 1 turn sooner.",
+    lab = { act = 2, spec = "arms", enemies = { "brute" }, me = true, them = true,
+            loadout = { talents = { "tacticalmastery" }, gear = { trinket = { base = "wardingcharm", q = 1 } } } } },
   { id = "s24-brute-charge", from = "S24", title = "Act 3's Heart: hit, then Charge (Frost)",
     look = "It swaps between a hit and a Charge. The Charge's route is orange with one icon on you, and follows you as you move. Beside it, a Charge turn is a plain hit.",
     lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },

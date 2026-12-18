@@ -141,7 +141,8 @@ end
 --   "shards+cone", "reach+barrier", ...  one build for every run (build=... on the command line)
 Run.build = "random"
 Run.SHORT = { shards = "iceshards", reach = "arcticreach", cone = "coneofcold", barrier = "icebarrier",
-  rend = "rend", wm = "weaponmaster", ham = "hamstring", sweep = "sweepingstrikes" }
+  rend = "rend", wm = "weaponmaster", ham = "hamstring", sweep = "sweepingstrikes",
+  fingers = "fingersoffrost", calc = "coldcalculation", thrill = "bloodthrill", tactical = "tacticalmastery" }
 Run.NAME = {}
 for k, v in pairs(Run.SHORT) do Run.NAME[v] = k end
 
@@ -158,20 +159,24 @@ function Run.Picks(game)
     else
       for word in Run.build:gmatch("[^+]+") do
         local id = Run.SHORT[word] or word
+        assert(ns.Talents[id], "build " .. Run.build .. ": no talent called " .. word)
         for _, o in ipairs(ids) do if o == id then pick = id end end
       end
     end
+    -- A build that names no talent of this tier leaves it to the run's seed.
+    pick = pick or ns.RNG.new(tostring(run.seed) .. "/talent" .. tier):pick(ids)
     assert(pick and game:PickTalent(pick), "build " .. Run.build .. " has no pick for tier " .. tier)
   end
 end
 
--- A run's build as a short name: "shards+cone"; "-" for a tier passed over.
+-- A run's build as a short name: "shards+cone+fingers"; "-" for a tier passed over or not reached.
 function Run.BuildName(run)
   local parts = {}
-  for tier = 1, 2 do
+  for tier = 1, #ns.Specs[run.spec or "frost"].talents do
     local id = run.talents and run.talents[tier]
     parts[tier] = (id and id ~= State.NO_TALENT) and (Run.NAME[id] or id) or "-"
   end
+  while #parts > 2 and parts[#parts] == "-" do parts[#parts] = nil end -- act 1's report ends at T2
   return table.concat(parts, "+")
 end
 

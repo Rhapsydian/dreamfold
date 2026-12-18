@@ -26,6 +26,7 @@ ns.Specs.arms = {
   talents = {
     { kind = "modify", options = { "rend", "weaponmaster", "improvedoverpower" } },
     { kind = "learn",  options = { "hamstring", "sweepingstrikes", "spearingstrike" } },
+    { kind = "modify", options = { "bloodthrill", "tacticalmastery", "improvedcharge" } },
   },
 }
 
@@ -37,6 +38,9 @@ T.improvedoverpower = { id = "improvedoverpower", tier = 1, star = false } -- qu
 T.hamstring         = { id = "hamstring",         tier = 2, star = true,  learns = "hamstring" }
 T.sweepingstrikes   = { id = "sweepingstrikes",   tier = 2, star = true,  learns = "sweepingstrikes" }
 T.spearingstrike    = { id = "spearingstrike",    tier = 2, star = false } -- unlockable (M6)
+T.bloodthrill       = { id = "bloodthrill",       tier = 3, star = true }
+T.tacticalmastery   = { id = "tacticalmastery",   tier = 3, star = true, trinket = true }
+T.improvedcharge    = { id = "improvedcharge",    tier = 3, star = false } -- unlockable (M6)
 
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities

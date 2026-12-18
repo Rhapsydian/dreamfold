@@ -41,8 +41,8 @@ ns.Balance = {
     rest = 0.40,            -- the rest site's Rest (D40)
     -- When each talent tier is picked (State:DueTier): D30's points, back in B1 (D158). T1 after
     -- act 1's floor 1, T2 at act 2's start (after act 1's Heart). The M4 slice picked T2 at the
-    -- rest site (D128). T3-T6 join when Frost's later tiers exist.
-    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 } },
+    -- rest site (D128). T3 after act 2's floor 1. T4-T6 join as they're built (session 25).
+    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 }, { tier = 3, act = 2, floor = 2 } },
   },
 
   -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is
@@ -181,6 +181,13 @@ ns.Balance = {
     arcticreach = { range = 1, rangeWeapon = 2 }, -- Frostbolt and Ice Lance; rangeWeapon: with a staff (Items longReach)
     rend        = { damage = 2, turns = 3 },      -- Strike's bleed: a tick as each enemy phase begins, no gear or shout bonus
     weaponmaster = { axe = 4, every = 4 },        -- axe: Mortal Strike +4; mace: hits ignore shields; sword: every 4th Strike twice
+    -- T3 (session 25). every: Chill you add (Fingers of Frost), times you damage an enemy (Bloodthrill).
+    fingersoffrost = { every = 3 },
+    bloodthrill    = { every = 3 },
+    -- The trinket talents: cooldown is taken off your trinket's (never below 1); using it then adds
+    -- chill to enemies within range of you, or gives rage.
+    coldcalculation = { cooldown = 1, chill = 1, range = 2 },
+    tacticalmastery = { cooldown = 1, rage = 3 },
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

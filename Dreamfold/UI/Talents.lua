@@ -46,11 +46,25 @@ local DESC_ARGS = {
   end,
   hamstring = function(B) local a = B.abilities.hamstring; return a.damage, a.slow, a.cost end,
   sweepingstrikes = function(B) local a = B.abilities.sweepingstrikes; return a.cost, a.cooldown end,
+  fingersoffrost = function(B) local n = B.talents.fingersoffrost.every; return n, ordinal(n) end,
+  bloodthrill = function(B) local n = B.talents.bloodthrill.every; return n, ordinal(n) end,
+  coldcalculation = function(B) local t = B.talents.coldcalculation; return t.cooldown, t.chill, t.range end,
+  tacticalmastery = function(B) local t = B.talents.tacticalmastery; return t.cooldown, t.rage end,
 }
 function Talents.Desc(id)
   local d, args = L.talentDesc[id] or "", DESC_ARGS[id]
   if args then return d:format(args(ns.Balance)) end
   return d
+end
+
+-- A card's text: the description, with a warning on a trinket talent while none is worn (session 25).
+function Talents.CardText(id, run)
+  local t = ns.Talents[id]
+  local text = Talents.Desc(id)
+  if t and t.trinket and not (run and run.gear and run.gear.trinket) then
+    text = text .. "\n\n|cffff4d4d" .. L.talentNoTrinket .. "|r"
+  end
+  return text
 end
 
 -- Picks talent id for the tier that's due, and logs it.
@@ -172,7 +186,7 @@ function Talents.Update()
       c.icon:SetTexture(ns.Assets.Get("talent." .. o.id))
       c.icon:SetDesaturated(not o.available)
       c.name:SetText(L.talentNames[o.id] or o.id)
-      c.text:SetText(o.available and Talents.Desc(o.id) or (L.talentLocked .. "\n" .. Talents.Desc(o.id)))
+      c.text:SetText(o.available and Talents.CardText(o.id, run) or (L.talentLocked .. "\n" .. Talents.Desc(o.id)))
       c:SetAlpha(o.available and 1 or 0.55)
       if c.SetEnabled then c:SetEnabled(o.available) end
     end

@@ -26,7 +26,8 @@
 --   friends: talents { id... } and abilities { id... } (the bar: the spec's kit plus learned ones),
 --            mana, maxMana (nil for a spec with no resource), cd { [abilityId] = turns }, moveLeft, action, instant (slot used),
 --            rage, maxRage (Arms, D200), litUntil (Overpower ready through that round: a kill readies
---            it, D224), rushUntil (Victory Rush's heal waits on your next melee hit, D226), shout (Battle Shout's bonus), shoutReady,
+--            it, D224), fingers and fingersReady (Fingers of Frost: Chill counted, and its charge),
+--            thrill (Bloodthrill's count), rushUntil (Victory Rush's heal waits on your next melee hit, D226), shout (Battle Shout's bonus), shoutReady,
 --            spent { [abilityId] = true } (a once-per-fight trinket, used),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
@@ -473,6 +474,14 @@ function Combat.Damage(fight, u, amount, events, opts)
                           opening = opts and opts.opening or nil, domino = opts and opts.domino or nil,
                           bleed = opts and opts.tick or nil }
   if stand then events[#events + 1] = { type = "lastStand", unit = u.id } end
+  -- Bloodthrill (T3): every so many times you damage an enemy, a bleed's tick included, Overpower readies.
+  if src and src.side == "friend" and u.side == "enemy" and dealt + absorbed > 0 and Combat.HasTalent(src, "bloodthrill") then
+    src.thrill = (src.thrill or 0) + 1
+    if src.thrill >= B().talents.bloodthrill.every then
+      src.thrill = 0
+      Combat.ReadyOverpower(fight, src, events, "bloodthrill")
+    end
+  end
   -- Rage from being hit (D200): a consolation, 1 for each enemy hit that lands, shield or not.
   if u.rage and src and src.side == "enemy" and dealt + absorbed > 0 then
     local cost = u.mods and u.mods.hitRage -- Boiling Blood (D212): it costs you Rage instead
@@ -516,9 +525,7 @@ function Combat.Damage(fight, u, amount, events, opts)
     if rush and rush > 0 and not src.dead then src.rushUntil = fight.round + 1 end
     -- Overpower (D224): your kill readies it, through your next turn; one at a time.
     if src and src.side == "friend" and u.side == "enemy" and not src.dead and Combat.HasAbility(src, "overpower") then
-      local fresh = not src.litUntil
-      src.litUntil = fight.round + 1
-      if fresh then events[#events + 1] = { type = "lit", unit = src.id, ability = "overpower" } end
+      Combat.ReadyOverpower(fight, src, events)
       local ready = src.mods and src.mods.killReady -- Momentum (D212): Charge is ready again
       if ready and (src.cd[ready] or 0) > 0 then
         src.cd[ready] = nil
@@ -785,6 +792,14 @@ function Combat.GainRage(u, n, events)
   return gain
 end
 
+-- Readies Overpower through u's next turn (D224): after a kill, or from Bloodthrill. One at a time.
+function Combat.ReadyOverpower(fight, u, events, from)
+  if u.dead or not Combat.HasAbility(u, "overpower") then return end
+  local fresh = not u.litUntil
+  u.litUntil = fight.round + 1
+  if fresh then events[#events + 1] = { type = "lit", unit = u.id, ability = "overpower", from = from } end
+end
+
 -- Spends u's resource for a cost: Mana or Rage, whichever its spec has.
 local function spend(u, cost)
   if u.mana then u.mana = u.mana - cost
@@ -800,12 +815,22 @@ end
 -- Each stack is -1 Move; at the threshold the unit freezes and the stacks clear (D27).
 -- The hero can be Chilled too (an Echo's copied Frostbolt, session 09): their stacks last
 -- through their next turn and clear with the thaw (Turn.Thaw).
-function Combat.AddChill(fight, u, n, events)
+-- src: who adds it, for Fingers of Frost (T3): every 3rd Chill you add gives your next Ice Lance a
+-- Shatter. It holds one charge, and counts nothing while one waits.
+function Combat.AddChill(fight, u, n, events, src)
   if u.dead then return end
   if u.frozen then return end -- Frozen already; stacks would only be cleared again
   u.chill = (u.chill or 0) + n
   u.chillRound = fight.round
   events[#events + 1] = { type = "chill", unit = u.id, stacks = u.chill }
+  if src and u.side == "enemy" and not src.fingersReady and Combat.HasTalent(src, "fingersoffrost") then
+    local every = B().talents.fingersoffrost.every
+    src.fingers = (src.fingers or 0) + n
+    if src.fingers >= every then
+      src.fingers, src.fingersReady = src.fingers - every, true
+      events[#events + 1] = { type = "fingers", unit = src.id }
+    end
+  end
   if u.chill >= Combat.FreezeAt(u) then Combat.Freeze(fight, u, events) end
 end
 
@@ -901,6 +926,15 @@ function Combat.TrinketStat(id, q)
   return bal
 end
 
+-- The numbers of u's talents that work through its trinket (T3: Cold Calculation, Tactical Mastery).
+function Combat.TrinketTalents(u)
+  local list = {}
+  for _, tid in ipairs(u.talents or {}) do
+    if ns.Talents and ns.Talents[tid] and ns.Talents[tid].trinket then list[#list + 1] = B().talents[tid] end
+  end
+  return list
+end
+
 -- Does u have an ability on cooldown? Its trinket doesn't count: the Hourglass Shard never
 -- shortens itself.
 function Combat.CoolingDown(u)
@@ -916,7 +950,14 @@ function Combat.Stat(u, id)
   local bal = B().abilities[id]
   if not bal or not u then return bal end
   local trinket = u.mods and u.mods.trinket
-  if trinket and trinket.id == id then return Combat.TrinketStat(id, trinket.q) end
+  if trinket and trinket.id == id then
+    local tb = Combat.TrinketStat(id, trinket.q)
+    for _, tal in ipairs(tb.cooldown and Combat.TrinketTalents(u) or {}) do
+      tb = Combat.Clone(tb)
+      tb.cooldown = math.max(1, tb.cooldown - tal.cooldown)
+    end
+    return tb
+  end
   -- A movement ability (Blink) takes the Unmelting Crystal's longer cooldown, and sets up Atiesh.
   if ns.Abilities[id].delivery == "move" then
     if u.mods and u.mods.slowBlink and bal.cooldown then
@@ -1055,14 +1096,22 @@ end
 -- EFFECTS[id](fight, src, t, bal, events, opts); opts.share scales damage (an Echo's copy).
 ---------------------------------------------------------------------------
 
+-- Would a hit with these numbers (Combat.Stat's) from src Shatter t?
+function Combat.WouldShatter(src, t, bal)
+  return bal.shatter ~= nil and t.side == "enemy" and (t.frozen == true or src.fingersReady == true)
+end
+
 Combat.EFFECTS = {
   -- A Frozen enemy Shatters when the ability has a multiplier: xN, consuming Frozen (D27).
-  -- Never on a hero: an Echo's copied Ice Lance is just damage.
+  -- Never on a hero: an Echo's copied Ice Lance is just damage. Fingers of Frost's charge Shatters
+  -- an enemy that isn't Frozen; one that is keeps the charge for later.
   damage = function(fight, src, t, bal, events, opts)
     local amount = math.floor((bal.damage or 0) * (opts.share or 1) + 0.5)
-    if bal.shatter and t.frozen and t.side == "enemy" then
+    if Combat.WouldShatter(src, t, bal) then
+      local fingers = not t.frozen or nil
+      if fingers then src.fingersReady = nil end
       t.frozen = false
-      events[#events + 1] = { type = "shatter", unit = t.id }
+      events[#events + 1] = { type = "shatter", unit = t.id, fingers = fingers }
       Combat.Damage(fight, t, amount * bal.shatter, events, { shatter = true, source = src.id })
       local ready = src.mods and src.mods.shatterReady -- Frozen Moment (D206)
       if ready and (src.cd[ready] or 0) > 0 then
@@ -1074,12 +1123,12 @@ Combat.EFFECTS = {
     end
   end,
   chill = function(fight, src, t, bal, events)
-    Combat.AddChill(fight, t, bal.chill or 1, events)
+    Combat.AddChill(fight, t, bal.chill or 1, events, src)
   end,
   -- Roots outright; elites and bosses take Chill instead (D53). On a hero it's a root.
   freeze = function(fight, src, t, bal, events)
     if t.dead then return end
-    if B().resolve[t.tier] then Combat.AddChill(fight, t, B().novaResolveChill, events)
+    if B().resolve[t.tier] then Combat.AddChill(fight, t, B().novaResolveChill, events, src)
     else Combat.Freeze(fight, t, events) end
   end,
   shield = function(fight, src, t, bal, events, opts)
@@ -1283,7 +1332,7 @@ deliveries.bolt = function(fight, u, id, bal, target, events)
       for i = at + 1, #events do -- tag its hit, so the log can name the talent
         if events[i].type == "damage" and events[i].unit == s.unit.id then events[i].splash = s.talent break end
       end
-      if ts.chill then Combat.AddChill(fight, s.unit, ts.chill, events) end
+      if ts.chill then Combat.AddChill(fight, s.unit, ts.chill, events, u) end
     end
   end
 end
@@ -1441,6 +1490,13 @@ function Combat.Use(fight, uid, id, target)
   if bal.casts then u.empowered = nil end
   run(fight, u, id, bal, target, events)
   for _ = 2, bal.casts or 1 do castAgain(fight, u, id, bal, target, events) end
+  -- The trinket talents (T3), from where the trinket left you.
+  for _, tal in ipairs(ab.trinket and fight.phase == "player" and Combat.TrinketTalents(u) or {}) do
+    Combat.GainRage(u, tal.rage, events)
+    for _, o in ipairs(tal.chill and Combat.Living(fight, "enemy") or {}) do
+      if Combat.UnitGap(u, o) <= tal.range then Combat.AddChill(fight, o, tal.chill, events, u) end
+    end
+  end
   if ab.delivery == "move" and u.mods and u.mods.empower and fight.phase == "player" then
     u.empowered = true
     events[#events + 1] = { type = "empowered", unit = u.id }
@@ -1485,7 +1541,7 @@ function Combat.WalkUse(fight, cmd)
 end
 
 -- What a plain click on enemy tid does (open questions §8): the spec's `click` = { ability,
--- frozen (used instead on a Frozen enemy), walk (walk up first if it's out of reach) }.
+-- frozen (used instead when it would Shatter the enemy), walk (walk up first if it's out of reach) }.
 -- Returns a command, or nil when nothing would do (the caller then shows why).
 function Combat.DefaultCommand(fight, tid)
   local h = Combat.Hero(fight)
@@ -1494,7 +1550,7 @@ function Combat.DefaultCommand(fight, tid)
   local t = fight.units[tid]
   if not click or not t or t.dead then return nil end
   local id = click.ability
-  if click.frozen and t.frozen and Combat.CanUse(fight, nil, click.frozen, tid) then id = click.frozen end
+  if click.frozen and Combat.WouldShatter(h, t, Combat.Stat(h, click.frozen)) and Combat.CanUse(fight, nil, click.frozen, tid) then id = click.frozen end
   if Combat.CanUse(fight, nil, id, tid) then return { op = "use", ability = id, target = tid } end
   if not click.walk then return nil end
   return Combat.WalkUseCommand(fight, id, tid)
