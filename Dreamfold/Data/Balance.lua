@@ -41,9 +41,9 @@ ns.Balance = {
     rest = 0.40,            -- the rest site's Rest (D40)
     -- When each talent tier is picked (State:DueTier): D30's points, back in B1 (D158). T1 after
     -- act 1's floor 1, T2 at act 2's start (after act 1's Heart). The M4 slice picked T2 at the
-    -- rest site (D128). T3 after act 2's floor 1. T4 at act 3's start.
+    -- rest site (D128). T3 after act 2's floor 1. T4 at act 3's start, T5 and T6 on its floors 2 and 3.
     talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 }, { tier = 3, act = 2, floor = 2 },
-                    { tier = 4, act = 3 } },
+                    { tier = 4, act = 3 }, { tier = 5, act = 3, floor = 2 }, { tier = 6, act = 3, floor = 3 } },
   },
 
   -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is
@@ -196,6 +196,19 @@ ns.Balance = {
     -- chill to enemies within range of you, or gives rage.
     coldcalculation = { cooldown = 1, chill = 1, range = 2 },
     tacticalmastery = { cooldown = 1, rage = 3 },
+    -- T5. Each Reverie you hold: damage on every Shatter, or Rage as a fight starts, up to max.
+    dreamrime       = { damage = 2, max = 8 },
+    angermanagement = { rage = 1, max = 5 },
+    deepwounds      = { share = 0.5, turns = 2 }, -- of Mortal Strike's own number, over that many enemy phases
+    -- T6: two for each capstone, one for any build. share: added to the ability's own number, before gear.
+    lastingveins = { turns = 5 },
+    movingstorm  = { strikes = 3, drift = 2 }, -- strikes in all; tiles it moves before each later one
+    arcticmastery = { share = 0.25 },
+    suddendeath  = { below = 0.5 },
+    headsman     = { refund = 0.5 },           -- of the Rage Execute spent, rounded down
+    lastingrecklessness = { turns = 5 },
+    recklessabandon = { cost = 2 },
+    armsmastery  = { share = 0.25 },
   },
 
   -- Enemies, rank I (act 1), by type. Tuned with the sim in session 04 (D82, D83):

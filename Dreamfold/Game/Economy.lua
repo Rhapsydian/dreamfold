@@ -132,6 +132,7 @@ function Economy.HeroMods(run)
     if base and base.longReach then mods.longReach = true end
     if base and base.effect and Economy.Awake(item) and not (base.oncePerAct and run.graceUsed) then mods[base.effect] = ns.Balance.items[item.base] end
   end
+  mods.reveries = #(run.reveries or {}) -- Dream-Rime, Anger Management (T5)
   local trinket = run.gear and run.gear.trinket
   if trinket then mods.trinket = { id = trinket.base, q = trinket.q } end
   if State.HasReverie(run, "opening") then mods.firstHit = RV().opening.damage end

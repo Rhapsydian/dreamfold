@@ -33,6 +33,7 @@ function Turn.StartPlayerPhase(fight, events)
     u.hamstrungNow, u.hamstrung = u.hamstrung, nil -- what it costs this turn, for YOU (D184)
     if u.sundered and fight.round > u.sundered.untilRound then u.sundered = nil end -- Sunder wears off (B1)
     u.action, u.instant, u.undo, u.extraActions, u.empowered = false, false, nil, nil, nil
+    u.heldNow = Combat.InstantsHeld(fight, u) and true or nil
     if fight.round == 1 and u.mods then u.extraActions = u.mods.startActions end -- the Pocket Watch (D205)
     if fight.round > 1 then
       if u.mana then u.mana = math.min(u.maxMana, u.mana + Combat.Regen(u)) end

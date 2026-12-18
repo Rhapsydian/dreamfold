@@ -279,6 +279,32 @@ test("loadout: a tier can be skipped, or handed back to the pick screen", functi
   eq(game:DueTier(), 2)
 end)
 
+test("loadout: tier 6 offers the picked capstone's upgrades, and drops one that no longer fits", function()
+  local ns, dev = boot()
+  ownRun(ns)
+  dev.GoTo({ act = 3, place = "floor3", spec = "frost" })
+  wow.slash("dev")
+  local sub = tabPage(dev, "Loadout").subs[1]
+  local function options(tier)
+    local ids = {}
+    for _, b in ipairs(sub.tiers[tier].buttons) do if ns.Talents[b.value] then ids[#ids + 1] = b.value end end
+    return table.concat(ids, ",")
+  end
+  local function pick(tier, id)
+    for _, b in ipairs(sub.tiers[tier].buttons) do if b.value == id then b:Click() return end end
+    error("no " .. id)
+  end
+  eq(options(6), "arcticmastery", "no capstone yet")
+  pick(4, "icyveins"); eq(options(6), "veinsofice,lastingveins,arcticmastery")
+  pick(6, "lastingveins")
+  local run = ns.runDB.run
+  eq(run.talents[6], "lastingveins")
+  pick(4, "blizzard")
+  eq(run.talents[6], nil); eq(options(6), "deepfreeze,movingstorm,arcticmastery")
+  pick(6, "arcticmastery"); pick(4, "icyveins")
+  eq(run.talents[6], "arcticmastery", "the shared one stays")
+end)
+
 test("loadout: nothing changes during a fight or without a run", function()
   local ns, dev = boot()
   wow.slash("dev")
@@ -534,7 +560,10 @@ test("reports: every Start button's fight starts and plays three rounds", functi
     eq(page.start:IsEnabled(), (item.lab or item.go) ~= nil, item.id)
     if item.go then
       page.start:Click()
-      eq(ns.runDB.run.stage, item.go.place, item.id); eq(ns.Act.restPanel:IsShown(), item.go.place == "rest", item.id)
+      local floor = tonumber(item.go.place:match("^floor(%d)$"))
+      eq(ns.runDB.run.stage, floor and "floor" or item.go.place, item.id)
+      if floor then eq(ns.runDB.run.floorIndex, floor, item.id) end
+      eq(ns.Act.restPanel:IsShown(), item.go.place == "rest", item.id)
     elseif item.lab then
       n = n + 1
       page.start:Click()

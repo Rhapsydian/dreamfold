@@ -970,7 +970,8 @@ function GR.DrawReachOutline(edges)
 end
 
 -- The storms on the ground (Blizzard, T4; session 25): a line round each one's tiles, and on the
--- middle of its top edge a badge with the strikes still to come. Nil or none: hides them all.
+-- middle of its top edge a badge with the strikes still to come. With Moving Storm (T6), a dashed line
+-- shows where it would drift to with the enemies where they are. Nil or none: hides them all.
 GR.STORM_EDGE = { 0.45, 0.85, 1, 0.9 }
 GR.stormLines, GR.stormBadges = {}, {}
 function GR.StormEdges(tiles)
@@ -1003,19 +1004,37 @@ end
 
 function GR.DrawStorms(fight)
   local lines, badges = 0, 0
+  -- A dash is the middle half of a tile's side.
+  local function outline(x, y, dashed)
+    local size, c, px = tileSize(), GR.STORM_EDGE, GR.REACH_EDGE_PX
+    for _, e in ipairs(GR.StormEdges(ns.Combat.StormTiles(fight, x, y))) do
+      lines = lines + 1
+      local t = GR.stormLines[lines]
+      if not t then
+        t = canvas:CreateTexture(nil, "ARTWORK", nil, 1)
+        GR.stormLines[lines] = t
+      end
+      t:SetColorTexture(c[1], c[2], c[3], c[4])
+      local ex, ey = (e.x - GR.camX) * size, -(e.y - GR.camY) * size
+      local flat = e.side == "N" or e.side == "S"
+      if dashed then -- moved to the side's middle and cut to half its length
+        local q = size / 4
+        GR.PlaceEdge(t, canvas, ex + (flat and q or 0), ey - (flat and 0 or q), e.side, size, px)
+        t:SetSize(flat and size / 2 or px, flat and px or size / 2)
+      else
+        GR.PlaceEdge(t, canvas, ex, ey, e.side, size, px)
+      end
+      t:Show()
+    end
+  end
   if fight and not GR.playing then
-    local size, c = tileSize(), GR.STORM_EDGE
+    local size = tileSize()
     for _, s in ipairs(fight.storms or {}) do
-      for _, e in ipairs(GR.StormEdges(ns.Combat.StormTiles(fight, s.x, s.y))) do
-        lines = lines + 1
-        local t = GR.stormLines[lines]
-        if not t then
-          t = canvas:CreateTexture(nil, "ARTWORK", nil, 1)
-          GR.stormLines[lines] = t
-        end
-        t:SetColorTexture(c[1], c[2], c[3], c[4])
-        GR.PlaceEdge(t, canvas, (e.x - GR.camX) * size, -(e.y - GR.camY) * size, e.side, size, GR.REACH_EDGE_PX)
-        t:Show()
+      outline(s.x, s.y)
+      local drift = fight.phase == "player" and ns.Combat.Stat(fight.units[s.source], "blizzard").drift
+      if drift then
+        local x, y = ns.Combat.DriftTile(fight, s, drift)
+        if x ~= s.x or y ~= s.y then outline(x, y, true) end
       end
       badges = badges + 1
       local b = stormBadge(badges)

@@ -31,9 +31,12 @@
 --            it, D224), fingers and fingersReady (Fingers of Frost: Chill counted, and its charge),
 --            thrill (Bloodthrill's count), rushUntil (Victory Rush's heal waits on your next melee hit, D226), shout (Battle Shout's bonus), shoutReady,
 --            spent { [abilityId] = true } (a once-per-fight ability, used),
+--            brainReady (Brain Freeze: your next Frostbolt is an Instant), heldNow (no Instants this turn),
 --            veinsUntil, recklessUntil (Icy Veins and Recklessness: on through that round, nil when off),
 --            undo = { x, y, moveLeft } or nil   (D72 / D80: steps since the last Action/Instant)
 --   enemies: chill, frozen, resolveAdd (D53), intent (Game/AI.lua), rank (1-3, B1; nil = 1),
+--            bleed { damage, turns, source } (Rend), wounds { left, turns, source } (Deep Wounds: the
+--            damage still to come, spread over its turns),
 --            stunned ("stun" | "stagger", until its next turn is over), displaced (an aim lost, D178)
 -- }
 --
@@ -157,6 +160,7 @@ function Combat.AddHero(fight, h)
     if t and t.learns and ns.Abilities[t.learns] then u.abilities[#u.abilities + 1] = t.learns end
   end
   if u.mods and u.mods.trinket then u.abilities[#u.abilities + 1] = u.mods.trinket.id end
+  Combat.GainRage(u, Combat.AngerRage(u)) -- Anger Management (T5), on top of Boiling Blood and Lingering Rage
   u.hp = h.hp or u.maxHp
   u.ceiling = u.hp -- D54: ability heals can't go above the HP you started the fight with
   u.shields, u.shield = {}, 0
@@ -812,6 +816,13 @@ function Combat.GainRage(u, n, events)
   return gain
 end
 
+-- Anger Management (T5): the Rage you start a fight with, from the Reveries you hold (mods.reveries).
+function Combat.AngerRage(u)
+  if not u.rage or not Combat.HasTalent(u, "angermanagement") then return 0 end
+  local t = B().talents.angermanagement
+  return math.min(t.max, t.rage * (u.mods and u.mods.reveries or 0))
+end
+
 -- Readies Overpower through u's next turn (D224): after a kill, or from Bloodthrill. One at a time.
 function Combat.ReadyOverpower(fight, u, events, from)
   if u.dead or not Combat.HasAbility(u, "overpower") then return end
@@ -964,10 +975,32 @@ function Combat.CoolingDown(u)
   return false
 end
 
+-- The slot ability id takes for u now: its own, but a Frostbolt that Brain Freeze (T5) has readied
+-- takes the Instant while that's free. Otherwise it's a plain one, and the charge waits.
+function Combat.SlotOf(u, id)
+  if id == "frostbolt" and u.brainReady and not u.instant and not u.heldNow then return "instant" end
+  return ns.Abilities[id].slot
+end
+
 -- What the later talents change in an ability's numbers (T4-T6): [talent][ability] = fn(bal, tb, u),
 -- on a copy. tb: the talent's own numbers.
-local STAT_TALENTS = {}
-Combat.STAT_TALENTS = STAT_TALENTS
+local STAT_TALENTS = {
+  lastingveins        = { icyveins = function(bal, tb) bal.turns = tb.turns end },
+  lastingrecklessness = { recklessness = function(bal, tb) bal.turns = tb.turns end },
+  movingstorm = { blizzard = function(bal, tb) bal.strikes, bal.drift = tb.strikes, tb.drift end },
+  deepfreeze  = { blizzard = function(bal) bal.deepFreeze = true end },
+  suddendeath = { execute = function(bal, tb) bal.below = tb.below end },
+  headsman    = { execute = function(bal, tb) bal.refund = tb.refund end },
+  -- On Mortal Strike's own number, before your gear's bonuses.
+  armsmastery = { mortalstrike = function(bal) bal.damage = bal.damage + Combat.ArmsMasteryBonus() end },
+  recklessabandon = { mortalstrike = function(bal, tb, u)
+    if u.recklessUntil then bal.cost = math.min(bal.cost, tb.cost) end
+  end },
+}
+
+function Combat.ArmsMasteryBonus()
+  return math.floor(B().abilities.mortalstrike.damage * B().talents.armsmastery.share + 0.5)
+end
 
 -- Unit u's numbers for ability id: Data/Balance.lua with its talents and gear applied. A copy
 -- only when one changes something, so read it, never write it.
@@ -997,6 +1030,10 @@ function Combat.Stat(u, id)
   if id == "frostbolt" and u.veinsUntil then
     bal = Combat.Clone(bal)
     bal.moveCost, bal.chill = 0, B().abilities.icyveins.chill
+  end
+  if Combat.SlotOf(u, id) ~= ns.Abilities[id].slot then -- Brain Freeze's Frostbolt (T5) costs no Move either
+    bal = Combat.Clone(bal)
+    bal.moveCost = 0
   end
   -- Execute (T4) spends all your Rage: its cost and its damage follow the Rage you have.
   if bal.perRage then
@@ -1148,23 +1185,50 @@ end
 -- EFFECTS[id](fight, src, t, bal, events, opts); opts.share scales damage (an Echo's copy).
 ---------------------------------------------------------------------------
 
+-- Veins of Ice (T6): while Icy Veins is on, your Shatter needs only a Chilled enemy.
+local function veinsShatter(src, t)
+  return src.veinsUntil ~= nil and (t.chill or 0) > 0 and Combat.HasTalent(src, "veinsofice")
+end
+
 -- Would a hit with these numbers (Combat.Stat's) from src Shatter t?
 function Combat.WouldShatter(src, t, bal)
-  return bal.shatter ~= nil and t.side == "enemy" and (t.frozen == true or src.fingersReady == true)
+  return bal.shatter ~= nil and t.side == "enemy" and (t.frozen == true or src.fingersReady == true or veinsShatter(src, t))
+end
+
+-- Dream-Rime (T5): what each Shatter of u's gains from the Reveries it holds.
+function Combat.RimeBonus(u)
+  if not Combat.HasTalent(u, "dreamrime") then return 0 end
+  local t = B().talents.dreamrime
+  return math.min(t.max, t.damage * (u.mods and u.mods.reveries or 0))
+end
+
+-- A Shatter's own number, before your gear's bonuses: the hit times its multiplier, Arctic
+-- Mastery's share of that (T6), then Dream-Rime.
+function Combat.ShatterDamage(src, hit, bal)
+  local n = hit * bal.shatter
+  if Combat.HasTalent(src, "arcticmastery") then n = n + math.floor(n * B().talents.arcticmastery.share + 0.5) end
+  return n + Combat.RimeBonus(src)
 end
 
 Combat.EFFECTS = {
   -- A Frozen enemy Shatters when the ability has a multiplier: xN, consuming Frozen (D27).
   -- Never on a hero: an Echo's copied Ice Lance is just damage. Fingers of Frost's charge Shatters
-  -- an enemy that isn't Frozen; one that is keeps the charge for later.
+  -- an enemy that isn't Frozen; one that is keeps the charge for later, and so does one that Veins
+  -- of Ice Shatters, for its Chill.
   damage = function(fight, src, t, bal, events, opts)
     local amount = math.floor((bal.damage or 0) * (opts.share or 1) + 0.5)
     if Combat.WouldShatter(src, t, bal) then
-      local fingers = not t.frozen or nil
+      local veins = not t.frozen and veinsShatter(src, t) or nil
+      local fingers = not t.frozen and not veins or nil
       if fingers then src.fingersReady = nil end
+      if veins then t.chill = 0 end
       t.frozen = false
-      events[#events + 1] = { type = "shatter", unit = t.id, fingers = fingers }
-      Combat.Damage(fight, t, amount * bal.shatter, events, { shatter = true, source = src.id })
+      events[#events + 1] = { type = "shatter", unit = t.id, fingers = fingers, veins = veins }
+      Combat.Damage(fight, t, Combat.ShatterDamage(src, amount, bal), events, { shatter = true, source = src.id })
+      if not src.brainReady and Combat.HasTalent(src, "brainfreeze") then -- T5
+        src.brainReady = true
+        events[#events + 1] = { type = "brainFreeze", unit = src.id }
+      end
       local ready = src.mods and src.mods.shatterReady -- Frozen Moment (D206)
       if ready and (src.cd[ready] or 0) > 0 then
         src.cd[ready] = nil
@@ -1246,8 +1310,9 @@ function Combat.Ready(fight, uid, id)
   local spec = ns.Specs and ns.Specs[u.kind]
   local opener = spec and spec.opening == id -- Battle Shout: its own button, not on the bar (D221)
   if u.side == "friend" and not opener and not Combat.HasAbility(u, id) then return false, "ability" end
-  if ab.slot == "action" and Combat.ActionsLeft(u) <= 0 or ab.slot ~= "action" and u[ab.slot] then return false, "slot" end
-  if ab.slot == "instant" and Combat.InstantsHeld(fight, u) then return false, "noInstants" end
+  local slot = Combat.SlotOf(u, id)
+  if slot == "action" and Combat.ActionsLeft(u) <= 0 or slot ~= "action" and u[slot] then return false, "slot" end
+  if slot == "instant" and Combat.InstantsHeld(fight, u) then return false, "noInstants" end
   if (u.cd[id] or 0) > 0 then return false, "cooldown" end
   if u.spent and u.spent[id] then return false, "spent" end
   if ab.needs == "cooldown" and not Combat.CoolingDown(u) then return false, "noCooldown" end
@@ -1424,13 +1489,39 @@ deliveries.storm = function(fight, u, id, bal, target, events)
   Combat.StormStrike(fight, storm, events)
 end
 
+-- Where a storm drifts to before its next strike (Moving Storm, T6): the middle tile within `drift` of
+-- it whose 3x3 covers the most enemies; with none in reach, the one nearest to an enemy. Ties: the
+-- shortest way. Returns x, y.
+function Combat.DriftTile(fight, storm, drift)
+  local bx, by, bestKey
+  for y = storm.y - drift, storm.y + drift do
+    for x = storm.x - drift, storm.x + drift do
+      if Combat.Open(fight, x, y) then
+        local hit, near = 0, 99
+        for _, e in ipairs(Combat.Living(fight, "enemy")) do
+          local gap = Combat.DistTo(e, x, y)
+          if gap <= 1 then hit = hit + 1 end
+          near = math.min(near, gap)
+        end
+        local rank = { -hit, hit > 0 and 0 or near, Combat.Dist(x, y, storm.x, storm.y), math.abs(x - storm.x) + math.abs(y - storm.y) }
+        if keyLess(rank, bestKey) then bx, by, bestKey = x, y, rank end
+      end
+    end
+  end
+  return bx or storm.x, by or storm.y
+end
+
 -- One strike of a storm: every enemy on its tiles. later: not the one as it's cast.
 function Combat.StormStrike(fight, storm, events, later)
   local u = fight.units[storm.source]
   local bal, tiles = Combat.Stat(u, "blizzard"), Combat.StormTiles(fight, storm.x, storm.y)
   events[#events + 1] = { type = "storm", unit = u.id, tiles = tiles, left = storm.left, later = later }
   for _, t in ipairs(Combat.UnitsOn(fight, tiles, "enemy")) do
-    if not t.dead then Combat.ApplyEffects(fight, u, t, "blizzard", bal, events) end
+    if t.dead then -- fell to this strike already (a kill's leftover damage)
+    elseif later and bal.deepFreeze then -- Deep Freeze (T6): as Frost Nova's, an elite or boss takes Chill instead
+      Combat.EFFECTS.damage(fight, u, t, bal, events, {})
+      Combat.EFFECTS.freeze(fight, u, t, bal, events)
+    else Combat.ApplyEffects(fight, u, t, "blizzard", bal, events) end
   end
 end
 
@@ -1440,6 +1531,14 @@ function Combat.TickStorms(fight, events)
   for _, storm in ipairs(fight.storms or {}) do
     if fight.phase == "player" and not fight.units[storm.source].dead then
       storm.left = storm.left - 1
+      local drift = Combat.Stat(fight.units[storm.source], "blizzard").drift
+      if drift then
+        local x, y = Combat.DriftTile(fight, storm, drift)
+        if x ~= storm.x or y ~= storm.y then
+          events[#events + 1] = { type = "drift", unit = storm.source, from = { x = storm.x, y = storm.y }, to = { x = x, y = y } }
+          storm.x, storm.y = x, y
+        end
+      end
       Combat.StormStrike(fight, storm, events, true)
       if storm.left > 0 then kept[#kept + 1] = storm end
     end
@@ -1479,6 +1578,14 @@ deliveries.melee = function(fight, u, id, bal, target, events)
     t.bleed = { damage = r.damage, turns = r.turns, source = u.id }
     events[#events + 1] = { type = "bleed", unit = t.id, amount = r.damage, turns = r.turns }
   end
+  -- Deep Wounds (T5): Mortal Strike leaves part of its own number as a second bleed, beside Rend's.
+  if id == "mortalstrike" and Combat.HasTalent(u, "deepwounds") and not t.dead then
+    local d = B().talents.deepwounds
+    t.wounds = { left = math.floor(bal.damage * d.share + 0.5), turns = d.turns, source = u.id }
+    events[#events + 1] = { type = "bleed", unit = t.id, amount = t.wounds.left, turns = d.turns, wounds = true }
+  end
+  -- Headsman (T6): a kill by Execute gives back part of the Rage it spent.
+  if bal.refund and t.dead then Combat.GainRage(u, math.floor((bal.cost or 0) * bal.refund), events) end
   -- Gorehowl (D212): Mortal Strike hits every other enemy beside you too, with Rage back for each one hit.
   local cleave = id == "mortalstrike" and u.mods and u.mods.cleave
   if cleave then
@@ -1517,7 +1624,10 @@ function Combat.SweepTarget(fight, u, t)
   return best
 end
 
--- Bleeds tick as the enemy phase begins (Rend, D202): no gear or shout bonus; a kill is yours.
+-- The damage Deep Wounds does on its next tick: an even share of what's left, the odd point first.
+function Combat.WoundTick(w) return math.ceil(w.left / w.turns) end
+
+-- Bleeds tick as the enemy phase begins (Rend, D202; Deep Wounds): no gear or shout bonus; a kill is yours.
 function Combat.TickBleeds(fight, events)
   local ticked = false
   for _, e in ipairs(Combat.Living(fight, "enemy")) do
@@ -1527,6 +1637,14 @@ function Combat.TickBleeds(fight, events)
       b.turns = b.turns - 1
       if b.turns <= 0 then e.bleed = nil end
       Combat.Damage(fight, e, b.damage, events, { source = b.source, tick = true })
+    end
+    local w = e.wounds
+    if w and not e.dead then
+      ticked = true
+      local n = Combat.WoundTick(w)
+      w.left, w.turns = w.left - n, w.turns - 1
+      if w.turns <= 0 then e.wounds = nil end
+      Combat.Damage(fight, e, n, events, { source = w.source, tick = true })
     end
   end
   if ticked then checkEnd(fight, events) end
@@ -1580,8 +1698,10 @@ function Combat.Use(fight, uid, id, target)
   u.moveLeft = u.moveLeft - (bal.moveCost or 0) -- D86: standing for the cast
   if bal.freeCast then u.freeCastUsed = true end
   if u.mana and (B().abilities[id].cost or 0) > 0 then u.manaSpells = (u.manaSpells or 0) + 1 end -- the Staff
-  if ab.slot == "action" and u.action then u.extraActions = u.extraActions - 1 else u[ab.slot] = true end
-  if ab.slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
+  local slot = Combat.SlotOf(u, id)
+  if slot ~= ab.slot then u.brainReady = nil end -- Brain Freeze's Frostbolt: neither kind for an Echo to copy
+  if slot == "action" and u.action then u.extraActions = u.extraActions - 1 else u[slot] = true end
+  if slot == "action" and u.side == "friend" then fight.lastAction = id end -- an Echo copies it
   if ab.slot == "instant" and u.side == "friend" and not (ab.trinket or ab.noCopy) then fight.lastInstant = id end -- a rank II Echo copies it too (D165), never a trinket
   if bal.cooldown then u.cd[id] = bal.cooldown end
   if bal.once then u.spent = u.spent or {}; u.spent[id] = true end

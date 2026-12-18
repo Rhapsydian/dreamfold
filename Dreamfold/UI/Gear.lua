@@ -213,7 +213,10 @@ local PASSIVE_WAITING = {
   weaponmaster = swordTwiceNext,
   fingersoffrost = function(h) return h.fingersReady == true end,
   bloodthrill = function(h) return h.litUntil ~= nil end,
+  brainfreeze = function(h) return h.brainReady == true end,
 }
+-- Does passive id ever light up? One that never does is the first to go from a crowded YOU row.
+function Gear.PassiveLights(id) return PASSIVE_WAITING[id] ~= nil end
 -- A passive that counts up to something (T3, session 25): how far hero h is, of how many. nil: it doesn't count.
 local PASSIVE_COUNT = { fingersoffrost = "fingers", bloodthrill = "thrill" }
 function Gear.PassiveCount(id, h)
@@ -238,6 +241,11 @@ local PASSIVE_NOW = {
     return line
   end,
 }
+for _, id in ipairs({ "dreamrime", "angermanagement" }) do -- what they're worth with the Reveries you hold (T5)
+  PASSIVE_NOW[id] = function(h, run)
+    return ns.TalentsUI.ReverieLine(id, h and h.mods and h.mods.reveries or run and #(run.reveries or {}) or 0)
+  end
+end
 -- hero: the fight's hero, when in one, to say whether it's waiting. run: for the worn weapon.
 function Gear.TipPassive(owner, id, spec, anchor, hero, run)
   GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")

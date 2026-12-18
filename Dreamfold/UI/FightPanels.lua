@@ -95,6 +95,7 @@ function FP.HitInfo(h, id, bal)
   if id == "mortalstrike" and C.HasTalent(h, "weaponmaster") and C.WeaponKind(h) == "axe" then
     parts[#parts + 1] = L.hitParts.weaponmaster:format(ns.Balance.talents.weaponmaster.axe)
   end
+  if id == "mortalstrike" and C.HasTalent(h, "armsmastery") then parts[#parts + 1] = L.hitParts.armsmastery:format(C.ArmsMasteryBonus()) end
   if id == "mortalstrike" and m.creed then parts[#parts + 1] = L.hitParts.creed:format(m.creed.damage) end
   if bal.perRage and (bal.cost or 0) > 0 then parts[#parts + 1] = L.hitParts.rage:format(bal.cost * bal.perRage, bal.cost) end
   for _, b in ipairs(C.HitBonuses(h, nil)) do
@@ -114,6 +115,20 @@ function FP.HitInfo(h, id, bal)
   return { total = total, temp = temp, parts = #parts > 1 and parts or nil, ifs = ifs }
 end
 
+-- What the T5 and T6 talents add to an ability's tooltip: { ability, talent, the line's numbers }.
+local RIDERS = {
+  { "icelance", "dreamrime", function(h) return C.RimeBonus(h), h.mods and h.mods.reveries or 0 end },
+  { "icelance", "arcticmastery", function(h, t) return math.floor(t.share * 100 + 0.5) end },
+  { "icelance", "veinsofice" },
+  { "blizzard", "deepfreeze", function() return ns.Balance.novaResolveChill end },
+  { "blizzard", "movingstorm", function(h, t) return t.drift end },
+  { "mortalstrike", "deepwounds", function(h, t)
+    return math.floor(C.Stat(h, "mortalstrike").damage * t.share + 0.5), t.turns
+  end },
+  { "mortalstrike", "recklessabandon", function(h, t) return t.cost end },
+  { "execute", "headsman" },
+}
+
 function FP.AbilityTooltip(owner, id, slotIndex)
   local f0 = fight()
   local h0 = (f0 and C.Hero(f0)) or (not f0 and FP.RunHero()) or nil
@@ -121,7 +136,7 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   local base = ns.Balance.abilities[id]
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
   GameTooltip:AddLine(L.abilityNames[id] or id, 1, 1, 1)
-  GameTooltip:AddLine(ab.trinket and L.trinketSlot or L.slotNames[ab.slot], 0.6, 0.8, 1)
+  GameTooltip:AddLine(ab.trinket and L.trinketSlot or L.slotNames[h0 and C.SlotOf(h0, id) or ab.slot], 0.6, 0.8, 1)
   local parts = {}
   if (bal.cost or 0) > 0 and h0 and h0.mana then parts[1] = L.abilityCost:format(bal.cost) end
   if (bal.cost or 0) > 0 and h0 and h0.rage then parts[1] = L.abilityRageCost:format(bal.cost) end
@@ -171,6 +186,16 @@ function FP.AbilityTooltip(owner, id, slotIndex)
     rider = L.talentRider.tacticalmastery:format(TB.tacticalmastery.rage)
   end
   if rider then GameTooltip:AddLine(rider, 0.6, 0.8, 1, true) end
+  for _, r in ipairs(RIDERS) do
+    if r[1] == id and h0 and C.HasTalent(h0, r[2]) then
+      local line = L.talentRider[r[2]]
+      GameTooltip:AddLine(r[3] and line:format(r[3](h0, TB[r[2]])) or line, 0.6, 0.8, 1, true)
+    end
+  end
+  if id == "frostbolt" and h0 and C.HasTalent(h0, "brainfreeze") then
+    local now = C.SlotOf(h0, id) == "instant" and "brainNow" or h0.brainReady and "brainWaits" or "brainfreeze"
+    GameTooltip:AddLine(L.talentRider[now], 0.6, 0.8, 1, true)
+  end
   local f = fight()
   local hero = f and C.Hero(f)
   if hero and (hero.cd[id] or 0) > 0 then
@@ -744,6 +769,7 @@ function FP.PassiveStatuses(f, u, out)
   return out
 end
 
+FP.STATUS_MAX = 6 -- what fits beside your spec's name in YOU
 function FP.Statuses(f, u)
   local out = {}
   -- count: a timed buff's turns left, shown on the icon.
@@ -772,6 +798,10 @@ function FP.Statuses(f, u)
     local held = C.InstantsHeld(f, u)
     if held then add("held", L.youHeld:format(held + 1)) end
     if C.NextSpellFree(u) then add("freespell", L.youFreeSpell:format(L.itemNames.staff)) end
+    -- A crowded row (late in a run) drops the passives that never light up; the Gear strip has them all.
+    for i = #out, 1, -1 do
+      if #out > FP.STATUS_MAX and out[i].passive and not ns.Gear.PassiveLights(out[i].id) then table.remove(out, i) end
+    end
     return out
   end
   if u.frozen then
@@ -785,6 +815,7 @@ function FP.Statuses(f, u)
   elseif u.stunned then add("staggered", L.intentStaggered) end
   if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end
   if u.bleed then add("bleed", L.foeBleed:format(u.bleed.damage, u.bleed.turns)) end -- Rend (D202)
+  if u.wounds then add("wounds", L.foeWounds:format(C.WoundTick(u.wounds), u.wounds.turns)) end -- Deep Wounds (T5)
   if (u.slowed or 0) > 0 then add("slowed", L.foeSlowed:format(u.slowed)) end -- Hamstring (D202)
   -- Melee armor (session 23), shown when you fight in melee.
   local guard = ns.Balance.meleeArmor and ns.Balance.meleeArmor[u.tier]

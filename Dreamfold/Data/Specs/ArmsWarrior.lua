@@ -28,6 +28,8 @@ ns.Specs.arms = {
     { kind = "learn",  options = { "hamstring", "sweepingstrikes", "spearingstrike" } },
     { kind = "modify", options = { "bloodthrill", "tacticalmastery", "improvedcharge" } },
     { kind = "learn",  options = { "execute", "recklessness", "retaliation" } },
+    { kind = "modify", options = { "deepwounds", "angermanagement", "deflection" } },
+    { kind = "modify", options = { "suddendeath", "headsman", "lastingrecklessness", "recklessabandon", "armsmastery" } },
   },
 }
 
@@ -46,6 +48,14 @@ T.improvedcharge    = { id = "improvedcharge",    tier = 3, star = false } -- un
 T.execute           = { id = "execute",           tier = 4, star = true, learns = "execute" }
 T.recklessness      = { id = "recklessness",      tier = 4, star = true, learns = "recklessness" }
 T.retaliation       = { id = "retaliation",       tier = 4, star = false } -- unlockable (M6)
+T.deepwounds        = { id = "deepwounds",        tier = 5, star = true }
+T.angermanagement   = { id = "angermanagement",   tier = 5, star = true }
+T.deflection        = { id = "deflection",        tier = 5, star = false } -- unlockable (M6)
+T.suddendeath       = { id = "suddendeath",       tier = 6, star = true, needs = "execute" }
+T.headsman          = { id = "headsman",          tier = 6, star = true, needs = "execute" }
+T.lastingrecklessness = { id = "lastingrecklessness", tier = 6, star = true, needs = "recklessness" }
+T.recklessabandon   = { id = "recklessabandon",   tier = 6, star = true, needs = "recklessness" }
+T.armsmastery       = { id = "armsmastery",       tier = 6, star = true }
 
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities

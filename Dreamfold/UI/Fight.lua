@@ -115,6 +115,9 @@ function Fight.Report(fight, events)
     elseif t == "lit" then UI.Log(e.from == "bloodthrill" and L.logLitThrill or L.logLit)
     elseif t == "fingers" then UI.Log(L.logFingers)
     elseif t == "shout" then UI.Log(L.logShout:format(e.amount))
+    elseif t == "brainFreeze" then UI.Log(L.logBrainFreeze)
+    elseif t == "drift" then UI.Log(L.logDrift)
+    elseif t == "bleed" and e.wounds then UI.Log(L.logWounds:format(name(e.unit), e.amount, e.turns))
     elseif t == "bleed" then UI.Log(L.logRend:format(name(e.unit), e.turns))
     elseif t == "slowed" then UI.Log((e.mace and L.logMaced or L.logSlowed):format(name(e.unit), e.amount))
     elseif t == "sweep" then UI.Log(L.logSweep)
@@ -499,6 +502,8 @@ function Fight.Beats(fight, events, before, own)
       sim[e.unit].x, sim[e.unit].y = e.to.x, e.to.y
     elseif t == "lit" and sim[e.unit] then -- a kill readies Overpower (D224)
       add({ kind = "float", unit = e.unit, text = L.floatLit, color = "gold" })
+    elseif t == "brainFreeze" and sim[e.unit] then -- T5: the next Frostbolt is an Instant
+      add({ kind = "float", unit = e.unit, text = L.talentNames.brainfreeze, color = "frost" })
     elseif t == "fingers" and sim[e.unit] then -- Fingers of Frost has its charge (T3)
       add({ kind = "float", unit = e.unit, text = L.floatFingers, color = "frost" })
     elseif t == "blink" and sim[e.unit] then

@@ -142,7 +142,11 @@ end
 Run.build = "random"
 Run.SHORT = { shards = "iceshards", reach = "arcticreach", cone = "coneofcold", barrier = "icebarrier",
   rend = "rend", wm = "weaponmaster", ham = "hamstring", sweep = "sweepingstrikes",
-  fingers = "fingersoffrost", calc = "coldcalculation", thrill = "bloodthrill", tactical = "tacticalmastery" }
+  fingers = "fingersoffrost", calc = "coldcalculation", thrill = "bloodthrill", tactical = "tacticalmastery",
+  veins = "icyveins", blizz = "blizzard", exec = "execute", reck = "recklessness",
+  brain = "brainfreeze", rime = "dreamrime", wounds = "deepwounds", anger = "angermanagement",
+  voi = "veinsofice", lveins = "lastingveins", deep = "deepfreeze", moving = "movingstorm", arctic = "arcticmastery",
+  sudden = "suddendeath", heads = "headsman", lreck = "lastingrecklessness", abandon = "recklessabandon", arms = "armsmastery" }
 Run.NAME = {}
 for k, v in pairs(Run.SHORT) do Run.NAME[v] = k end
 

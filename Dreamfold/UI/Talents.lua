@@ -56,6 +56,18 @@ local DESC_ARGS = {
     local a = B.abilities.recklessness
     return a.turns, math.floor(a.deal * 100 + 0.5), math.floor(a.taken * 100 + 0.5)
   end,
+  brainfreeze = function() end,
+  dreamrime = function(B) local t = B.talents.dreamrime; return t.damage, t.max end,
+  angermanagement = function(B) local t = B.talents.angermanagement; return t.rage, t.max end,
+  deepwounds = function(B) local t = B.talents.deepwounds; return math.floor(t.share * 100 + 0.5), t.turns end,
+  lastingveins = function(B) return B.talents.lastingveins.turns, B.abilities.icyveins.turns end,
+  lastingrecklessness = function(B) return B.talents.lastingrecklessness.turns, B.abilities.recklessness.turns end,
+  deepfreeze = function(B) return B.novaResolveChill end,
+  movingstorm = function(B) local t = B.talents.movingstorm; return t.strikes, t.drift end,
+  arcticmastery = function(B) return math.floor(B.talents.arcticmastery.share * 100 + 0.5) end,
+  armsmastery = function(B) return math.floor(B.talents.armsmastery.share * 100 + 0.5) end,
+  suddendeath = function(B) return math.floor(B.talents.suddendeath.below * 100 + 0.5), math.floor(B.abilities.execute.below * 100 + 0.5) end,
+  recklessabandon = function(B) return B.talents.recklessabandon.cost, B.abilities.mortalstrike.cost end,
   tacticalmastery = function(B) local t = B.talents.tacticalmastery; return t.cooldown, t.rage end,
 }
 function Talents.Desc(id)
@@ -64,10 +76,18 @@ function Talents.Desc(id)
   return d
 end
 
--- A card's text: the description, with a warning on a trinket talent while none is worn (session 25).
+-- What a talent that counts your Reveries (T5) is worth with n of them, in words; nil for the others.
+function Talents.ReverieLine(id, n)
+  local t = id and L.talentReveries[id] and ns.Balance.talents[id]
+  return t and L.talentReveries[id]:format(n, math.min(t.max, n * (t.damage or t.rage))) or nil
+end
+
+-- A card's text: the description, what it's worth now if it counts Reveries, and a warning on a trinket talent while none is worn (session 25).
 function Talents.CardText(id, run)
   local t = ns.Talents[id]
   local text = Talents.Desc(id)
+  local now = Talents.ReverieLine(id, #(run and run.reveries or {}))
+  if now then text = text .. "\n\n|cff99d9ff" .. now .. "|r" end
   if t and t.trinket and not (run and run.gear and run.gear.trinket) then
     text = text .. "\n\n|cffff4d4d" .. L.talentNoTrinket .. "|r"
   end

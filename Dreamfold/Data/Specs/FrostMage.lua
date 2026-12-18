@@ -43,6 +43,9 @@ ns.Specs.frost = {
     { kind = "learn",  options = { "coneofcold", "icebarrier", "frostfirebolt" } },
     { kind = "modify", options = { "fingersoffrost", "coldcalculation", "shattersplash" } },
     { kind = "learn",  options = { "icyveins", "blizzard", "coldsnap" } },
+    { kind = "modify", options = { "brainfreeze", "dreamrime", "frostbite" } },
+    -- The mastery tier: your capstone's two upgrades (needs), then the shared one. Cold Snap's come with it (M6).
+    { kind = "modify", options = { "veinsofice", "lastingveins", "deepfreeze", "movingstorm", "arcticmastery" } },
   },
 }
 
@@ -65,6 +68,14 @@ T.shattersplash   = { id = "shattersplash",   tier = 3, star = false } -- unlock
 T.icyveins = { id = "icyveins", tier = 4, star = true, learns = "icyveins" }
 T.blizzard = { id = "blizzard", tier = 4, star = true, learns = "blizzard" }
 T.coldsnap = { id = "coldsnap", tier = 4, star = false } -- unlockable (M6)
+T.brainfreeze = { id = "brainfreeze", tier = 5, star = true }
+T.dreamrime   = { id = "dreamrime",   tier = 5, star = true }
+T.frostbite   = { id = "frostbite",   tier = 5, star = false } -- unlockable (M6)
+T.veinsofice    = { id = "veinsofice",    tier = 6, star = true, needs = "icyveins" }
+T.lastingveins  = { id = "lastingveins",  tier = 6, star = true, needs = "icyveins" }
+T.deepfreeze    = { id = "deepfreeze",    tier = 6, star = true, needs = "blizzard" }
+T.movingstorm   = { id = "movingstorm",   tier = 6, star = true, needs = "blizzard" }
+T.arcticmastery = { id = "arcticmastery", tier = 6, star = true }
 
 ns.Abilities = ns.Abilities or {}
 local A = ns.Abilities

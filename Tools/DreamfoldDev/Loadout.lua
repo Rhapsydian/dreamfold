@@ -187,15 +187,17 @@ local function icons(sub, x, y, o)
   return track(sub, ns.IconGrid(sub.content, x, y, o))
 end
 
--- Talents: a block of tiers per spec, built the first time a run of that spec is shown.
-local function talentBlock(sub, spec)
+-- Talents: a block of tiers per spec and capstone (T6 offers that one's upgrades), built the first time
+-- a run with them is shown.
+local CAPSTONE = 4 -- the capstones' tier
+local function talentBlock(sub, spec, capstone)
   local block = CreateFrame("Frame", nil, sub.content)
   block:SetAllPoints(sub.content)
   block.tiers = {}
   local y = 0
   for tier in ipairs(D.Specs[spec].talents) do
     local options = {}
-    for _, o in ipairs(D.State.TalentOptions({ spec = spec }, tier)) do
+    for _, o in ipairs(D.State.TalentOptions({ spec = spec, talents = { [CAPSTONE] = capstone } }, tier)) do
       if o.available then options[#options + 1] = { o.id, D.L.talentNames[o.id] or o.id } end
     end
     options[#options + 1] = { D.State.NO_TALENT, "None" }
@@ -225,10 +227,13 @@ PAGES[1] = { label = "Talents",
   build = function(sub) sub.blocks = {} return 1 end,
   update = function(sub, run)
     local spec = run.spec or "frost"
-    if not sub.blocks[spec] then sub.blocks[spec] = talentBlock(sub, spec) end
-    for id, block in pairs(sub.blocks) do block:SetShown(id == spec) end
-    sub.tiers = sub.blocks[spec].tiers
-    sub:Fit(sub.blocks[spec].height)
+    local capstone = run.talents[CAPSTONE]
+    if not D.Talents[capstone or ""] then capstone = nil end -- passed over, or asked in play
+    local key = spec .. (capstone or "")
+    if not sub.blocks[key] then sub.blocks[key] = talentBlock(sub, spec, capstone) end
+    for id, block in pairs(sub.blocks) do block:SetShown(id == key) end
+    sub.tiers = sub.blocks[key].tiers
+    sub:Fit(sub.blocks[key].height)
     for tier, row in ipairs(sub.tiers) do row:Set(run.talents[tier] or ASK) end
   end }
 
