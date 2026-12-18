@@ -756,6 +756,9 @@ ns.L = {
   gearBagTip     = "Click: wear it.  Right-click: %s.",
   gearSellWord   = "sell for %dg",
   gearDropWord   = "throw it away",
+  confirmDiscard = "Throw away %s?\nIt's gone for good.",
+  confirmDiscardYes = "Throw away",
+  confirmDiscardNo  = "Keep it",
   -- The rest site's Temper cards (session 14): WoW's font has no arrow glyph, so "to".
   restTemperName = "Temper %s",
   restTemperMaxText = "Already %s, the highest Temper can reach.",

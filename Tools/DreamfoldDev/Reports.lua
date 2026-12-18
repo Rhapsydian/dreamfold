@@ -13,19 +13,12 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s23-arms-tuning", from = "S23 CP5", title = "Arms' tuned numbers",
-    look = "60 HP; Strike 7, Mortal Strike 14, Overpower 6, Battle Shout +1, Victory Rush heals 3. Does an act 1 fight feel about as long and as risky as Frost's?",
-    lab = { spec = "arms", act = 1, enemies = { "brute", "swarmer", "caster" } } },
-  { id = "s23-arms-heart", from = "S23 CP5", title = "Arms: 65 HP; the Heart and Victory Rush",
-    look = "Arms starts with 65 HP. Killing the Heart's adds (or Moroes's guests, or a raised Skeleton) doesn't ready Victory Rush; killing a real enemy does. As Arms, act 2's Heart has 30% more HP. Does that fight feel fair and not too long?",
-    go = { act = 2, place = "bossDoor", spec = "arms" } },
-  { id = "s23-melee-armor", from = "S23 CP5", title = "Melee armor on elites and bosses",
-    look = "As Arms, hit a Necromancer: it takes 2 less per melee hit, and shows a Melee armor status. Moroes takes 4 less. Rend's ticks aren't reduced. Strike's tooltip lists the armor line. Does Moroes feel like a fair, longer fight?",
-    lab = { spec = "arms", act = 1, enemies = { "necromancer", "brute" } } },
-  { id = "s23-fixes-cp4", from = "S23 CP4b", title = "Flask, axe and Momentum text; Lingering Rage between fights",
-    look = "The Flask's text is just \"Gives you 4 Rage.\"; at full Rage a red line says why it's greyed out. The axe says \"an enemy that's below 50% of its HP\". Momentum: \"After a kill, reset the cooldown of Charge.\" End a fight with Rage left: the Rage bar shows the carried 3 while you explore.",
-    lab = { spec = "arms", act = 1, enemies = { "swarmer", "brute" },
-            loadout = { reveries = { "lingering", "momentum" }, gear = { weapon = { base = "axe", q = 4 }, trinket = { base = "diamondflask", q = 1 } } } } },
+  { id = "s23-card-fit", from = "S23", title = "Reverie, talent and relic cards fit their text",
+    look = "When a pick offers a long card (Narrow Escape), all three cards grow taller so the text stays inside, and the panel grows with them. Short picks keep the old size.",
+    go = { place = "rest", spec = "arms" } },
+  { id = "s23-discard-confirm", from = "S23", title = "Throwing an item away asks first",
+    look = "Right-click an item in your bag (away from a vendor): a box asks \"Throw away <item>?\". Keep it closes it; Throw away discards it. At a vendor, right-click still sells at once.",
+    go = { place = "rest", spec = "arms" } },
 }
 
 local Reports = {}

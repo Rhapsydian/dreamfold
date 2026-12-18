@@ -100,6 +100,21 @@ local function card(parent, index)
   return c
 end
 
+-- The cards grow to fit the longest text on show (session 23: Narrow Escape ran past its card),
+-- all to the same height, and the panel with them. Never smaller than CARD_H.
+function Talents.Fit()
+  local p, h = Talents.panel, CARD_H
+  for _, c in ipairs(Talents.cards) do
+    if c:IsShown() then
+      local nh, th = c.name:GetStringHeight(), c.text:GetStringHeight()
+      if type(nh) == "number" and type(th) == "number" then h = math.max(h, math.ceil(10 + 36 + 6 + nh + 4 + th + 14)) end
+    end
+  end
+  for _, c in ipairs(Talents.cards) do c:SetHeight(h) end
+  p:SetHeight(h + 90)
+  Talents.cardHeight = h
+end
+
 function Talents.Build()
   if Talents.built or not UI.blocks then return end
   local p = CreateFrame("Frame", "DreamfoldTalentPanel", UI.blocks.grid.overlay, "BackdropTemplate")
@@ -162,6 +177,7 @@ function Talents.Update()
       if c.SetEnabled then c:SetEnabled(o.available) end
     end
   end
+  Talents.Fit()
   return true
 end
 
@@ -183,6 +199,7 @@ function Talents.ShowOffer(offer)
       if c.SetEnabled then c:SetEnabled(true) end
     end
   end
+  Talents.Fit()
   return true
 end
 
@@ -206,5 +223,6 @@ function Talents.ShowRelics(offer)
       if c.SetEnabled then c:SetEnabled(true) end
     end
   end
+  Talents.Fit()
   return true
 end

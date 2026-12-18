@@ -431,6 +431,44 @@ local function refresh()
 end
 
 -- Sends State:<name>(...) and logs it; a refusal logs its reason.
+-- Throwing an item away asks first (session 23). The box names the item; Throw away discards
+-- it only if that slot still holds the same item, Keep it closes the box.
+function Gear.ConfirmDiscard(index)
+  local g = game(); local item = g and g.run.bag[index]
+  if not item then return false end
+  local d = Gear.confirm
+  if not d then
+    d = CreateFrame("Frame", "DreamfoldConfirmDiscard", UIParent, "BackdropTemplate")
+    d:SetSize(300, 110)
+    d:SetPoint("CENTER", 0, 60)
+    d:SetFrameStrata("DIALOG")
+    UI.Skin(d, "panel", 0.97)
+    d:EnableMouse(true)
+    d.text = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    d.text:SetPoint("TOP", 0, -18)
+    d.text:SetWidth(270)
+    d.yes = CreateFrame("Button", "DreamfoldConfirmDiscardYes", d, "UIPanelButtonTemplate")
+    d.yes:SetSize(110, 24)
+    d.yes:SetPoint("BOTTOMRIGHT", d, "BOTTOM", -6, 14)
+    d.yes:SetText(L.confirmDiscardYes)
+    d.yes:SetScript("OnClick", function()
+      local gg = game()
+      d:Hide()
+      if gg and gg.run.bag[d.index] == d.item then ns.Input.Safe(Gear.Do, "Discard", d.index) end
+    end)
+    d.no = CreateFrame("Button", "DreamfoldConfirmDiscardNo", d, "UIPanelButtonTemplate")
+    d.no:SetSize(110, 24)
+    d.no:SetPoint("BOTTOMLEFT", d, "BOTTOM", 6, 14)
+    d.no:SetText(L.confirmDiscardNo)
+    d.no:SetScript("OnClick", function() d:Hide() end)
+    Gear.confirm = d
+  end
+  d.index, d.item = index, item
+  d.text:SetText(L.confirmDiscard:format(Gear.ItemName(item)))
+  d:Show()
+  return true
+end
+
 function Gear.Do(name, ...)
   local g = game()
   if not g then return false end
@@ -569,7 +607,7 @@ local function buildPane()
       if mouse ~= "RightButton" and IsShiftKeyDown() then
         ns.Input.Safe(Gear.Do, "Merge", self.index)
       elseif mouse == "RightButton" then
-        ns.Input.Safe(Gear.Do, g:VendorRoom() and "Sell" or "Discard", self.index)
+        if g:VendorRoom() then ns.Input.Safe(Gear.Do, "Sell", self.index) else Gear.ConfirmDiscard(self.index) end
       else
         ns.Input.Safe(Gear.Do, "Equip", self.index)
       end
