@@ -6,6 +6,14 @@ local ns = wow.loadFiles({}, "Core/RNG.lua", "Data/Balance.lua", "Data/Specs/Fro
   "Data/Items.lua", "Data/Monsters.lua", "Game/MapGen.lua", "Game/Pathfinding.lua", "Game/FOV.lua", "Game/Combat.lua",
   "Game/AI.lua", "Game/Turn.lua")
 local C, Turn, B = ns.Combat, ns.Turn, ns.Balance
+-- These tests check Arms' rules with its session-22 numbers, pinned here, so a tuning pass
+-- (session 23's runsim, D223) changes Data/Balance.lua without rewriting every sum below.
+local function pinArms(B)
+  B.heroes.arms.hp, B.heroes.arms.killHeal = 70, 5
+  B.abilities.strike.damage, B.abilities.mortalstrike.damage, B.abilities.overpower.damage = 8, 16, 8
+  B.abilities.battleshout.damage = 2
+end
+pinArms(B)
 local I = B.items
 
 local function fight(enemies, mods, opts)

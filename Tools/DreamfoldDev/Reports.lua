@@ -13,6 +13,9 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s23-arms-tuning", from = "S23 CP5", title = "Arms' tuned numbers",
+    look = "60 HP; Strike 7, Mortal Strike 14, Overpower 6, Battle Shout +1, Victory Rush heals 3. Does an act 1 fight feel about as long and as risky as Frost's?",
+    lab = { spec = "arms", act = 1, enemies = { "brute", "swarmer", "caster" } } },
   { id = "s23-fixes-cp4", from = "S23 CP4b", title = "Flask, axe and Momentum text; Lingering Rage between fights",
     look = "The Flask's text is just \"Gives you 4 Rage.\"; at full Rage a red line says why it's greyed out. The axe says \"an enemy that's below 50% of its HP\". Momentum: \"After a kill, reset the cooldown of Charge.\" End a fight with Rage left: the Rage bar shows the carried 3 while you explore.",
     lab = { spec = "arms", act = 1, enemies = { "swarmer", "brute" },

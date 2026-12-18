@@ -138,7 +138,7 @@ ns.Balance = {
     frost = { hp = 60, mana = 10, regen = 3 },
     -- Arms (D200, D201): no Mana. rage: the most it holds (every fight starts at 0); rageHit: Rage
     -- for each enemy hit that lands on you; killHeal: Victory Rush, HP back on a kill (D54).
-    arms = { hp = 70, rage = 10, rageHit = 1, killHeal = 5 },
+    arms = { hp = 60, rage = 10, rageHit = 1, killHeal = 3 }, -- session 23 runsim: Frost's pace (D223)
   },
 
   -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a
@@ -150,11 +150,11 @@ ns.Balance = {
     frostnova = { cost = 3, damage = 3, cooldown = 4 },
     blink     = { range = 4, cooldown = 3 },
     -- Arms (D201). rage: Rage it gives when used; cost: Rage it spends. minRange: Charge's nearest target.
-    strike       = { range = 1, damage = 8, rage = 3 },
-    mortalstrike = { range = 1, damage = 16, cost = 5 },
-    overpower    = { range = 1, damage = 8 },
+    strike       = { range = 1, damage = 7, rage = 3 }, -- session 23 runsim (D223): 8 -> 7, MS 16 -> 14, OP 8 -> 6, Shout 2 -> 1
+    mortalstrike = { range = 1, damage = 14, cost = 5 },
+    overpower    = { range = 1, damage = 6 },
     charge       = { range = 5, minRange = 2, cooldown = 3, rage = 3 },
-    battleshout  = { damage = 2 }, -- added to each of your hits for the fight (D210)
+    battleshout  = { damage = 1 }, -- added to each of your hits for the fight (D210)
     hamstring    = { range = 1, damage = 5, cost = 1, slow = 2 }, -- slow: Move the enemy loses on its next turn
     sweepingstrikes = { cost = 3, cooldown = 5, turns = 2 },      -- turns: this one and the next
     -- Learned at T2 (session 12; D114 gave them cooldowns, kept when Mana came back, D198).

@@ -3,10 +3,19 @@
 
 local wow = require("wow_stub")
 
+-- These tests check Arms' rules with its session-22 numbers, pinned here, so a tuning pass
+-- (session 23's runsim, D223) changes Data/Balance.lua without rewriting every sum below.
+local function pinArms(B)
+  B.heroes.arms.hp, B.heroes.arms.killHeal = 70, 5
+  B.abilities.strike.damage, B.abilities.mortalstrike.damage, B.abilities.overpower.damage = 8, 16, 8
+  B.abilities.battleshout.damage = 2
+end
+
 local function boot()
   wow.install()
   DreamfoldDB, DreamfoldRunDB, DreamfoldDevDB = nil, nil, nil
   local ns = wow.loadAddon()
+  pinArms(ns.Balance)
   wow.fire("ADDON_LOADED", "Dreamfold")
   wow.slash("")
   ns.db.meta.spec = "arms"
@@ -54,6 +63,7 @@ local function uiBoot()
   wow.install()
   DreamfoldDB, DreamfoldRunDB, DreamfoldDevDB = nil, nil, nil
   local ns = wow.loadAddon()
+  pinArms(ns.Balance)
   wow.fire("ADDON_LOADED", "Dreamfold")
   ns.db.settings.hints = false
   wow.slash("")
