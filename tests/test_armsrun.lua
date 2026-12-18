@@ -273,7 +273,7 @@ test("a hit's tooltip shows what you deal: gear in the number, a buff in green, 
   local t = tip("strike")
   ok(t:find("Deals 10 damage", 1, true), t); ok(not t:find("|cff40ff40", 1, true), "nothing temporary")
   ok(t:find("8 base  ·  +2 weapon", 1, true), t)
-  ok(t:find("+3 more on enemies below 50% HP", 1, true), t)
+  ok(t:find("+3 more on an enemy that's below 50% of its HP", 1, true), t)
   h.shout = 2
   t = tip("strike")
   ok(t:find("Deals |cff40ff4012|r damage", 1, true), t)
@@ -281,4 +281,17 @@ test("a hit's tooltip shows what you deal: gear in the number, a buff in green, 
   h.mods.creed = ns.Balance.relics.creed
   ok(tip("mortalstrike"):find("Deals |cff40ff4028|r damage", 1, true), "16 + 8 Creed + 2 + 2")
   ok(not tip("sweepingstrikes"):find("base", 1, true), "not a hit")
+end)
+
+test("the Diamond Flask at full Rage: a red line; Lingering Rage's carry shows between fights", function()
+  local ns, game, f = uiBoot()
+  local h = ns.Combat.Hero(f)
+  h.mods.trinket = { id = "diamondflask", q = 1 }
+  h.rage = h.maxRage
+  ns.FightPanels.AbilityTooltip(UIParent, "diamondflask", 1)
+  local t = table.concat(GameTooltip._lines, "\n")
+  ok(t:find("Your Rage is already full.", 1, true), t); ok(not t:find("Not at full", 1, true))
+  game.run.fight = nil
+  game.run.carryRage = 3
+  eq(ns.FightPanels.RunHero().rage, 3)
 end)

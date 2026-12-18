@@ -155,6 +155,9 @@ function FP.AbilityTooltip(owner, id, slotIndex)
     GameTooltip:AddLine(L.abilityNeedsMove:format(bal.moveCost, hero.moveLeft), 1, 0.3, 0.3)
   end
   if hero and hero.spent and hero.spent[id] then GameTooltip:AddLine(L.fightRefused.spent, 1, 0.3, 0.3) end
+  -- A trinket that would do nothing now (Diamond Flask, Mana Ruby): the red line says why.
+  if hero and ab.needs == "rage" and (hero.rage or 0) >= (hero.maxRage or 0) then GameTooltip:AddLine(L.fightRefused.fullRage, 1, 0.3, 0.3) end
+  if hero and ab.needs == "mana" and (hero.mana or 0) >= (hero.maxMana or 0) then GameTooltip:AddLine(L.fightRefused.fullMana, 1, 0.3, 0.3) end
   if not f0 then GameTooltip:AddLine(L.abilityCombatOnly, 1, 0.3, 0.3) end -- read between fights (session 18)
   local keyText = ab.trinket and L.trinketKey or ab.opening and L.openingKey or L.abilityKey:format(slotIndex)
   GameTooltip:AddLine(keyText, 0.5, 0.5, 0.5, true)
@@ -433,6 +436,7 @@ function FP.RunHero()
   local run = g and g.run
   if not run or run.dead then return nil end
   return C.AddHero({ units = {} }, { spec = run.spec or "frost", talents = ns.State.TalentList(run),
+                                     rage = run.carryRage, -- Lingering Rage: what the next fight starts with
                                      mods = ns.Economy and ns.Economy.HeroMods(run) or nil })
 end
 
