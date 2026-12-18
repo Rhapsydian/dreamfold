@@ -27,6 +27,20 @@ test("the full-run sim plays act 1 to the boss door or a death", function()
   end
 end)
 
+test("an Arms bot (session 23): it shouts, hits in melee and wins its fights", function()
+  Sim.spec = "arms"
+  local results = Sim.Batch(4, "good")
+  Sim.spec = "frost"
+  local wins = 0
+  for _, r in ipairs(results) do if r.won then wins = wins + 1 end end
+  eq(wins, 4)
+  Sim.spec = "arms"
+  local f = Sim.Fight("armsbot")
+  local cmds = Sim.Good(f)
+  Sim.spec = "frost"
+  eq(cmds[1].ability, "battleshout", "the opening first")
+end)
+
 test("the Good bot wins its smoke batch", function()
   for _, r in ipairs(Sim.Batch(4, "good")) do ok(r.won, "won in " .. r.rounds .. " rounds") end
 end)

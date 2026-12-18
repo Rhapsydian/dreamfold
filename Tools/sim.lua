@@ -61,7 +61,7 @@ end
 -- A fight from a real floor (1 by default): the run's seed, room 2, entered through its first
 -- doorway.
 function Sim.Fight(seed, hp, floorIndex)
-  local run = ns.State.NewRun(seed)
+  local run = ns.State.NewRun(seed, { spec = Sim.spec })
   if hp then run.hp = hp end
   run.floorIndex = floorIndex or run.floorIndex
   ns.State.SkipTalents(run) -- talentless fights; runsim picks talents
@@ -170,6 +170,11 @@ local function score(before, after)
     s = s - C.DistTo(e, h1.x, h1.y) * 0.5 -- fights end faster up close
   end
   if h1.mana then s = s + h1.mana / h1.maxMana * 10 end -- a full pool is worth one damage
+  -- Arms (session 23): Rage is Mortal Strike's fuel, and a lit Overpower or a waiting Victory
+  -- Rush is a free hit or heal next turn.
+  if h1.rage then s = s + h1.rage * 1.5 end
+  if h1.litUntil then s = s + 6 end
+  if h1.rushUntil then s = s + 4 end
   if h1.mods and h1.mods.trinket and h1.mods.trinket.id == "hourglass" then -- only this one makes it matter
     for id, n in pairs(h1.cd) do if not ns.Abilities[id].trinket then s = s - n * 4 end end
   end
@@ -205,7 +210,9 @@ local function actions(f)
   end
   for _, e in ipairs(C.Living(f, "enemy")) do
     for _, id in ipairs(bar) do
-      if act(id, "bolt") and C.CanUse(f, nil, id, e.id) then list[#list + 1] = { op = "use", ability = id, target = e.id } end
+      if (act(id, "bolt") or act(id, "melee")) and C.CanUse(f, nil, id, e.id) then -- melee: Arms (session 23)
+        list[#list + 1] = { op = "use", ability = id, target = e.id }
+      end
     end
   end
   for _, id in ipairs(bar) do
@@ -221,8 +228,34 @@ local function actions(f)
   return list
 end
 
+-- The Instants cast on an enemy (Charge, Overpower: Arms, session 23) usable now, as commands.
+local function enemyInstants(f)
+  local list, h = {}, C.Hero(f)
+  local bar = (h.abilities and #h.abilities > 0) and h.abilities or ns.Specs[h.kind].abilities
+  for _, id in ipairs(bar) do
+    local ab = ns.Abilities[id]
+    if ab.slot == "instant" and ab.target == "enemy" and not ab.trinket then
+      for _, e in ipairs(C.Living(f, "enemy")) do
+        if C.CanUse(f, nil, id, e.id) then list[#list + 1] = { op = "use", ability = id, target = e.id } end
+      end
+    end
+  end
+  return list
+end
+
 function Sim.Good(f)
   local h = C.Hero(f)
+  -- An opening ability (Battle Shout, D221): always, first, while it can be used.
+  local opening = ns.Abilities.battleshout
+  if h.shoutReady and opening and C.CanUse(f, nil, "battleshout") then
+    local cmd = { op = "use", ability = "battleshout" }
+    local shouted = run(f, { cmd })
+    if shouted then
+      local rest = Sim.Good(shouted)
+      table.insert(rest, 1, cmd)
+      return rest
+    end
+  end
   local best, bestScore
   local function consider(cmds, price)
     local c = run(f, cmds)
@@ -286,12 +319,42 @@ function Sim.Good(f)
       end
     end
   end
+  -- An Instant on an enemy first (Charge in, Overpower), then an Action from there, maybe after a move.
+  for _, ic in ipairs(enemyInstants(f)) do
+    local after1 = run(f, { ic })
+    if after1 and after1.phase == "player" then
+      consider({ ic })
+      for _, a in ipairs(actions(after1)) do if a then consider({ ic, a }) end end
+      if ic.ability ~= "charge" then
+        for _, t in ipairs(ns.AI.Reachable(after1, C.Hero(after1), C.WalkLeft(C.Hero(after1)))) do
+          if t.steps > 0 then
+            local mv = { op = "move", x = t.x, y = t.y }
+            local moved = run(after1, { mv })
+            for _, a in ipairs(moved and actions(moved) or {}) do if a then consider({ ic, mv, a }) end end
+          end
+        end
+      end
+    end
+  end
+  -- Or one on top of the best plan (Overpower after the Action's kill).
+  do
+    local plan = best or {}
+    local at = run(f, plan)
+    if at and at.phase == "player" then
+      for _, ic in ipairs(enemyInstants(at)) do
+        local cmds = {}
+        for i, c in ipairs(plan) do cmds[i] = c end
+        cmds[#cmds + 1] = ic
+        consider(cmds)
+      end
+    end
+  end
   -- Then Blink, if it helps.
   local base = best or {}
   local after = run(f, base)
   if after and after.phase == "player" then
     local ah = C.Hero(after)
-    local b = ns.Balance.abilities.blink.range
+    local b = ns.Abilities.blink and C.HasAbility(ah, "blink") and ns.Balance.abilities.blink.range or -1
     for y = ah.y - b, ah.y + b do
       for x = ah.x - b, ah.x + b do
         local cmd = { op = "use", ability = "blink", target = { x = x, y = y } }
@@ -318,6 +381,7 @@ function Sim.Good(f)
         for i, c in ipairs(plan) do cmds[i] = c end
         cmds[#cmds + 1] = { op = "use", ability = id }
         consider(cmds)
+        consider({ { op = "use", ability = id }, unpack(plan) }) -- or first (Sweeping Strikes before the hit)
       end
     end
   end
@@ -326,7 +390,7 @@ function Sim.Good(f)
   -- once-a-fight one the most.
   local trinket = h.mods and h.mods.trinket and h.mods.trinket.id
   if trinket then
-    local price = ns.Balance.abilities[trinket].once and 60 or trinket == "manaruby" and 2 or 15 -- Mana scores low: a full pool is worth 10
+    local price = ns.Balance.abilities[trinket].once and 60 or (trinket == "manaruby" or trinket == "diamondflask") and 2 or 15 -- Mana scores low: a full pool is worth 10
     local function with(cmd, first)
       local cmds = first and { cmd } or {}
       for _, c in ipairs(base) do cmds[#cmds + 1] = c end
@@ -401,7 +465,7 @@ end
 -- An elite fight (D107): the act's gatekeeper, room 3 on the last floor of the run seeded
 -- by `seed`, entered through its first doorway at full HP, exactly as State starts it.
 function Sim.EliteFight(seed, hp)
-  local run = ns.State.NewRun(seed)
+  local run = ns.State.NewRun(seed, { spec = Sim.spec })
   if hp then run.hp = hp end
   run.floorIndex = ns.Balance.run.floorsPerAct
   ns.State.SkipTalents(run) -- the fight sim is talentless (runsim picks them)
@@ -412,7 +476,7 @@ end
 
 -- The act boss (D121), entered from his antechamber with `hp` (full HP if not given).
 function Sim.BossFight(seed, hp)
-  local run = ns.State.NewRun(seed)
+  local run = ns.State.NewRun(seed, { spec = Sim.spec })
   if hp then run.hp = hp end
   run.floorIndex, run.stage = ns.Balance.run.floorsPerAct, "bossDoor"
   ns.State.SkipTalents(run) -- the boss as tuned in session 11: no talents (runsim picks them)
@@ -529,7 +593,7 @@ end
 -- n fights, split across worker processes (Tools/par.lua) from the command line.
 function Sim.Batch(n, botName, kind, hp)
   return Par.Batch(n, function(i) return Sim.PlayOne(i, botName, kind, hp) end, "Tools/sim.lua",
-    { botName, kind or "", hp or "", Sim.slip, Sim.blind })
+    { botName, kind or "", hp or "", Sim.slip, Sim.blind, Sim.spec or "frost" })
 end
 
 -- The tuning targets (D56, D62 as read in session 04, D83): rounds come from the Good bot;
@@ -549,15 +613,25 @@ function Sim.Targets(basic, good)
   return checks
 end
 
+-- spec=<id> anywhere on the command line: whose fights (session 23; Frost if not given).
+Sim.spec = "frost"
+function Sim.TakeSpec(argv)
+  for i = #(argv or {}), 1, -1 do
+    local s = argv[i]:match("^spec=(%a+)$")
+    if s then assert(ns.Specs[s], "no spec " .. s); Sim.spec = s; table.remove(argv, i) end
+  end
+end
+
 if mode == "lib" then return Sim end
 
 if arg and arg[1] == "__worker" then -- a worker's share of one batch (Par.Batch)
-  local k, jobs, n, botName, kind, hp, slip, blind = unpack(arg, 2)
-  Sim.slip, Sim.blind = tonumber(slip), blind
+  local k, jobs, n, botName, kind, hp, slip, blind, spec = unpack(arg, 2)
+  Sim.slip, Sim.blind, Sim.spec = tonumber(slip), blind, spec
   kind = kind ~= "" and kind or nil
   Par.Worker(k, jobs, n, function(i) return Sim.PlayOne(i, botName, kind, tonumber(hp)) end)
 end
 Par.TakeArg(arg)
+Sim.TakeSpec(arg)
 
 local n = tonumber(arg and arg[1]) or 200
 local which = arg and arg[2] or "both"

@@ -83,6 +83,7 @@ function Run.PlayFight(game, botName)
     local h = C.Hero(f)
     rounds = f.round
     if h.mana and h.mana < (C.Stat(h, "frostbolt").cost or 0) then dry = dry + 1 end -- no Frostbolt this turn
+    if h.rage and h.rage < (C.Stat(h, "mortalstrike").cost or 0) then dry = dry + 1 end -- no Mortal Strike (Arms)
     if botName == "basic" then
       local cmds, after = Sim.Basic(f)
       for _, cmd in ipairs(cmds) do send(cmd) end
@@ -139,7 +140,8 @@ end
 --   "none"    every tier passed over: the talentless baseline Moroes was tuned on (D121)
 --   "shards+cone", "reach+barrier", ...  one build for every run (build=... on the command line)
 Run.build = "random"
-Run.SHORT = { shards = "iceshards", reach = "arcticreach", cone = "coneofcold", barrier = "icebarrier" }
+Run.SHORT = { shards = "iceshards", reach = "arcticreach", cone = "coneofcold", barrier = "icebarrier",
+  rend = "rend", wm = "weaponmaster", ham = "hamstring", sweep = "sweepingstrikes" }
 Run.NAME = {}
 for k, v in pairs(Run.SHORT) do Run.NAME[v] = k end
 
@@ -179,8 +181,8 @@ end
 
 Run.economy = true -- econ=off: no side rooms (offers and finds are still settled)
 Run.REVERIE_VALUE = { opening = 5, frayed = 5, quickened = 4, mantle = 4, bloom = 3, appetite = 3, purse = 2,
-  lucid = 5, dominoes = 3, clearwater = 3, motes = 3, moment = 3, sleeper = 2 }
-Run.RELIC_VALUE = { ember = 6, vial = 5, signet = 5, watch = 4, slippers = 3, crystal = 2, urn = 1 } -- one is always taken
+  lucid = 5, dominoes = 3, clearwater = 3, motes = 3, moment = 3, sleeper = 2, harvest = 4, momentum = 3, lingering = 3 }
+Run.RELIC_VALUE = { ember = 6, vial = 5, signet = 5, watch = 4, slippers = 3, crystal = 2, urn = 1, creed = 5, boilingblood = 3 } -- one is always taken
 Run.SIDE_HP = { fight = 0.75, elite = 0.9 } -- take a side fight at this share of max HP or more
 
 -- Settles a waiting Reverie pick (the most valued) and a found item: wear it if it beats the
@@ -303,7 +305,7 @@ Run.acts = B.run.acts -- acts=<n>
 -- A whole run: act 1's record is the result itself (so act 1's report reads it as before), and
 -- later acts' records are in res.later. After a Heart falls: the next act, then its picks.
 function Run.Play(seed, botName)
-  local run = State.NewRun(seed)
+  local run = State.NewRun(seed, { spec = Sim.spec })
   local game = State.Load(run)
   game.realFights = true
   local res = Run.NewAct()
@@ -319,7 +321,7 @@ function Run.Play(seed, botName)
     res.later[#res.later + 1] = act
   end
   res.runWon = run.stage == "won"
-  res.kept = { relics = run.relics, atiesh = run.gear.weapon.base == "atiesh", shroud = run.gear.armor.base == "shroud",
+  res.kept = { relics = run.relics, atiesh = run.gear.weapon.base == "atiesh" or run.gear.weapon.base == "gorehowl", shroud = run.gear.armor.base == "shroud",
                graceUsed = run.graceUsed, ember = run.emberTaken }
   return res
 end
@@ -385,7 +387,7 @@ end
 -- these settings; anything else it needs (DREAMFOLD_SET) comes through the environment.
 function Run.Batch(n, botName)
   return Par.Batch(n, function(i) return Run.Play("run" .. i, botName) end, "Tools/runsim.lua",
-    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build, Run.economy and "on" or "off", Run.acts })
+    { botName, Sim.slip, Sim.blind, B.run.rationDrop, Run.build, Run.economy and "on" or "off", Run.acts, Sim.spec })
 end
 
 local function pct(n, d) return d > 0 and math.floor(n / d * 100 + 0.5) or 0 end
@@ -466,7 +468,7 @@ function Run.Report(results, label)
       if r.outcome == "stalled" then stalled = stalled + 1 end
     end
   end
-  local maxHp = State.MaxHp({ spec = "frost" })
+  local maxHp = State.MaxHp({ spec = Sim.spec })
   write(("%s bot, %d runs\n"):format(label, n))
   write(("  reached the boss door  %d%%\n"):format(pct(door, n)))
   local d = {}
@@ -601,13 +603,15 @@ end
 if mode == "lib" then return Run end
 
 if arg and arg[1] == "__worker" then -- a worker's share of one batch (Par.Batch)
-  local k, jobs, n, botName, slip, blind, drop, build, econ, acts = unpack(arg, 2)
+  local k, jobs, n, botName, slip, blind, drop, build, econ, acts, spec = unpack(arg, 2)
+  Sim.spec = spec or "frost"
   Sim.slip, Sim.blind, B.run.rationDrop, Run.build = tonumber(slip), blind, tonumber(drop), build
   Run.economy = econ ~= "off"
   Run.acts = tonumber(acts) or Run.acts
   Par.Worker(k, jobs, n, function(i) return Run.Play("run" .. i, botName) end)
 end
 Par.TakeArg(arg)
+Sim.TakeSpec(arg) -- spec=arms (session 23)
 
 -- build=<name> may come anywhere on the command line (see Run.build).
 for i = #(arg or {}), 1, -1 do
@@ -633,7 +637,7 @@ local function wants(bot)
   if which == "both" then return bot == "basic" or bot == "good" end
   return which == bot
 end
-write(("talent builds: %s; economy %s; acts %d; %d worker process%s\n"):format(Run.build, Run.economy and "on" or "off",
+write(("spec %s; talent builds: %s; economy %s; acts %d; %d worker process%s\n"):format(Sim.spec, Run.build, Run.economy and "on" or "off",
   Run.acts, Par.jobs, Par.jobs == 1 and "" or "es"))
 local t0, w0 = os.clock(), os.time()
 local failed = 0
