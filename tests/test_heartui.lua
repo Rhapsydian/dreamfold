@@ -26,10 +26,10 @@ local function settle(ns)
   error("playback never ended")
 end
 
--- In act 2's hall, the fight begun.
-local function intoHeart()
+-- In act 2's hall (or another act's), the fight begun.
+local function intoHeart(act)
   local ns, dev = boot()
-  wow.slash("seed heartui"); wow.slash("act 2"); wow.slash("boss")
+  wow.slash("seed heartui"); wow.slash("act " .. (act or 2)); wow.slash("boss")
   ns.State.SkipTalents(ns.Explore.GetGame().run); ns.Act.Update()
   DreamfoldBossDoorEnter:Click()
   local game = ns.Explore.GetGame()
@@ -129,5 +129,57 @@ test("the lab sets the Heart up and walks it through its phases", function()
     eq(dev.FightLab.NextPhase(), true); eq(e.intent.kind, "phase")
     ns.Fight.Send({ op = "end" }); settle(ns)
     eq(e.phase, phase); eq(e.intent.kind, phase == 2 and "summon" or "burst")
+  end
+end)
+
+test("act 3's hall holds the brute: named, worded, and every phase line its own", function()
+  local ns, game, f, e = intoHeart(3)
+  local L, FP = ns.L, ns.FightPanels
+  eq(game.run.act, 3); eq(e.kind, "heartBrute")
+  eq(ns.UI.blocks.strip.location:GetText(), L.heart.locationBoss); ok(logHas(ns, L.heart.logBossStart))
+  eq(#FP.TrickLines(e), 3, "charge, shockwave, adds")
+  for phase = 1, 3 do e.phase = phase; FP.UnitTooltip(UIParent, e.id, true) end
+  e.phase = 2
+  arrange(ns, f, e, { 8, 3 }, { 3, 4 }, { hp = ns.Boss.PhaseHp(e, 3) })
+  ok(FP.IntentText(f, e):find(L.heartBrute.intentPhase[3], 1, true))
+  eq(ns.UI.BossText("heartCaster", "intentPhase"), L.heart.intentPhase, "act 2's are as they were")
+end)
+
+test("the brute's Charge shows what it sweeps, one icon on you, and how far it can reach", function()
+  local ns, _, f, e = intoHeart(3)
+  local GR, H, C = ns.GridRenderer, ns.FightHover, ns.Combat
+  local h = arrange(ns, f, e, { 8, 3 }, { 2, 4 }, { turn = 2 })
+  eq(e.intent.kind, "charge"); eq(ns.FightPanels.IntentText(f, e):find("Charges down", 1, true), 1)
+  eq(count(GR.marks.charge), 1); ok(GR.marks.charge[C.Key(h.x, h.y)]); ok(count(GR.marks.chargeZone) >= 8)
+  local far = H.Threat(e)
+  ok(far[C.Key(h.x, h.y)], "you're in its threat zone")
+  arrange(ns, f, e, { 8, 3 }, { 2, 4 }, { turn = 1 })
+  eq(H.Threat(e)[C.Key(h.x, h.y)], nil, "on a hit turn you're out of it")
+end)
+
+test("shockwaves are marked, worded by their sides, played back and logged", function()
+  local ns, _, f, e = intoHeart(3)
+  local FP, GR, L, C = ns.FightPanels, ns.GridRenderer, ns.L, ns.Combat
+  C.Hero(f).hp, C.Hero(f).maxHp = 500, 500
+  for n = 1, 3 do
+    arrange(ns, f, e, { 5, 3 }, { 8, 3 }, { phase = 3, turn = 1, hp = 20, waves = n - 1 })
+    eq(e.intent.kind, "wave"); eq(count(GR.marks.wave), n); eq(count(GR.marks.burstZone), #e.intent.tiles)
+    eq(FP.IntentText(f, e), L.intentWave:format(n, e.intent.damage, L.waveOut[n == 1 and 1 or 2]) .. (FP.StopText(f, "wave") and " " .. FP.StopText(f, "wave") or ""))
+    eq(count(ns.FightHover.Threat(e)), #e.intent.tiles)
+  end
+  local hp = C.Hero(f).hp
+  ns.Fight.Send({ op = "end" }); settle(ns)
+  ok(logHas(ns, "The Unformed Heart sends out a shockwave.")); ok(C.Hero(f).hp < hp)
+end)
+
+test("the lab walks the brute through its phases", function()
+  local ns, dev = boot()
+  eq(dev.FightLab.Start({ act = 3, enemies = { "heartBrute" }, quick = true, me = true, them = true }), true)
+  walkIn(ns)
+  local e = ns.Boss.Find(ns.Fight.Get())
+  for phase = 2, 3 do
+    eq(dev.FightLab.NextPhase(), true)
+    ns.Fight.Send({ op = "end" }); settle(ns)
+    eq(e.phase, phase); eq(e.intent.kind, phase == 2 and "summon" or "wave")
   end
 end)

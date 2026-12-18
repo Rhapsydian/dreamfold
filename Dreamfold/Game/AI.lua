@@ -270,6 +270,24 @@ local function bigChargeLine(fight, e, target, length)
   return best
 end
 
+-- Every tile a 2x2 body could end a rush on, starting from any of `spots` (its threat zone).
+function AI.ChargeEnds(fight, e, spots)
+  local free = function(x, y) return Combat.FreeFor(fight, e, x, y) end
+  local open = function(x, y) return Combat.OpenFor(fight, e, x, y) end
+  local list, seen = {}, {}
+  for _, from in ipairs(spots) do
+    for _, dir in ipairs(DIRS) do
+      local x, y = from.x, from.y
+      for _ = 1, stats(e).charge.length do
+        if not ns.Pathfinding.CanStep(free, x, y, dir[1], dir[2], open) then break end
+        x, y = x + dir[1], y + dir[2]
+        if not seen[key(x, y)] then seen[key(x, y)] = true; list[#list + 1] = { x = x, y = y } end
+      end
+    end
+  end
+  return list
+end
+
 function AI.ChargeLine(fight, e, target)
   local c = stats(e).charge
   if not c then return nil end

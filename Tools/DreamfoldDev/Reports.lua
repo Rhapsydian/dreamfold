@@ -13,6 +13,18 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
+  { id = "s24-brute-charge", from = "S24", title = "Act 3's Heart: hit, then Charge (Frost)",
+    look = "It swaps between a hit and a Charge. The Charge's route is orange with one icon on you, and follows you as you move. Beside it, a Charge turn is a plain hit.",
+    lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
+  { id = "s24-brute-wave", from = "S24", title = "Act 3's Heart: the shockwave grows",
+    look = "In the Fight lab tab, press Next phase twice, ending your turn each time. Shockwaves are marked in red: 1 side, then 2, then 3. One side stays open and the marks don't move.",
+    lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
+  { id = "s24-brute-adds", from = "S24", title = "Act 3's Heart: its Caster shields it",
+    look = "From phase 2 it calls a Caster and a Swarmer. Below half HP, the Caster shields the Heart instead of casting bolts. Is it clear that the Caster has to go first?",
+    lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
+  { id = "s24-brute-arms", from = "S24", title = "Act 3's Heart as Arms",
+    look = "Fight it as Arms. From the second shockwave on, can you find the open side, and does it make you give up hits? Numbers aren't tuned yet.",
+    lab = { act = 3, spec = "arms", enemies = { "heartBrute" }, me = true, them = true } },
   { id = "s23-card-fit", from = "S23", title = "Reverie, talent and relic cards fit their text",
     look = "When a pick offers a long card (Narrow Escape), all three cards grow taller so the text stays inside, and the panel grows with them. Short picks keep the old size.",
     go = { place = "rest", spec = "arms" } },

@@ -106,6 +106,7 @@ ns.AssetData = {
   ["intent.raise"]        = { "Interface\\ICONS\\Spell_Shadow_RaiseDead", "@Fallback" }, -- a Necromancer's raise
   ["intent.vanish"]       = { "Interface\\ICONS\\Ability_Vanish", "@Fallback" },        -- Moroes: a Vanish and where it lands (session 11)
   ["intent.burst"]        = { "Interface\\ICONS\\Spell_Nature_WispSplode", "@Fallback" },  -- the Unformed Heart's burst (B1 CP4)
+  ["intent.wave"]         = { "Interface\\ICONS\\Ability_GolemThunderClap", "@Fallback" }, -- the act 3 Heart's shockwave (D234)
   ["intent.summon"]       = { "Interface\\ICONS\\Spell_Shadow_SummonVoidWalker", "@Fallback" }, -- and an add it calls
   ["mark.guest"]          = { "Interface\\ICONS\\INV_Drink_04", "@Fallback" },          -- a dinner guest arrives here
   ["mark.chime"]          = { "Interface\\ICONS\\INV_Misc_Bell_01", "@Fallback" },      -- a lane the midnight chimes will strike

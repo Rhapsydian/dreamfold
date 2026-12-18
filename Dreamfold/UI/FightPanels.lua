@@ -212,7 +212,8 @@ end
 -- The rank tricks an enemy has, one line each, for Alt inspect (B1).
 function FP.TrickLines(u)
   local s, lines = C.Stats(u), {}
-  if s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.cooldown, s.charge.length, s.charge.damage) end
+  if s.charge and (u.size or 1) > 1 then lines[#lines + 1] = L.trickBigCharge:format(s.charge.length, s.charge.damage) -- in its order, not on a cooldown
+  elseif s.charge then lines[#lines + 1] = L.trickCharge:format(s.charge.cooldown, s.charge.length, s.charge.damage) end
   if s.pounce then lines[#lines + 1] = L.trickPounce:format(s.pounce.range, s.pounce.damage) end
   if s.twin then lines[#lines + 1] = (s.twin.third and L.trickTriple or L.trickTwin):format(s.twin.spread, s.twin.damage) end
   if s.hamstring then lines[#lines + 1] = L.trickHamstring:format(s.hamstring) end
@@ -227,6 +228,7 @@ function FP.TrickLines(u)
   if s.aimed then lines[#lines + 1] = L.trickAimed:format(s.aimed.cooldown, s.aimed.damage) end
   if s.roar then lines[#lines + 1] = L.trickRoar:format(s.roar.cooldown, s.roar.pull, s.roar.range) end
   if s.burst then lines[#lines + 1] = L.trickBurst:format(s.burst.radius, s.burst.damage) end
+  if s.wave then lines[#lines + 1] = L.trickWave:format(s.wave.damage, s.wave.sides) end
   if s.adds then lines[#lines + 1] = L.trickAdds:format(kindNames(s.adds.kinds), s.adds.cap) end
   return lines
 end
@@ -266,6 +268,7 @@ function FP.IntentBody(f, e)
     return L.intentSummon:format(kindNames(kinds))
   end
   if i.kind == "burst" then return L.intentBurst:format(#i.centres, i.damage, L.burstOut[math.min(#i.centres, #L.burstOut)]) end
+  if i.kind == "wave" then return L.intentWave:format(i.sides, i.damage, L.waveOut[math.min(i.sides, #L.waveOut)]) end
   if i.kind == "vanish" then return L.intentVanish:format(i.damage) end
   if i.mimic then
     local copy = i.blink and (L.intentBlink:format(L.abilityNames[i.blink] or i.blink) .. " ") or ""

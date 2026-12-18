@@ -144,6 +144,7 @@ function Fight.Report(fight, events)
     elseif t == "summon" and e.guest then -- the phase line says it
     elseif t == "summon" and e.called then UI.Log(L.logCalled:format(name(e.source), L.monsterKinds[fight.units[e.unit].kind]))
     elseif t == "burst" then UI.Log(L.logBurst:format(name(e.unit)))
+    elseif t == "wave" then UI.Log(L.logWave:format(name(e.unit)))
     elseif t == "summon" and e.split then UI.Log(L.logSplit:format(name(e.source)))
     elseif t == "summon" then UI.Log(L.logEcho)
     elseif t == "raiseBlocked" then UI.Log(L.logRaiseBlocked:format(name(e.unit)))
@@ -536,7 +537,7 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "chime" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = GR.ChimeTiles(fight, e.lanes) })
-    elseif t == "burst" then -- its hits land on the same beat
+    elseif t == "burst" or t == "wave" then -- its hits land on the same beat
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles })
     elseif t == "raiseBlocked" then -- the raise fizzles on whoever covers the bones

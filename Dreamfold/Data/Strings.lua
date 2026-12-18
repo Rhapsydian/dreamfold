@@ -239,6 +239,16 @@ ns.L = {
     intentPhase  = { [2] = "Changes: from now on it also summons.", [3] = "Changes: from now on it also bursts." },
     unitBoss     = "One move a turn, in a fixed order: %s. New phases start at %d and %d HP.",
   },
+  -- Act 3's Heart, the brute (D233 on), where it differs.
+  heartBrute = {
+    logPhase    = { [2] = "It starts calling pieces of the fold to its side.", [3] = "The floor shakes: its power breaks out in waves." },
+    intentPhase = { [2] = "Changes: from now on it also summons.", [3] = "Changes: from now on it also sends out shockwaves." },
+  },
+  intentWave     = "Shockwave x%d: hits everything on the marked tiles for %d, its own adds too. The marks don't move. %s",
+  waveOut        = { "3 Move always gets you clear.", "One side is always open, but it may be too far to walk." }, -- by sides marked; the last for 2 and up
+  logWave        = "%s sends out a shockwave.",
+  trickWave      = "Shockwave: from its body to the wall, for %d. The first goes through you. Every one after covers one more side, up to %d.",
+  trickBigCharge = "Charge: lines you up, then rushes up to %d tiles and hits you for %d. It follows you as you move; an obstacle or another enemy in the way blocks it. Beside you already, it just hits.",
   intentTriple   = "Bolts all three marked tiles, for %d each, if you're within %d of one.",
   heartMoves     = { attack = "bolts", summon = "summon", burst = "burst", hit = "hit", charge = "charge", wave = "shockwave" }, -- its order, in unitBoss
   intentSummon   = "Summons on the marked tiles: %s.",

@@ -103,7 +103,7 @@ function H.Threat(e)
     for _, t in ipairs(ns.GridRenderer.VanishTiles(f, e, e.intent.tile)) do zone[key(t.x, t.y)] = true end
   elseif plan == "area" then -- an Echo's copied area spell: exactly the tiles it will strike
     for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
-  elseif plan == "burst" then -- the Unformed Heart's: exactly the marked tiles
+  elseif plan == "burst" or plan == "wave" then -- an Unformed Heart's: exactly the marked tiles
     for _, t in ipairs(e.intent.tiles or {}) do zone[key(t.x, t.y)] = true end
   elseif e.stunned ~= "stun" and plan ~= "phase" and plan ~= "summon" then -- a stunned enemy hits nothing
     local s = C.Stats(e)
@@ -124,7 +124,11 @@ function H.Threat(e)
       end
       return false
     end
-    for _, t in ipairs(ns.AI.Reachable(f, e, move)) do
+    local spots = ns.AI.Reachable(f, e, move)
+    if far > 0 and s.charge and e.lock and e.lock.move == "charge" and not C.Stopped(e, "charge") then
+      for _, t in ipairs(ns.AI.ChargeEnds(f, e, spots)) do spots[#spots + 1] = t end -- the act 3 Heart's rush too
+    end
+    for _, t in ipairs(spots) do
       for y = t.y - r, t.y + far + r do
         for x = t.x - r, t.x + far + r do
           local tk = key(x, y)

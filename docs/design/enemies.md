@@ -34,7 +34,7 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - Destroying the Heart collapses the fold and ends the act.
 - **The Unformed Heart, a placeholder boss** (D159): a reusable template for any new biome or act until its real Heart exists; it ends acts 2 and 3 in B1.
   - A 2×2 body; its name and display ID come from the act's data (a neutral default).
-  - **Two versions** (D186): act 2's is the caster (**built**, B1 CP4), act 3's the brute (rules built in session 24, tuning next). Each is tuned to where that act's boss should sit, so the real Heart has a target to match.
+  - **Two versions** (D186): act 2's is the caster (**built**, B1 CP4), act 3's the brute (**built** in session 24, tuning next). Each is tuned to where that act's boss should sit, so the real Heart has a target to match.
   - Three **additive** phases, at 3/4 and 1/2 HP (act 2: 85% and 1/2, D191) (D187): phase 1 attacks; phase 2 adds summoning; phase 3 adds a telegraphed area attack.
   - **One move a turn, in a fixed repeating order** (D187), written as a list in the data: attack / summon, attack, attack / area, summon, attack (D194). A phase change takes its turn and starts the new order from the top.
   - **Summons** (D188, D190): two adds at a time, one from each side of the hall, on marked tiles; at most four alive (it brings what there's room for, and attacks instead when full). They crumble when it dies.
