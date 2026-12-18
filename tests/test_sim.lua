@@ -131,3 +131,47 @@ test("par: a batch split across 2 workers matches the serial one", function()
     eq(split[i].won, serial[i].won); eq(split[i].rounds, serial[i].rounds); eq(split[i].hpLost, serial[i].hpLost)
   end
 end)
+
+-- The later talents (session 25): what the Good bot does with them in one turn.
+local function botFight(spec, talents, enemies)
+  local list = {}
+  for _, e in ipairs(enemies) do list[#list + 1] = { kind = e[1], x = e[2], y = e[3] } end
+  local f = Sim.ns.Combat.New({ arena = { x = 2, y = 2, w = 12, h = 9 }, seed = 11, enemies = list,
+    heroes = { { spec = spec, x = 4, y = 6, hp = 70, maxHp = 70, talents = talents } } })
+  for _, u in ipairs(f.units) do if u.side == "enemy" then u.hp, u.maxHp = 60, 60 end end
+  return f, f.units[1]
+end
+local function casts(f)
+  local ids = {}
+  for _, c in ipairs(Sim.Good(f)) do if c.op == "use" then ids[c.ability] = c.target or true end end
+  return ids
+end
+
+test("the Good bot puts a Blizzard on a group, where it catches the most", function()
+  local f = botFight("frost", { "blizzard" }, { { "brute", 9, 5 }, { "brute", 9, 6 }, { "brute", 9, 7 } })
+  local at = Sim.StormSpots(f, "blizzard")[1]
+  eq(#Sim.ns.Combat.UnitsOn(f, Sim.ns.Combat.StormTiles(f, at.x, at.y), "enemy"), 3)
+  ok(casts(f).blizzard)
+end)
+
+test("the Good bot casts Recklessness and Icy Veins with a long fight ahead, and Execute on a hurt enemy", function()
+  ok(casts(botFight("arms", { "recklessness" }, { { "brute", 5, 6 }, { "brute", 5, 7 } })).recklessness)
+  ok(casts(botFight("frost", { "icyveins" }, { { "brute", 8, 6 }, { "brute", 9, 7 } })).icyveins)
+  local f, h = botFight("arms", { "execute" }, { { "brute", 5, 6 } })
+  f.units[2].hp, h.rage = 20, 4
+  ok(casts(f).execute)
+end)
+
+test("the Good bot spends Brain Freeze as its Instant, on top of its Action", function()
+  local f, h = botFight("frost", { "brainfreeze" }, { { "brute", 8, 6 } })
+  h.brainReady = true
+  local n = 0
+  for _, c in ipairs(Sim.Good(f)) do if c.op == "use" and (c.ability == "frostbolt" or c.ability == "icelance") then n = n + 1 end end
+  eq(n, 2)
+end)
+
+test("every talent has a short name for the sims, and the names are real", function()
+  local Run = loadfile("Tools/runsim.lua")("lib")
+  for short, id in pairs(Run.SHORT) do ok(Sim.ns.Talents[id], short) end
+  for id, t in pairs(Sim.ns.Talents) do if t.star then ok(Run.NAME[id], id) end end
+end)

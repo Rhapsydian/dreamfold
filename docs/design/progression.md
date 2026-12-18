@@ -32,6 +32,8 @@ Settled in the design session on 2026-12-07 (D16, D17, D21, D23 and D24 in [DESI
 
   **In the M4 slice** (one act), T2 is picked at act 1's rest site, before the boss door, so the slice gets both tiers (D128). Only ★ options are offered until the mastery track exists (M6); the locked third card shows greyed out.
 
+  **Built so far (session 25):** all six tiers, ★ options only, for Frost and Arms: 15 talents each. The 14 locked ones wait for the mastery track ([open questions §16](open-questions.md)). T6 doesn't show the upgrades of a locked capstone.
+
   Every act ends with a power spike. The mastery tier is the one designed exception to the no-pairings rule above. That makes **22 talents per spec** (5 tiers × 3, plus 7 in the mastery tier), or **110 for the v1 roster**.
 - **Balance tracking:** locally, record how often each talent is picked in its tier alongside the clear rate. A talent picked far more often than its siblings is a problem even if its win rate looks normal.
 - **Forever flavor:** the talent screen can use Forever's "gold medal" milestones (11/16/21/31 points) as visual markers.

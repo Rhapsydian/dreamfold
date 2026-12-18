@@ -67,19 +67,19 @@ It uses the shared tier template ([progression.md](../progression.md#tier-templa
 
 ### T3: Modify (after act 2, floor 1)
 
-- ★ **Bloodthrill:** every 3rd time you damage an enemy, Overpower lights up against it. Bleeds count. A counter shows on the enemy.
-- ★ **Tactical Mastery** *(run context: trinket)*: your trinket's cooldown is 1 turn shorter, and using it gives 3 Rage.
+- ★ **Bloodthrill:** every 3rd time you damage any enemy, Overpower is ready, as after a kill. Bleeds count. One counter, on you (D239).
+- ★ **Tactical Mastery** *(run context: trinket)*: your trinket's cooldown is 1 turn shorter, and using it gives 3 Rage. Offered with a warning when you have none equipped (D240).
 - **Improved Charge:** Charge also deals 6 damage, and its cooldown drops from 3 to 2.
 
 ### T4: Capstone, a learned ability (after the act 2 boss)
 
-- ★ **Execute** (Action): only on an enemy below 35% HP. Spends all your Rage: 10 damage, +3 for each Rage spent.
-- ★ **Recklessness** (Instant, once per fight): for 3 turns your hits deal 50% more, and you take 25% more.
+- ★ **Execute** (Action): only on an enemy below 35% HP. Spends all your Rage: 10 damage, +3 for each Rage spent. It works at 0 Rage.
+- ★ **Recklessness** (Instant, once per fight): for 3 turns your hits deal 50% more, and you take 25% more. *Built: after flat bonuses and before melee armor, not on bleeds. Enemies' marked damage shows the 25%.*
 - **Retaliation** (Instant, once per fight): until your next turn, every melee enemy that hits you takes 10 damage.
 
 ### T5: Modify (after act 3, floor 1)
 
-- ★ **Deep Wounds:** Mortal Strike leaves a bleed for half its damage, spread over 2 turns.
+- ★ **Deep Wounds:** Mortal Strike leaves a bleed for half its damage, spread over 2 turns. *Built: half of Mortal Strike's own number, with no gear bonus (D203). It's separate from Rend's bleed, and both tick.*
 - ★ **Anger Management** *(run context: Reveries)*: start each fight with 1 Rage for each Reverie you hold, up to 5.
 - **Deflection:** after an Overpower, the next hit you take before your next turn deals half damage.
 
@@ -87,12 +87,39 @@ It uses the shared tier template ([progression.md](../progression.md#tier-templa
 
 | Capstone | Upgrade A | Upgrade B |
 |---|---|---|
-| Execute | **Sudden Death:** usable below 50% HP | **Headsman:** if Execute kills, you get back half the Rage it spent |
+| Execute | **Sudden Death:** usable below 50% HP | **Headsman:** if Execute kills, you get back half the Rage it spent, rounded down |
 | Recklessness | **Lasting Recklessness:** lasts 5 turns | **Reckless Abandon:** while it's active, Mortal Strike costs 2 Rage |
 | Retaliation | **Second Wave:** usable twice per fight | **Riposte:** hits you take while it's active deal half damage |
-| *Shared* | **Arms Mastery:** Mortal Strike deals 25% more | |
+| *Shared* | **Arms Mastery:** Mortal Strike deals 25% more, before gear | |
 
 That's 22 talents, the same as Frost.
+
+## Sanity pass, T3–T6 (session 25, D242)
+
+The Decent bot on 100 saved act 3 runs (`Tools/heartsim.lua`), each run with the listed talents swapped in. **Heart:** wins, and the median share of HP lost in a win. **Rooms:** act 3's last two path fights from full HP, all won: rounds and HP lost. Differences of a few points are noise.
+
+| Tier | Talents | Heart | Rooms |
+|---|---|---|---|
+| T3 | none | 97%, 32% | 2.8, 15% |
+| | Bloodthrill | 99%, 27% | 2.8, 14% |
+| | Tactical Mastery | 97%, 32% | 2.8, 14% |
+| T4 | none (nor T6) | 93%, 41% | 3.4, 20% |
+| | Execute | 97%, 31% | 3.3, 19% |
+| | Recklessness | 98%, 36% | 2.6, 15% |
+| T5 | none | 94%, 41% | 3.1, 18% |
+| | Deep Wounds | 100%, 32% | 3.0, 18% |
+| | Anger Management | 99%, 35% | 2.8, 13% |
+| T6 | Execute + Sudden Death | 99%, 38% | 3.3, 18% |
+| | Execute + Headsman | 97%, 31% | 3.3, 19% |
+| | Execute + Arms Mastery | 99%, 30% | 3.1, 17% |
+| | Recklessness + Lasting Recklessness | 100%, 32% | 2.6, 14% |
+| | Recklessness + Reckless Abandon | 100%, 27% | 2.6, 14% |
+| | Recklessness + Arms Mastery | 99%, 34% | 2.6, 14% |
+
+**For the full tuning:**
+- **Execute** helps on a boss and barely in rooms, where Recklessness is clearly better. More damage (tried up to 16, +4 a Rage) changes nothing, so the limit is probably the window: below 35% HP, most enemies die to any hit.
+- **Headsman and Sudden Death** add next to nothing over plain Execute for the bot.
+- **Anger Management is nearly always at its cap** of 5, as runs hold about 8 Reveries at act 3's Heart.
 
 ## For whoever builds it
 

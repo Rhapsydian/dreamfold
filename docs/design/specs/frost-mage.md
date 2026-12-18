@@ -69,20 +69,20 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 
 ### T3: Modify (after act 2, floor 1)
 
-- ★ **Fingers of Frost:** every 3rd Chill you apply makes your next Ice Lance treat its target as Frozen. A visible counter, not a dice roll.
-- ★ **Cold Calculation:** your trinket's cooldown is 1 turn shorter, and using it adds +1 Chill to enemies within 2 tiles. *(Run context: trinket.)*
+- ★ **Fingers of Frost:** every 3rd Chill you apply makes your next Ice Lance treat its target as Frozen. A visible counter, not a dice roll. *Built: it counts Chill you really add, holds one charge, and isn't spent on a target that's already Frozen.*
+- ★ **Cold Calculation:** your trinket's cooldown is 1 turn shorter, and using it adds +1 Chill to enemies within 2 tiles. *(Run context: trinket. Offered with a warning when you have none equipped, D240.)*
 - **Shatter Splash:** a Shatter deals 50% of its damage to enemies adjacent to the target, plus +1 Chill.
 
 ### T4: Capstone, a learned ability (after the act 2 boss)
 
-- ★ **Icy Veins** (Instant): for 3 turns, Frostbolt costs no Move and applies +2 Chill. Once per fight. (D161. The draft's "Frost spells cost half" is possible again now that Frost has Mana, D198.)
-- ★ **Blizzard** (Action, channeled): a 3×3 area for 2 turns, damage and +1 Chill each turn.
+- ★ **Icy Veins** (Instant): for 3 turns, Frostbolt costs no Move and applies +2 Chill. Once per fight. (D161. The draft's "Frost spells cost half" is possible again now that Frost has Mana, D198.) *Built: +2 Chill in all, not on top of the usual 1. It doesn't use up another free Frostbolt you have waiting.*
+- ★ **Blizzard** (Action, 6 Mana, 2 Move, range 6, cooldown 5): a storm over a 3×3 area. It strikes when cast and again as your next turn begins, 5 damage and +1 Chill each time, and you act freely meanwhile. **A knowing deviation (D237):** in WoW Blizzard is channeled, and the draft said so too. A channel would cost you a whole turn here, in fights of 3–5 rounds.
 - **Cold Snap** (Instant): resets all your Frost cooldowns. Once per fight.
 
 ### T5: Modify (after act 3, floor 1)
 
-- ★ **Brain Freeze:** after a Shatter, your next Frostbolt is an Instant.
-- ★ **Dream-Rime:** each relic you hold adds +2 Shatter damage, up to +8. *(Run context: relics.)*
+- ★ **Brain Freeze:** after a Shatter, your next Frostbolt is an Instant and costs no Move. Mana as usual. With your Instant already used, a Frostbolt is a plain Action and the charge waits.
+- ★ **Dream-Rime:** each Reverie you hold adds +2 Shatter damage, up to +8 (D238). *(Run context: Reveries.)*
 - **Frostbite:** Frost Nova leaves icy ground for 2 turns, and enemies that start a turn on it gain +1 Chill.
 
 ### T6: Mastery (after act 3, floor 2)
@@ -91,12 +91,38 @@ T6 shows **2 upgrades for the capstone you took, plus 1 shared option.**
 
 | Capstone | Upgrade A | Upgrade B |
 |---|---|---|
-| Icy Veins | **Veins of Ice:** while it's active, Ice Lance Shatters any Chilled target | **Lasting Veins:** lasts 5 turns |
-| Blizzard | **Deep Freeze:** enemies ending a turn inside it become Frozen | **Moving Storm:** shift the area 2 tiles at the start of each of your turns |
+| Icy Veins | **Veins of Ice:** while it's active, Ice Lance Shatters any Chilled target, using up its Chill | **Lasting Veins:** lasts 5 turns |
+| Blizzard | **Deep Freeze:** its later strikes freeze outright; elites and bosses take 2 Chill | **Moving Storm:** 3 strikes, and before each later one it drifts up to 2 tiles by itself, to cover the most enemies (D241) |
 | Cold Snap | **Second Snap:** usable twice per fight | **Snap Freeze:** also freezes enemies within 2 tiles |
-| *Shared* | **Arctic Mastery:** Shatter damage +25% | |
+| *Shared* | **Arctic Mastery:** Shatter damage +25%, before gear and Dream-Rime | |
 
 The mastery tier is the one designed exception to the "no talent requires a talent from another tier" rule. Frost has **22 talents**: 5 tiers × 3, plus 7 in the mastery tier.
+
+## Sanity pass, T3–T6 (session 25, D242)
+
+The Decent bot on 100 saved act 3 runs (`Tools/heartsim.lua`), each run with the listed talents swapped in. **Heart:** wins, and the median share of HP lost in a win. **Rooms:** act 3's last two path fights from full HP, all won: rounds and HP lost. Differences of a few points are noise.
+
+| Tier | Talents | Heart | Rooms |
+|---|---|---|---|
+| T3 | none | 91%, 30% | 3.1, 12% |
+| | Fingers of Frost | 99%, 10% | 2.9, 12% |
+| | Cold Calculation | 91%, 29% | 3.1, 12% |
+| T4 | none (nor T6) | 90%, 29% | 3.5, 13% |
+| | Icy Veins | 93%, 18% | 3.2, 10% |
+| | Blizzard | 93%, 12% | 2.8, 12% |
+| T5 | none | 92%, 23% | 3.1, 13% |
+| | Brain Freeze | 95%, 10% | 2.9, 12% |
+| | Dream-Rime | 96%, 13% | 3.0, 11% |
+| T6 | Icy Veins + Veins of Ice | 96%, 17% | 3.0, 9% |
+| | Icy Veins + Lasting Veins | 96%, 18% | 3.3, 10% |
+| | Icy Veins + Arctic Mastery | 93%, 15% | 3.2, 9% |
+| | Blizzard + Deep Freeze | 94%, 10% | 2.6, 11% |
+| | Blizzard + Moving Storm | 98%, 10% | 2.9, 14% |
+| | Blizzard + Arctic Mastery | 94%, 11% | 2.7, 12% |
+
+**For the full tuning:**
+- **Fingers of Frost** stands well above Cold Calculation. The bot uses a trinket only about 0.6 times a Heart fight, so a player may get more from Cold Calculation than it shows.
+- **Dream-Rime is nearly always at its cap:** runs hold about 8 Reveries at act 3's Heart, and 4 fill it.
 
 ## Example fight (act 1, floor 2)
 

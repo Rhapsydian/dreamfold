@@ -119,7 +119,8 @@ The user's requests.
 
 ## 16. Beta work with no home yet: open (raised 2026-12-16, session 20)
 
-- **Frost's 7 unlockable talents** (Winter's Chill, Frostfire Bolt, Shatter Splash, Cold Snap, Frostbite, Second Snap, Snap Freeze): the beta needs all 22 (D146), but B1 builds the 15 others. Frostfire Bolt waits for damage over time (Affliction).
+- **Frost's 7 unlockable talents** (Winter's Chill, Frostfire Bolt, Shatter Splash, Cold Snap, Frostbite, Second Snap, Snap Freeze): the beta needs all 22 (D146), but B1 builds the 15 others (done in session 25). Frostfire Bolt waits for damage over time, which Arms' bleeds now provide.
+- **Arms' 7** (Improved Overpower, Spearing Strike, Improved Charge, Retaliation, Deflection, Second Wave, Riposte): in the same place, since session 25.
 - **Belt consumables:** D162 left them for "a later chunk".
 
 ## 17. ~~Merging two copies of an item~~ → **D208** (raised 2026-12-16, session 20; settled in session 21)

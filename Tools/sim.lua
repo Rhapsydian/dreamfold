@@ -146,6 +146,10 @@ function Sim.Basic(f)
   end
 end
 
+-- What a turn of Icy Veins or Recklessness still to come is worth to the Good bot, in its score's
+-- points (10 a point of damage).
+Sim.BUFF = { veins = 20, reckless = 30 }
+
 -- Scores a fight state after a whole round (your phase and the enemy phase).
 local function score(before, after)
   local h0, h1 = C.Hero(before), C.Hero(after)
@@ -184,6 +188,20 @@ local function score(before, after)
   if h1.rage then s = s + h1.rage * 1.5 end
   if h1.litUntil then s = s + 6 end
   if h1.rushUntil then s = s + 4 end
+  -- The later talents (session 25): charges held, a bleed still to tick, and what outlasts the round
+  -- the bot looks ahead: a storm's strikes to come and a buff's turns. A buff counts only for the
+  -- turns there's still HP to spend it on, so it isn't cast to finish a fight that's over.
+  if h1.fingersReady then s = s + 8 end
+  if h1.brainReady then s = s + 6 end
+  local left = 0
+  for _, e in ipairs(C.Living(after, "enemy")) do
+    left = left + e.hp
+    if e.wounds then s = s + e.wounds.left * 8 end
+  end
+  for _, storm in ipairs(after.storms or {}) do s = s + storm.left * 40 end
+  local turns = left / 20
+  s = s + math.min(turns, C.BuffLeft(after, h1, "veinsUntil")) * Sim.BUFF.veins
+  s = s + math.min(turns, C.BuffLeft(after, h1, "recklessUntil")) * Sim.BUFF.reckless
   if h1.mods and h1.mods.trinket and h1.mods.trinket.id == "hourglass" then -- only this one makes it matter
     for id, n in pairs(h1.cd) do if not ns.Abilities[id].trinket then s = s - n * 4 end end
   end
@@ -234,7 +252,32 @@ local function actions(f)
       end
     end
   end
+  for _, id in ipairs(bar) do
+    if act(id, "storm") and C.Ready(f, nil, id) then
+      for _, at in ipairs(Sim.StormSpots(f, id)) do list[#list + 1] = { op = "use", ability = id, target = at } end
+    end
+  end
   return list
+end
+
+-- Where a storm (Blizzard) is worth trying: the middles that catch the most enemies, at most 3.
+function Sim.StormSpots(f, id)
+  local spots, seen = {}, {}
+  for _, e in ipairs(C.Living(f, "enemy")) do
+    for y = e.y - 1, e.y + (e.size or 1) do
+      for x = e.x - 1, e.x + (e.size or 1) do
+        local k = C.Key(x, y)
+        if not seen[k] and C.CanUse(f, nil, id, { x = x, y = y }) then
+          seen[k] = true
+          spots[#spots + 1] = { x = x, y = y, hit = #C.UnitsOn(f, C.StormTiles(f, x, y), "enemy"), n = #spots }
+        end
+      end
+    end
+  end
+  table.sort(spots, function(a, b) if a.hit ~= b.hit then return a.hit > b.hit end return a.n < b.n end)
+  local out = {}
+  for i = 1, math.min(3, #spots) do out[i] = { x = spots[i].x, y = spots[i].y } end
+  return out
 end
 
 -- The Instants cast on an enemy (Charge, Overpower: Arms, session 23) usable now, as commands.
@@ -243,7 +286,7 @@ local function enemyInstants(f)
   local bar = (h.abilities and #h.abilities > 0) and h.abilities or ns.Specs[h.kind].abilities
   for _, id in ipairs(bar) do
     local ab = ns.Abilities[id]
-    if ab.slot == "instant" and ab.target == "enemy" and not ab.trinket then
+    if C.SlotOf(h, id) == "instant" and ab.target == "enemy" and not ab.trinket then -- Brain Freeze's Frostbolt too
       for _, e in ipairs(C.Living(f, "enemy")) do
         if C.CanUse(f, nil, id, e.id) then list[#list + 1] = { op = "use", ability = id, target = e.id } end
       end
@@ -266,7 +309,18 @@ function Sim.Good(f)
     end
   end
   local best, bestScore
-  local function consider(cmds, price)
+  local consider
+  -- A buff that changes the whole turn (Icy Veins, Recklessness): cast it first, then plan again.
+  local function buffFirst()
+    for _, id in ipairs({ "icyveins", "recklessness" }) do
+      if C.HasAbility(h, id) and ns.Abilities[id] and C.CanUse(f, nil, id) then
+        local cmd = { op = "use", ability = id }
+        local on = run(f, { cmd })
+        if on then consider({ cmd, unpack(Sim.Good(on)) }) end
+      end
+    end
+  end
+  function consider(cmds, price)
     local c = run(f, cmds)
     if not c then return end
     local done = c.phase ~= "player" and c or run(c, { { op = "end" } })
@@ -385,7 +439,7 @@ function Sim.Good(f)
     local bar = (fh.abilities and #fh.abilities > 0) and fh.abilities or ns.Specs[fh.kind].abilities
     for _, id in ipairs(bar) do
       local ab = ns.Abilities[id]
-      if ab.slot == "instant" and ab.delivery == "self" and not ab.trinket and C.CanUse(final, nil, id) then
+      if ab.slot == "instant" and ab.delivery == "self" and not ab.trinket and not ab.noCopy and C.CanUse(final, nil, id) then
         local cmds = {}
         for i, c in ipairs(plan) do cmds[i] = c end
         cmds[#cmds + 1] = { op = "use", ability = id }
@@ -394,6 +448,7 @@ function Sim.Good(f)
       end
     end
   end
+  buffFirst()
   -- The trinket (D204) on top of the plan from before Blink, as both take the Instant: last, or
   -- before moving and acting. It has a price, so it isn't spent on next to nothing: a
   -- once-a-fight one the most.
