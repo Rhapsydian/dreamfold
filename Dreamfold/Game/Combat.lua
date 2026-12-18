@@ -509,7 +509,10 @@ function Combat.Damage(fight, u, amount, events, opts)
       if gain > 0 then events[#events + 1] = { type = "manaBack", unit = src.id, amount = gain } end
     end
     -- Victory Rush (D226): your kill readies a heal on your next melee hit, through your next turn.
-    local rush = src and src.side == "friend" and u.side == "enemy" and B().heroes[src.kind] and B().heroes[src.kind].killHeal
+    -- A summoned enemy's kill doesn't (session 23: the Heart's adds fed it; rushSummoned = 1 undoes it).
+    local hb = src and B().heroes[src.kind]
+    local rush = src and src.side == "friend" and u.side == "enemy" and hb and hb.killHeal
+    if u.summoned and hb and (hb.rushSummoned or 0) == 0 then rush = nil end
     if rush and rush > 0 and not src.dead then src.rushUntil = fight.round + 1 end
     -- Overpower (D224): your kill readies it, through your next turn; one at a time.
     if src and src.side == "friend" and u.side == "enemy" and not src.dead and Combat.HasAbility(src, "overpower") then

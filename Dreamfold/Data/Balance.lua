@@ -17,7 +17,7 @@ ns.Balance = {
   meleeArmor = { elite = 2, boss = 4 }, -- runsim: act 1 boss won 70% (Frost 71%), 11.2 rounds (11.4)
   -- Per-boss, per-spec HP (session 23, D223's fallback): bossHp[spec][boss kind] scales that boss's HP
   -- in that spec's runs. Empty = every spec fights the same bosses.
-  bossHp = {},
+  bossHp = { arms = { heartCaster = 1.3 } }, -- runsim: Arms beat act 2's Heart 99% (Frost 89%); now 86%
   novaResolveChill = 2,     -- Frost Nova adds this much Chill to elites and bosses instead
   calm = { normal = 6, elite = 8 }, -- Unraveling calm rounds (D56); bosses have none
   unraveling = false,       -- the Unraveling is set aside (D156); true brings it back
@@ -144,7 +144,7 @@ ns.Balance = {
     frost = { hp = 60, mana = 10, regen = 3 },
     -- Arms (D200, D201): no Mana. rage: the most it holds (every fight starts at 0); rageHit: Rage
     -- for each enemy hit that lands on you; killHeal: Victory Rush, HP back on a kill (D54).
-    arms = { hp = 60, rage = 10, rageHit = 1, killHeal = 3 }, -- session 23 runsim: Frost's pace (D223)
+    arms = { hp = 65, rage = 10, rageHit = 1, killHeal = 3, rushSummoned = 0 }, -- session 23 runsim: Frost's pace (D223)
   },
 
   -- Abilities, by id (structure lives in Data/Specs/). moveCost: Move spent to stand for a

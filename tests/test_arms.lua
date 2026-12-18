@@ -337,12 +337,22 @@ test("melee armor (session 23): an elite takes 2 less from each melee hit; a ble
 end)
 
 test("per-boss, per-spec HP (session 23): bossHp[spec][kind] scales a boss's HP in that spec's fights only", function()
-  local base = B.monsters.moroes.hp
+  local base, saved = B.monsters.moroes.hp, B.bossHp
   B.bossHp = { arms = { moroes = 1.25 } }
   local f = fight({ { "moroes", 4, 5 } })
   eq(f.units[2].maxHp, math.floor(base * 1.25 + 0.5))
   B.bossHp = { frost = { moroes = 2 } }
   local g = fight({ { "moroes", 4, 5 } })
   eq(g.units[2].maxHp, base, "another spec's entry: no change")
-  B.bossHp = {}
+  B.bossHp = saved
+end)
+
+test("Victory Rush (session 23): a summoned enemy's kill doesn't ready the heal; a real one's does", function()
+  local f = fight({ { "brute", 4, 5 } })
+  local s = C.AddEnemy(f, { kind = "swarmer", x = 6, y = 5, summoned = true })
+  local h = C.Hero(f)
+  C.Damage(f, s, 999, {}, { source = h.id })
+  eq(s.dead, true); eq(h.rushUntil, nil, "summoned: no heal readied")
+  C.Damage(f, f.units[2], 999, {}, { source = h.id })
+  eq(h.rushUntil, f.round + 1)
 end)

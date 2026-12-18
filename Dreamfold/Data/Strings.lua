@@ -738,7 +738,7 @@ ns.L = {
   -- the Gear strip, and ahead of your statuses in YOU.
   passiveNames   = { victoryrush = "Victory Rush" },
   passiveKind    = "Passive: always on",
-  passiveDesc    = { victoryrush = "After a kill, your next melee hit heals you %d HP, up to what you've lost this fight. It waits through your next turn." },
+  passiveDesc    = { victoryrush = "After a kill (not of a summoned enemy), your next melee hit heals you %d HP, up to what you've lost this fight. It waits through your next turn." },
   passiveReady   = "Ready: your next melee hit heals.",
   passiveReadyFor = { weaponmaster = "Ready: your next Strike hits twice." },
   passiveTalent  = "Talent: always on",
