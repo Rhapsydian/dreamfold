@@ -12,6 +12,12 @@ ns.Balance = {
   freezeAt = 2,             -- Chill stacks that freeze a normal enemy (D27; 3 -> 2, session 10)
   heroFreezeAt = 3,         -- Chill stacks that root the hero (an Echo's copied Frostbolt)
   resolve = { elite = 3, boss = 4 }, -- Chill to freeze elites and bosses; +1 per freeze (D53)
+  -- Melee armor (session 23): elites and bosses take this much less from each melee hit, as Resolve
+  -- blunts control. Tuned by runsim; per-boss, per-spec HP (bossHp) is the fallback knob.
+  meleeArmor = { elite = 2, boss = 4 }, -- runsim: act 1 boss won 70% (Frost 71%), 11.2 rounds (11.4)
+  -- Per-boss, per-spec HP (session 23, D223's fallback): bossHp[spec][boss kind] scales that boss's HP
+  -- in that spec's runs. Empty = every spec fights the same bosses.
+  bossHp = {},
   novaResolveChill = 2,     -- Frost Nova adds this much Chill to elites and bosses instead
   calm = { normal = 6, elite = 8 }, -- Unraveling calm rounds (D56); bosses have none
   unraveling = false,       -- the Unraveling is set aside (D156); true brings it back

@@ -320,3 +320,29 @@ test("Sweeping Strikes: Instant, 3 Rage, cooldown 5; this turn and next, a secon
   Turn.EndTurn(f)
   eq(h.sweepUntil, nil)
 end)
+
+test("melee armor (session 23): an elite takes 2 less from each melee hit; a bleed's tick, none less", function()
+  local f = fight({ { "necromancer", 4, 5 } }, { talents = { "rend" } })
+  local n = f.units[2]
+  eq(n.tier, "elite")
+  n.hp = 100
+  ok(C.Use(f, nil, "strike", 2))
+  eq(n.hp, 100 - (8 - B.meleeArmor.elite))
+  eq(C.Hero(f).meleeSwing, nil, "only while the swing lasts")
+  local ev = {}
+  C.TickBleeds(f, ev)
+  eq(n.hp, 100 - 6 - 2, "the bleed's full 2")
+  local g = fight({ { "brute", 4, 5 } })
+  ok(C.Use(g, nil, "strike", 2)); eq(g.units[2].hp, 27 - 8, "a normal enemy: no armor")
+end)
+
+test("per-boss, per-spec HP (session 23): bossHp[spec][kind] scales a boss's HP in that spec's fights only", function()
+  local base = B.monsters.moroes.hp
+  B.bossHp = { arms = { moroes = 1.25 } }
+  local f = fight({ { "moroes", 4, 5 } })
+  eq(f.units[2].maxHp, math.floor(base * 1.25 + 0.5))
+  B.bossHp = { frost = { moroes = 2 } }
+  local g = fight({ { "moroes", 4, 5 } })
+  eq(g.units[2].maxHp, base, "another spec's entry: no change")
+  B.bossHp = {}
+end)

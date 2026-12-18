@@ -69,6 +69,7 @@ ns.AssetData = {
   ["status.bleed"]        = { "Interface\\ICONS\\Ability_Gouge", "@Fallback" },
   ["status.slowed"]       = { "Interface\\ICONS\\Ability_ShockWave", "@Fallback" },
   ["status.sweep"]        = { "Interface\\ICONS\\Ability_Rogue_SliceDice", "@Fallback" },
+  ["status.guarded"]      = { "Interface\\ICONS\\Ability_Warrior_DefensiveStance", "@Fallback" }, -- melee armor (session 23)
   ["status.evadehit"]     = { "Interface\\ICONS\\Ability_Warrior_Riposte", "@Fallback" }, -- the Sword (D212)
   ["ability.battleshout"] = { "Interface\\ICONS\\Ability_Warrior_BattleShout", "@Fallback" },
   ["status.shout"]        = { "Interface\\ICONS\\Ability_Warrior_BattleShout", "@Fallback" },

@@ -34,14 +34,18 @@ local Par = dofile("Tools/par.lua")
 local Sim = { ns = ns, Par = Par }
 
 -- Overrides existing Balance numbers from "path.to.key=number,..."; an unknown path is an error,
--- so a typo can't pass as a sweep result.
+-- so a typo can't pass as a sweep result. bossHp.<spec>.<boss kind> starts empty, so its entries
+-- are made (a boss kind is still checked against Monsters).
 function Sim.Set(spec)
   for path, value in spec:gmatch("([^=,%s]+)=([^,%s]+)") do
     local t, key = ns.Balance, nil
+    local make = path:match("^bossHp%.[^.]+%.([^.]+)$")
+    assert(not make or ns.Monsters[make], "no boss: " .. path)
     for part in path:gmatch("[^.]+") do
       part = tonumber(part) or part -- phaseAt.2
       if key then t = t[key] end
       key = part
+      if make and type(t) == "table" and t[key] == nil then t[key] = key == make and 1 or {} end
       assert(type(t) == "table" and t[key] ~= nil, "no Balance number: " .. path)
     end
     assert(type(t[key]) == "number" and tonumber(value), "not a number: " .. path .. "=" .. value)

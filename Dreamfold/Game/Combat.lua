@@ -189,10 +189,12 @@ function Combat.AddEnemy(fight, e)
   local tier = e.tier or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].tier) or "normal"
   local rank = rankFor(fight, e, tier)
   local stats = Combat.Stats({ kind = e.kind, rank = rank })
+  local hero = Combat.Hero(fight)
+  local scale = tier == "boss" and hero and B().bossHp and B().bossHp[hero.kind] and B().bossHp[hero.kind][e.kind]
   local u = {
     id = #fight.units + 1, side = "enemy", kind = e.kind,
     tier = tier, rank = rank > 1 and rank or nil,
-    x = e.x, y = e.y, maxHp = e.hp or stats.hp, armor = e.armor or 0,
+    x = e.x, y = e.y, maxHp = e.hp or math.floor(stats.hp * (scale or 1) + 0.5), armor = e.armor or 0,
     chill = 0, frozen = false, resolveAdd = 0, shields = {}, shield = 0, summoned = e.summoned or nil,
     raisedBy = e.raisedBy, size = e.size or (ns.Monsters and ns.Monsters[e.kind] and ns.Monsters[e.kind].size),
   }
@@ -439,6 +441,10 @@ function Combat.Damage(fight, u, amount, events, opts)
       if b.id == "evade" then src.evadeHit = nil end
     end
   end
+  -- Melee armor (session 23): an elite or boss takes less from each melee hit (u.meleeSwing: the
+  -- hit comes from a melee ability, Combat deliveries.melee). A bleed's tick and a kill's leftover aren't hits.
+  local guard = src and src.meleeSwing and u.side == "enemy" and B().meleeArmor and B().meleeArmor[u.tier]
+  if guard and amount > 0 and not (opts.domino or opts.tick) then amount = math.max(0, amount - guard) end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
   if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
     amount = amount + Combat.HitBonus(fight, u)
@@ -1298,6 +1304,7 @@ end
 
 -- One adjacent enemy, struck where it stands (Arms, D201). An Overpower spends that enemy's light.
 deliveries.melee = function(fight, u, id, bal, target, events)
+  u.meleeSwing = true -- every hit this swing makes is a melee hit (melee armor); cleared at the end
   local t = fight.units[target]
   if ns.Abilities[id].lit then u.litUntil = nil end
   local rush = u.rushUntil -- spent by this hit; a kill made by it readies the next (D226)
@@ -1343,6 +1350,7 @@ deliveries.melee = function(fight, u, id, bal, target, events)
     events[#events].victoryRush = true
     if healed == 0 then events[#events] = nil end
   end
+  u.meleeSwing = nil
 end
 
 -- Sweeping Strikes' second enemy: a living one beside u other than t, the weakest (ties: lower id).

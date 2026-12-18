@@ -73,6 +73,14 @@ end
 local HITS = { frostbolt = true, icelance = true, frostnova = true, coneofcold = true,
                strike = true, mortalstrike = true, overpower = true, hamstring = true }
 
+-- Does hero h fight in melee (an ability on its bar with the melee delivery)?
+function FP.HasMelee(h)
+  for _, id in ipairs(h.abilities or {}) do
+    if ns.Abilities[id] and ns.Abilities[id].delivery == "melee" then return true end
+  end
+  return false
+end
+
 -- Hero h's hit with ability id: { total, temp (a buff is in it), parts (the breakdown), ifs (lines
 -- for bonuses that depend on the target) }, or nil if it isn't a hit.
 function FP.HitInfo(h, id, bal)
@@ -90,6 +98,8 @@ function FP.HitInfo(h, id, bal)
     parts[#parts + 1] = L.hitParts[b.id]:format(b.amount)
   end
   if m.lowHit then ifs[#ifs + 1] = L.hitIfAxe:format(m.lowHit.damage, math.floor(m.lowHit.below * 100 + 0.5)) end
+  local ma = ns.Balance.meleeArmor
+  if ma and ns.Abilities[id].delivery == "melee" then ifs[#ifs + 1] = L.hitIfGuarded:format(ma.elite, ma.boss) end
   if m.near then ifs[#ifs + 1] = L.hitIfNear:format(m.near.damage, m.near.range) end
   return { total = total, temp = temp, parts = #parts > 1 and parts or nil, ifs = ifs }
 end
@@ -732,6 +742,10 @@ function FP.Statuses(f, u)
   if (u.rallied or 0) > 0 then add("rally", L.foeRally:format(u.rallied)) end
   if u.bleed then add("bleed", L.foeBleed:format(u.bleed.damage, u.bleed.turns)) end -- Rend (D202)
   if (u.slowed or 0) > 0 then add("slowed", L.foeSlowed:format(u.slowed)) end -- Hamstring (D202)
+  -- Melee armor (session 23), shown when you fight in melee.
+  local guard = ns.Balance.meleeArmor and ns.Balance.meleeArmor[u.tier]
+  local h = C.Hero(f)
+  if guard and h and FP.HasMelee(h) then add("guarded", L.foeGuarded:format(guard)) end
   return out
 end
 
