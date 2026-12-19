@@ -74,14 +74,26 @@ local function style()
   return UI.SKINS[st] and st or "modern"
 end
 
+-- One px as f draws it: a whole number of the screen's own pixels, at least one. A plain 1 can come
+-- out thinner than a screen pixel, and then a side drops out at some window sizes.
+function UI.Pixel(f)
+  local _, high = 0, 0
+  if GetPhysicalScreenSize then _, high = GetPhysicalScreenSize() end
+  local scale = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+  if not high or high <= 0 or not scale or scale <= 0 then return 1 end
+  local one = 768 / high / scale
+  return one * math.max(1, math.floor(1 / one + 0.5))
+end
+
 local function paint(f, role, alpha)
   if not f.SetBackdrop then return end
   local st = style()
   local s = UI.SKINS[st][role]
   if st == "modern" then
     local solid = ns.Assets.Get("fallback.solid")
-    f:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1,
-                    insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+    local px = UI.Pixel(f)
+    f:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = px,
+                    insets = { left = px, right = px, top = px, bottom = px } })
   else
     local n = s.small and 2 or 3
     f:SetBackdrop({
@@ -105,6 +117,12 @@ end
 function UI.Reskin()
   for f, k in pairs(skinned) do paint(f, k.role, k.alpha) end
 end
+
+-- The screen or the UI scale changed: the px did too.
+local screen = CreateFrame("Frame")
+screen:RegisterEvent("UI_SCALE_CHANGED")
+screen:RegisterEvent("DISPLAY_SIZE_CHANGED")
+screen:SetScript("OnEvent", function() UI.Reskin() end)
 
 -- A card's edge: lit under the mouse, else its role's.
 function UI.SkinHover(f, on)

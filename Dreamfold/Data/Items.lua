@@ -68,7 +68,8 @@ A.diamondflask = { id = "diamondflask", slot = "instant", target = "self", trink
                    delivery = "self", effects = {}, needs = "rage" } -- its Rage: bal.rage, gained as any ability's (Combat.Use)
 
 -- Reveries: run passives (progression.md). One may name who it's for, and is then offered to no
--- one else (D199, D209): `resource` (any spec with it: "mana") or `spec`. The rest are
+-- one else (D199, D209): `resource` (any spec with it: "mana"), `spec`, or `moveCost` (any spec
+-- whose own kit has a cast that costs Move). The rest are
 -- spec-neutral (D141) and hook only generic data:
 --   hp        max HP (State.MaxHp)            gold   fight gold (State, EndFight)
 --   ration    ration heals (State.RationHeal) fight  a fight rule the hero unit carries (Combat)
@@ -81,7 +82,7 @@ ns.Reveries = {
   purse     = { rarity = "common",   hook = "gold",   icon = "reverie.purse" },
   appetite  = { rarity = "common",   hook = "ration", icon = "reverie.appetite" },
   frayed    = { rarity = "common",   hook = "fight",  icon = "reverie.frayed" },
-  quickened = { rarity = "uncommon", hook = "fight",  icon = "reverie.quickened" },
+  quickened = { rarity = "uncommon", hook = "fight",  icon = "reverie.quickened", moveCost = true },
   opening   = { rarity = "uncommon", hook = "fight",  icon = "reverie.opening" },
   bloom     = { rarity = "rare",     hook = "fight",  icon = "reverie.bloom" },
   -- Session 22 (D206). `resource` or `spec`: who finds it (D209). readies: what a Shatter makes ready.

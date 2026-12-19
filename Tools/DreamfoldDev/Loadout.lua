@@ -133,10 +133,12 @@ end
 
 -- Puts a whole loadout on a run that isn't in a fight; what o doesn't name stays as it is. For a
 -- report's suggested test (Reports.lua), through Lab.Start. At full HP afterwards, or o.hp.
---   o = { talents = { id... }, gear = { [slot] = { base, q } }, reveries = { id... }, relics = { id... }, ember, hp }
+--   o = { talents = { id... }, gear = { [slot] = { base, q } }, bag = { { base, q }... },
+--         reveries = { id... }, relics = { id... }, ember, hp }
 function Loadout.Apply(run, o)
   for _, id in ipairs(o.talents or {}) do run.talents[D.Talents[id].tier] = id end
   for slot, item in pairs(o.gear or {}) do run.gear[slot] = D.Combat.Clone(item) end
+  if o.bag then run.bag = D.Combat.Clone(o.bag) end
   if o.reveries then run.reveries = D.Combat.Clone(o.reveries) end
   if o.relics then run.relics = D.Combat.Clone(o.relics) end
   if o.ember ~= nil then run.ember = o.ember or nil end

@@ -97,6 +97,7 @@ Widget.methods = {
   SetModel = function(self, id) self._model = id end,
   SetUnit = function(self, unit) self._unit = unit; self._tried = {} end,
   Undress = function(self) self._tried = {} end,
+  UndressSlot = function(self, slot) self._bared = self._bared or {}; self._bared[slot] = (self._bared[slot] or 0) + 1 end,
   TryOn = function(self, link) self._tried = self._tried or {}; table.insert(self._tried, link) end,
   SetAnimation = function(self, id)
     self._anims = self._anims or {}; table.insert(self._anims, id); self._anim = id

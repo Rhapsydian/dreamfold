@@ -4,6 +4,7 @@
 --   Fallback.tga  16x16 magenta/black checker: a resolved miss is obvious on screen
 --   Solid.tga     8x8 white: tinted with SetVertexColor, stands in for frame art
 --   Grip.tga      16x16 resize grip for the main window
+--   Snow.tga      64x64 driving snow on a Blizzard's tiles
 --   Ring.tga      64x64 unit ring for grid portraits
 -- (GridSoftDark.tga is not generated: it's the M0 probe's soft grid, copied as is.)
 --
@@ -51,6 +52,14 @@ writeTGA("CircleOut.tga", 64, 64, function(x, y)
   local d = math.sqrt((x - 31.5) ^ 2 + (y - 31.5) ^ 2)
   local a = math.max(0, math.min(1, d - 31.5 + 0.5))
   return 255, 255, 255, math.floor(a * 255 + 0.5)
+end)
+
+-- Driving snow (session 25): slanted white streaks over a pale veil, on a Blizzard's tiles. It
+-- repeats from tile to tile.
+writeTGA("Snow.tga", 64, 64, function(x, y)
+  local across, along = (x + y) % 16, (x - y + 8 * math.floor((x + y) / 16)) % 32
+  local a = math.max(0, 1 - math.abs(across - 2.5) / 2.5) * (along < 18 and 1 or 0)
+  return 240, 249, 255, math.floor(46 + a * 130 + 0.5)
 end)
 
 -- Resize grip: diagonal stripes in the bottom-right triangle (no Classic grip art was verified in M0).

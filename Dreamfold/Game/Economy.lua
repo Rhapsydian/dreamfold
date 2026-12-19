@@ -48,6 +48,11 @@ function Economy.Fits(run, entry)
   local spec = run.spec or "frost"
   if entry.spec and entry.spec ~= spec then return false end
   if entry.resource and (ns.Balance.heroes[spec][entry.resource] or 0) <= 0 then return false end
+  if entry.moveCost then
+    local casts = false
+    for _, id in ipairs(ns.Specs[spec].abilities) do casts = casts or (ns.Balance.abilities[id].moveCost or 0) > 0 end
+    if not casts then return false end
+  end
   return true
 end
 

@@ -309,7 +309,10 @@ test("the T5 and T6 riders name their numbers", function()
   local t = tip(ns, "mortalstrike")
   ok(t:find("Deals 18 damage", 1, true), t); ok(t:find("+4 Arms Mastery", 1, true), t); ok(t:find("a bleed for 9 damage over 2 turns", 1, true), t)
   local ns2 = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "blizzard", "dreamrime", "movingstorm" }, { "opening", "bloom" })
-  ok(tip(ns2, "icelance"):find("+4 damage on its Shatters (Reveries held: 2)", 1, true))
+  ok(tip(ns2, "icelance"):find("Shatter: 25 damage  ·  16 base  ·  +4 Dream-Rime (Reveries held: 2)  ·  +5 Opening Strike", 1, true), tip(ns2, "icelance"))
+  local ns3, f3, h3 = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" }, { "opening" })
+  ok(tip(ns3, "icelance"):find("+4 Arctic Mastery  ·  +2 Dream-Rime", 1, true), tip(ns3, "icelance"))
+  ok(not tip(ns, "mortalstrike"):find("also leaves", 1, true))
   ok(tip(ns2, "blizzard"):find("two turns begin", 1, true)); ok(tip(ns2, "blizzard"):find("up to 2 tiles", 1, true))
 end)
 
@@ -351,4 +354,111 @@ test("TARGET shows both bleeds", function()
   local ids = {}
   for _, st in ipairs(ns.FightPanels.Statuses(f, e)) do ids[st.id] = st.text end
   ok(ids.bleed); ok(ids.wounds:find("4", 1, true))
+end)
+
+-- The user's notes on it (session 25) ------------------------------------------------
+
+test("a storm stays on the board while the enemies act, and drifts as the playback gets there", function()
+  local ns, f, h = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "blizzard", "dreamrime", "movingstorm" })
+  local GR, C, Fight = ns.GridRenderer, ns.Combat, ns.Fight
+  local e = C.Living(f, "enemy")[1]
+  f.storms = { { x = h.x, y = h.y, left = 2, source = h.id } }
+  local before = Fight.Snapshot(f)
+  local beats = Fight.Beats(f, {
+    { type = "move", unit = e.id, path = { { x = e.x, y = e.y } } },
+    { type = "drift", unit = h.id, from = { x = h.x, y = h.y }, to = { x = h.x + 1, y = h.y } },
+    { type = "storm", unit = h.id, x = h.x + 1, y = h.y, tiles = {}, left = 1, later = true },
+  }, before)
+  local lists = {}
+  for _, b in ipairs(beats) do for _, fx in ipairs(b.fx) do if fx.kind == "storms" then lists[#lists + 1] = fx.list end end end
+  eq(#lists, 2); eq(lists[1][1].x, h.x + 1); eq(lists[1][1].left, 2); eq(lists[2][1].left, 1); eq(#lists[2], 1)
+  -- On screen: still drawn while something plays, from the playback's own list.
+  GR.playing, GR.playStorms = true, before.storms
+  f.storms = nil
+  GR.DrawStorms(f)
+  eq(GR.stormSnowShown, #C.StormTiles(f, h.x, h.y)); eq(GR.stormBadges[1].text:GetText(), "2")
+  GR.playing, GR.playStorms = false, nil
+  GR.DrawStorms(f); eq(GR.stormSnowShown, 0)
+end)
+
+test("a storm shows on the hero's own token: the snow, and the sides of its outline there", function()
+  local ns, f, h = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "blizzard" })
+  local GR = ns.GridRenderer
+  local a = f.arena
+  h.x, h.y = a.x + 1, a.y + 1
+  f.storms = { { x = h.x + 1, y = h.y, left = 1, source = h.id } }
+  GR.Refresh()
+  local at = GR.stormAt[h.x + h.y * 1000]
+  ok(at.on); eq(at.W, "solid"); eq(at.N, nil); eq(at.E, nil)
+  local shown = 0
+  for i = 1, GR.unitsShown do
+    local c = GR.HeroCoversOf(GR.units[i])
+    if c and c.storm:IsShown() then shown = shown + 1; ok(c.stormEdges.W:IsShown()); ok(not c.stormEdges.E:IsShown()) end
+  end
+  eq(shown, 1)
+  f.storms = nil; GR.Refresh()
+  eq(GR.stormAt[h.x + h.y * 1000], nil)
+end)
+
+test("a shockwave's flash rolls out from the Heart, and its hits land on the last beat", function()
+  local ns, f, h = uiBoot("frost", { "iceshards" })
+  local e = ns.Combat.Living(f, "enemy")[1]
+  local tiles = {}
+  for out = 1, 4 do for dy = 0, 1 do tiles[#tiles + 1] = { x = e.x + out, y = e.y + dy } end end
+  local n = e.size; e.size = 1
+  local beats = ns.Fight.Beats(f, { { type = "wave", unit = e.id, tiles = tiles },
+    { type = "damage", unit = h.id, source = e.id, amount = 5, hp = h.hp - 5 } }, ns.Fight.Snapshot(f))
+  e.size = n
+  local sizes, hitAt = {}, nil
+  for i, b in ipairs(beats) do
+    for _, fx in ipairs(b.fx) do
+      if fx.kind == "flash" then sizes[#sizes + 1] = #fx.tiles end
+      if fx.kind == "hp" then hitAt = i end
+    end
+  end
+  eq(table.concat(sizes, ","), "2,4,6,8"); eq(hitAt, #beats)
+end)
+
+test("Quickened Dream is found only by a spec whose kit has a cast that costs Move", function()
+  local q = ns.Reveries.quickened
+  eq(E.Fits({ spec = "frost" }, q), true); eq(E.Fits({ spec = "arms" }, q), false)
+  for i = 1, 30 do
+    local run = State.NewRun("q" .. i, { spec = "arms" })
+    for _, id in ipairs(E.RollReveries(run, ns.RNG.new("q" .. i), 3)) do ok(id ~= "quickened") end
+  end
+end)
+
+test("melee armor is on a tooltip only while you face an elite or a boss", function()
+  local ns, f, h = uiBoot("arms", { "rend" })
+  local e = ns.Combat.Living(f, "enemy")[1]
+  for _, o in ipairs(ns.Combat.Living(f, "enemy")) do o.tier = "normal" end
+  ok(not tip(ns, "strike"):find("melee armor", 1, true))
+  e.tier = "elite"
+  local t = tip(ns, "strike")
+  ok(t:find("2 less on elites", 1, true), t); ok(not t:find("bosses", 1, true), t)
+  e.tier = "boss"; ok(tip(ns, "strike"):find("4 less on bosses", 1, true))
+end)
+
+test("the Gate's figure has its hands emptied after the model loads, a few times at most", function()
+  local ns = uiBoot("arms", { "rend" })
+  local m = CreateFrame("DressUpModel")
+  ns.Gate.DressModel(m, "arms")
+  local n = m._bared[16]
+  ok(n >= 1); ok(m._bared[17])
+  local you = DreamfoldGateYou
+  you.bareLeft = ns.Gate.BARE_TIMES; you._bared = {}
+  for _ = 1, 10 do you:GetScript("OnModelLoaded")(you) end
+  eq(you._bared[16], ns.Gate.BARE_TIMES, "never a loop")
+end)
+
+test("a panel's border is a whole number of screen pixels", function()
+  local UI = ns.UI
+  local f = { GetEffectiveScale = function() return 0.64 end }
+  local old = GetPhysicalScreenSize
+  for _, high in ipairs({ 1080, 1440, 2160 }) do
+    GetPhysicalScreenSize = function() return 1920, high end
+    local px = UI.Pixel(f) * 0.64 * high / 768
+    ok(math.abs(px - math.floor(px + 0.5)) < 1e-6 and px > 0.99, high .. ": " .. px)
+  end
+  GetPhysicalScreenSize = old
 end)

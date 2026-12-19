@@ -312,7 +312,7 @@ test("a full bar has 6 abilities, key 6 works, and it all fits the smallest wind
   local ns2, f2 = uiBoot("arms", { "rend", "hamstring", "bloodthrill", "execute" }, "wardingcharm")
   local FP2 = ns2.FightPanels
   ok(FP2.opening:IsShown(), "Battle Shout too")
-  ok(FP2.barWidth <= 350, "as wide as " .. FP2.barWidth); eq(FP2.abilities[1]:GetWidth(), 36)
+  ok(FP2.barWidth <= 350, "as wide as " .. FP2.barWidth); eq(FP2.abilities[1]:GetWidth(), FP2.BUTTON, "full size")
 end)
 
 test("placing Blizzard: where it can go, the hovered 3x3, the click, its marks and badge", function()
@@ -328,7 +328,7 @@ test("placing Blizzard: where it can go, the hovered 3x3, the click, its marks a
   ok(ns.FightHover.UnitPreview(e.id).damage, "an enemy in it shows its damage")
   ns.Fight.Click(e.x, e.y, "LeftButton"); settle(ns)
   eq(#f.storms, 1); eq(h.action, true)
-  eq(count(GR.FightMarks(f).storm), #C.StormTiles(f, e.x, e.y))
+  eq(GR.stormSnowShown, #C.StormTiles(f, e.x, e.y))
   eq(GR.stormBadgesShown, 1); eq(GR.stormBadges[1].text:GetText(), "1"); ok(GR.stormLinesShown >= 8)
   -- The later strike plays and is logged; then nothing is left on the grid.
   local logged = {}
@@ -337,7 +337,7 @@ test("placing Blizzard: where it can go, the hovered 3x3, the click, its marks a
   ns.Fight.Send({ op = "end" }); settle(ns)
   ns.UI.Log = log
   ok(table.concat(logged, "\n"):find(ns.L.logStormLast, 1, true))
-  eq(GR.stormBadgesShown, 0); eq(GR.stormLinesShown, 0)
+  eq(GR.stormBadgesShown, 0); eq(GR.stormLinesShown, 0); eq(GR.stormSnowShown, 0)
 end)
 
 test("clicking too far for Blizzard says why and keeps it picked", function()

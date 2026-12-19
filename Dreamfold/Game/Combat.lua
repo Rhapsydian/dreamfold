@@ -1515,7 +1515,7 @@ end
 function Combat.StormStrike(fight, storm, events, later)
   local u = fight.units[storm.source]
   local bal, tiles = Combat.Stat(u, "blizzard"), Combat.StormTiles(fight, storm.x, storm.y)
-  events[#events + 1] = { type = "storm", unit = u.id, tiles = tiles, left = storm.left, later = later }
+  events[#events + 1] = { type = "storm", unit = u.id, x = storm.x, y = storm.y, tiles = tiles, left = storm.left, later = later }
   for _, t in ipairs(Combat.UnitsOn(fight, tiles, "enemy")) do
     if t.dead then -- fell to this strike already (a kill's leftover damage)
     elseif later and bal.deepFreeze then -- Deep Freeze (T6): as Frost Nova's, an elite or boss takes Chill instead

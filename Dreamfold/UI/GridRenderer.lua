@@ -547,6 +547,16 @@ local function makeCovers(u)
     c.edges[side] = u:CreateTexture(nil, "BORDER", nil, 2)
     c.edges[side]:Hide()
   end
+  -- A storm on its tile (Blizzard, session 25): the snow and the outline's sides, over the rest.
+  c.storm = u:CreateTexture(nil, "BORDER", nil, 3)
+  c.storm:SetTexture(ns.Assets.Get("grid.storm"))
+  if c.mask then c.storm:AddMaskTexture(c.mask) end
+  c.storm:Hide()
+  c.stormEdges = {}
+  for _, side in ipairs({ "N", "S", "W", "E", "NW", "NE", "SW", "SE" }) do
+    c.stormEdges[side] = u:CreateTexture(nil, "BORDER", nil, 4)
+    c.stormEdges[side]:Hide()
+  end
   covers[u] = c
   return c
 end
@@ -569,6 +579,25 @@ local function drawCoverEdges(u, x, y)
   end
 end
 
+-- Shows the storm on (x, y) (GR.stormAt) on the hero's token: snow over the patches, whose square is
+-- [a, b] of the tile, and the outline's sides.
+local function drawCoverStorm(u, x, y, a, b)
+  local c = covers[u]
+  local at = GR.stormAt and GR.stormAt[x + y * 1000]
+  c.storm:SetShown(at ~= nil and at.on == true)
+  c.storm:SetTexCoord(a, b, a, b)
+  for side, t in pairs(c.stormEdges) do
+    local how = at and at[side]
+    if how then GR.StormEdge(t, u, 0, 0, side, u:GetWidth(), how == "dashed") else t:Hide() end
+  end
+end
+
+local function hideCovers(c)
+  c.ground:Hide(); c.grid:Hide(); c.tele:Hide(); c.storm:Hide()
+  for _, t in pairs(c.edges) do t:Hide() end
+  for _, t in pairs(c.stormEdges) do t:Hide() end
+end
+
 -- Lays the corner patches over the square [o, o + side] of the hero's tile (x, y).
 local function drawCovers(u, x, y, o, side)
   local c = covers[u] or makeCovers(u)
@@ -576,15 +605,14 @@ local function drawCovers(u, x, y, o, side)
   local code = game and game:tile(x, y)
   local key = code and GROUND_KEY[code]
   if not key or size <= 0 then
-    c.ground:Hide(); c.grid:Hide(); c.tele:Hide()
-    for _, t in pairs(c.edges) do t:Hide() end
+    hideCovers(c)
     heroTile = nil
     return
   end
   heroTile = { u = u, x = x, y = y }
   drawCoverEdges(u, x, y)
   GR.HeroWash(x, y, GR.WashAt(x, y))
-  for _, t in ipairs({ c.ground, c.grid, c.tele, c.mask }) do
+  for _, t in ipairs({ c.ground, c.grid, c.tele, c.storm, c.mask }) do
     if t then
       t:ClearAllPoints()
       t:SetPoint("TOPLEFT", u, "TOPLEFT", o, -o)
@@ -598,6 +626,7 @@ local function drawCovers(u, x, y, o, side)
   c.ground:SetVertexColor(1, 1, 1)
   c.ground:Show()
   c.grid:SetTexCoord(a, b, a, b)
+  drawCoverStorm(u, x, y, a, b)
   c.grid:SetShown(code ~= T.WALL and code ~= T.COUNTER)
 end
 GR.HeroCoversOf = function(u) return covers[u] end
@@ -607,7 +636,7 @@ function GR.HeroModel(u, isHero, inset, x, y)
   if not isHero then
     if m then m:Hide() end
     local c = covers[u]
-    if c then c.ground:Hide(); c.grid:Hide(); c.tele:Hide(); for _, t in pairs(c.edges) do t:Hide() end end
+    if c then hideCovers(c) end
     if heroTile and heroTile.u == u then heroTile = nil end
     return
   end
@@ -822,8 +851,7 @@ GR.WASH.danger = { 1, 0.3, 0.1, 0.45 }    -- a hovered Move tile where you'd be 
 GR.MARK_ICON = { bolt = "intent.bolt", ends = "intent.move", collapse = "mark.collapse", echo = "mark.echo",
                  danger = "intent.attack", raise = "intent.raise", raiseBlocked = "intent.raise",
                  corpse = "mark.corpse", flower = "mark.flower", mote = "mark.mote" }
--- Blizzard (T4): a storm on the ground, and while you place one, the tiles it can go on.
-GR.WASH.storm      = { 0.5, 0.82, 1, 0.24 }
+-- Blizzard (T4): while you place one, the tiles it can go on. The storm itself is GR.DrawStorms'.
 GR.WASH.stormRange = { 0.35, 0.75, 1, 0.14 }
 GR.WASH.splash = { 0.45, 0.8, 1, 0.35 }   -- the enemy a hovered Frostbolt's Ice Shards would hit
 GR.WASH.flash  = { 1, 0.85, 0.3, 0.55 }   -- playback: a hit landing this beat
@@ -864,7 +892,7 @@ GR.WASH.walkTo     = { 1, 0.82, 0.3, 0.4 }
 GR.WASH.walkPath   = { 1, 0.82, 0.3, 0.2 }
 GR.MARK_ICON.walkTo = "intent.move"
 local PRIORITY = { "flash", "target", "walkTo", "splash", "area", "danger", "collapse", "raise", "raiseBlocked", "bolt", "pounce", "pullTo", "charge", "blinkTo", "disengageTo", "vanish", "guest", "called", "burst", "wave",
-                   "echoArea", "boltZone", "vanishZone", "burstZone", "chargeZone", "chime", "chimeZone", "echo", "ends", "pullPath", "walkPath", "shotZone", "threat", "storm", "stormRange", "flower", "mote", "corpse", "reach" }
+                   "echoArea", "boltZone", "vanishZone", "burstZone", "chargeZone", "chime", "chimeZone", "echo", "ends", "pullPath", "walkPath", "shotZone", "threat", "stormRange", "flower", "mote", "corpse", "reach" }
 
 -- Marks every tile of a span x span square whose top-left is (x, y).
 local function markSquare(set, x, y, span)
@@ -906,15 +934,12 @@ local SIDES = { { "N", 0, -1 }, { "S", 0, 1 }, { "W", -1, 0 }, { "E", 1, 0 } }
 -- An inside corner: both tiles beside it are in the area, the diagonal isn't. Their two lines
 -- stop short of each other there, so a small square at this tile's corner closes the notch.
 local CORNERS = { { "NW", -1, -1 }, { "NE", 1, -1 }, { "SW", -1, 1 }, { "SE", 1, 1 } }
-function GR.ReachEdges(fight, m)
-  if not m or not next(m.reach) then return {} end
-  local hero = ns.Combat.Hero(fight)
-  local inside = {}
-  for k in pairs(m.reach) do inside[k] = true end
-  if hero then inside[key(hero.x, hero.y)] = true end
-  local list, edges = {}, { hero = hero and { x = hero.x, y = hero.y } or nil }
+-- The outline of a set of tiles (inside: tile key -> true), in a stable order so the pool's textures
+-- don't shuffle.
+local function outlineOf(inside)
+  local list, edges = {}, {}
   for k in pairs(inside) do list[#list + 1] = k end
-  table.sort(list) -- a stable order, so the pool's textures don't shuffle
+  table.sort(list)
   for _, k in ipairs(list) do
     local x, y = k % 1000, math.floor(k / 1000)
     for _, s in ipairs(SIDES) do
@@ -926,6 +951,17 @@ function GR.ReachEdges(fight, m)
       end
     end
   end
+  return edges
+end
+
+function GR.ReachEdges(fight, m)
+  if not m or not next(m.reach) then return {} end
+  local hero = ns.Combat.Hero(fight)
+  local inside = {}
+  for k in pairs(m.reach) do inside[k] = true end
+  if hero then inside[key(hero.x, hero.y)] = true end
+  local edges = outlineOf(inside)
+  edges.hero = hero and { x = hero.x, y = hero.y } or nil
   return edges
 end
 
@@ -969,20 +1005,31 @@ function GR.DrawReachOutline(edges)
   GR.edgesShown = n
 end
 
--- The storms on the ground (Blizzard, T4; session 25): a line round each one's tiles, and on the
--- middle of its top edge a badge with the strikes still to come. With Moving Storm (T6), a dashed line
--- shows where it would drift to with the enemies where they are. Nil or none: hides them all.
-GR.STORM_EDGE = { 0.45, 0.85, 1, 0.9 }
-GR.stormLines, GR.stormBadges = {}, {}
+-- The storms on the ground (Blizzard, T4; session 25): driving snow on each one's tiles inside a white
+-- line, so it can't be taken for where you can walk (blue), and on the middle of its top edge a badge
+-- with the strikes still to come. It stays up while the enemies act. With Moving Storm (T6), a dashed
+-- line shows where it would drift to with the enemies where they are. Nil or none: hides them all.
+-- GR.stormAt holds the same per tile, for the hero's token, which covers its own tile.
+GR.STORM_EDGE = { 0.95, 0.98, 1, 0.95 }
+GR.stormLines, GR.stormBadges, GR.stormSnow = {}, {}, {}
 function GR.StormEdges(tiles)
-  local inside, edges = {}, {}
+  local inside = {}
   for _, t in ipairs(tiles) do inside[key(t.x, t.y)] = true end
-  for _, t in ipairs(tiles) do
-    for _, s in ipairs(SIDES) do
-      if not inside[key(t.x + s[2], t.y + s[3])] then edges[#edges + 1] = { x = t.x, y = t.y, side = s[1] } end
-    end
+  return outlineOf(inside)
+end
+
+-- One side of a storm's outline on the tile whose top-left is (x, y) on frame rel. Dashed: the
+-- middle half of the side.
+function GR.StormEdge(t, rel, x, y, side, size, dashed)
+  local c, px, flat = GR.STORM_EDGE, GR.REACH_EDGE_PX, side == "N" or side == "S"
+  t:SetColorTexture(c[1], c[2], c[3], c[4])
+  if dashed then
+    GR.PlaceEdge(t, rel, x + (flat and size / 4 or 0), y - (flat and 0 or size / 4), side, size, px)
+    t:SetSize(flat and size / 2 or px, flat and px or size / 2)
+  else
+    GR.PlaceEdge(t, rel, x, y, side, size, px)
   end
-  return edges
+  t:Show()
 end
 
 local function stormBadge(n)
@@ -1003,39 +1050,52 @@ local function stormBadge(n)
 end
 
 function GR.DrawStorms(fight)
-  local lines, badges = 0, 0
-  -- A dash is the middle half of a tile's side.
+  local lines, badges, snow, size = 0, 0, 0, tileSize()
+  GR.stormAt = {}
+  local function at(x, y)
+    GR.stormAt[key(x, y)] = GR.stormAt[key(x, y)] or {}
+    return GR.stormAt[key(x, y)]
+  end
   local function outline(x, y, dashed)
-    local size, c, px = tileSize(), GR.STORM_EDGE, GR.REACH_EDGE_PX
     for _, e in ipairs(GR.StormEdges(ns.Combat.StormTiles(fight, x, y))) do
-      lines = lines + 1
-      local t = GR.stormLines[lines]
-      if not t then
-        t = canvas:CreateTexture(nil, "ARTWORK", nil, 1)
-        GR.stormLines[lines] = t
+      if not dashed or #e.side == 1 then
+        lines = lines + 1
+        local t = GR.stormLines[lines]
+        if not t then
+          t = canvas:CreateTexture(nil, "ARTWORK", nil, 1)
+          GR.stormLines[lines] = t
+        end
+        GR.StormEdge(t, canvas, (e.x - GR.camX) * size, -(e.y - GR.camY) * size, e.side, size, dashed)
+        local tile = at(e.x, e.y)
+        tile[e.side] = tile[e.side] == "solid" and "solid" or dashed and "dashed" or "solid"
       end
-      t:SetColorTexture(c[1], c[2], c[3], c[4])
-      local ex, ey = (e.x - GR.camX) * size, -(e.y - GR.camY) * size
-      local flat = e.side == "N" or e.side == "S"
-      if dashed then -- moved to the side's middle and cut to half its length
-        local q = size / 4
-        GR.PlaceEdge(t, canvas, ex + (flat and q or 0), ey - (flat and 0 or q), e.side, size, px)
-        t:SetSize(flat and size / 2 or px, flat and px or size / 2)
-      else
-        GR.PlaceEdge(t, canvas, ex, ey, e.side, size, px)
-      end
-      t:Show()
     end
   end
-  if fight and not GR.playing then
-    local size = tileSize()
-    for _, s in ipairs(fight.storms or {}) do
-      outline(s.x, s.y)
-      local drift = fight.phase == "player" and ns.Combat.Stat(fight.units[s.source], "blizzard").drift
-      if drift then
-        local x, y = ns.Combat.DriftTile(fight, s, drift)
-        if x ~= s.x or y ~= s.y then outline(x, y, true) end
+  local storms = fight and (GR.playing and GR.playStorms or not GR.playing and fight.storms) or {}
+  for _, s in ipairs(storms) do
+    for _, tile in ipairs(ns.Combat.StormTiles(fight, s.x, s.y)) do
+      if not at(tile.x, tile.y).on then
+        at(tile.x, tile.y).on = true
+        snow = snow + 1
+        local t = GR.stormSnow[snow]
+        if not t then
+          t = canvas:CreateTexture(nil, "ARTWORK", nil, -1) -- over the washes, under the lines
+          t:SetTexture(ns.Assets.Get("grid.storm"))
+          GR.stormSnow[snow] = t
+        end
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", canvas, "TOPLEFT", (tile.x - GR.camX) * size, -(tile.y - GR.camY) * size)
+        t:SetSize(size, size)
+        t:Show()
       end
+    end
+    outline(s.x, s.y)
+    local drift = not GR.playing and fight.phase == "player" and ns.Combat.Stat(fight.units[s.source], "blizzard").drift
+    if drift then
+      local x, y = ns.Combat.DriftTile(fight, s, drift)
+      if x ~= s.x or y ~= s.y then outline(x, y, true) end
+    end
+    if s.left > 0 then
       badges = badges + 1
       local b = stormBadge(badges)
       b:ClearAllPoints()
@@ -1045,8 +1105,9 @@ function GR.DrawStorms(fight)
     end
   end
   for i = lines + 1, #GR.stormLines do GR.stormLines[i]:Hide() end
+  for i = snow + 1, #GR.stormSnow do GR.stormSnow[i]:Hide() end
   for i = badges + 1, #GR.stormBadges do GR.stormBadges[i]:Hide() end
-  GR.stormLinesShown, GR.stormBadgesShown = lines, badges
+  GR.stormLinesShown, GR.stormBadgesShown, GR.stormSnowShown = lines, badges, snow
 end
 
 -- What every tile shows this frame: sets of tile keys per kind.
@@ -1054,7 +1115,7 @@ function GR.FightMarks(fight)
   local m = { void = fight.void, reach = {}, bolt = {}, boltZone = {}, ends = {}, collapse = {}, echo = {}, target = {}, area = {},
               threat = {}, danger = {}, flash = GR.flash or {}, raise = {}, raiseBlocked = {},
               corpse = fight.corpses or {}, flower = fight.flowers or {}, mote = fight.motes or {}, vanish = {}, vanishZone = {}, guest = {}, called = {}, burst = {}, burstZone = {}, wave = {}, chargeZone = {}, chime = {}, chimeZone = {},
-              echoArea = {}, echoAreaIcon = {}, splash = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {}, storm = {}, stormRange = {} }
+              echoArea = {}, echoAreaIcon = {}, splash = {}, walkTo = {}, walkPath = {}, charge = {}, pounce = {}, shotZone = {}, blinkTo = {}, pullPath = {}, pullTo = {}, disengageTo = {}, stormRange = {} }
   if GR.playing then return m end -- enemy-phase playback: only the beat's flash
   local hero = ns.Combat.Hero(fight)
   local picked = ns.Fight and ns.Fight.targeting
@@ -1098,9 +1159,6 @@ function GR.FightMarks(fight)
     elseif ns.Abilities[picked].delivery == "area" and not ns.Combat.SHAPES[ns.Abilities[picked].shape].aimed then
       for _, t in ipairs(ns.Combat.AreaTiles(fight, hero, picked)) do m.area[key(t.x, t.y)] = true end
     end
-  end
-  for _, s in ipairs(fight.storms or {}) do
-    for _, t in ipairs(ns.Combat.StormTiles(fight, s.x, s.y)) do m.storm[key(t.x, t.y)] = true end
   end
   -- A hovered bolt with a splash talent (Ice Shards): the enemy the splash would hit.
   local hs = ns.FightHover and ns.FightHover.state

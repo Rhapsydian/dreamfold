@@ -168,6 +168,7 @@ local function buildArt(f)
   -- Dressing reloads the model, which resets its animation: a wake in progress re-applies it.
   f.you:SetScript("OnModelLoaded", function(m)
     if Gate.wakeAnim then pcall(m.SetAnimation, m, Gate.wakeAnim) end
+    if (m.bareLeft or 0) > 0 then m.bareLeft = m.bareLeft - 1; Gate.BareHands(m) end
   end)
 end
 
@@ -274,6 +275,15 @@ local function cached(id)
   return GetItemInfo ~= nil and GetItemInfo(id) ~= nil
 end
 
+-- The sets have no weapon, but a model can finish loading after the Undress and keep the player's own
+-- (seen after a lost run, session 25). So the hands are emptied again: a frame later, and as the
+-- model loads (at most BARE_TIMES a dressing, as emptying them may load it again).
+local HANDS = { 16, 17, 18 } -- main hand, off hand, ranged
+Gate.BARE_TIMES = 3
+function Gate.BareHands(m)
+  for _, slot in ipairs(HANDS) do if m.UndressSlot then pcall(m.UndressSlot, m, slot) end end
+end
+
 function Gate.DressModel(m, specId, after)
   local spec = ns.Specs[specId or "frost"]
   local outfit = spec and spec.outfit or {}
@@ -287,6 +297,9 @@ function Gate.DressModel(m, specId, after)
   pcall(m.SetUnit, m, "player")
   if m.Undress then pcall(m.Undress, m) end
   for _, id in ipairs(outfit) do pcall(m.TryOn, m, "item:" .. id) end
+  m.bareLeft = Gate.BARE_TIMES
+  Gate.BareHands(m)
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() Gate.BareHands(m) end) end
   if after then after(m) end
   -- Late items: check every half second for up to 5 s, then try on only those.
   if #missing > 0 and C_Timer and C_Timer.NewTicker then

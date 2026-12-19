@@ -110,15 +110,35 @@ function FP.HitInfo(h, id, bal)
   end
   if m.lowHit then ifs[#ifs + 1] = L.hitIfAxe:format(m.lowHit.damage, math.floor(m.lowHit.below * 100 + 0.5)) end
   local ma = ns.Balance.meleeArmor
-  if ma and ns.Abilities[id].delivery == "melee" then ifs[#ifs + 1] = L.hitIfGuarded:format(ma.elite, ma.boss) end
+  if ma and ns.Abilities[id].delivery == "melee" then -- only while you face one
+    local f, facing = fight(), {}
+    for _, e in ipairs(f and C.Living(f, "enemy") or {}) do facing[e.tier or ""] = true end
+    for _, tier in ipairs({ "elite", "boss" }) do
+      if facing[tier] and ma[tier] then ifs[#ifs + 1] = L.hitIfGuarded[tier]:format(ma[tier]) end
+    end
+  end
   if m.near then ifs[#ifs + 1] = L.hitIfNear:format(m.near.damage, m.near.range) end
   return { total = total, temp = temp, parts = #parts > 1 and parts or nil, ifs = ifs }
 end
 
+-- Ice Lance's Shatter in one line: its damage now, then what makes it up (Arctic Mastery, Dream-Rime,
+-- gear), or nil if nothing adds to it.
+function FP.ShatterLine(h, bal)
+  local base, total = bal.damage * bal.shatter, C.ShatterDamage(h, bal.damage, bal)
+  local rime = C.RimeBonus(h)
+  local parts = { L.shatterParts.base:format(base) }
+  if total - rime > base then parts[#parts + 1] = L.shatterParts.arcticmastery:format(total - rime - base) end
+  if rime > 0 then parts[#parts + 1] = L.shatterParts.dreamrime:format(rime, h.mods and h.mods.reveries or 0) end
+  for _, b in ipairs(C.HitBonuses(h, nil)) do
+    total = total + b.amount
+    parts[#parts + 1] = L.hitParts[b.id]:format(b.amount)
+  end
+  if #parts == 1 then return nil end
+  return L.shatterHit:format(total) .. "  ·  " .. table.concat(parts, "  ·  ")
+end
+
 -- What the T5 and T6 talents add to an ability's tooltip: { ability, talent, the line's numbers }.
 local RIDERS = {
-  { "icelance", "dreamrime", function(h) return C.RimeBonus(h), h.mods and h.mods.reveries or 0 end },
-  { "icelance", "arcticmastery", function(h, t) return math.floor(t.share * 100 + 0.5) end },
   { "icelance", "veinsofice" },
   { "blizzard", "deepfreeze", function() return ns.Balance.novaResolveChill end },
   { "blizzard", "movingstorm", function(h, t) return t.drift end },
@@ -159,6 +179,8 @@ function FP.AbilityTooltip(owner, id, slotIndex)
   local desc = ab.trinket and ns.Gear.TrinketText(id, bal) or FP.AbilityText(id, shown, hit and hit.temp)
   GameTooltip:AddLine(desc, 1, 0.82, 0, true)
   if hit and hit.parts then GameTooltip:AddLine(table.concat(hit.parts, "  ·  "), 0.6, 0.6, 0.6, true) end
+  local shatter = id == "icelance" and h0 and FP.ShatterLine(h0, bal)
+  if shatter then GameTooltip:AddLine(shatter, 0.6, 0.6, 0.6, true) end
   for _, line in ipairs(hit and hit.ifs or {}) do GameTooltip:AddLine(line, 0.6, 0.8, 1, true) end
   if id == "frostbolt" and h0 and C.HasTalent(h0, "iceshards") then
     local tb = ns.Balance.talents.iceshards
@@ -643,11 +665,10 @@ function FP.Update()
   setAbility(FP.trinket, trinket)
   FP.trinket:SetShown(trinket ~= nil)
   local opening = FP.OpeningId(f)
-  -- The smallest window leaves 350 px beside End Turn: closer together with a trinket, and smaller
-  -- too while a full bar also has Battle Shout (turn 1; session 25).
-  local gap, size = trinket and 5 or 8, FP.BUTTON
-  if #ids + (trinket and 1 or 0) + (opening and 1 or 0) >= 8 then gap, size = 4, 36 end
-  FP.divider:SetSize(2, size - 6)
+  -- The smallest window leaves 350 px beside End Turn: closer together with a trinket, and as close
+  -- as they go while a full bar also has Battle Shout (turn 1). The buttons keep their size.
+  local gap, size, split, apart = trinket and 5 or 8, FP.BUTTON, 14, 6
+  if #ids + (trinket and 1 or 0) + (opening and 1 or 0) >= 8 then x, gap, split, apart = 6, 2, 7, 1 end
   local function show(b) -- at x, as it can be used now
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", x, -8)
@@ -670,7 +691,7 @@ function FP.Update()
         FP.divider:ClearAllPoints()
         FP.divider:SetPoint("TOPLEFT", x + 2, -11)
         FP.divider:Show()
-        x = x + 14
+        x = x + split
       end
       if slot ~= "action" then divided = true end
       show(b)
@@ -682,7 +703,7 @@ function FP.Update()
   end
   setAbility(FP.opening, opening)
   FP.opening:SetShown(opening ~= nil)
-  if opening then x = x + 6; show(FP.opening) end
+  if opening then x = x + apart; show(FP.opening) end
   FP.barWidth = x - gap -- how far the buttons reach (tests)
   FP.endTurn:SetShown(f ~= nil)
   FP.undo:SetShown(f ~= nil)

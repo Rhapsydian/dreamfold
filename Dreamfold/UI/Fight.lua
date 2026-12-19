@@ -360,6 +360,7 @@ end
 Fight.PLAYBACK = true
 Fight.BEAT_STEP = 0.14 -- a tile of movement, the same pace as walking
 Fight.BEAT_HIT = 0.35  -- an attack, bolt, collapse or echo
+Fight.BEAT_WAVE = 0.06 -- a shockwave's way out, per tile
 Fight.BEAT_CAST = 0.2  -- a spell on its way: Frostbolt's flight, Nova's spread, Blink's fade
 -- The animation speed setting (D72, session 14): scales every beat. Instant plays the beats
 -- at once, so the board jumps to where it ends. Walking and the camera keep their pace.
@@ -371,10 +372,11 @@ end
 Fight.busy = false
 local play -- { beats, i, timer, view, fight, finish }
 
--- Where every unit is before the command: { [id] = { x, y, hp, dead, phase } } (phase: the boss).
+-- Where every unit is before the command, and s.storms: { [id] = { x, y, hp, dead, phase } } (phase: the boss).
 function Fight.Snapshot(fight)
   local s = {}
   for _, u in ipairs(fight.units) do s[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = u.dead, phase = u.phase } end
+  s.storms = ns.Combat.Clone(fight.storms or {}) -- the storms on the ground, as they were
   return s
 end
 
@@ -396,11 +398,17 @@ end
 -- fx: { kind = "pos", unit, x, y } | { kind = "hp", unit, hp, amount } | { kind = "dead", unit }
 --     | { kind = "show", unit, x, y, hp } | { kind = "flash", tiles }
 --     | { kind = "missile", icon, from, to } | { kind = "alpha", unit, a } | { kind = "float", unit, text, color }
---     | { kind = "phase", unit, phase } (the boss)
+--     | { kind = "phase", unit, phase } (the boss) | { kind = "storms", list } (the storms on the ground now)
 -- own: your command (no opening pause: your first step shows at once).
 function Fight.Beats(fight, events, before, own)
   local sim = {}
-  for id, v in pairs(before) do sim[id] = { x = v.x, y = v.y, hp = v.hp } end
+  for id, v in pairs(before) do
+    if id ~= "storms" then sim[id] = { x = v.x, y = v.y, hp = v.hp } end
+  end
+  local storms = ns.Combat.Clone(before.storms or {})
+  local function stormAt(p)
+    for _, s in ipairs(storms) do if s.x == p.x and s.y == p.y then return s end end
+  end
   local beats = { { dur = own and 0 or Fight.BEAT_STEP, fx = {}, log = {} } } -- the board as it was
   local cur = beats[1]
   local function beat(dur, hit)
@@ -481,6 +489,14 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "storm" then -- Blizzard (T4): its tiles in frost; its hits land on the same beat
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles, color = "frost" })
+      local s = e.later and stormAt(e)
+      if s then s.left = e.left else storms[#storms + 1] = { x = e.x, y = e.y, left = e.left } end
+      add({ kind = "storms", list = ns.Combat.Clone(storms) }) -- its last strike still shows where it was
+    elseif t == "drift" then -- Moving Storm (T6)
+      beat(Fight.BEAT_CAST)
+      local s = stormAt(e.from)
+      if s then s.x, s.y = e.to.x, e.to.y end
+      add({ kind = "storms", list = ns.Combat.Clone(storms) })
     elseif (t == "veins" or t == "reckless") and sim[e.unit] then
       add({ kind = "float", unit = e.unit, text = t == "veins" and L.abilityNames.icyveins or L.abilityNames.recklessness,
             color = t == "veins" and "frost" or "gold" })
@@ -556,6 +572,20 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "chime" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = GR.ChimeTiles(fight, e.lanes) })
+    elseif t == "wave" and sim[e.unit] then -- it rolls out from the Heart to the wall, a tile at a time; its hits land as it gets there
+      local at, n, rings, far = sim[e.unit], fight.units[e.unit].size or 1, {}, 0
+      for _, tile in ipairs(e.tiles) do
+        local out = math.max(at.x - tile.x, tile.x - (at.x + n - 1), at.y - tile.y, tile.y - (at.y + n - 1), 1)
+        rings[out] = rings[out] or {}
+        table.insert(rings[out], tile)
+        far = math.max(far, out)
+      end
+      local lit = {}
+      for out = 1, far do
+        for _, tile in ipairs(rings[out] or {}) do lit[#lit + 1] = tile end
+        if out < far then beat(Fight.BEAT_WAVE) else beat(Fight.BEAT_HIT, true) end
+        add({ kind = "flash", tiles = { unpack(lit) } })
+      end
     elseif t == "burst" or t == "wave" then -- its hits land on the same beat
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles })
@@ -591,6 +621,7 @@ local function applyBeat(b)
     elseif fx.kind == "alpha" and v then v.alpha = fx.a
     elseif fx.kind == "phase" and v then v.phase = fx.phase
     elseif fx.kind == "missile" then GR.missile = fx
+    elseif fx.kind == "storms" then GR.playStorms = fx.list
     elseif fx.kind == "dead" and v then v.dead = true
     elseif fx.kind == "show" then view[fx.unit] = { x = fx.x, y = fx.y, hp = fx.hp }
     elseif fx.kind == "flash" then
@@ -604,6 +635,7 @@ local function stop()
   local p = play
   play, Fight.busy = nil, false
   GR.positions, GR.playing, GR.flash, GR.floats, GR.missile, GR.playFight = nil, false, nil, nil, nil, nil
+  GR.playStorms = nil
   GR.ShowMissile(nil)
   p.finish(true)
 end
@@ -633,7 +665,7 @@ function Fight.Play(fight, events, before, finish, own)
   if #beats < 2 then finish(false) return end
   local view = {}
   for id, v in pairs(before) do
-    view[id] = { x = v.x, y = v.y, hp = v.hp, dead = v.dead, phase = v.phase }
+    if id ~= "storms" then view[id] = { x = v.x, y = v.y, hp = v.hp, dead = v.dead, phase = v.phase } end
   end
   for _, u in ipairs(fight.units) do
     if not view[u.id] then view[u.id] = { x = u.x, y = u.y, hp = u.hp, dead = true } end -- not yet echoed
@@ -641,6 +673,7 @@ function Fight.Play(fight, events, before, finish, own)
   play = { beats = beats, i = 0, view = view, fight = fight, finish = finish, own = own }
   Fight.busy = true
   GR.positions, GR.playing, GR.playFight = view, true, fight
+  GR.playStorms = before.storms
   if ns.FightHover then ns.FightHover.Track(false) end
   if ns.FightPanels then ns.FightPanels.Update() end
   if own and fight == Fight.Get() then GR.Follow(false) end -- the camera heads where you're going

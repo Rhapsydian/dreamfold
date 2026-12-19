@@ -222,6 +222,7 @@ ns.AssetData = {
   ["spec.arms"]           = { "Interface\\ICONS\\Ability_Warrior_SavageBlow", "@Fallback" },
   ["spec.affliction"]     = { "Interface\\ICONS\\Spell_Shadow_DeathCoil", "@Fallback" },
   ["gate.circle"]         = { "Interface\\CharacterFrame\\TempPortraitAlphaMask", "@Ring" }, -- the gate's blob shadow
+  ["grid.storm"]          = { "@Snow" }, -- a Blizzard's tiles (session 25)
   ["mask.circle.out"]     = { "@CircleOut" }, -- rounds off the hero's live model on the grid (session 15)
 
   -- Last resorts, referenced directly by the resolver
