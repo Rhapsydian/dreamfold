@@ -457,10 +457,10 @@ function Gear.ConfirmDiscard(index)
   if not item then return false end
   local d = Gear.confirm
   if not d then
-    d = CreateFrame("Frame", "DreamfoldConfirmDiscard", UIParent, "BackdropTemplate")
+    d = CreateFrame("Frame", "DreamfoldConfirmDiscard", UI.blocks.top, "BackdropTemplate") -- moves and closes with the window
     d:SetSize(300, 110)
-    d:SetPoint("CENTER", 0, 60)
-    d:SetFrameStrata("DIALOG")
+    d:SetPoint("CENTER", UI.blocks.grid, "CENTER", 0, 20)
+    d:SetFrameLevel((UI.blocks.top:GetFrameLevel() or 1) + 30) -- above the panes
     UI.Skin(d, "panel", 0.97)
     d:EnableMouse(true)
     d.text = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

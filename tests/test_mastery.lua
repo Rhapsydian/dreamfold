@@ -309,9 +309,9 @@ test("the T5 and T6 riders name their numbers", function()
   local t = tip(ns, "mortalstrike")
   ok(t:find("Deals 18 damage", 1, true), t); ok(t:find("+4 Arms Mastery", 1, true), t); ok(t:find("a bleed for 9 damage over 2 turns", 1, true), t)
   local ns2 = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "blizzard", "dreamrime", "movingstorm" }, { "opening", "bloom" })
-  ok(tip(ns2, "icelance"):find("Shatter: 25 damage  ·  16 base  ·  +4 Dream-Rime (Reveries held: 2)  ·  +5 Opening Strike", 1, true), tip(ns2, "icelance"))
+  ok(tip(ns2, "icelance"):find("Shatter: 25 damage  ·  16 base (4 x4)  ·  +4 Dream-Rime (Reveries held: 2)  ·  +5 Opening Strike", 1, true), tip(ns2, "icelance"))
   local ns3, f3, h3 = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" }, { "opening" })
-  ok(tip(ns3, "icelance"):find("+4 Arctic Mastery  ·  +2 Dream-Rime", 1, true), tip(ns3, "icelance"))
+  ok(tip(ns3, "icelance"):find("+4 Arctic Mastery (1 x4)  ·  +2 Dream-Rime", 1, true), tip(ns3, "icelance"))
   ok(not tip(ns, "mortalstrike"):find("also leaves", 1, true))
   ok(tip(ns2, "blizzard"):find("two turns begin", 1, true)); ok(tip(ns2, "blizzard"):find("up to 2 tiles", 1, true))
 end)
@@ -400,23 +400,28 @@ test("a storm shows on the hero's own token: the snow, and the sides of its outl
   eq(GR.stormAt[h.x + h.y * 1000], nil)
 end)
 
-test("a shockwave's flash rolls out from the Heart, and its hits land on the last beat", function()
+test("a shockwave's flash rolls out from the Heart and fades behind; a hit lands as it arrives, and its number stays", function()
   local ns, f, h = uiBoot("frost", { "iceshards" })
   local e = ns.Combat.Living(f, "enemy")[1]
   local tiles = {}
   for out = 1, 4 do for dy = 0, 1 do tiles[#tiles + 1] = { x = e.x + out, y = e.y + dy } end end
   local n = e.size; e.size = 1
   local beats = ns.Fight.Beats(f, { { type = "wave", unit = e.id, tiles = tiles },
-    { type = "damage", unit = h.id, source = e.id, amount = 5, hp = h.hp - 5 } }, ns.Fight.Snapshot(f))
+    { type = "damage", unit = h.id, source = e.id, amount = 5, hp = h.hp - 5 } }, (function()
+      local s = ns.Fight.Snapshot(f)
+      s[h.id].x, s[h.id].y = e.x + 2, e.y -- in its second row
+      return s
+    end)())
   e.size = n
-  local sizes, hitAt = {}, nil
+  local fronts, hitAt = {}, nil
   for i, b in ipairs(beats) do
     for _, fx in ipairs(b.fx) do
-      if fx.kind == "flash" then sizes[#sizes + 1] = #fx.tiles end
+      if fx.kind == "flash" then fronts[i] = (fronts[i] or "") .. (fx.tiles[1].x - e.x) .. "@" .. fx.color .. " " end
       if fx.kind == "hp" then hitAt = i end
     end
   end
-  eq(table.concat(sizes, ","), "2,4,6,8"); eq(hitAt, #beats)
+  eq(fronts[2], "1@1 "); eq(fronts[3], "2@1 1@0.6 "); eq(fronts[5], "4@1 3@0.6 2@0.32 1@0.14 "); eq(fronts[8], "4@0.14 ")
+  eq(hitAt, 3); eq(#beats, 9); ok(beats[4].wave and beats[9].wave, "the number stays up")
 end)
 
 test("Quickened Dream is found only by a spec whose kit has a cast that costs Move", function()

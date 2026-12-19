@@ -13,33 +13,21 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s25-storm-look", from = "S25", title = "Blizzard: snow inside a white line",
-    look = "Restart the game first (new art). Cast Blizzard near yourself: its tiles show falling snow in a white outline, also on your own token's tile. End your turn: it stays up through the enemies' turn. Can you still mix it up with your Move area?",
-    lab = { act = 3, spec = "frost", enemies = { "brute", "swarmer", "swarmer" }, me = true, them = true, loadout = { talents = { "iceshards", "icebarrier", "fingersoffrost", "blizzard", "brainfreeze" } } } },
-  { id = "s25-drift-look", from = "S25", title = "Moving Storm on the new look",
-    look = "The dashed outline is where it would drift. During the enemies' turn the storm stays, moves as your turn begins, then strikes. Is it clear now?",
-    lab = { act = 3, spec = "frost", enemies = { "brute", "swarmer", "archer" }, me = true, them = true, loadout = { talents = { "iceshards", "icebarrier", "fingersoffrost", "blizzard", "brainfreeze", "movingstorm" } } } },
-  { id = "s25-shatter-line", from = "S25", title = "Ice Lance's tooltip adds up its Shatter",
-    look = "Hover Ice Lance: a grey line gives the Shatter's damage and its parts, Arctic Mastery and Dream-Rime among them. A Shatter on a Frozen enemy does that much.",
-    lab = { act = 3, spec = "frost", enemies = { "brute", "warden" }, me = true, them = true, loadout = { talents = { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" }, reveries = { "opening", "bloom", "sleeper" } } } },
-  { id = "s25-wave-roll", from = "S25", title = "Act 3's Heart: the shockwave rolls outward",
-    look = "Press Next phase twice in the Fight lab tab, ending your turn each time. When the shockwave goes off, the flash runs from the Heart to the wall, and the hit lands as it gets there. Is the pace right?",
+  { id = "s25-wave-shape", from = "S25", title = "Act 3's Heart: an even shockwave",
+    look = "Press Next phase twice in the Fight lab tab, ending your turn each time. The marks start 4 tiles wide, then 6, then 8, the same on both sides. From the second on, the corner between two marked sides is marked too. The first misses you in a corner: fair, or too easy?",
     lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
-  { id = "s25-bare-hands", from = "S25", title = "Coming back after a loss without your own weapon",
-    look = "Lose the fight: end your turn until you fall. As you drop out of the portal, your hands should be empty. Try both specs if you can.",
-    lab = { act = 1, spec = "arms", enemies = { "brute", "brute" }, them = true, loadout = { hp = 1 } } },
-  { id = "s25-bar-size", from = "S25", title = "Full-size buttons with Battle Shout",
-    look = "At the smallest window, turn 1: six abilities, the trinket and Battle Shout keep their size, closer together. Nothing touches End Turn.",
+  { id = "s25-wave-fade", from = "S25", title = "Act 3's Heart: the shockwave fades behind",
+    look = "Stand in a shockwave as it goes off, so it also crosses your own token. It's a bright front with three fading rows behind it, and the hit lands as it reaches you. Is the pace right?",
+    lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
+  { id = "s25-bar-room", from = "S25", title = "The action bar uses its room",
+    look = "Turn 1: six abilities, the trinket and Battle Shout at full size with normal gaps. Drag the window smaller: only when they would reach End Turn do the gaps close up.",
     lab = { act = 3, spec = "arms", enemies = { "brute" }, me = true, them = true,
             loadout = { talents = { "rend", "hamstring", "bloodthrill", "execute" }, gear = { trinket = { base = "wardingcharm", q = 1 } } } } },
-  { id = "s25-armor-line", from = "S25", title = "Melee armor only when it matters",
-    look = "Hover Strike: the line says 2 less on elites, with no word of bosses. In a normal fight, or between fights, it isn't there.",
-    lab = { act = 1, spec = "arms", enemies = { "necromancer" }, me = true, them = true } },
-  { id = "s25-borders", from = "S25", title = "Panel borders at any window size",
-    look = "Drag the window to a few sizes: each panel keeps its thin border on all four sides. If a side still goes missing, note which panel.",
-    go = { place = "rest", spec = "frost" } },
-  { id = "s25-discard", from = "S25", title = "Throwing an item away asks first",
-    look = "Your bag has a Mace. Right-click it here: a box asks before it's gone. Beside a vendor's counter, right-click sells at once instead, with no box, and the log says so.",
+  { id = "s25-shatter-mastery", from = "S25", title = "Ice Lance: where Arctic Mastery's +4 comes from",
+    look = "The grey line now reads 16 base (4 x4), +4 Arctic Mastery (1 x4). Clearer?",
+    lab = { act = 3, spec = "frost", enemies = { "brute", "warden" }, me = true, them = true, loadout = { talents = { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" } } } },
+  { id = "s25-discard-place", from = "S25", title = "The throw-away box sits in the game window",
+    look = "Right-click the Mace in your bag: the box is over the board, moves with the window, and closes with it.",
     go = { place = "rest", spec = "arms", loadout = { bag = { { base = "mace", q = 1 } } } } },
 }
 
@@ -95,7 +83,7 @@ function Reports.Start(id)
       ns.game.FightPanels.Update()
       return true
     elseif item.id == id and item.lab then
-      local o = { quick = true }
+      local o = { quick = true, me = false, them = false } -- who can't die is the item's call, not the last test's
       for k, v in pairs(item.lab) do o[k] = v end
       return ns.FightLab.Start(o)
     end

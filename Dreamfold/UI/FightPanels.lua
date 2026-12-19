@@ -126,8 +126,8 @@ end
 function FP.ShatterLine(h, bal)
   local base, total = bal.damage * bal.shatter, C.ShatterDamage(h, bal.damage, bal)
   local rime = C.RimeBonus(h)
-  local parts = { L.shatterParts.base:format(base) }
-  if total - rime > base then parts[#parts + 1] = L.shatterParts.arcticmastery:format(total - rime - base) end
+  local parts = { L.shatterParts.base:format(base, bal.damage, bal.shatter) }
+  if total - rime > base then parts[#parts + 1] = L.shatterParts.arcticmastery:format(total - rime - base, (total - rime - base) / bal.shatter, bal.shatter) end
   if rime > 0 then parts[#parts + 1] = L.shatterParts.dreamrime:format(rime, h.mods and h.mods.reveries or 0) end
   for _, b in ipairs(C.HitBonuses(h, nil)) do
     total = total + b.amount
@@ -531,6 +531,7 @@ end
 -- The bar's abilities, in key order: the hero's own (the spec's kit plus what talents taught,
 -- Combat.AddHero), else the spec's kit; Actions first, then Instants (session 18).
 FP.BAR_MAX = 6
+FP.END_TURN = 110 -- the End Turn button's width
 function FP.BarIds(f)
   local h = (f and C.Hero(f)) or (not f and FP.RunHero()) or nil
   local list = (h and h.abilities and #h.abilities > 0) and h.abilities or ns.Specs[(h and h.kind) or "frost"].abilities
@@ -626,7 +627,7 @@ function FP.Build()
   FP.divider:Hide()
 
   FP.endTurn = CreateFrame("Button", "DreamfoldEndTurn", bar, "UIPanelButtonTemplate")
-  FP.endTurn:SetSize(110, 26)
+  FP.endTurn:SetSize(FP.END_TURN, 26)
   FP.endTurn:SetPoint("BOTTOMRIGHT", -10, 10)
   FP.endTurn:SetText(L.endTurn)
   FP.endTurn:SetScript("OnClick", function() ns.Input.Safe(ns.Fight.EndTurn) end)
@@ -647,6 +648,7 @@ function FP.Build()
 
   FP.BuildPanels()
   FP.built = true
+  bar:HookScript("OnSizeChanged", function() FP.Update() end) -- a resized window has more or less room
   FP.Update()
 end
 
@@ -665,10 +667,16 @@ function FP.Update()
   setAbility(FP.trinket, trinket)
   FP.trinket:SetShown(trinket ~= nil)
   local opening = FP.OpeningId(f)
-  -- The smallest window leaves 350 px beside End Turn: closer together with a trinket, and as close
-  -- as they go while a full bar also has Battle Shout (turn 1). The buttons keep their size.
-  local gap, size, split, apart = trinket and 5 or 8, FP.BUTTON, 14, 6
-  if #ids + (trinket and 1 or 0) + (opening and 1 or 0) >= 8 then x, gap, split, apart = 6, 2, 7, 1 end
+  -- The buttons keep their size and their gaps, and move closer together only as far as this window
+  -- leaves them too little room beside End Turn.
+  local gap, size, split, apart = 8, FP.BUTTON, 14, 6
+  local n = #ids + (trinket and 1 or 0) + (opening and 1 or 0)
+  local room = (bar:GetWidth() or 0) - FP.END_TURN - 18
+  local over = 10 + n * size + (n - 1) * gap + split + (opening and apart or 0) - room
+  if room > 0 and over > 0 and n > 1 then
+    x, split, apart = 6, 7, 1
+    gap = math.max(2, math.min(gap, math.floor((room - x - n * size - split - (opening and apart or 0)) / (n - 1))))
+  end
   local function show(b) -- at x, as it can be used now
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", x, -8)

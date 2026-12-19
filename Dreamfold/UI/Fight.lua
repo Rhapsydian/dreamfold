@@ -360,7 +360,8 @@ end
 Fight.PLAYBACK = true
 Fight.BEAT_STEP = 0.14 -- a tile of movement, the same pace as walking
 Fight.BEAT_HIT = 0.35  -- an attack, bolt, collapse or echo
-Fight.BEAT_WAVE = 0.06 -- a shockwave's way out, per tile
+Fight.BEAT_WAVE = 0.08 -- a shockwave's way out, per tile
+Fight.WAVE_TRAIL = { 1, 0.6, 0.32, 0.14 } -- how strong its front is, and the rows behind it
 Fight.BEAT_CAST = 0.2  -- a spell on its way: Frostbolt's flight, Nova's spread, Blink's fade
 -- The animation speed setting (D72, session 14): scales every beat. Instant plays the beats
 -- at once, so the board jumps to where it ends. Walking and the camera keep their pace.
@@ -396,7 +397,7 @@ end
 
 -- Turns events into beats. Each beat: { dur, fx = list, log = events to report }.
 -- fx: { kind = "pos", unit, x, y } | { kind = "hp", unit, hp, amount } | { kind = "dead", unit }
---     | { kind = "show", unit, x, y, hp } | { kind = "flash", tiles }
+--     | { kind = "show", unit, x, y, hp } | { kind = "flash", tiles, color = "frost" or a share of the wash's strength }
 --     | { kind = "missile", icon, from, to } | { kind = "alpha", unit, a } | { kind = "float", unit, text, color }
 --     | { kind = "phase", unit, phase } (the boss) | { kind = "storms", list } (the storms on the ground now)
 -- own: your command (no opening pause: your first step shows at once).
@@ -417,8 +418,13 @@ function Fight.Beats(fight, events, before, own)
     return cur
   end
   local function add(fx) cur.fx[#cur.fx + 1] = fx end
+  local rolling -- a shockwave on its way: { at = { [unit] = its ring }, beats, last }
   for _, e in ipairs(events) do
     local t = e.type
+    if rolling and beats[#beats] == rolling.last then
+      local ring = (t == "damage" or t == "death") and rolling.at[e.unit]
+      cur = ring and rolling.beats[ring] or rolling.last
+    end
     if t == "move" and sim[e.unit] then
       for _, st in ipairs(e.path) do
         beat(Fight.BEAT_STEP)
@@ -572,7 +578,7 @@ function Fight.Beats(fight, events, before, own)
     elseif t == "chime" then
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = GR.ChimeTiles(fight, e.lanes) })
-    elseif t == "wave" and sim[e.unit] then -- it rolls out from the Heart to the wall, a tile at a time; its hits land as it gets there
+    elseif t == "wave" and sim[e.unit] then -- it rolls out from the Heart to the wall, a tile at a time, fading behind
       local at, n, rings, far = sim[e.unit], fight.units[e.unit].size or 1, {}, 0
       for _, tile in ipairs(e.tiles) do
         local out = math.max(at.x - tile.x, tile.x - (at.x + n - 1), at.y - tile.y, tile.y - (at.y + n - 1), 1)
@@ -580,12 +586,27 @@ function Fight.Beats(fight, events, before, own)
         table.insert(rings[out], tile)
         far = math.max(far, out)
       end
-      local lit = {}
-      for out = 1, far do
-        for _, tile in ipairs(rings[out] or {}) do lit[#lit + 1] = tile end
-        if out < far then beat(Fight.BEAT_WAVE) else beat(Fight.BEAT_HIT, true) end
-        add({ kind = "flash", tiles = { unpack(lit) } })
+      rolling = { at = {}, beats = {} }
+      for out = 1, far + #Fight.WAVE_TRAIL - 1 do
+        beat(Fight.BEAT_WAVE, true).wave = out > 1
+        rolling.beats[out] = cur
+        for back, share in ipairs(Fight.WAVE_TRAIL) do
+          local ring = rings[out - back + 1]
+          if ring then add({ kind = "flash", tiles = ring, color = share }) end
+        end
       end
+      beat(Fight.BEAT_HIT, true).wave = true -- it's gone; the numbers stay a moment
+      -- Each one it hits is hit as it gets there.
+      for id, v in pairs(sim) do
+        for _, p in ipairs(footprint(fight.units[id], v)) do
+          for out = 1, far do
+            for _, tile in ipairs(rings[out] or {}) do
+              if tile.x == p.x and tile.y == p.y then rolling.at[id] = math.min(rolling.at[id] or out, out) end
+            end
+          end
+        end
+      end
+      rolling.last = cur
     elseif t == "burst" or t == "wave" then -- its hits land on the same beat
       beat(Fight.BEAT_HIT, true)
       add({ kind = "flash", tiles = e.tiles })
@@ -607,7 +628,7 @@ end
 
 local function applyBeat(b)
   local view = play.view
-  GR.flash, GR.floats, GR.missile = {}, {}, nil
+  GR.flash, GR.floats, GR.missile = {}, b.wave and GR.floats or {}, nil -- numbers stay up while a shockwave rolls on
   for _, fx in ipairs(b.fx) do
     local v = view[fx.unit]
     if fx.kind == "pos" and v then v.x, v.y = fx.x, fx.y

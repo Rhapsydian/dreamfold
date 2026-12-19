@@ -304,15 +304,19 @@ local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end return n
 test("a full bar has 6 abilities, key 6 works, and it all fits the smallest window", function()
   local ns, f = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "blizzard" }, "wardingcharm")
   local FP = ns.FightPanels
+  ns.UI.blocks.bar:SetWidth(480); FP.Update() -- the smallest window
   eq(table.concat(FP.BarIds(f), ","), "frostbolt,icelance,frostnova,blizzard,blink,icebarrier")
   eq(#FP.abilities, 6); ok(FP.abilities[6]:IsShown()); ok(FP.trinket:IsShown())
-  ok(FP.barWidth <= 350, "as wide as " .. FP.barWidth); eq(FP.abilities[1]:GetWidth(), FP.BUTTON)
+  ok(FP.barWidth <= 352, "as wide as " .. FP.barWidth); eq(FP.abilities[1]:GetWidth(), FP.BUTTON)
   eq(ns.Input.ACTION_KEYS["6"], "ability6")
   ns.Input.onAction("ability6"); eq(ns.Fight.targeting, "icebarrier")
   local ns2, f2 = uiBoot("arms", { "rend", "hamstring", "bloodthrill", "execute" }, "wardingcharm")
   local FP2 = ns2.FightPanels
+  ns2.UI.blocks.bar:SetWidth(480); FP2.Update()
   ok(FP2.opening:IsShown(), "Battle Shout too")
-  ok(FP2.barWidth <= 350, "as wide as " .. FP2.barWidth); eq(FP2.abilities[1]:GetWidth(), FP2.BUTTON, "full size")
+  ok(FP2.barWidth <= 352, "as wide as " .. FP2.barWidth); eq(FP2.abilities[1]:GetWidth(), FP2.BUTTON, "full size")
+  ns2.UI.blocks.bar:SetWidth(800); FP2.Update() -- with room, the usual gaps
+  eq(FP2.barWidth, 10 + 8 * FP2.BUTTON + 7 * 8 + 14 + 6)
 end)
 
 test("placing Blizzard: where it can go, the hovered 3x3, the click, its marks and badge", function()

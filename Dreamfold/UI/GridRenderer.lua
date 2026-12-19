@@ -1282,6 +1282,16 @@ function GR.FightMarks(fight)
   return m
 end
 
+-- A flash's colour: frost, or the plain one, at a share of its strength if it's a number.
+local faded = {}
+local function flashWash(v)
+  if v == "frost" then return GR.WASH.frost end
+  if type(v) ~= "number" then return GR.WASH.flash end
+  local w = GR.WASH.flash
+  faded[v] = faded[v] or { w[1], w[2], w[3], w[4] * v }
+  return faded[v]
+end
+
 -- The wash colour a tile shows (the highest-priority mark on it), and that mark's kind.
 function GR.WashAt(x, y)
   local m = GR.marks
@@ -1289,7 +1299,7 @@ function GR.WashAt(x, y)
   local k = key(x, y)
   for _, kind in ipairs(PRIORITY) do
     if m[kind][k] then
-      if kind == "flash" and m.flash[k] == "frost" then return GR.WASH.frost, kind end
+      if kind == "flash" then return flashWash(m.flash[k]), kind end
       return GR.WASH[kind], kind
     end
   end
@@ -1305,7 +1315,7 @@ function GR.DrawFightCell(c, x, y)
   for _, kind in ipairs(PRIORITY) do
     if m[kind][k] then
       local w = GR.WASH[kind]
-      if kind == "flash" and m.flash[k] == "frost" then w = GR.WASH.frost end
+      if kind == "flash" then w = flashWash(m.flash[k]) end
       c.tele:SetColorTexture(w[1], w[2], w[3], w[4]); c.tele:Show()
       local icon = GR.MARK_ICON[kind]
       if kind == "target" or kind == "area" then icon = "ability." .. ns.Fight.targeting end

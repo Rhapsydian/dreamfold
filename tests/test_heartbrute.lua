@@ -122,15 +122,32 @@ test("a root stops the Charge, and so does a wall of props", function()
   ok(d.intent.kind ~= "charge")
 end)
 
-test("the first shockwave always hits where you stand, and 3 Move always clears it", function()
+test("the first shockwave goes toward you, misses only a corner, and 4 Move always clears it", function()
   everywhere(function(f, e, h, where)
     e.waves = 0
     local w = Heart.Wave(f, e, h)
     local hit, out = set(w.tiles), false
-    eq(w.sides, 1); ok(hit[C.Key(h.x, h.y)], "misses you " .. where)
-    for _, t in ipairs(AI.Reachable(f, h, 3)) do out = out or not hit[C.Key(t.x, t.y)] end
+    eq(w.sides, 1)
+    local corner = (h.x < e.x or h.x > e.x + 1) and (h.y < e.y or h.y > e.y + 1)
+    ok(hit[C.Key(h.x, h.y)] or corner, "misses you " .. where)
+    out = not hit[C.Key(h.x, h.y)]
+    for _, t in ipairs(AI.Reachable(f, h, 4)) do out = out or not hit[C.Key(t.x, t.y)] end
     ok(out, "stuck " .. where)
   end)
+end)
+
+test("a shockwave is even: 4, 4, 6, 6, 8, 8 tiles wide, centred on the Heart (D243)", function()
+  local f = fight({ x = 2, y = 4 })
+  for _, d in ipairs({ { 1, 0 } }) do
+    local rows = {}
+    for _, t in ipairs(Heart.WaveTiles(f, f.units[2], { dx = d[1], dy = d[2] })) do
+      local r = rows[t.x] or { n = 0, sum = 0 }
+      rows[t.x] = r; r.n, r.sum = r.n + 1, r.sum + t.y
+    end
+    local widths = {}
+    for x = 4, 13 do widths[#widths + 1] = rows[x].n; eq(rows[x].sum / rows[x].n, 4.5, "column " .. x) end
+    eq(table.concat(widths, ","), "4,4,6,6,8,8,8,8,8,8")
+  end
 end)
 
 test("later shockwaves add a side, never all four, and always leave a tile to stand on", function()
@@ -145,7 +162,8 @@ test("later shockwaves add a side, never all four, and always leave a tile to st
       local w = Heart.Wave(f, e, h)
       eq(w.sides, math.min(n + 1, 3, floor - 1), "sides " .. where); eq(#w.centres, w.sides)
       local hit, safe = set(w.tiles), false
-      ok(hit[C.Key(h.x, h.y)], "misses you " .. where)
+      local corner = (h.x < e.x or h.x > e.x + 1) and (h.y < e.y or h.y > e.y + 1)
+      ok(hit[C.Key(h.x, h.y)] or corner and w.sides == 1, "misses you " .. where) -- one side: the Heart in a corner
       for y = 1, 9 do for x = 1, 13 do safe = safe or C.Free(f, x, y) and not hit[C.Key(x, y)] end end
       ok(safe, "nowhere safe " .. where)
       for _, t in ipairs(w.tiles) do ok(C.Open(f, t.x, t.y) and not C.Covers(e, t.x, t.y)) end

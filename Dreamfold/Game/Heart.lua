@@ -15,9 +15,9 @@
 --              With a "melee" archetype (act 3's brute, D233 on) "attack" is a Brute's hit, and:
 --              "charge"  a Brute's Charge (AI.PlanCharge), following you until its turn; beside you
 --                        already, rooted, or with no clear line, it's a plain attack
---              "wave"    a shockwave from its body to the wall. The first goes through you; each one
+--              "wave"    a shockwave from its body to the wall. The first goes toward you; each one
 --                        after covers one more side, up to `wave.sides`, and always leaves a side
---                        open. 4 tiles wide, 6 from WIDEN tiles out; hits its adds; never moves
+--                        open. 4 tiles wide growing to 8, corners between its sides too; hits its adds; never moves
 --   phaseAt  the share of HP where phases 2 and 3 begin. A new phase is announced a turn ahead,
 --            clears Chill, Frozen and Resolve, takes its turn, and starts its order from the top
 --   adds     { kinds = { one, the other }, hp, cap }, a kind per side: they fight at the act's rank, and crumble when it dies
@@ -41,7 +41,8 @@ local Combat, AI = ns.Combat, ns.AI
 local key = Combat.Key
 
 Heart.EXIT = 3 -- its bolts and first burst can be left with this much Move: yours when Hamstrung
-Heart.WIDEN = 4 -- a shockwave is wider from this many tiles out
+Heart.WIDEST = 8 -- a shockwave starts 4 tiles wide and grows to this (D243)
+Heart.WAVE_EXIT = 4 -- the first one can be left with this much Move: yours in full
 Heart.LEAP = 4 -- its second burst can be left with a jump this long: Blink
 
 local function stats(e) return Combat.Stats(e) end
@@ -137,16 +138,15 @@ function Heart.BurstCentres(fight, e, target)
   return centres
 end
 
--- One shockwave's tiles, in the direction w.dx, w.dy from its body to the wall. Its middle line
--- moves w.slope tiles sideways per tile out (0: straight), plus w.shift; w.narrow never widens.
+-- One shockwave's tiles, in the direction w.dx, w.dy from its body to the wall: 4 tiles wide, then 6,
+-- then 8, two rows of each, the same on both sides of its middle line (D243). w.wide: the widest it gets.
 -- Also returns the tile halfway down its middle (or its list, if the wall cuts that off), for the icon.
 function Heart.WaveTiles(fight, e, w)
   local a, list, middle = fight.arena, {}, {}
   local cx, cy = e.x + 0.5, e.y + 0.5
   for out = 1, math.max(a.w, a.h) do
-    local across = (w.dx ~= 0 and cy or cx) + (w.slope or 0) * (out + 0.5) + (w.shift or 0)
-    across = math.floor(across) + 0.5 -- between two tiles, so it's always 4 (or 6) wide
-    local half = (out >= Heart.WIDEN and not w.narrow) and 2.5 or 1.5
+    local across = w.dx ~= 0 and cy or cx
+    local half = math.min((w.wide or Heart.WIDEST) / 2, 2 + math.floor((out - 1) / 2)) - 0.5
     for at = across - half, across + half do
       local x = w.dx ~= 0 and cx + w.dx * (out + 0.5) or at
       local y = w.dx ~= 0 and at or cy + w.dy * (out + 0.5)
@@ -159,32 +159,41 @@ function Heart.WaveTiles(fight, e, w)
   return list, middle[math.ceil(#middle / 2)] or list[math.ceil(#list / 2)]
 end
 
--- The first shockwave: toward the side the target is on, its middle through the target. Nudged
--- sideways, then kept narrow, if that's what it takes for EXIT Move to get clear of it.
+-- The corner between two sides it covers: every tile past its body both ways.
+local function cornerTiles(fight, e, v, w)
+  local a, list = fight.arena, {}
+  local dx, dy = v.dx + w.dx, v.dy + w.dy
+  for y = a.y, a.y + a.h - 1 do
+    for x = a.x, a.x + a.w - 1 do
+      local pastX = dx > 0 and x > e.x + 1 or dx < 0 and x < e.x
+      local pastY = dy > 0 and y > e.y + 1 or dy < 0 and y < e.y
+      if pastX and pastY and Combat.Open(fight, x, y) then list[#list + 1] = { x = x, y = y } end
+    end
+  end
+  return list
+end
+
+-- The first shockwave: toward the side the target is on. It stays narrower if that's what it takes
+-- for WAVE_EXIT Move to get clear of it. Also returns whether it's on the target: a corner is safe.
 local function waveAt(fight, e, target)
   local dx, dy = target.x - e.x - 0.5, target.y - e.y - 0.5
   local flat = math.abs(dx) >= math.abs(dy)
-  local near, first = AI.Reachable(fight, target, Heart.EXIT), nil
-  for _, narrow in ipairs({ false, true }) do
-    for _, shift in ipairs({ 0, -1, 1 }) do
-      local w = { dx = flat and (dx > 0 and 1 or -1) or 0, dy = flat and 0 or (dy > 0 and 1 or -1),
-                  slope = flat and dy / math.abs(dx) or not flat and dx / math.abs(dy), shift = shift, narrow = narrow }
-      first = first or w
-      local hit = {}
-      for _, t in ipairs(Heart.WaveTiles(fight, e, w)) do hit[key(t.x, t.y)] = true end
-      if hit[key(target.x, target.y)] then
-        for _, t in ipairs(near) do if not hit[key(t.x, t.y)] then return w end end
-      end
-    end
+  local near, w = AI.Reachable(fight, target, Heart.WAVE_EXIT), nil
+  for wide = Heart.WIDEST, 4, -2 do
+    w = { dx = flat and (dx > 0 and 1 or -1) or 0, dy = flat and 0 or (dy > 0 and 1 or -1), wide = wide }
+    local hit = {}
+    for _, t in ipairs(Heart.WaveTiles(fight, e, w)) do hit[key(t.x, t.y)] = true end
+    if not hit[key(target.x, target.y)] then return w, false end
+    for _, t in ipairs(near) do if not hit[key(t.x, t.y)] then return w, true end end
   end
-  return first
+  return w, true
 end
 
 -- Its next shockwave: { tiles, centres, sides }. The second adds the side that takes the most floor
 -- the target could walk to; later ones leave open the side with the most of it. A side left
 -- open always has a tile to stand on, and one with no floor at all is never counted.
 function Heart.Wave(fight, e, target)
-  local first = waveAt(fight, e, target)
+  local first, hits = waveAt(fight, e, target)
   local walk = {}
   for _, t in ipairs(AI.Reachable(fight, target, math.max(Combat.WalkLeft(target), Heart.EXIT))) do walk[key(t.x, t.y)] = true end
   local sides = {}
@@ -192,16 +201,25 @@ function Heart.Wave(fight, e, target)
     if d[1] ~= first.dx or d[2] ~= first.dy then
       local s = { dx = d[1], dy = d[2] }
       s.tiles = Heart.WaveTiles(fight, e, s)
+      -- You're in a corner the first one misses: the second takes the other side of it, and the corner.
+      s.must = not hits and (first.dx ~= 0 and d[2] ~= 0 and (target.y > e.y + 0.5) == (d[2] > 0)
+                          or first.dy ~= 0 and d[1] ~= 0 and (target.x > e.x + 0.5) == (d[1] > 0))
       if #s.tiles > 0 then sides[#sides + 1] = s end
     end
   end
   local function marks(waves)
     local tiles, seen, centres = {}, {}, {}
-    for _, w in ipairs(waves) do
-      local list, middle = Heart.WaveTiles(fight, e, w)
-      centres[#centres + 1] = middle
+    local function cover(list)
       for _, t in ipairs(list) do
         if not seen[key(t.x, t.y)] then seen[key(t.x, t.y)] = true; tiles[#tiles + 1] = t end
+      end
+    end
+    for i, w in ipairs(waves) do
+      local list, middle = Heart.WaveTiles(fight, e, w)
+      centres[#centres + 1] = middle
+      cover(list)
+      for j = 1, i - 1 do
+        if (waves[j].dx ~= 0) ~= (w.dx ~= 0) then cover(cornerTiles(fight, e, waves[j], w)) end
       end
     end
     return tiles, seen, centres
@@ -211,9 +229,9 @@ function Heart.Wave(fight, e, target)
   local best, bestScore
   -- Every way to add `extra` sides (0, 1 or 2 of at most 3), scored by the floor left on the open ones.
   for mask = 0, 2 ^ #sides - 1 do
-    local waves, open = { first }, {}
+    local waves, open, misses = { first }, {}, false
     for i, s in ipairs(sides) do
-      if math.floor(mask / 2 ^ (i - 1)) % 2 == 1 then waves[#waves + 1] = s else open[#open + 1] = s end
+      if math.floor(mask / 2 ^ (i - 1)) % 2 == 1 then waves[#waves + 1] = s else open[#open + 1] = s; misses = misses or s.must end
     end
     if #waves - 1 == math.max(0, extra) then
       local tiles, seen, centres = marks(waves)
@@ -226,7 +244,7 @@ function Heart.Wave(fight, e, target)
           end
         end
       end
-      local score = (stand > 0 and 1e6 or 0) + (#waves == 2 and -near or near) * 1e3 + stand
+      local score = (stand > 0 and 1e7 or 0) - (misses and 1e6 or 0) + (#waves == 2 and -near or near) * 1e3 + stand
       if not bestScore or score > bestScore then
         best, bestScore = { tiles = tiles, centres = centres, sides = #waves }, score
       end

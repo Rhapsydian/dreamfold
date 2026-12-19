@@ -1286,7 +1286,7 @@ test("key T picks the trinket after the Instants; again casts one with no target
   ns.Combat.Hero(fight).abilities = { "frostbolt", "icelance", "frostnova", "coneofcold", "blink", "wardingcharm" }
   ns.FightPanels.Update()
   local last = select(2, b:GetPoint(1))
-  ok(last <= 10 + 5 * (ns.FightPanels.BUTTON + 5) + 20, "six fit close together: " .. tostring(last))
+  ok(ns.FightPanels.barWidth <= 352, "six fit the smallest window: " .. ns.FightPanels.barWidth)
 end)
 
 test("no trinket: no button, and T does nothing", function()

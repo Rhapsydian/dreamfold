@@ -245,9 +245,9 @@ ns.L = {
     intentPhase = { [2] = "Changes: from now on it also summons.", [3] = "Changes: from now on it also sends out shockwaves." },
   },
   intentWave     = "Shockwave x%d: hits everything on the marked tiles for %d, its own adds too. The marks don't move. %s",
-  waveOut        = { "3 Move always gets you clear.", "One side is always open, but it may be too far to walk." }, -- by sides marked; the last for 2 and up
+  waveOut        = { "4 Move always gets you clear.", "One side is always open, but it may be too far to walk." }, -- by sides marked; the last for 2 and up
   logWave        = "%s sends out a shockwave.",
-  trickWave      = "Shockwave: from its body to the wall, for %d. The first goes through you. Every one after covers one more side, up to %d.",
+  trickWave      = "Shockwave: from its body to the wall, for %d. The first goes toward you, and widens as it goes. Every one after covers one more side, up to %d.",
   trickBigCharge = "Charge: lines you up, then rushes up to %d tiles and hits you for %d. It follows you as you move; an obstacle or another enemy in the way blocks it. Beside you already, it just hits.",
   intentTriple   = "Bolts all three marked tiles, for %d each, if you're within %d of one.",
   heartMoves     = { attack = "bolts", summon = "summon", burst = "burst", hit = "hit", charge = "charge", wave = "shockwave" }, -- its order, in unitBoss
@@ -373,7 +373,7 @@ ns.L = {
   hitIfGuarded   = { elite = "%d less on elites (melee armor).", boss = "%d less on bosses (melee armor)." },
   -- Ice Lance's Shatter: its damage, then what makes it up.
   shatterHit     = "Shatter: %d damage",
-  shatterParts   = { base = "%d base", arcticmastery = "+%d Arctic Mastery", dreamrime = "+%d Dream-Rime (Reveries held: %d)" },
+  shatterParts   = { base = "%d base (%d x%d)", arcticmastery = "+%d Arctic Mastery (%g x%d)", dreamrime = "+%d Dream-Rime (Reveries held: %d)" },
   targetPick     = "%s: pick a target. Right-click to cancel.",
   targetSelf     = "%s: press its key again, or click yourself, to cast.",
   targetGround   = "%s: click the middle tile of the area. Right-click to cancel.",

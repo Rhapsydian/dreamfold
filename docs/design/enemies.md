@@ -44,7 +44,7 @@ The structure was settled live on 2026-12-07 (Decisions D31–D36 in [DESIGN.md 
   - **Act 2, the caster:** three bolts, one on you and two closing in around you. Closer than 5 tiles, it first backs off with the Move its cast leaves it. It summons a Swarmer and an Archer. Its area is a **burst**, 5×5 over you: walking out costs the Move a Frostbolt needs, so you Blink, or walk and Ice Lance.
   - **Act 3, the brute** (D233–D236): hit, Charge / summon, Charge, hit / shockwave, summon, Charge.
     - Its **Charge** is the Brute's with a 2×2 body: it walks to line up, rushes up to 7 tiles and follows you. A root or a blocked line stops it.
-    - Its area is a **shockwave** from its body to the wall. The first goes through you; each later one covers one more side, up to three. One side is always open, but after the first it may be too far to walk.
+    - Its area is a **shockwave** from its body to the wall. It starts 4 tiles wide and grows to 8 (D243). The first goes toward you; each later one covers one more side, up to three, and the corners between them. One side is always open, but after the first it may be too far to walk.
     - It summons a Caster and an Archer. Below half HP, the Caster Wards it.
   - Tunable **per biome and per act** in data: HP, damage, the add count and types, the area's shape, the cooldowns.
   - A real Heart replaces it by pointing the act at its own boss data or module; the act-end hooks (the Heart falls → the boss relic pick → the next act) are shared.
