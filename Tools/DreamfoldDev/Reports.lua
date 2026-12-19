@@ -13,22 +13,12 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s25-wave-shape", from = "S25", title = "Act 3's Heart: an even shockwave",
-    look = "Press Next phase twice in the Fight lab tab, ending your turn each time. The marks start 4 tiles wide, then 6, then 8, the same on both sides. From the second on, the corner between two marked sides is marked too. The first misses you in a corner: fair, or too easy?",
-    lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
-  { id = "s25-wave-fade", from = "S25", title = "Act 3's Heart: the shockwave fades behind",
-    look = "Stand in a shockwave as it goes off, so it also crosses your own token. It's a bright front with three fading rows behind it, and the hit lands as it reaches you. Is the pace right?",
-    lab = { act = 3, spec = "frost", enemies = { "heartBrute" }, me = true, them = true } },
-  { id = "s25-bar-room", from = "S25", title = "The action bar uses its room",
-    look = "Turn 1: six abilities, the trinket and Battle Shout at full size with normal gaps. Drag the window smaller: only when they would reach End Turn do the gaps close up.",
-    lab = { act = 3, spec = "arms", enemies = { "brute" }, me = true, them = true,
-            loadout = { talents = { "rend", "hamstring", "bloodthrill", "execute" }, gear = { trinket = { base = "wardingcharm", q = 1 } } } } },
-  { id = "s25-shatter-mastery", from = "S25", title = "Ice Lance: where Arctic Mastery's +4 comes from",
-    look = "The grey line now reads 16 base (4 x4), +4 Arctic Mastery (1 x4). Clearer?",
+  { id = "s25-arctic-base", from = "S25", title = "Arctic Mastery: Ice Lance's base damage is 5",
+    look = "Ice Lance's tooltip shows 4 base, +1 Arctic Mastery, and its Shatter line starts from 20 base (5 x4). The talent card just says the base damage is 5 instead of 4.",
     lab = { act = 3, spec = "frost", enemies = { "brute", "warden" }, me = true, them = true, loadout = { talents = { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" } } } },
-  { id = "s25-discard-place", from = "S25", title = "The throw-away box sits in the game window",
-    look = "Right-click the Mace in your bag: the box is over the board, moves with the window, and closes with it.",
-    go = { place = "rest", spec = "arms", loadout = { bag = { { base = "mace", q = 1 } } } } },
+  { id = "s25-portal-picks", from = "S25", title = "Every portal gives something",
+    look = "Start a new run. Going from floor 1 to 2 and from 2 to 3 each brings a talent pick, in every act; the portal after floor 3 leads to the rest site. After a boss: its relic, but no talent pick.",
+    go = { place = "floor1", act = 1, spec = "frost" } },
 }
 
 local Reports = {}

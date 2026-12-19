@@ -59,7 +59,7 @@ It uses the shared tier template ([progression.md](../progression.md#tier-templa
 - ★ **Weaponmaster** *(run context: weapon)*: **axe**, Mortal Strike deals +4; **mace**, your hits ignore shields; **sword**, every 4th Strike hits twice.
 - **Improved Overpower** *(quest)*: land 6 Overpowers. Reward: Overpower also gives 3 Rage.
 
-### T2: Learn (after the act 1 boss)
+### T2: Learn (after act 1, floor 2)
 
 - ★ **Hamstring** (Action, 1 Rage): 5 damage, and the enemy has 2 less Move on its next turn.
 - ★ **Sweeping Strikes** (Instant, 3 Rage, cooldown 5): this turn and next, your hits also strike a second adjacent enemy.
@@ -71,7 +71,7 @@ It uses the shared tier template ([progression.md](../progression.md#tier-templa
 - ★ **Tactical Mastery** *(run context: trinket)*: your trinket's cooldown is 1 turn shorter, and using it gives 3 Rage. Offered with a warning when you have none equipped (D240).
 - **Improved Charge:** Charge also deals 6 damage, and its cooldown drops from 3 to 2.
 
-### T4: Capstone, a learned ability (after the act 2 boss)
+### T4: Capstone, a learned ability (after act 2, floor 2)
 
 - ★ **Execute** (Action): only on an enemy below 35% HP. Spends all your Rage: 10 damage, +3 for each Rage spent. It works at 0 Rage.
 - ★ **Recklessness** (Instant, once per fight): for 3 turns your hits deal 50% more, and you take 25% more. *Built: after flat bonuses and before melee armor, not on bleeds. Enemies' marked damage shows the 25%.*

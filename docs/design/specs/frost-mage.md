@@ -54,7 +54,7 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 - ★ **Arctic Reach:** +1 range to Frostbolt and Ice Lance, or +2 while wielding a staff (D215). *(Run context: weapon.)*
 - **Winter's Chill** *(quest; unlocked by the mastery track, M6)*: Shatter 5 enemies. Reward: Frostbolt applies +2 Chill.
 
-### T2: Learn (after the act 1 boss; the M4 slice picked it at the rest site, D128, until B1, D158)
+### T2: Learn (after act 1, floor 2)
 
 - ★ **Cone of Cold** (Action, cooldown 4; was 3 until D156): 5 damage and +2 Chill (freezing a normal enemy; was +1 until D156) to every enemy in a cone you aim at one of the 4 tiles beside you: that tile, then 2 rows of 3 beyond it (7 tiles). A tile is hit only if you can see it (D130).
 
@@ -73,7 +73,7 @@ This uses the shared tier template from [progression.md](../progression.md#tier-
 - ★ **Cold Calculation:** your trinket's cooldown is 1 turn shorter, and using it adds +1 Chill to enemies within 2 tiles. *(Run context: trinket. Offered with a warning when you have none equipped, D240.)*
 - **Shatter Splash:** a Shatter deals 50% of its damage to enemies adjacent to the target, plus +1 Chill.
 
-### T4: Capstone, a learned ability (after the act 2 boss)
+### T4: Capstone, a learned ability (after act 2, floor 2)
 
 - ★ **Icy Veins** (Instant): for 3 turns, Frostbolt costs no Move and applies +2 Chill. Once per fight. (D161. The draft's "Frost spells cost half" is possible again now that Frost has Mana, D198.) *Built: +2 Chill in all, not on top of the usual 1. It doesn't use up another free Frostbolt you have waiting.*
 - ★ **Blizzard** (Action, 6 Mana, 2 Move, range 6, cooldown 5): a storm over a 3×3 area. It strikes when cast and again as your next turn begins, 5 damage and +1 Chill each time, and you act freely meanwhile. **A knowing deviation (D237):** in WoW Blizzard is channeled, and the draft said so too. A channel would cost you a whole turn here, in fights of 3–5 rounds.
@@ -94,7 +94,7 @@ T6 shows **2 upgrades for the capstone you took, plus 1 shared option.**
 | Icy Veins | **Veins of Ice:** while it's active, Ice Lance Shatters any Chilled target, using up its Chill | **Lasting Veins:** lasts 5 turns |
 | Blizzard | **Deep Freeze:** its later strikes freeze outright; elites and bosses take 2 Chill | **Moving Storm:** 3 strikes, and before each later one it drifts up to 2 tiles by itself, to cover the most enemies (D241) |
 | Cold Snap | **Second Snap:** usable twice per fight | **Snap Freeze:** also freezes enemies within 2 tiles |
-| *Shared* | **Arctic Mastery:** Shatter damage +25%, before gear and Dream-Rime | |
+| *Shared* | **Arctic Mastery:** Ice Lance's base damage 4 → 5 (D244), so a Shatter deals 20 | |
 
 The mastery tier is the one designed exception to the "no talent requires a talent from another tier" rule. Frost has **22 talents**: 5 tiers × 3, plus 7 in the mastery tier.
 

@@ -79,24 +79,22 @@ test("after floor 1 the T1 cards cover the grid: two to choose, the third locked
   ok(logHas(ns, "Ice Shards"))
 end)
 
-test("act 1's rest site has no pick; act 2 opens with the T2 cards (D158)", function()
+test("act 1's third floor opens with the T2 cards (D244); its rest site has no pick", function()
   local ns = boot()
   ns.Explore.StartRun("talentui")
   local game = ns.Explore.GetGame()
   game.run.talents[1] = "arcticreach"
-  game.run.floorIndex = ns.Balance.run.floorsPerAct
+  game.run.floorIndex = 2
   game:enterFloor(true)
   takeExit(ns, game)
-  eq(game.run.stage, "rest")
-  eq(DreamfoldTalentPanel:IsShown(), false); eq(ns.Act.restPanel:IsShown(), true)
-  wow.slash("act 2")
-  game = ns.Explore.GetGame()
-  eq(game.run.act, 2)
-  eq(DreamfoldTalentPanel:IsShown(), true)
+  eq(game.run.floorIndex, 3); eq(DreamfoldTalentPanel:IsShown(), true)
   eq(DreamfoldTalentCard1.name:GetText(), "Cone of Cold"); eq(DreamfoldTalentCard2.name:GetText(), "Ice Barrier")
   DreamfoldTalentCard2:Click()
   eq(game.run.talents[2], "icebarrier")
   eq(DreamfoldTalentPanel:IsShown(), false)
+  takeExit(ns, game)
+  eq(game.run.stage, "rest")
+  eq(DreamfoldTalentPanel:IsShown(), false); eq(ns.Act.restPanel:IsShown(), true)
 end)
 
 test("a pick that teaches an ability puts it on the bar at once, no fight or reload needed", function()

@@ -37,12 +37,12 @@ local function pass(f)
   return ev
 end
 
-test("T4 is due at act 3's start, and teaches its ability", function()
+test("T4 is due on act 2's third floor (D244), and teaches its ability", function()
   local game = State.Load(State.NewRun("t4"))
   game.run.talents = { "iceshards", "coneofcold", "fingersoffrost" }
   game.run.act, game.run.floorIndex = 2, 2
   eq(game:DueTier(), nil)
-  game.run.act, game.run.floorIndex = 3, 1
+  game.run.floorIndex = 3
   eq(game:DueTier(), 4)
   local _, why = game:PickTalent("coldsnap"); eq(why, "option", "not built: locked")
   ok(game:PickTalent("blizzard"))

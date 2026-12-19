@@ -135,7 +135,7 @@ function Run.EffectiveHp(run)
 end
 
 -- One act-1 run. Returns a result table.
--- Talent picks (session 12) at T1 (after floor 1) and T2 (the rest site). Run.build:
+-- Talent picks (session 12) as each act's floors 2 and 3 begin (D244). Run.build:
 --   "random"  (the default) each tier's star talents, picked by the run's own seed
 --   "none"    every tier passed over: the talentless baseline Moroes was tuned on (D121)
 --   "shards+cone", "reach+barrier", ...  one build for every run (build=... on the command line)
@@ -312,7 +312,7 @@ end
 Run.acts = B.run.acts -- acts=<n>
 
 -- A whole run: act 1's record is the result itself (so act 1's report reads it as before), and
--- later acts' records are in res.later. After a Heart falls: the next act, then its picks.
+-- later acts' records are in res.later. After a Heart falls: the next act.
 function Run.Play(seed, botName)
   local run = State.NewRun(seed, { spec = Sim.spec })
   local game = State.Load(run)
@@ -325,7 +325,6 @@ function Run.Play(seed, botName)
     if not (act.boss and act.boss.won) or run.act >= Run.acts then break end
     Run.Settle(game) -- the Heart's relics
     assert(game:NextAct())
-    Run.Picks(game) -- T2 at act 2's start (D158)
     act = Run.NewAct()
     res.later[#res.later + 1] = act
   end
@@ -366,7 +365,7 @@ function Run.PlayAct(game, botName, res)
     local e = game.floor.exit
     run.player = { x = e.x - 1, y = e.y }
     game:Step(1, 0)
-    Run.Picks(game) -- T1 after act 1's floor 1
+    Run.Picks(game) -- on arriving on floors 2 and 3 (D244)
   end
   assert(run.stage == "rest", "the act should end at the rest site")
   res.eaten = res.eaten + Run.EatPolicy(game, botName)

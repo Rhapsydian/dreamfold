@@ -39,11 +39,11 @@ ns.Balance = {
     rationDrop = 0,         -- chance a won path fight drops a ration (swept by Tools/runsim.lua)
     warmGlow = 0.10,        -- Camp's shield for the next fight (D59)
     rest = 0.40,            -- the rest site's Rest (D40)
-    -- When each talent tier is picked (State:DueTier): D30's points, back in B1 (D158). T1 after
-    -- act 1's floor 1, T2 at act 2's start (after act 1's Heart). The M4 slice picked T2 at the
-    -- rest site (D128). T3 after act 2's floor 1. T4 at act 3's start, T5 and T6 on its floors 2 and 3.
-    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 2 }, { tier = 3, act = 2, floor = 2 },
-                    { tier = 4, act = 3 }, { tier = 5, act = 3, floor = 2 }, { tier = 6, act = 3, floor = 3 } },
+    -- When each talent tier is picked (State:DueTier): two an act, as you arrive on its floors 2 and
+    -- 3 (D244), so every portal gives something: a talent, a talent, then the rest site.
+    talentPicks = { { tier = 1, act = 1, floor = 2 }, { tier = 2, act = 1, floor = 3 },
+                    { tier = 3, act = 2, floor = 2 }, { tier = 4, act = 2, floor = 3 },
+                    { tier = 5, act = 3, floor = 2 }, { tier = 6, act = 3, floor = 3 } },
   },
 
   -- The economy (session 13, D136-D143): gold, gear and Reveries. Gold is the run's own and is
@@ -203,7 +203,7 @@ ns.Balance = {
     -- T6: two for each capstone, one for any build. share: added to the ability's own number, before gear.
     lastingveins = { turns = 5 },
     movingstorm  = { strikes = 3, drift = 2 }, -- strikes in all; tiles it moves before each later one
-    arcticmastery = { share = 0.25 },
+    arcticmastery = { damage = 1 }, -- on Ice Lance's own number, so a Shatter multiplies it
     suddendeath  = { below = 0.5 },
     headsman     = { refund = 0.5 },           -- of the Rage Execute spent, rounded down
     lastingrecklessness = { turns = 5 },

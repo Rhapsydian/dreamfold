@@ -348,21 +348,24 @@ test("a tier offers its star talents; locked, wrong-tier and unknown picks are r
   eq(select(2, game:PickTalent("arcticreach")), "none", "nothing due now")
 end)
 
-test("T2 is due at act 2's start (D158), not at act 1's rest site; it blocks act 2 until picked", function()
+test("T2 is due on act 1's third floor (D244); the rest site and act 2's start have no pick", function()
   local game = State.Load(State.NewRun("picks"))
   game.run.talents[1] = "arcticreach"
-  game.run.floorIndex = ns.Balance.run.floorsPerAct
+  game.run.floorIndex = 2
   game:enterFloor(true)
+  eq(game:DueTier(), nil)
   local ev = takeExit(game)
+  eq(game.run.floorIndex, 3); eq(has(ev, "talentDue").tier, 2); eq(game:DueTier(), 2)
+  eq(game:Step(1, 0), false, "the pick comes first")
+  ok(game:PickTalent("icebarrier")); eq(game:DueTier(), nil)
+  ev = takeExit(game)
   eq(game.run.stage, "rest"); eq(has(ev, "talentDue"), nil); eq(game:DueTier(), nil)
   ok(game:RestChoice("rest")); eq(game.run.stage, "bossDoor")
   ok(game:EnterBoss())
   game.run.stage = "actDone" -- the Heart fell (test_bossrun.lua plays it)
   eq(game:DueTier(), nil, "not while the act is ending")
   local okNext, next = game:NextAct()
-  ok(okNext); eq(has(next, "talentDue").tier, 2); eq(game:DueTier(), 2)
-  eq(game:Step(1, 0), false, "the pick comes first")
-  ok(game:PickTalent("icebarrier")); eq(game:DueTier(), nil)
+  ok(okNext); eq(has(next, "talentDue"), nil); eq(game:DueTier(), nil)
 end)
 
 test("fights get the run's talents in tier order, without passed-over tiers", function()
@@ -400,6 +403,7 @@ test("a save from before talents gets its due picks; picks survive a reload", fu
   local game = State.Load(run)
   eq(game:DueTier(), 1)
   ok(game:PickTalent("arcticreach"))
+  eq(game:DueTier(), 2, "then the next one it's owed"); ok(game:PickTalent("icebarrier"))
   local saved = C.Clone(game.run) -- what SavedVariables keeps: plain data
   local again = State.Load(saved)
   eq(again.run.talents[1], "arcticreach"); eq(again:DueTier(), nil)

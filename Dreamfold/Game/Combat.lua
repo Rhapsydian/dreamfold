@@ -991,7 +991,8 @@ local STAT_TALENTS = {
   deepfreeze  = { blizzard = function(bal) bal.deepFreeze = true end },
   suddendeath = { execute = function(bal, tb) bal.below = tb.below end },
   headsman    = { execute = function(bal, tb) bal.refund = tb.refund end },
-  -- On Mortal Strike's own number, before your gear's bonuses.
+  -- On the ability's own number, before your gear's bonuses.
+  arcticmastery = { icelance = function(bal, tb) bal.damage = bal.damage + tb.damage end },
   armsmastery = { mortalstrike = function(bal) bal.damage = bal.damage + Combat.ArmsMasteryBonus() end },
   recklessabandon = { mortalstrike = function(bal, tb, u)
     if u.recklessUntil then bal.cost = math.min(bal.cost, tb.cost) end
@@ -1202,12 +1203,10 @@ function Combat.RimeBonus(u)
   return math.min(t.max, t.damage * (u.mods and u.mods.reveries or 0))
 end
 
--- A Shatter's own number, before your gear's bonuses: the hit times its multiplier, Arctic
--- Mastery's share of that (T6), then Dream-Rime.
+-- A Shatter's own number, before your gear's bonuses: the hit times its multiplier, then
+-- Dream-Rime.
 function Combat.ShatterDamage(src, hit, bal)
-  local n = hit * bal.shatter
-  if Combat.HasTalent(src, "arcticmastery") then n = n + math.floor(n * B().talents.arcticmastery.share + 0.5) end
-  return n + Combat.RimeBonus(src)
+  return hit * bal.shatter + Combat.RimeBonus(src)
 end
 
 Combat.EFFECTS = {

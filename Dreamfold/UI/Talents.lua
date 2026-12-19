@@ -1,5 +1,5 @@
 -- The talent pick (session 12, D30): when a tier is due (State:DueTier) its cards cover the
--- grid until you pick one. T1 after floor 1; T2 at the rest site, before Rest / Forage.
+-- grid until you pick one. Two an act, as you arrive on its floors 2 and 3 (D244).
 -- The command lives in Game/State.lua (PickTalent); this file only shows it and sends it.
 --
 --   ┌──────────── Choose a talent — Tier 1: sharpen a spell ────────────┐
@@ -64,7 +64,7 @@ local DESC_ARGS = {
   lastingrecklessness = function(B) return B.talents.lastingrecklessness.turns, B.abilities.recklessness.turns end,
   deepfreeze = function(B) return B.novaResolveChill end,
   movingstorm = function(B) local t = B.talents.movingstorm; return t.strikes, t.drift end,
-  arcticmastery = function(B) return math.floor(B.talents.arcticmastery.share * 100 + 0.5) end,
+  arcticmastery = function(B) local d = B.abilities.icelance.damage; return d + B.talents.arcticmastery.damage, d end,
   armsmastery = function(B) return math.floor(B.talents.armsmastery.share * 100 + 0.5) end,
   suddendeath = function(B) return math.floor(B.talents.suddendeath.below * 100 + 0.5), math.floor(B.abilities.execute.below * 100 + 0.5) end,
   recklessabandon = function(B) return B.talents.recklessabandon.cost, B.abilities.mortalstrike.cost end,

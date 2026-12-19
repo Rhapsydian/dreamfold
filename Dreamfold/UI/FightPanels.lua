@@ -95,6 +95,7 @@ function FP.HitInfo(h, id, bal)
   if id == "mortalstrike" and C.HasTalent(h, "weaponmaster") and C.WeaponKind(h) == "axe" then
     parts[#parts + 1] = L.hitParts.weaponmaster:format(ns.Balance.talents.weaponmaster.axe)
   end
+  if id == "icelance" and C.HasTalent(h, "arcticmastery") then parts[#parts + 1] = L.hitParts.arcticmastery:format(ns.Balance.talents.arcticmastery.damage) end
   if id == "mortalstrike" and C.HasTalent(h, "armsmastery") then parts[#parts + 1] = L.hitParts.armsmastery:format(C.ArmsMasteryBonus()) end
   if id == "mortalstrike" and m.creed then parts[#parts + 1] = L.hitParts.creed:format(m.creed.damage) end
   if bal.perRage and (bal.cost or 0) > 0 then parts[#parts + 1] = L.hitParts.rage:format(bal.cost * bal.perRage, bal.cost) end
@@ -121,13 +122,12 @@ function FP.HitInfo(h, id, bal)
   return { total = total, temp = temp, parts = #parts > 1 and parts or nil, ifs = ifs }
 end
 
--- Ice Lance's Shatter in one line: its damage now, then what makes it up (Arctic Mastery, Dream-Rime,
+-- Ice Lance's Shatter in one line: its damage now, then what makes it up (its base, Dream-Rime,
 -- gear), or nil if nothing adds to it.
 function FP.ShatterLine(h, bal)
   local base, total = bal.damage * bal.shatter, C.ShatterDamage(h, bal.damage, bal)
   local rime = C.RimeBonus(h)
   local parts = { L.shatterParts.base:format(base, bal.damage, bal.shatter) }
-  if total - rime > base then parts[#parts + 1] = L.shatterParts.arcticmastery:format(total - rime - base, (total - rime - base) / bal.shatter, bal.shatter) end
   if rime > 0 then parts[#parts + 1] = L.shatterParts.dreamrime:format(rime, h.mods and h.mods.reveries or 0) end
   for _, b in ipairs(C.HitBonuses(h, nil)) do
     total = total + b.amount

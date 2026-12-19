@@ -111,11 +111,15 @@ test("Dream-Rime adds 2 to a Shatter for each Reverie, up to 8, and nothing to a
   end
 end)
 
-test("Arctic Mastery: a quarter more on the Shatter's own number, before gear", function()
+test("Arctic Mastery: 1 more on Ice Lance's own number, which a Shatter multiplies, before gear", function()
   local f, h, a = fight("frost", { "dreamrime", "arcticmastery" }, { { "brute", 8, 6 } }, { reveries = 1, damage = 3 })
+  local lance = AB.icelance.damage + ns.Balance.talents.arcticmastery.damage
+  use(f, "icelance", 2)
+  eq(a.hp, 500 - (lance + 3), "a plain one too")
+  h.action, a.hp = false, 500
   C.Freeze(f, a, {})
   use(f, "icelance", 2)
-  eq(a.hp, 500 - (math.floor(SHATTER * 1.25 + 0.5) + 2 + 3))
+  eq(a.hp, 500 - (lance * AB.icelance.shatter + 2 + 3))
 end)
 
 test("the run's Reveries reach the fight", function()
@@ -311,7 +315,9 @@ test("the T5 and T6 riders name their numbers", function()
   local ns2 = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "blizzard", "dreamrime", "movingstorm" }, { "opening", "bloom" })
   ok(tip(ns2, "icelance"):find("Shatter: 25 damage  ·  16 base (4 x4)  ·  +4 Dream-Rime (Reveries held: 2)  ·  +5 Opening Strike", 1, true), tip(ns2, "icelance"))
   local ns3, f3, h3 = uiBoot("frost", { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" }, { "opening" })
-  ok(tip(ns3, "icelance"):find("+4 Arctic Mastery (1 x4)  ·  +2 Dream-Rime", 1, true), tip(ns3, "icelance"))
+  ok(tip(ns3, "icelance"):find("20 base (5 x4)  ·  +2 Dream-Rime", 1, true), tip(ns3, "icelance"))
+  ok(tip(ns3, "icelance"):find("4 base  ·  +1 Arctic Mastery", 1, true), tip(ns3, "icelance"))
+  eq(ns3.TalentsUI.Desc("arcticmastery"), "Ice Lance's base damage is 5 instead of 4.")
   ok(not tip(ns, "mortalstrike"):find("also leaves", 1, true))
   ok(tip(ns2, "blizzard"):find("two turns begin", 1, true)); ok(tip(ns2, "blizzard"):find("up to 2 tiles", 1, true))
 end)
