@@ -13,9 +13,6 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s25-charge-hit", from = "S25", title = "Charge deals 2 damage",
-    look = "Hover an enemy with Charge picked, then Charge it: the preview and the number on arrival are both 2, on the elite too, whatever your weapon. Does the impact land at the right moment?",
-    lab = { act = 2, spec = "arms", enemies = { "brute", "necromancer" }, me = true, them = true, loadout = { talents = { "rend", "hamstring", "bloodthrill" } } } },
 }
 
 local Reports = {}
