@@ -2,7 +2,7 @@
 -- Numbers live in Data/Balance.lua under the same ids. Field meanings are in FrostMage.lua; Arms adds:
 --   delivery "melee"   one adjacent enemy (range 1), struck where it stands. An Echo copies it as a
 --                      walk-up melee hit (D220)
---            "charge"  the caster rushes to the free tile beside an enemy 2-5 tiles away (Combat)
+--            "charge"  the caster rushes to the free tile beside an enemy 2-5 tiles away and hits it for a flat amount (Combat)
 --   lit      usable only once a kill has readied it, through your next turn (Overpower, D224)
 --   opening  usable only on turn 1 before your first Action, once per act (Battle Shout, D221)
 --   effects  "shout": your hits deal more for the rest of the fight

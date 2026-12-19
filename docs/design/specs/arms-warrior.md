@@ -38,7 +38,7 @@ Arms still takes more hits than Frost. It makes up for that with more HP and wit
 | **Strike** | Action | +3 | 8 damage to an adjacent enemy |
 | **Mortal Strike** | Action | −5 | 16 damage to an adjacent enemy |
 | **Overpower** | Instant, only when lit | free | 8 damage to the adjacent enemy whose attack just missed you |
-| **Charge** | Instant (movement) | +3 | Rush to a tile beside an enemy 2–5 tiles away, if the path is clear. Cooldown 3 |
+| **Charge** | Instant (movement) | +3 | Rush to a tile beside an enemy 2–5 tiles away, if the path is clear, and deal a flat 2 damage (D245). Cooldown 3 |
 
 - **Passive, Victory Rush:** each kill heals 5, only HP lost in this fight (D54). *Built (D226, D232): a kill readies the heal on your next melee hit, 3 HP; summoned enemies' kills don't.*
 - **Perk between fights, Battle Shout (D210):** once per act, before a fight, your hits deal +2 for that whole fight. *Built (D221, D232): an opening Instant on turn 1, +1.*
@@ -69,7 +69,7 @@ It uses the shared tier template ([progression.md](../progression.md#tier-templa
 
 - ★ **Bloodthrill:** every 3rd time you damage any enemy, Overpower is ready, as after a kill. Bleeds count. One counter, on you (D239).
 - ★ **Tactical Mastery** *(run context: trinket)*: your trinket's cooldown is 1 turn shorter, and using it gives 3 Rage. Offered with a warning when you have none equipped (D240).
-- **Improved Charge:** Charge also deals 6 damage, and its cooldown drops from 3 to 2.
+- **Improved Charge:** Charge deals 6 damage instead of 2, and its cooldown drops from 3 to 2.
 
 ### T4: Capstone, a learned ability (after act 2, floor 2)
 

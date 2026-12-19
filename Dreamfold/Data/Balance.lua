@@ -160,7 +160,7 @@ ns.Balance = {
     strike       = { range = 1, damage = 7, rage = 3 }, -- session 23 runsim (D223): 8 -> 7, MS 16 -> 14, OP 8 -> 6, Shout 2 -> 1
     mortalstrike = { range = 1, damage = 14, cost = 5 },
     overpower    = { range = 1, damage = 6 },
-    charge       = { range = 5, minRange = 2, cooldown = 3, rage = 3 },
+    charge       = { range = 5, minRange = 2, cooldown = 3, rage = 3, damage = 2 }, -- damage: flat, nothing adds to it (D245)
     battleshout  = { damage = 1 }, -- added to each of your hits for the fight (D210)
     hamstring    = { range = 1, damage = 5, cost = 1, slow = 2 }, -- slow: Move the enemy loses on its next turn
     sweepingstrikes = { cost = 3, cooldown = 5, turns = 2 },      -- turns: this one and the next

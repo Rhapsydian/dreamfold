@@ -123,6 +123,31 @@ test("Charge: to the tile beside an enemy 2-5 away, +3 Rage, cooldown 3; no Move
   eq(h.instant, true)
 end)
 
+test("Charge hits for a flat 2 (D245): no bonus, no melee armor, and Opening Strike is kept", function()
+  local n = ns.Balance.abilities.charge.damage
+  eq(n, 2)
+  local f = fight({ { "brute", 7, 5 } }, { shout = 3, mods = { damage = 4, firstHit = 5, firstSlow = { move = 2 } } })
+  local h, e = C.Hero(f), f.units[2]
+  e.tier, h.recklessUntil = "boss", 9
+  local hp = e.hp
+  local okP, p = C.Preview(f, { op = "use", ability = "charge", target = 2 })
+  ok(okP); eq(p.damage[2], n, "the hover shows it")
+  ok(C.Use(f, nil, "charge", 2))
+  eq(e.hp, hp - n); eq(h.firstHitUsed, nil); eq(e.slowed, nil, "no Mace slow")
+end)
+
+test("Charge's hit counts: toward Bloodthrill, and a kill readies Victory Rush and Overpower", function()
+  local f = fight({ { "brute", 7, 5 } }, { talents = { "bloodthrill" } })
+  ok(C.Use(f, nil, "charge", 2)); eq(C.Hero(f).thrill, 1)
+  local g = fight({ { "brute", 7, 5 }, { "brute", 10, 8 } })
+  g.units[2].hp = 2
+  local _, ev = C.Use(g, nil, "charge", 2)
+  ok(g.units[2].dead); ok(has(ev, "lit")); eq(C.Hero(g).rushUntil, g.round + 1)
+  local last = fight({ { "brute", 7, 5 } })
+  last.units[2].hp = 2
+  ok(C.Use(last, nil, "charge", 2)); ok(last.phase ~= "player", "it can win the fight")
+end)
+
 test("Charge needs a target within 5 and a clear path", function()
   local f = fight({ { "swarmer", 10, 5 } }, { hx = 3 })
   local okFar, why = C.CanUse(f, nil, "charge", 2)

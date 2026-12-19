@@ -13,12 +13,9 @@ local ADDON, ns = ...
 -- go, instead of lab: a place to jump to (ns.GoTo), with a loadout.
 
 ns.REPORTS = {
-  { id = "s25-arctic-base", from = "S25", title = "Arctic Mastery: Ice Lance's base damage is 5",
-    look = "Ice Lance's tooltip shows 4 base, +1 Arctic Mastery, and its Shatter line starts from 20 base (5 x4). The talent card just says the base damage is 5 instead of 4.",
-    lab = { act = 3, spec = "frost", enemies = { "brute", "warden" }, me = true, them = true, loadout = { talents = { "iceshards", "icebarrier", "fingersoffrost", "icyveins", "dreamrime", "arcticmastery" } } } },
-  { id = "s25-portal-picks", from = "S25", title = "Every portal gives something",
-    look = "Start a new run. Going from floor 1 to 2 and from 2 to 3 each brings a talent pick, in every act; the portal after floor 3 leads to the rest site. After a boss: its relic, but no talent pick.",
-    go = { place = "floor1", act = 1, spec = "frost" } },
+  { id = "s25-charge-hit", from = "S25", title = "Charge deals 2 damage",
+    look = "Hover an enemy with Charge picked, then Charge it: the preview and the number on arrival are both 2, on the elite too, whatever your weapon. Does the impact land at the right moment?",
+    lab = { act = 2, spec = "arms", enemies = { "brute", "necromancer" }, me = true, them = true, loadout = { talents = { "rend", "hamstring", "bloodthrill" } } } },
 }
 
 local Reports = {}

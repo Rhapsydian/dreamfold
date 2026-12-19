@@ -436,13 +436,15 @@ function Combat.HitBonuses(src, u)
 end
 
 -- Deals damage after flat armor (combat.md). opts.shatter marks a Shatter for the log;
--- opts.domino a kill's leftover damage, which gets no gear bonus and passes nothing on.
+-- opts.domino a kill's leftover damage, which gets no gear bonus and passes nothing on; opts.flat
+-- Charge's impact (D245), which no bonus, gear effect or melee armor changes but which is still a hit of yours.
 function Combat.Damage(fight, u, amount, events, opts)
   if u.dead or fight.graced == u.id then return 0 end -- graced: the Shroud ended this enemy phase
   -- Your gear, relics, Reveries and buffs add to each damaging hit (Combat.HitBonuses); a kill's
   -- leftover (domino) and a bleed's tick (D203) take none.
   local src = opts and opts.source and fight.units[opts.source]
-  if src and src.side == "friend" and u.side == "enemy" and amount > 0 and not (opts.domino or opts.tick) then
+  local plain = opts and (opts.domino or opts.tick or opts.flat)
+  if src and src.side == "friend" and u.side == "enemy" and amount > 0 and not plain then
     for _, b in ipairs(Combat.HitBonuses(src, u)) do
       amount = amount + b.amount
       if b.id == "opening" then src.firstHitUsed, opts.opening = true, true end
@@ -450,13 +452,13 @@ function Combat.Damage(fight, u, amount, events, opts)
     end
   end
   -- Recklessness (T4): half as much again, on top of those and before melee armor.
-  if src and src.side == "friend" and u.side == "enemy" and not (opts.domino or opts.tick) then
+  if src and src.side == "friend" and u.side == "enemy" and not plain then
     amount = amount + Combat.RecklessBonus(src, amount)
   end
   -- Melee armor (session 23): an elite or boss takes less from each melee hit (u.meleeSwing: the
   -- hit comes from a melee ability, Combat deliveries.melee). A bleed's tick and a kill's leftover aren't hits.
   local guard = src and src.meleeSwing and u.side == "enemy" and B().meleeArmor and B().meleeArmor[u.tier]
-  if guard and amount > 0 and not (opts.domino or opts.tick) then amount = math.max(0, amount - guard) end
+  if guard and amount > 0 and not plain then amount = math.max(0, amount - guard) end
   -- A rank III Brute's Sunder (B1): every enemy hit on you lands harder until it wears off.
   if src and src.side == "enemy" and u.side == "friend" and amount > 0 then
     amount = amount + Combat.HitBonus(fight, u, amount)
@@ -506,7 +508,7 @@ function Combat.Damage(fight, u, amount, events, opts)
   end
   -- The Mace (D212): your first hit on each enemy slows it on its next turn.
   local slow = src and src.side == "friend" and u.side == "enemy" and src.mods and src.mods.firstSlow
-  if slow and u.hp > 0 and not u.maced and not (opts and (opts.domino or opts.tick)) then
+  if slow and u.hp > 0 and not u.maced and not plain then
     u.maced = true
     u.slowed = math.max(u.slowed or 0, slow.move)
     events[#events + 1] = { type = "slowed", unit = u.id, amount = slow.move, mace = true }
@@ -1656,6 +1658,7 @@ deliveries.charge = function(fight, u, id, bal, target, events)
   events[#events + 1] = { type = "heroCharge", unit = u.id, target = t.id, from = { x = u.x, y = u.y }, to = tile, path = path }
   u.x, u.y = tile.x, tile.y
   for _, p in ipairs(path) do Combat.PickUp(fight, u, p.x, p.y, events) end
+  Combat.Damage(fight, t, bal.damage or 0, events, { source = u.id, flat = true }) -- the impact (D245)
 end
 
 -- Trades places with one enemy (Trickster's Mirror). What it had locked in, it does from its new
